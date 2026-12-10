@@ -52,3 +52,14 @@ export const activeElementIn = (container: HTMLElement | null) => {
   const active = container?.ownerDocument.activeElement
   return active instanceof HTMLElement && container?.contains(active) === true ? active : undefined
 }
+
+/** Menu rows follow the pointer with focus, so hover and keyboard share one highlight. */
+export const focusOnPointer = (event: { readonly currentTarget: HTMLElement }) => {
+  const element = event.currentTarget
+  if (
+    element.ownerDocument.activeElement !== element &&
+    element.getAttribute("aria-disabled") !== "true"
+  ) {
+    element.focus()
+  }
+}

@@ -37,7 +37,7 @@ const FormsPart1 = () => (
         label="Dossier"
         icon="folder"
         variant="soft"
-        defaultValue="C:\\Users\\arthur\\Codex"
+        defaultValue="C:\Users\arthur\Codex"
       />
       <TextField
         label="Port"

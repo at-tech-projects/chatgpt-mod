@@ -144,6 +144,9 @@
 .cgm-segmented[data-block] {
   display: flex;
 }
+.cgm-segmented:not([data-block]) {
+  justify-self: start;
+}
 .cgm-segmented__option {
   appearance: none;
   display: inline-flex;

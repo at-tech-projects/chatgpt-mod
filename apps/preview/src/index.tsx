@@ -20,6 +20,7 @@ const Preview = () => {
         title="Design system"
         description="UI kit chatgpt-mod sur le thème Codex courant (Ctrl+Alt+Maj+D)."
         width={860}
+        modal={false}
       >
         {open ? <Gallery /> : null}
       </Sheet>

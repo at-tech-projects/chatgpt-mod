@@ -12,7 +12,7 @@ import {
   Switch,
 } from "@chatgpt-mod/ui"
 
-import { Section } from "./layout.tsx"
+import { Row, Section } from "./layout.tsx"
 
 const noop = () => {
   // demo action
@@ -111,7 +111,9 @@ export const FidelityGallery = () => (
       <SettingsReplica />
     </Section>
     <Section title="Menu du compte">
-      <MenuReplica />
+      <Row>
+        <MenuReplica />
+      </Row>
     </Section>
     <Section title="Barre latérale">
       <SidebarReplica />

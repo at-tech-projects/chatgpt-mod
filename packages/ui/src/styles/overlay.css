@@ -45,6 +45,10 @@
 .cgm-popover:popover-open {
   animation: cgm-pop-in var(--cgm-duration-fast) var(--cgm-ease-out);
 }
+/* Component rules set display; keep closed popovers out of the page like the UA rule does. */
+:is(.cgm-popover, .cgm-toaster):is([popover]:not(:popover-open), [hidden]) {
+  display: none;
+}
 @keyframes cgm-pop-in {
   from {
     opacity: 0;
@@ -99,7 +103,7 @@
 .cgm-menu-item:focus {
   outline: none;
 }
-.cgm-menu-item:is(:hover, :focus-visible, :focus):not([aria-disabled="true"]),
+.cgm-menu-item:focus:not([aria-disabled="true"]),
 .cgm-menu-item[aria-expanded="true"] {
   background: var(--cgm-menu-item-hover);
 }

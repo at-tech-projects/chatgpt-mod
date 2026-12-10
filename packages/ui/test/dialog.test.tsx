@@ -11,9 +11,11 @@ useDom()
 const Harness = ({
   sheet = false,
   dismissible = true,
+  modal = true,
 }: {
   readonly sheet?: boolean
   readonly dismissible?: boolean
+  readonly modal?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const Frame = sheet ? Sheet : Dialog
@@ -32,6 +34,7 @@ const Harness = ({
         title="Rename project"
         description="Only the display name changes."
         dismissible={dismissible}
+        modal={modal}
         footer={
           <Button
             onClick={() => {
@@ -83,4 +86,14 @@ test("a non-dismissible dialog ignores Escape and has no close button", async ()
   })
   expect(view.getByText("Body text")).toBeDefined()
   expect(view.queryByRole("button", { name: "Close" })).toBeNull()
+})
+
+test("a non-modal sheet leaves the page interactive and still closes with Escape", async () => {
+  const view = render(<Harness sheet modal={false} />)
+  await user().click(view.getByRole("button", { name: "Open" }))
+  const dialog = view.getByRole("dialog", { name: "Rename project" })
+  expect(dialog instanceof HTMLDialogElement && dialog.open).toBe(true)
+  expect(dialog.matches(":modal")).toBe(false)
+  fireEvent.keyDown(dialog, { key: "Escape" })
+  expect(view.queryByText("Body text")).toBeNull()
 })

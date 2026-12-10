@@ -27,7 +27,12 @@ const overlayPlugin = definePlugin({
   setup: () => mount(Anchors.App.Overlay, Panel),
 })
 
-const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+const frame = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
 
 test("the overlay host stays where it is when the app appends to the body", async () => {
   const scope = Scope.makeUnsafe()

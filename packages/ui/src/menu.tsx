@@ -3,6 +3,7 @@ import { createContext, type ReactElement, type ReactNode, use, useRef } from "r
 import { Icon, type IconGlyph } from "./icon.tsx"
 import type { IconName } from "./icons.ts"
 import { FloatingList, useListNavigation } from "./internal/floating.tsx"
+import { focusOnPointer } from "./internal/focus.ts"
 import { type Placement, usePopover } from "./internal/popover.ts"
 import { bindTrigger, type TriggerProps } from "./internal/trigger.ts"
 import { formatShortcut } from "./kbd.tsx"
@@ -102,6 +103,7 @@ export const MenuItem = (props: MenuItemProps) => {
       tabIndex={-1}
       className="cgm-menu-item"
       data-tone={props.tone}
+      onPointerMove={focusOnPointer}
       onClick={() => {
         if (disabled) return
         props.onSelect?.()

@@ -22,6 +22,12 @@
   flex-direction: column;
   animation: cgm-dialog-in var(--cgm-duration-moderate) var(--cgm-ease-enter);
 }
+/* Non-modal dialogs are not in the top layer: float them above the app like a modal one. */
+.cgm-dialog[data-modal="false"] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+}
 .cgm-dialog::backdrop {
   background: var(--cgm-backdrop);
   animation: cgm-fade-in var(--cgm-duration-moderate) var(--cgm-ease-out);

@@ -4,6 +4,7 @@ import { Button, type ButtonSize } from "./button.tsx"
 import { Icon, type IconGlyph } from "./icon.tsx"
 import type { IconName } from "./icons.ts"
 import { FloatingList, useListNavigation } from "./internal/floating.tsx"
+import { focusOnPointer } from "./internal/focus.ts"
 import { type Placement, usePopover } from "./internal/popover.ts"
 import { definedOnly, useControllable } from "./internal/state.ts"
 import { bindTrigger } from "./internal/trigger.ts"
@@ -44,6 +45,7 @@ const OptionRow = <V extends string>(props: {
     aria-selected={props.selected}
     aria-disabled={props.option.disabled === true || undefined}
     className="cgm-menu-item"
+    onPointerMove={focusOnPointer}
     onClick={() => {
       if (props.option.disabled !== true) props.onChoose()
     }}

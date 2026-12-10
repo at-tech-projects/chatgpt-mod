@@ -17,14 +17,19 @@ export interface DialogProps {
   readonly width?: number | undefined
   /** Escape, the close button and a click on the backdrop close it (default true). */
   readonly dismissible?: boolean | undefined
+  /**
+   * Modal (default): the rest of the window is inert. Non-modal keeps the app usable next to it
+   * (inspectors, previews); it then floats above the app without a backdrop.
+   */
+  readonly modal?: boolean | undefined
 }
 
 interface FrameProps extends DialogProps {
   readonly sheet?: "left" | "right" | undefined
 }
 
-/** Opens the native dialog in the top layer and gives focus back when it closes. */
-const useModal = (open: boolean) => {
+/** Opens the native dialog (top layer when modal) and gives focus back when it closes. */
+const useNativeDialog = (open: boolean, modal: boolean) => {
   const dialog = useRef<HTMLDialogElement>(null)
   const restore = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -33,13 +38,14 @@ const useModal = (open: boolean) => {
     if (open && !element.open) {
       const active = element.ownerDocument.activeElement
       restore.current = active instanceof HTMLElement ? active : null
-      element.showModal()
+      if (modal) element.showModal()
+      else element.show()
     }
     if (!open && element.open) {
       element.close()
       restore.current?.focus()
     }
-  }, [open])
+  }, [open, modal])
   return dialog
 }
 
@@ -66,8 +72,8 @@ const DialogHeader = (props: {
   </div>
 )
 
-const DialogFrame = ({ sheet, dismissible = true, ...props }: FrameProps) => {
-  const dialog = useModal(props.open)
+const DialogFrame = ({ sheet, dismissible = true, modal = true, ...props }: FrameProps) => {
+  const dialog = useNativeDialog(props.open, modal)
   const id = useSafeId("cgm-dialog")
   const dismiss = () => {
     if (dismissible) props.onOpenChange(false)
@@ -81,6 +87,7 @@ const DialogFrame = ({ sheet, dismissible = true, ...props }: FrameProps) => {
       ref={dialog}
       className="cgm-dialog"
       data-sheet={sheet}
+      data-modal={modal ? undefined : "false"}
       aria-labelledby={`${id}-title`}
       aria-describedby={props.description === undefined ? undefined : `${id}-description`}
       style={withVars({ "--_d-width": props.width === undefined ? undefined : `${props.width}px` })}

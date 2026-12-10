@@ -347,7 +347,7 @@
 .cgm-settings-row__text {
   display: grid;
   flex: 1;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 .cgm-settings-row__label {
