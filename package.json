@@ -6,6 +6,7 @@
     "apps/*",
     "packages/*",
     "plugins/*",
+    "plugins/examples/*",
     "tools/*"
   ],
   "type": "module",

@@ -128,6 +128,135 @@
         "react-dom": "19.3.1",
       },
     },
+    "plugins/examples/agent-status": {
+      "name": "@chatgpt-mod/plugin-example-agent-status",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/composer-snippet": {
+      "name": "@chatgpt-mod/plugin-example-composer-snippet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/message-quote": {
+      "name": "@chatgpt-mod/plugin-example-message-follow-up",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/panel-demo": {
+      "name": "@chatgpt-mod/plugin-example-panel",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/project-badges": {
+      "name": "@chatgpt-mod/plugin-example-project-badges",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/prompt-shortcuts": {
+      "name": "@chatgpt-mod/plugin-example-prompt-shortcuts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+      },
+    },
+    "plugins/examples/settings-demo": {
+      "name": "@chatgpt-mod/plugin-example-settings",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
+    "plugins/examples/turn-log": {
+      "name": "@chatgpt-mod/plugin-example-turn-log",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
     "plugins/project-filter": {
       "name": "@chatgpt-mod/plugin-project-filter",
       "version": "0.0.0",
@@ -170,6 +299,22 @@
     "@chatgpt-mod/loader": ["@chatgpt-mod/loader@workspace:packages/loader"],
 
     "@chatgpt-mod/patcher": ["@chatgpt-mod/patcher@workspace:apps/patcher"],
+
+    "@chatgpt-mod/plugin-example-agent-status": ["@chatgpt-mod/plugin-example-agent-status@workspace:plugins/examples/agent-status"],
+
+    "@chatgpt-mod/plugin-example-composer-snippet": ["@chatgpt-mod/plugin-example-composer-snippet@workspace:plugins/examples/composer-snippet"],
+
+    "@chatgpt-mod/plugin-example-message-follow-up": ["@chatgpt-mod/plugin-example-message-follow-up@workspace:plugins/examples/message-quote"],
+
+    "@chatgpt-mod/plugin-example-panel": ["@chatgpt-mod/plugin-example-panel@workspace:plugins/examples/panel-demo"],
+
+    "@chatgpt-mod/plugin-example-project-badges": ["@chatgpt-mod/plugin-example-project-badges@workspace:plugins/examples/project-badges"],
+
+    "@chatgpt-mod/plugin-example-prompt-shortcuts": ["@chatgpt-mod/plugin-example-prompt-shortcuts@workspace:plugins/examples/prompt-shortcuts"],
+
+    "@chatgpt-mod/plugin-example-settings": ["@chatgpt-mod/plugin-example-settings@workspace:plugins/examples/settings-demo"],
+
+    "@chatgpt-mod/plugin-example-turn-log": ["@chatgpt-mod/plugin-example-turn-log@workspace:plugins/examples/turn-log"],
 
     "@chatgpt-mod/plugin-project-filter": ["@chatgpt-mod/plugin-project-filter@workspace:plugins/project-filter"],
 

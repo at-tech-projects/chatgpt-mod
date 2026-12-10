@@ -1,0 +1,27 @@
+{
+  "name": "@chatgpt-mod/plugin-example-composer-snippet",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "dependencies": {
+    "@chatgpt-mod/sdk": "workspace:*",
+    "@chatgpt-mod/ui": "workspace:*",
+    "effect": "4.0.6"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1"
+  },
+  "chatgptMod": {
+    "id": "example-composer-snippet",
+    "name": "Example: composer snippet",
+    "entry": "src/index.tsx"
+  }
+}

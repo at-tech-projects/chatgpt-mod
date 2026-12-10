@@ -23,7 +23,10 @@ test("builds the loader, the renderer host and plugin bundles that share the hos
       }
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   )
-  expect(result.plugins.toSorted()).toEqual(["design-preview", "project-filter"])
+  expect(result.plugins.filter((id) => !id.startsWith("example-"))).toEqual([
+    "project-filter",
+    "design-preview",
+  ])
   for (const bundle of [result.loader, result.host, result.filter]) {
     expect(bundle).not.toContain("import.meta")
   }

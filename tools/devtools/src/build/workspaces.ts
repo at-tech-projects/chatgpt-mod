@@ -23,7 +23,8 @@ export const pluginWorkspaces = (root: string) =>
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const found: Array<PluginWorkspace> = []
-    for (const group of ["plugins", "apps"]) {
+    for (const group of ["plugins", "plugins/examples", "apps"]) {
+      if (!(yield* fs.exists(path.join(root, group)))) continue
       for (const name of yield* fs.readDirectory(path.join(root, group))) {
         const dir = path.join(root, group, name)
         const manifest = path.join(dir, "package.json")

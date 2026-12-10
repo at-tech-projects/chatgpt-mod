@@ -45,12 +45,17 @@ const config: KnipConfig = ({ production }) => ({
     "apps/patcher": workspace(["src/main.ts"]),
     "apps/preview": workspace([]),
     "packages/codex-adapter": workspace([]),
-    "packages/loader": workspace(["src/main/index.ts", "src/renderer/index.ts"]),
+    "packages/loader": workspace([
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/renderer/index.ts",
+    ]),
     "packages/protocol": workspace([]),
     "packages/runtime": workspace([]),
     "packages/sdk": workspace([], { publicApi: true }),
     "packages/ui": workspace([], { publicApi: true }),
     "plugins/*": workspace([]),
+    "plugins/examples/*": workspace([]),
     "tools/devtools": workspace(["src/main.ts"]),
   },
 })
