@@ -48,6 +48,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
         "effect": "4.0.6",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -257,6 +258,17 @@
         "react": "19.3.1",
       },
     },
+    "plugins/examples/turn-notifier": {
+      "name": "@chatgpt-mod/plugin-example-turn-notifier",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+      },
+    },
     "plugins/project-filter": {
       "name": "@chatgpt-mod/plugin-project-filter",
       "version": "0.0.0",
@@ -315,6 +327,8 @@
     "@chatgpt-mod/plugin-example-settings": ["@chatgpt-mod/plugin-example-settings@workspace:plugins/examples/settings-demo"],
 
     "@chatgpt-mod/plugin-example-turn-log": ["@chatgpt-mod/plugin-example-turn-log@workspace:plugins/examples/turn-log"],
+
+    "@chatgpt-mod/plugin-example-turn-notifier": ["@chatgpt-mod/plugin-example-turn-notifier@workspace:plugins/examples/turn-notifier"],
 
     "@chatgpt-mod/plugin-project-filter": ["@chatgpt-mod/plugin-project-filter@workspace:plugins/project-filter"],
 

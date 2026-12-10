@@ -45,8 +45,8 @@ const Toggle = () => {
   const panel = usePanel(TurnLogPanel)
   return (
     <Button
-      tone="ghost"
-      size="small"
+      variant="ghost"
+      size="sm"
       onClick={() => void (panel.isOpen ? panel.close() : panel.open())}
     >
       Tours

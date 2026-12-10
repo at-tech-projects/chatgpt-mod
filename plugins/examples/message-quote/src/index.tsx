@@ -16,8 +16,8 @@ const FollowUp = ({ role }: MessageActionProps) => {
   if (role !== "assistant") return null
   return (
     <Button
-      tone="ghost"
-      size="small"
+      variant="ghost"
+      size="sm"
       onClick={() => {
         void insert("Peux-tu détailler ta dernière réponse ? ")
       }}

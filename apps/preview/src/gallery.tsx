@@ -1,36 +1,26 @@
-import { Button, type ButtonProps, colorTokens, cssVar } from "@chatgpt-mod/ui"
+import { Tabs } from "@chatgpt-mod/ui"
 
-const tones = ["primary", "secondary", "ghost"] as const satisfies ReadonlyArray<
-  NonNullable<ButtonProps["tone"]>
->
+import { ButtonsGallery } from "./buttons.tsx"
+import { FidelityGallery } from "./fidelity.tsx"
+import { FormsGallery } from "./forms.tsx"
+import { IconsGallery } from "./icons.tsx"
+import { ListsGallery } from "./lists.tsx"
+import { OverlaysGallery } from "./overlays.tsx"
+import { TokensGallery } from "./tokens.tsx"
 
-/** Catalogue of UI kit components and Codex tokens, rendered inside the preview panel. */
-export const Gallery = () => (
-  <section aria-label="chatgpt-mod design system" style={{ display: "grid", gap: 16 }}>
-    <h2 style={{ margin: 0, fontSize: 15 }}>Buttons</h2>
-    <div style={{ display: "flex", gap: 8 }}>
-      {tones.map((tone) => (
-        <Button key={tone} tone={tone}>
-          {tone}
-        </Button>
-      ))}
-    </div>
-    <h2 style={{ margin: 0, fontSize: 15 }}>Color tokens</h2>
-    <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
-      {Object.entries(colorTokens).map(([name, token]) => (
-        <li key={name} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span
-            style={{
-              width: 16,
-              height: 16,
-              borderRadius: 4,
-              background: cssVar(token),
-              border: `1px solid ${cssVar(colorTokens.border)}`,
-            }}
-          />
-          {name} <code>{token}</code>
-        </li>
-      ))}
-    </ul>
-  </section>
+const GALLERY_TABS = [
+  { value: "tokens", label: "Jetons", content: <TokensGallery /> },
+  { value: "icons", label: "Icônes", content: <IconsGallery /> },
+  { value: "buttons", label: "Boutons", content: <ButtonsGallery /> },
+  { value: "forms", label: "Champs", content: <FormsGallery /> },
+  { value: "overlays", label: "Calques", content: <OverlaysGallery /> },
+  { value: "lists", label: "Listes", content: <ListsGallery /> },
+  { value: "fidelity", label: "Fidélité", content: <FidelityGallery /> },
+] as const
+
+export type GalleryTab = (typeof GALLERY_TABS)[number]["value"]
+
+/** The design system: tokens, icons and every component with its variants and states. */
+export const Gallery = ({ initialTab = "tokens" }: { readonly initialTab?: GalleryTab }) => (
+  <Tabs label="Design system" defaultValue={initialTab} items={GALLERY_TABS} />
 )

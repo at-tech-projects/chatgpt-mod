@@ -6,13 +6,14 @@ import { createRoot, type Root } from "react-dom/client"
 
 import type { CoreBridge } from "./traffic.ts"
 
-const SIDE_STYLE = [
-  "position:fixed;top:48px;right:12px;bottom:12px;width:min(440px,calc(100vw - 24px))",
-  "z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
-  "background:var(--color-surface-elevated,Canvas);color:var(--color-text,CanvasText)",
-  "border:1px solid var(--color-border,GrayText);border-radius:16px",
-  "box-shadow:0 16px 48px rgb(0 0 0 / 35%)",
-].join(";")
+const sideStyle = (width = 440) =>
+  [
+    `position:fixed;top:48px;right:12px;bottom:12px;width:min(${width}px,calc(100vw - 24px))`,
+    "z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
+    "background:var(--color-surface-elevated,Canvas);color:var(--color-text,CanvasText)",
+    "border:1px solid var(--color-border,GrayText);border-radius:16px",
+    "box-shadow:0 16px 48px rgb(0 0 0 / 35%)",
+  ].join(";")
 const WINDOW_STYLE = [
   "position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
   "background:var(--color-surface,Canvas);color:var(--color-text,CanvasText)",
@@ -37,7 +38,7 @@ const build = (
   const element = doc.createElement("aside")
   element.dataset["chatgptModPanel"] = keyOf(panel.owner.id, panel.id)
   element.setAttribute("aria-label", panel.title)
-  element.setAttribute("style", placement === "side" ? SIDE_STYLE : WINDOW_STYLE)
+  element.setAttribute("style", placement === "side" ? sideStyle(panel.width) : WINDOW_STYLE)
   const body = doc.createElement("div")
   body.setAttribute("style", BODY_STYLE)
   if (placement === "side") {

@@ -12,7 +12,14 @@ const anchorIds = Object.values(Anchors).flatMap(
 
 const bridge = readBridge(globalThis)
 const windowPanel = windowPanelOf(location.search)
-const adapter = makeCodexAdapter({ bridge, windowPanel })
+const reported: Record<string, unknown> = {}
+const adapter = makeCodexAdapter({
+  bridge,
+  windowPanel,
+  report: (key, value) => {
+    reported[key] = value
+  },
+})
 
 installHost(sharedModules, {
   plugins: (boot) => [
@@ -22,5 +29,6 @@ installHost(sharedModules, {
     ...diagnoseAnchors(document, appVersion, anchorIds),
     bridge: bridge !== undefined,
     windowPanel,
+    ...reported,
   }),
 })

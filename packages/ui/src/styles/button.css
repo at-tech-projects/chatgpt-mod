@@ -1,0 +1,244 @@
+/* Button and IconButton: same anatomy as the Codex button (fill layer in ::before, focus ring
+   in ::after, press scale). Colors come from the intent variables set by .cgm-intent. */
+.cgm-button {
+  --_b-size: var(--cgm-control-size-sm);
+  --_b-gutter: var(--cgm-control-gutter-sm);
+  --_b-font: var(--cgm-control-font-md);
+  --_b-icon: var(--cgm-control-icon-md);
+  --_b-gap: 4px;
+  --_b-radius: var(--cgm-control-radius-sm);
+  --_b-scale: 0.97;
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--_b-gap);
+  height: var(--_b-size);
+  margin: 0;
+  padding: 0 var(--_b-gutter);
+  border: 0;
+  border-radius: var(--_b-radius);
+  corner-shape: var(--cgm-corner-shape);
+  background: transparent;
+  color: var(--_b-text);
+  font: inherit;
+  font-size: var(--_b-font);
+  font-weight: var(--cgm-font-weight-normal);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  user-select: none;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    color var(--cgm-duration-fast) var(--cgm-ease-basic),
+    opacity var(--cgm-duration-fast) var(--cgm-ease-basic);
+}
+.cgm-button::before,
+.cgm-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+.cgm-button::before {
+  z-index: -1;
+  background-color: var(--_b-bg, transparent);
+  box-shadow: var(--_b-border, 0 0 #0000);
+  transition-duration: var(--cgm-duration-fast);
+  transition-property: opacity, background-color, transform, box-shadow;
+  transition-timing-function: var(--cgm-ease-basic);
+}
+.cgm-button:focus {
+  outline: none;
+}
+.cgm-button:focus-visible::after {
+  outline: 2px solid var(--_b-ring, var(--cgm-ring));
+  outline-offset: var(--_b-ring-offset, 2px);
+}
+.cgm-button svg {
+  flex-shrink: 0;
+  width: var(--_b-icon);
+  height: var(--_b-icon);
+}
+.cgm-button[data-size="3xs"] {
+  --_b-size: var(--cgm-control-size-4xs);
+  --_b-gutter: var(--cgm-control-gutter-2xs);
+  --_b-font: var(--cgm-control-font-sm);
+  --_b-icon: var(--cgm-control-icon-xs);
+  --_b-gap: 3px;
+}
+.cgm-button[data-size="2xs"] {
+  --_b-size: var(--cgm-control-size-3xs);
+  --_b-gutter: var(--cgm-control-gutter-2xs);
+  --_b-font: var(--cgm-control-font-sm);
+  --_b-icon: var(--cgm-control-icon-xs);
+  --_b-gap: 3px;
+}
+.cgm-button[data-size="xs"] {
+  --_b-size: var(--cgm-control-size-2xs);
+  --_b-gutter: var(--cgm-control-gutter-xs);
+  --_b-icon: var(--cgm-control-icon-sm);
+}
+.cgm-button[data-size="sm"] {
+  --_b-size: var(--cgm-control-size-xs);
+  --_b-gutter: var(--cgm-control-gutter-xs);
+  --_b-icon: var(--cgm-control-icon-sm);
+}
+.cgm-button[data-size="lg"] {
+  --_b-size: var(--cgm-control-size-md);
+  --_b-gutter: var(--cgm-control-gutter-md);
+  --_b-font: var(--cgm-control-font-lg);
+  --_b-gap: 6px;
+  --_b-radius: var(--cgm-control-radius-md);
+}
+.cgm-button[data-size="xl"] {
+  --_b-size: var(--cgm-control-size-lg);
+  --_b-gutter: var(--cgm-control-gutter-md);
+  --_b-gap: 6px;
+  --_b-radius: var(--cgm-control-radius-md);
+}
+.cgm-button[data-size="2xl"] {
+  --_b-size: var(--cgm-control-size-xl);
+  --_b-gutter: var(--cgm-control-gutter-lg);
+  --_b-gap: 6px;
+  --_b-radius: var(--cgm-control-radius-lg);
+}
+.cgm-button[data-size="3xl"] {
+  --_b-size: var(--cgm-control-size-2xl);
+  --_b-gutter: var(--cgm-control-gutter-lg);
+  --_b-icon: var(--cgm-control-icon-lg);
+  --_b-gap: 6px;
+  --_b-radius: var(--cgm-control-radius-xl);
+}
+.cgm-button[data-pill] {
+  --_b-radius: var(--cgm-radius-full);
+  padding: 0 calc(var(--_b-gutter) * 1.33);
+}
+.cgm-button[data-uniform] {
+  width: var(--_b-size);
+  padding: 0;
+}
+.cgm-button[data-block] {
+  width: 100%;
+}
+.cgm-button[data-icon-size="sm"] {
+  --_b-icon: var(--cgm-control-icon-sm);
+}
+.cgm-button[data-icon-size="md"] {
+  --_b-icon: var(--cgm-control-icon-md);
+}
+.cgm-button[data-icon-size="lg"] {
+  --_b-icon: var(--cgm-control-icon-lg);
+}
+
+/* Variants */
+.cgm-button[data-variant="solid"] {
+  --_b-bg: var(--_i-solid-bg);
+  --_b-text: var(--_i-solid-text);
+  --_b-ring: var(--_i-solid-ring);
+}
+.cgm-button[data-variant="solid"]:hover:not(:disabled)::before,
+.cgm-button[data-variant="solid"]:is([aria-expanded="true"], [data-selected])::before {
+  background-color: var(--_i-solid-bg-hover);
+}
+.cgm-button[data-variant="solid"]:active:not(:disabled)::before {
+  background-color: var(--_i-solid-bg-active);
+}
+
+.cgm-button[data-variant="soft"] {
+  --_b-bg: var(--_i-soft-bg);
+  --_b-text: var(--_i-soft-text);
+  --_b-ring: var(--_i-soft-ring);
+}
+.cgm-button[data-variant="soft"]:hover:not(:disabled)::before,
+.cgm-button[data-variant="soft"]:is([aria-expanded="true"], [data-selected])::before {
+  background-color: var(--_i-soft-bg-hover);
+}
+.cgm-button[data-variant="soft"]:active:not(:disabled)::before {
+  background-color: var(--_i-soft-bg-active);
+}
+
+.cgm-button[data-variant="outline"] {
+  --_b-border: inset 0 0 0 1px var(--_i-outline-border);
+  --_b-text: var(--_i-outline-text);
+  --_b-ring: var(--_i-outline-ring);
+  --_b-ring-offset: -1px;
+}
+.cgm-button[data-variant="outline"]:hover:not(:disabled),
+.cgm-button[data-variant="outline"]:is([aria-expanded="true"], [data-selected]) {
+  --_b-bg: var(--_i-outline-bg-hover);
+  --_b-border: inset 0 0 0 1px var(--_i-outline-border-hover);
+  --_b-text: var(--_i-outline-text-hover);
+}
+.cgm-button[data-variant="outline"]:active:not(:disabled) {
+  --_b-bg: var(--_i-outline-bg-active);
+}
+
+.cgm-button[data-variant="ghost"] {
+  --_b-bg: var(--_i-ghost-bg-hover);
+  --_b-text: var(--_i-ghost-text);
+  --_b-ring: var(--_i-ghost-ring);
+  --_b-ring-offset: -1px;
+}
+.cgm-button[data-variant="ghost"]::before {
+  opacity: 0;
+  transform: scale(var(--_b-scale));
+}
+.cgm-button[data-variant="ghost"]:hover:not(:disabled),
+.cgm-button[data-variant="ghost"]:is([aria-expanded="true"], [data-selected]) {
+  --_b-text: var(--_i-ghost-text-hover);
+}
+.cgm-button[data-variant="ghost"]:hover:not(:disabled)::before,
+.cgm-button[data-variant="ghost"][data-selected]::before {
+  opacity: 1;
+  transform: scale(1);
+}
+.cgm-button[data-variant="ghost"][aria-expanded="true"]::before {
+  opacity: 0.6;
+  transform: scale(1);
+}
+.cgm-button[data-variant="ghost"]:active:not(:disabled)::before {
+  background-color: var(--_i-ghost-bg-active);
+  opacity: 1;
+}
+
+.cgm-button:active:not(:disabled)::before,
+.cgm-button:active:not(:disabled)::after {
+  transform: scale(var(--_b-scale));
+}
+
+.cgm-button:disabled {
+  cursor: not-allowed;
+}
+.cgm-button:disabled:not([data-variant="ghost"]) {
+  --_b-bg: var(--cgm-fill-disabled);
+  --_b-text: var(--cgm-text-disabled);
+  --_b-border: inset 0 0 0 1px var(--cgm-border-disabled);
+}
+.cgm-button[data-variant="ghost"]:disabled {
+  opacity: 0.4;
+}
+
+.cgm-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  transition: opacity var(--cgm-duration-fast);
+}
+.cgm-button[data-loading] .cgm-button__label {
+  opacity: 0;
+}
+.cgm-button__loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

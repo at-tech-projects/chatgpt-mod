@@ -1,7 +1,8 @@
-import type { Panels, Sidebar, Slots } from "@chatgpt-mod/sdk"
+import type { Notifications, Panels, Sidebar, Slots } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { addStyle, type DomWatcher } from "./dom.ts"
+import { mountToaster, notifications } from "./notifications.ts"
 import { makePanels } from "./panels.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeSettingsPage, REPLACED_ATTRIBUTE } from "./settings-page.ts"
@@ -13,6 +14,7 @@ interface UiServices {
   readonly slots: Slots["Service"]
   readonly sidebar: Sidebar["Service"]
   readonly panels: Panels["Service"]
+  readonly notifications: Notifications["Service"]
 }
 
 /** What the core adds to the page: anchors, sidebar filters, the Mods settings page, panels. */
@@ -30,7 +32,9 @@ export const makeUiServices = (
     )
     // Before the slots: the settings section anchor lives in the page it creates.
     yield* makeSettingsPage(doc, profile, watcher)
+    yield* mountToaster(doc)
     return {
+      notifications,
       slots: yield* makeSlots(doc, profile, watcher),
       sidebar: yield* makeSidebar(doc, profile, watcher),
       panels: yield* makePanels(doc, bridge, windowPanel),

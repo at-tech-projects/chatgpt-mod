@@ -6,6 +6,7 @@ import {
   definePlugin,
   Events,
   makeEventBus,
+  Notifications,
   Panels,
   provide,
   Settings,
@@ -19,6 +20,7 @@ import { makeCodexServices } from "./codex-services.ts"
 import { watchDom } from "./dom.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
 import { makeBridgedSettings, makeLocalSettings } from "./settings.ts"
+import { installTheme } from "./theme/index.ts"
 import type { CoreBridge } from "./traffic.ts"
 import { makeUiServices } from "./ui-services.ts"
 
@@ -28,6 +30,8 @@ export interface AdapterEnvironment {
   readonly bridge: CoreBridge | undefined
   /** "<plugin>/<panel>" when this window was opened to show a plugin panel. */
   readonly windowPanel: string | null
+  /** Receives diagnostics the host shows in __chatgptMod.diagnostics() (theme…). */
+  readonly report?: (key: string, value: unknown) => void
 }
 
 const Config = Schema.Struct({
@@ -69,6 +73,8 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
       Effect.gen(function* () {
         const { profile, exact } = selectProfile(config.appVersion)
         yield* warnings(config.appVersion, profile, exact, env)
+        const theme = yield* installTheme(document, config.appVersion)
+        env.report?.("theme", theme)
         const watcher = yield* watchDom(document, profile.watchedAttributes)
         const events = makeEventBus()
         const ui = yield* makeUiServices(document, profile, watcher, env.bridge, env.windowPanel)
@@ -82,6 +88,7 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
           provide(Slots, ui.slots),
           provide(Sidebar, ui.sidebar),
           provide(Panels, ui.panels),
+          provide(Notifications, ui.notifications),
           provide(Settings, settings),
           provide(AppServer, codex.appServer),
           provide(ConversationState, codex.conversation),

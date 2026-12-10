@@ -35,14 +35,19 @@ test("the title bar shows model and effort, and a click asks for the next effort
       chatId: "c1",
       settings: { model: "gpt-5", effort: "medium", speed: null, approval: null, sandbox: null },
     })
-    core.conversation.set({ chatId: "c1", running: true, lastTurn: null, items: [] })
   })
   const button = core.anchor("window.title-bar")?.querySelector("button")
-  expect(button?.textContent).toBe("● gpt-5 · medium")
+  expect(button?.textContent).toBe("gpt-5 · medium")
   act(() => {
     button?.click()
   })
   expect(core.agent.updates).toEqual([{ effort: "high" }])
-  expect(button?.textContent).toBe("● gpt-5 · high")
+  expect(button?.textContent).toBe("gpt-5 · high")
+  act(() => {
+    core.conversation.set({ chatId: "c1", running: true, lastTurn: null, items: [] })
+  })
+  expect(core.anchor("window.title-bar")?.querySelector("button")?.getAttribute("aria-busy")).toBe(
+    "true",
+  )
   await close()
 })

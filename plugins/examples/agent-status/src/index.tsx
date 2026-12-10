@@ -8,7 +8,7 @@ import {
   useAgentSettings,
   useConversation,
 } from "@chatgpt-mod/sdk"
-import { colorTokens, cssVar } from "@chatgpt-mod/ui"
+import { Button } from "@chatgpt-mod/ui"
 import { Schema } from "effect"
 
 /** Next effort of the model, in the order the model lists them. */
@@ -16,7 +16,7 @@ export const nextEffort = (efforts: ReadonlyArray<string>, current: string | nul
   efforts[(efforts.indexOf(current ?? "") + 1) % efforts.length] ?? null
 
 /**
- * Title bar + agent settings + conversation state: "model · effort", a dot while a turn runs;
+ * Title bar + agent settings + conversation state: "model · effort", a spinner while a turn runs;
  * clicking cycles the reasoning effort of the chat on screen.
  */
 const AgentStatus = () => {
@@ -26,24 +26,17 @@ const AgentStatus = () => {
   const efforts = models.find((model) => model.id === settings.model)?.efforts ?? []
   const effort = nextEffort(efforts, settings.effort)
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="sm"
+      loading={running}
       title="Changer l’effort de raisonnement"
-      style={{
-        font: "inherit",
-        fontSize: 12,
-        background: "none",
-        border: 0,
-        cursor: "pointer",
-        color: cssVar(colorTokens.textSecondary),
-      }}
       onClick={() => {
         if (effort !== null) void update({ effort })
       }}
     >
-      {running ? "● " : ""}
       {[settings.model, settings.effort].filter((part) => part !== null).join(" · ")}
-    </button>
+    </Button>
   )
 }
 

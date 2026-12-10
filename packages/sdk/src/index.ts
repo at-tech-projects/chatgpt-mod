@@ -45,6 +45,7 @@ export {
   useConversation,
 } from "./conversation.ts"
 export { defineEvent, emit, Events, type EventType, makeEventBus, on, useEvent } from "./events.ts"
+export { type Notice, Notifications, notify, useNotify } from "./notifications.ts"
 export {
   definePanel,
   type Panel,

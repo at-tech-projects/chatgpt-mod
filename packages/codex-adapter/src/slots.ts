@@ -30,7 +30,11 @@ interface AnchorState {
 }
 
 const placeHost = (host: HTMLElement, target: AnchorTarget) => {
-  const inPlace = host.parentElement === target.parent && host.nextSibling === target.before
+  // `before: null` means "anywhere in parent": moving the overlay host to stay last whenever the
+  // app appends to <body> would drop its modal dialogs and popovers out of the top layer.
+  const inPlace =
+    host.parentElement === target.parent &&
+    (target.before === null || host.nextSibling === target.before)
   if (!inPlace) target.parent.insertBefore(host, target.before)
 }
 

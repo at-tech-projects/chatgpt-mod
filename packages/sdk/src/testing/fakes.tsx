@@ -2,14 +2,25 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 
-import type { AgentSettings, AgentSettingsPatch, AgentState, ModelInfo } from "../agent.ts"
-import type { AppServer } from "../app-server.ts"
-import { AppServerError } from "../app-server.ts"
-import type { Composer, PromptTransform } from "../composer.ts"
-import type { ConversationSnapshot } from "../conversation.ts"
-import type { Panels, RegisteredPanel } from "../panels.ts"
-import { type Loadable, writable } from "../readable.ts"
-import type { Chat, Project } from "../workspace.ts"
+import {
+  type AgentSettings,
+  type AgentSettingsPatch,
+  type AgentState,
+  type AppServer,
+  AppServerError,
+  type Chat,
+  type Composer,
+  type ConversationSnapshot,
+  type Loadable,
+  type ModelInfo,
+  type Notice,
+  type Notifications,
+  type Panels,
+  type Project,
+  type PromptTransform,
+  type RegisteredPanel,
+  writable,
+} from "../index.ts"
 
 /** Composer double: the draft is plain state; `submit` runs the registered prompt transforms. */
 export const fakeComposer = () => {
@@ -139,4 +150,16 @@ export const elementPanels = (root: HTMLElement): Panels["Service"] => {
       }),
     opened,
   }
+}
+
+/** Notifications double: what plugins showed, in order. */
+export const fakeNotifications = () => {
+  const notices: Array<Notice> = []
+  const service: Notifications["Service"] = {
+    show: (notice) =>
+      Effect.sync(() => {
+        notices.push(notice)
+      }),
+  }
+  return { service, notices }
 }

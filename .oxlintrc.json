@@ -230,7 +230,8 @@
                   "@chatgpt-mod/*",
                   "!@chatgpt-mod/codex-adapter",
                   "!@chatgpt-mod/sdk",
-                  "!@chatgpt-mod/runtime"
+                  "!@chatgpt-mod/runtime",
+                  "!@chatgpt-mod/ui"
                 ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },

@@ -18,6 +18,7 @@ import {
   Events,
   type EventType,
   makeEventBus,
+  Notifications,
   Panels,
   Settings,
   Sidebar,
@@ -33,6 +34,7 @@ import {
   fakeAppServer,
   fakeComposer,
   fakeConversation,
+  fakeNotifications,
   fakeWorkspace,
 } from "./fakes.tsx"
 
@@ -126,6 +128,7 @@ const makeState = () => ({
   composer: fakeComposer(),
   workspace: fakeWorkspace(),
   agent: fakeAgentSettings(),
+  notifications: fakeNotifications(),
 })
 
 const corePlugin = (
@@ -154,6 +157,7 @@ const corePlugin = (
         provide(AgentSettings, state.agent.service),
         provide(AppServer, fakeAppServer(options.appServer ?? {})),
         provide(Panels, elementPanels(root)),
+        provide(Notifications, state.notifications.service),
       ]),
   })
 
@@ -201,6 +205,8 @@ export const testCore = (options: TestCoreOptions = {}) => {
       models: state.agent.models,
       updates: state.agent.updates,
     },
+    /** Notifications shown by plugins, in order. */
+    notices: state.notifications.notices,
     /** Names of the sidebar projects and chats kept by the active filters. */
     visibleSidebar: () => visibleNames(options.sidebar ?? [], [...state.filters]),
     /** Persisted settings, keyed "<plugin id>/<setting key>" (JSON text). */

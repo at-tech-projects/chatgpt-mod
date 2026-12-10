@@ -39,15 +39,15 @@ const Open = () => {
   return (
     <>
       <Button
-        tone="ghost"
-        size="small"
+        variant="ghost"
+        size="sm"
         onClick={() => void (panel.isOpen ? panel.close() : panel.open("side"))}
       >
         Projets
       </Button>
       <Button
-        tone="ghost"
-        size="small"
+        variant="ghost"
+        size="sm"
         title="Ouvrir dans une fenêtre"
         onClick={() => void panel.open("window")}
       >

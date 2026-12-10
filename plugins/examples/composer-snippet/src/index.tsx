@@ -7,8 +7,8 @@ const Snippet = () => {
   const { draft, insert } = useComposer()
   return (
     <Button
-      tone="ghost"
-      size="small"
+      variant="ghost"
+      size="sm"
       title={`${draft.length} caractères`}
       onClick={() => {
         void insert("Réponds en une phrase. ")
