@@ -1,10 +1,68 @@
-/** Placement of an anchor host: inserted into `parent` before `before` (null = append). */
-interface AnchorTarget {
+import { codex26_1201 } from "./profile-26-1201.ts"
+
+/** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
+export interface AnchorTarget {
+  /** Identifies the instance (project id, message id…); "" for single anchors. */
+  readonly key: string
   readonly parent: Element
   readonly before: Node | null
+  /** Props passed to the components mounted on this instance. */
+  readonly props: Readonly<Record<string, unknown>>
 }
 
-export type AnchorResolver = (doc: Document) => AnchorTarget | null
+/** Current instances of an anchor on the page (empty when it is not on screen). */
+export type AnchorResolver = (doc: Document) => ReadonlyArray<AnchorTarget>
+
+/** Envelope fields of the messages exchanged between the app page and its main process. */
+interface TrafficProfile {
+  /** Host id of the local app-server connection. */
+  readonly hostId: string
+  /** IPC channel carrying page → main messages (intercepted through the preload). */
+  readonly outgoingChannel: string
+  /** Window event the page dispatches after sending a message (detail = message). */
+  readonly outgoingEvent: string
+  /** Function sending a page → main message, or null when this build has none. */
+  readonly sender: (view: Window) => ((message: unknown) => Promise<unknown>) | null
+}
+
+/** An RPC call that carries what the user typed. */
+export interface PromptCall {
+  readonly method: string
+  /** Prompt text and target chat (null = new chat), or undefined when args do not match. */
+  readonly read: (
+    args: ReadonlyArray<unknown>,
+  ) =>
+    | { readonly text: string; readonly chatId: string | null; readonly attachments: number }
+    | undefined
+  /** Args with the prompt text replaced. */
+  readonly write: (args: ReadonlyArray<unknown>, text: string) => ReadonlyArray<unknown>
+}
+
+interface RpcProfile {
+  readonly prompts: ReadonlyArray<PromptCall>
+  /** Call carrying app-server requests: args = [method, params, options]. */
+  readonly request: string
+}
+
+export interface SettingsPageProfile {
+  /** Scroll container of the Settings navigation (our group is appended to it). */
+  readonly nav: string
+  /** A native navigation entry (its classes style ours; clicking one closes our page). */
+  readonly navItem: string
+  /** Classes added by the app to the selected navigation entry. */
+  readonly selectedClasses: ReadonlyArray<string>
+  /** Content panel of the Settings page (our page replaces its children while open). */
+  readonly panel: string
+  /** Classes of the native page title and of its content column. */
+  readonly titleClass: string
+  readonly columnClass: string
+}
+
+export interface SidebarProjectInfo {
+  readonly id: string
+  readonly name: string
+  readonly chatIds: ReadonlyArray<string>
+}
 
 /** Everything the adapter knows about one family of Codex builds. */
 export interface BuildProfile {
@@ -22,36 +80,18 @@ export interface BuildProfile {
   }
   /** Anchors this build supports, by Anchors id. Missing ids are reported as unsupported. */
   readonly anchors: Readonly<Record<string, AnchorResolver>>
-}
-
-const topLevel = (doc: Document, project: string, container: string) =>
-  [...doc.querySelectorAll(project)].filter(
-    (element) => element.parentElement?.closest(container) === null,
-  )
-
-const SIDEBAR_26_1201 = {
-  container: "[data-sidebar-project-container-id]",
-  project: '[data-sidebar-project-container-id^="project:"]',
-  projectId: "data-sidebar-project-container-id",
-  chatRow: "[data-interactive-row-button]",
-}
-
-/** Codex 26.1201.x (MSIX 26.1201.5006.0), inspected on 2026-12-10. */
-const codex26_1201: BuildProfile = {
-  name: "26.1201",
-  matches: (appVersion) => appVersion.startsWith("26.1201."),
-  sidebar: SIDEBAR_26_1201,
-  anchors: {
-    "app.overlay": (doc) => ({ parent: doc.body, before: null }),
-    "sidebar.projects-header": (doc) => {
-      const list = topLevel(doc, SIDEBAR_26_1201.project, SIDEBAR_26_1201.container)[0]
-        ?.parentElement
-      const parent = list?.parentElement
-      return list === null || list === undefined || parent === null || parent === undefined
-        ? null
-        : { parent, before: list }
-    },
-  },
+  /** Inline style of the element hosting an anchor's components, by anchor id. */
+  readonly hostStyles: Readonly<Record<string, string>>
+  /** Attributes whose changes must refresh anchors and state (besides added/removed nodes). */
+  readonly watchedAttributes: ReadonlyArray<string>
+  readonly composer: { readonly editor: string }
+  /** Projects listed in the sidebar, with the ids of the chats shown under each. */
+  readonly sidebarProjects: (doc: Document) => ReadonlyArray<SidebarProjectInfo>
+  /** Chat shown in the window, or null. */
+  readonly activeChat: (doc: Document) => string | null
+  readonly traffic: TrafficProfile
+  readonly rpc: RpcProfile
+  readonly settingsPage: SettingsPageProfile
 }
 
 /** Newest first: an unknown build falls back to the first profile, with a diagnostic. */
@@ -61,6 +101,11 @@ export const selectProfile = (appVersion: string) => {
   const exact = PROFILES.find((profile) => profile.matches(appVersion))
   return { profile: exact ?? codex26_1201, exact: exact !== undefined }
 }
+
+const topLevel = (doc: Document, project: string, container: string) =>
+  [...doc.querySelectorAll(project)].filter(
+    (element) => element.parentElement?.closest(container) === null,
+  )
 
 export const topLevelProjects = (doc: Document, profile: BuildProfile) =>
   topLevel(doc, profile.sidebar.project, profile.sidebar.container)

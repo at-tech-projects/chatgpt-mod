@@ -1,0 +1,181 @@
+import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
+import { PROMPT_CALLS_26_1201 } from "./prompt-calls-26-1201.ts"
+
+/** Codex 26.1201.x (MSIX 26.1201.5006.0, app 26.1201.41126), inspected on 2026-12-10. */
+
+const SIDEBAR = {
+  container: "[data-sidebar-project-container-id]",
+  project: '[data-sidebar-project-container-id^="project:"]',
+  projectId: "data-sidebar-project-container-id",
+  chatRow: "[data-interactive-row-button]",
+}
+
+const one = (parent: Element | null | undefined, before: Node | null = null) =>
+  parent === null || parent === undefined ? [] : [{ key: "", parent, before, props: {} }]
+
+const projectsHeader = (doc: Document) => {
+  const first = [...doc.querySelectorAll(SIDEBAR.project)].find(
+    (element) => element.parentElement?.closest(SIDEBAR.container) === null,
+  )
+  const list = first?.parentElement
+  return one(list?.parentElement, list ?? null)
+}
+
+/** End of the label of each project row (its action buttons only show on hover). */
+const projectRows = (doc: Document): ReadonlyArray<AnchorTarget> =>
+  [...doc.querySelectorAll<HTMLElement>("[data-app-action-sidebar-project-row]")].flatMap((row) => {
+    const projectId = row.dataset["appActionSidebarProjectId"]
+    const label = row.firstElementChild?.lastElementChild
+    return projectId === undefined || label === null || label === undefined
+      ? []
+      : [{ key: projectId, parent: label, before: label.lastElementChild, props: { projectId } }]
+  })
+
+/** The action bar under each user and assistant message. */
+const messageActions = (doc: Document): ReadonlyArray<AnchorTarget> => {
+  const assistant = [...doc.querySelectorAll<HTMLElement>("[data-response-update-item]")].flatMap(
+    (message) => {
+      const bar = message.querySelector(
+        '[data-markdown-copy="exclude"] [data-markdown-copy="exclude"]',
+      )
+      const messageId = message.dataset["responseUpdateItem"] ?? ""
+      return bar === null || messageId === ""
+        ? []
+        : [
+            {
+              key: messageId,
+              parent: bar,
+              before: null,
+              props: {
+                messageId,
+                chatId: message.dataset["responseUpdateThread"] ?? null,
+                turnId: message.dataset["responseUpdateTurn"] ?? null,
+                role: "assistant",
+              },
+            },
+          ]
+    },
+  )
+  const user = [
+    ...doc.querySelectorAll<HTMLElement>("[data-local-conversation-user-anchor]"),
+  ].flatMap((message) => {
+    const bar = message.querySelector('[data-markdown-copy="exclude"]')
+    const messageId = message.dataset["historyMessageId"] ?? ""
+    return bar === null || messageId === ""
+      ? []
+      : [
+          {
+            key: messageId,
+            parent: bar,
+            before: null,
+            props: { messageId, chatId: null, turnId: null, role: "user" },
+          },
+        ]
+  })
+  return [...assistant, ...user]
+}
+
+const titleBar = (doc: Document) => {
+  const end = doc.querySelector('[data-app-shell-titlebar] [data-app-shell-header-slot="end"]')
+  const controls = end?.lastElementChild?.firstElementChild
+  return one(controls, controls?.firstChild ?? null)
+}
+
+const composerToolbar = (doc: Document) =>
+  one(doc.querySelector('[data-composer-leading-controls="true"]'))
+
+/** Content column of the "Mods" settings page created by settings-page.ts. */
+const settingsSection = (doc: Document) =>
+  one(doc.querySelector("[data-chatgpt-mod-settings-content]"))
+
+/** Thread ids are "<host>:<id>" in the sidebar. */
+const threadId = (value: string) => value.slice(value.indexOf(":") + 1)
+
+/** The sidebar can be rendered twice (docked and peek): entries are merged by project id. */
+const sidebarProjects = (doc: Document): ReadonlyArray<SidebarProjectInfo> => {
+  const byId = new Map<string, SidebarProjectInfo>()
+  for (const entry of sidebarEntries(doc)) {
+    const known = byId.get(entry.id)
+    byId.set(
+      entry.id,
+      known === undefined
+        ? entry
+        : { ...known, chatIds: [...new Set([...known.chatIds, ...entry.chatIds])] },
+    )
+  }
+  return [...byId.values()]
+}
+
+const sidebarEntries = (doc: Document): ReadonlyArray<SidebarProjectInfo> =>
+  [...doc.querySelectorAll(SIDEBAR.project)]
+    .filter((element) => element.parentElement?.closest(SIDEBAR.container) === null)
+    .flatMap((container) => {
+      const row = container.querySelector<HTMLElement>("[data-app-action-sidebar-project-row]")
+      const id = row?.dataset["appActionSidebarProjectId"]
+      if (row === null || id === undefined) return []
+      const chatIds = [
+        ...container.querySelectorAll<HTMLElement>("[data-app-action-sidebar-thread-id]"),
+      ].map((chat) => threadId(chat.dataset["appActionSidebarThreadId"] ?? ""))
+      return [{ id, name: row.dataset["appActionSidebarProjectLabel"] ?? "", chatIds }]
+    })
+
+const INLINE = "display:inline-flex;align-items:center;gap:4px"
+
+export const codex26_1201: BuildProfile = {
+  name: "26.1201",
+  matches: (appVersion) => appVersion.startsWith("26.1201."),
+  sidebar: SIDEBAR,
+  anchors: {
+    "app.overlay": (doc) => one(doc.body),
+    "sidebar.projects-header": projectsHeader,
+    "sidebar.project-row": projectRows,
+    "message.actions": messageActions,
+    "window.title-bar": titleBar,
+    "composer.toolbar": composerToolbar,
+    "settings.section": settingsSection,
+  },
+  hostStyles: {
+    "app.overlay":
+      "position:fixed;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483647",
+    "sidebar.project-row": INLINE,
+    "message.actions": INLINE,
+    "window.title-bar": `${INLINE};pointer-events:auto;-webkit-app-region:no-drag`,
+    "composer.toolbar": INLINE,
+    "settings.section": "display:flex;flex-direction:column;gap:24px",
+  },
+  watchedAttributes: ["data-app-action-sidebar-thread-active", "data-settings-panel-slug"],
+  sidebarProjects,
+  composer: { editor: '[contenteditable="true"][data-codex-composer]' },
+  activeChat: (doc) => {
+    const row = doc.querySelector<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')
+    const id = row?.dataset["appActionSidebarThreadId"]
+    if (id !== undefined) return threadId(id)
+    if (doc.querySelector("[data-codex-composer][data-placeholder-is-label]") !== null) return null
+    const shown = doc.querySelector<HTMLElement>("[data-response-update-thread]")
+    return shown?.dataset["responseUpdateThread"] ?? null
+  },
+  traffic: {
+    hostId: "local",
+    outgoingChannel: "codex_desktop:message-from-view",
+    outgoingEvent: "codex-message-from-view",
+    sender: (view) => {
+      const bridge: unknown = Reflect.get(view, "electronBridge")
+      const send: unknown =
+        typeof bridge === "object" && bridge !== null
+          ? Reflect.get(bridge, "sendMessageFromView")
+          : undefined
+      return typeof send === "function"
+        ? (message) => Promise.resolve(Reflect.apply(send, bridge, [message]))
+        : null
+    },
+  },
+  rpc: { prompts: PROMPT_CALLS_26_1201, request: "sendRequest" },
+  settingsPage: {
+    nav: "nav [data-settings-nav-scroll-container]",
+    navItem: "[data-settings-panel-slug]",
+    selectedClasses: ["text-emphasis", "bg-secondary-ghost-hover"],
+    panel: "[data-settings-panel]",
+    titleClass: "text-default heading-xl",
+    columnClass: "mx-auto w-full px-panel max-w-3xl",
+  },
+}

@@ -1,0 +1,77 @@
+import {
+  type AdapterEnvironment,
+  type CoreBridge,
+  makeCodexAdapter,
+} from "@chatgpt-mod/codex-adapter"
+import { makeHost, type Plugin } from "@chatgpt-mod/runtime"
+import { act } from "@testing-library/react"
+import { Effect, Exit, Scope } from "effect"
+
+const VERIFIED = "26.1201.41126"
+
+export const fixture = (name: string) =>
+  Bun.file(new URL(`fixtures/${name}`, import.meta.url)).text()
+
+/** Loads the adapter (with `env`) then `plugins` on the current document. */
+export const startCore = async (
+  plugins: ReadonlyArray<Plugin>,
+  env: Partial<AdapterEnvironment> & {
+    readonly settings?: Readonly<Record<string, Readonly<Record<string, string>>>>
+  } = {},
+) => {
+  const adapter = makeCodexAdapter({ bridge: env.bridge, windowPanel: env.windowPanel ?? null })
+  const scope = Scope.makeUnsafe()
+  const host = Effect.runSync(Scope.provide(makeHost, scope))
+  const statuses = await act(() =>
+    Effect.runPromise(
+      Effect.forEach([adapter, ...plugins], (plugin) =>
+        host.load(
+          plugin,
+          plugin === adapter ? { appVersion: VERIFIED, settings: env.settings ?? {} } : {},
+        ),
+      ),
+    ),
+  )
+  const close = () => act(() => Effect.runPromise(Scope.close(scope, Exit.void)))
+  return { statuses, host, close }
+}
+
+/** In-memory preload bridge: records invocations, lets the test emit events and intercept. */
+export const fakeBridge = () => {
+  const invoked: Array<{ readonly channel: string; readonly payload: unknown }> = []
+  const listeners = new Map<string, Set<(payload: unknown) => void>>()
+  const interceptors = new Map<string, (payload: unknown) => unknown>()
+  const bridge: CoreBridge = {
+    invoke: (channel, payload) => {
+      invoked.push({ channel, payload })
+      return Promise.resolve(null)
+    },
+    on: (channel, listener) => {
+      const set = listeners.get(channel) ?? new Set()
+      listeners.set(channel, set)
+      set.add(listener)
+      return () => {
+        set.delete(listener)
+      }
+    },
+    intercept: (channel, interceptor) => {
+      interceptors.set(channel, interceptor)
+      return () => {
+        interceptors.delete(channel)
+      }
+    },
+    channels: { settingsWrite: "w", settingsChanged: "c", windowOpen: "o" },
+  }
+  const emit = (channel: string, payload: unknown) => {
+    for (const listener of listeners.get(channel) ?? []) listener(payload)
+  }
+  return { bridge, invoked, emit, interceptors }
+}
+
+/** What the main process sends to the page: a window message from the page itself. */
+export const receive = async (data: unknown) => {
+  await act(async () => {
+    window.dispatchEvent(new MessageEvent("message", { data, source: window }))
+    await Promise.resolve()
+  })
+}

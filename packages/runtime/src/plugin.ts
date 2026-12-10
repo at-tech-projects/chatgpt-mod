@@ -24,6 +24,8 @@ export class PluginContext extends Context.Service<
   PluginContext,
   {
     readonly id: string
+    /** Display name (definePlugin's `name`, or the id). */
+    readonly name: string
     /** Publishes a service until the calling scope closes (usually the plugin's own scope). */
     readonly publish: (
       key: string,

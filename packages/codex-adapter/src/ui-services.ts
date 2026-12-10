@@ -1,0 +1,38 @@
+import type { Panels, Sidebar, Slots } from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+import { addStyle, type DomWatcher } from "./dom.ts"
+import { makePanels } from "./panels.ts"
+import type { BuildProfile } from "./profiles.ts"
+import { makeSettingsPage, REPLACED_ATTRIBUTE } from "./settings-page.ts"
+import { HIDDEN_ATTRIBUTE, makeSidebar } from "./sidebar.ts"
+import { makeSlots } from "./slots.ts"
+import type { CoreBridge } from "./traffic.ts"
+
+interface UiServices {
+  readonly slots: Slots["Service"]
+  readonly sidebar: Sidebar["Service"]
+  readonly panels: Panels["Service"]
+}
+
+/** What the core adds to the page: anchors, sidebar filters, the Mods settings page, panels. */
+export const makeUiServices = (
+  doc: Document,
+  profile: BuildProfile,
+  watcher: DomWatcher,
+  bridge: CoreBridge | undefined,
+  windowPanel: string | null,
+) =>
+  Effect.gen(function* () {
+    yield* addStyle(
+      doc,
+      `[${HIDDEN_ATTRIBUTE}], [${REPLACED_ATTRIBUTE}] { display: none !important; }`,
+    )
+    // Before the slots: the settings section anchor lives in the page it creates.
+    yield* makeSettingsPage(doc, profile, watcher)
+    return {
+      slots: yield* makeSlots(doc, profile, watcher),
+      sidebar: yield* makeSidebar(doc, profile, watcher),
+      panels: yield* makePanels(doc, bridge, windowPanel),
+    } satisfies UiServices
+  })

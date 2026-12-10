@@ -10,9 +10,17 @@ export interface Anchor<Props extends object = object> {
 
 const anchor = <Props extends object = object>(id: string): Anchor<Props> => ({ id })
 
+export interface MessageActionProps {
+  readonly messageId: string
+  readonly chatId: string | null
+  readonly turnId: string | null
+  readonly role: "user" | "assistant"
+}
+
 /**
  * Anchors known to the SDK. Support depends on the Codex build: mounting on an anchor the
- * adapter cannot resolve returns { _tag: "Unsupported" } and logs a diagnostic.
+ * adapter cannot resolve returns { _tag: "Unsupported" } and logs a diagnostic. Anchors with
+ * props are rendered once per instance (one per project row, one per message…).
  */
 export const Anchors = {
   App: {
@@ -20,21 +28,25 @@ export const Anchors = {
     Overlay: anchor("app.overlay"),
   },
   Window: {
+    /** Trailing controls of the window title bar (small buttons). */
     TitleBar: anchor("window.title-bar"),
   },
   Sidebar: {
     /** Above the list of projects. */
     ProjectsHeader: anchor("sidebar.projects-header"),
+    /** Trailing side of each project row. */
     ProjectRow: anchor<{ readonly projectId: string }>("sidebar.project-row"),
   },
   Composer: {
+    /** Next to the composer's leading buttons (attachments, permissions). */
     Toolbar: anchor("composer.toolbar"),
   },
   Message: {
-    Actions: anchor<{ readonly messageId: string }>("message.actions"),
+    /** End of the action bar under each message (copy, rate…). */
+    Actions: anchor<MessageActionProps>("message.actions"),
   },
   Settings: {
-    /** A section added to the official Settings page. */
+    /** A section of the "Mods" page added to the official Settings, titled with the plugin name. */
     Section: anchor("settings.section"),
   },
 } as const

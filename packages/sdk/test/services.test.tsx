@@ -1,0 +1,168 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import {
+  callAppServer,
+  AppServer,
+  Composer,
+  Conversation,
+  definePanel,
+  definePlugin,
+  defineEvent,
+  emit,
+  Events,
+  on,
+  Panels,
+  registerPanel,
+  transformPrompt,
+  useEvent,
+  usePanel,
+  mount,
+  Anchors,
+  Slots,
+} from "@chatgpt-mod/sdk"
+import { testCore } from "@chatgpt-mod/sdk/testing"
+import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { act } from "@testing-library/react"
+import { Effect, Schema } from "effect"
+import { useState } from "react"
+
+beforeAll(() => {
+  GlobalRegistrator.register()
+})
+afterEach(() => {
+  document.body.replaceChildren()
+})
+afterAll(async () => {
+  await GlobalRegistrator.unregister()
+})
+
+const Ping = defineEvent<number>("test.ping")
+
+test("plugins exchange typed events; handlers stop with their plugin", async () => {
+  const received: Array<number> = []
+  const listener = definePlugin({
+    id: "listener",
+    inject: [Events],
+    config: Schema.Struct({}),
+    setup: () =>
+      on(Ping, (n) =>
+        n < 0
+          ? Effect.die("negative")
+          : Effect.sync(() => {
+              received.push(n)
+            }),
+      ),
+  })
+  const sender = definePlugin({
+    id: "sender",
+    inject: [Events],
+    config: Schema.Struct({}),
+    setup: () => Effect.all([emit(Ping, 1), emit(Ping, -1), emit(Ping, 2)]),
+  })
+  const core = testCore()
+  const { statuses, close } = await core.start(listener, sender)
+  expect(statuses.map((status) => status.state)).toEqual(["active", "active"])
+  await act(async () => {
+    await Effect.runPromise(Effect.sleep("10 millis"))
+  })
+  expect(received).toEqual([1, 2])
+  await close()
+  core.emit(Ping, 3)
+  expect(received).toEqual([1, 2])
+})
+
+const LastTurn = () => {
+  const [status, setStatus] = useState("none")
+  useEvent(Conversation.TurnCompleted, (turn) => {
+    setStatus(`${turn.chatId} ${turn.status}`)
+  })
+  return <output>{status}</output>
+}
+
+test("components follow Codex events emitted by the test core", async () => {
+  const plugin = definePlugin({
+    id: "last-turn",
+    inject: [Slots, Events],
+    config: Schema.Struct({}),
+    setup: () => mount(Anchors.Window.TitleBar, LastTurn),
+  })
+  const core = testCore()
+  const { close } = await core.start(plugin)
+  core.emit(Conversation.TurnCompleted, {
+    chatId: "c1",
+    turnId: "t1",
+    status: "failed",
+    error: "boom",
+    durationMs: 3,
+  })
+  expect(core.anchor("window.title-bar")?.textContent).toBe("c1 failed")
+  await close()
+})
+
+test("prompt transforms and typed app-server requests can be tested without Codex", async () => {
+  const titles: Array<string> = []
+  const plugin = definePlugin({
+    id: "prompts",
+    inject: [Composer, AppServer],
+    config: Schema.Struct({}),
+    setup: () =>
+      Effect.gen(function* () {
+        yield* transformPrompt(({ text, chatId }) => `${text} (${chatId ?? "new"})`)
+        const page = yield* callAppServer("thread/list", { limit: 1 })
+        titles.push(...page.data.map((thread) => thread.name ?? thread.preview))
+      }),
+  })
+  const thread = {
+    id: "t",
+    name: null,
+    preview: "Hello",
+    cwd: "/",
+    updatedAt: 1,
+    model: null,
+    reasoningEffort: null,
+    status: { type: "idle" },
+  }
+  const core = testCore({
+    appServer: { "thread/list": () => ({ data: [thread], nextCursor: null }) },
+  })
+  const { statuses, close } = await core.start(plugin)
+  expect(statuses[0]?.state).toBe("active")
+  expect(titles).toEqual(["Hello"])
+  expect(await core.composer.submit("hi", "c1")).toBe("hi (c1)")
+  await close()
+  expect(await core.composer.submit("hi")).toBe("hi")
+})
+
+const Notes = definePanel({ id: "notes", title: "Notes", component: () => <p>notes</p> })
+const Opener = () => {
+  const panel = usePanel(Notes)
+  return (
+    <button type="button" onClick={() => void (panel.isOpen ? panel.close() : panel.open())}>
+      {panel.isOpen ? "close" : "open"}
+    </button>
+  )
+}
+
+test("a registered panel opens and closes from a component", async () => {
+  const plugin = definePlugin({
+    id: "notes-plugin",
+    inject: [Slots, Panels],
+    config: Schema.Struct({}),
+    setup: () => Effect.all([registerPanel(Notes), mount(Anchors.Window.TitleBar, Opener)]),
+  })
+  const core = testCore()
+  const { close } = await core.start(plugin)
+  const button = core.anchor("window.title-bar")?.querySelector("button")
+  await act(async () => {
+    button?.click()
+    await Effect.runPromise(Effect.sleep("1 millis"))
+  })
+  expect(core.panel("notes-plugin/notes")?.textContent).toBe("notes")
+  expect(button?.textContent).toBe("close")
+  await act(async () => {
+    button?.click()
+    await Effect.runPromise(Effect.sleep("1 millis"))
+  })
+  expect(core.panel("notes-plugin/notes")).toBeNull()
+  await close()
+})

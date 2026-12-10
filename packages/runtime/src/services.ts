@@ -14,7 +14,7 @@ export interface ServiceRegistry {
   readonly pick: (keys: ReadonlyArray<string>) => Map<string, unknown>
   readonly ownedBy: (instance: number) => ReadonlySet<string>
   readonly nextInstance: () => number
-  readonly contextFor: (owner: string, instance: number) => PluginContext["Service"]
+  readonly contextFor: (owner: string, name: string, instance: number) => PluginContext["Service"]
 }
 
 export const makeServiceRegistry = (wake: Effect.Effect<void>): ServiceRegistry => {
@@ -35,8 +35,9 @@ export const makeServiceRegistry = (wake: Effect.Effect<void>): ServiceRegistry 
       instances += 1
       return instances
     },
-    contextFor: (owner, instance) => ({
+    contextFor: (owner, name, instance) => ({
       id: owner,
+      name,
       publish: (key, service) =>
         Effect.gen(function* () {
           const current = services.get(key)

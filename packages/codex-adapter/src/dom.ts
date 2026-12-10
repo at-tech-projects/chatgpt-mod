@@ -17,12 +17,12 @@ export const addStyle = (doc: Document, css: string) =>
       }),
   )
 
-/** Notifies subscribers once per animation frame after the DOM tree changed. */
+/** Notifies subscribers once per animation frame after the DOM tree (or a watched attribute) changed. */
 export interface DomWatcher {
   readonly subscribe: (listener: () => void) => Effect.Effect<void, never, Scope.Scope>
 }
 
-export const watchDom = (doc: Document) =>
+export const watchDom = (doc: Document, attributes: ReadonlyArray<string> = []) =>
   Effect.gen(function* () {
     const listeners = new Set<() => void>()
     const view = doc.defaultView
@@ -36,7 +36,11 @@ export const watchDom = (doc: Document) =>
         const observer = new MutationObserver(() => {
           if (frame === undefined && view !== null) frame = view.requestAnimationFrame(flush)
         })
-        observer.observe(doc.documentElement, { childList: true, subtree: true })
+        observer.observe(doc.documentElement, {
+          childList: true,
+          subtree: true,
+          ...(attributes.length === 0 ? {} : { attributeFilter: [...attributes] }),
+        })
         return observer
       }),
       (observer) =>

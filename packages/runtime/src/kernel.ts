@@ -52,7 +52,10 @@ const start = (kernel: Kernel, slot: Slot) =>
     const scope = yield* Scope.fork(kernel.hostScope)
     const instance = kernel.registry.nextInstance()
     const context = kernel.registry.pick(slot.plugin.inject)
-    context.set(PluginContext.key, kernel.registry.contextFor(slot.plugin.id, instance))
+    context.set(
+      PluginContext.key,
+      kernel.registry.contextFor(slot.plugin.id, slot.plugin.name, instance),
+    )
     const exit = yield* slot.plugin
       .start(slot.config, context)
       .pipe(Effect.timeout(SETUP_TIMEOUT), Scope.provide(scope), Effect.exit)

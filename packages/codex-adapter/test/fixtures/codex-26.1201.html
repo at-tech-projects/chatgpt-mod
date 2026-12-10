@@ -1,0 +1,109 @@
+<!-- Structure of the Codex 26.1201 window (attributes as shipped on 2026-12-10, classes simplified,
+     texts made up). Used by surfaces.test.tsx: title bar, sidebar project rows and chats, composer,
+     message action bars and the Settings page. -->
+<div id="root">
+  <header data-app-shell-titlebar="true" data-app-shell-application-menu-bar="true">
+    <div data-app-shell-header-slot="start">
+      <div aria-hidden="true"></div>
+      <div><div></div></div>
+    </div>
+    <div data-app-shell-header-slot="end">
+      <div aria-hidden="true"></div>
+      <div>
+        <div id="titlebar-controls"><button aria-label="Basculer le panneau">▢</button></div>
+      </div>
+    </div>
+  </header>
+  <aside>
+    <section id="projects">
+      <div id="project-list">
+        <div data-sidebar-project-container-id="project:p-alpha">
+          <div
+            data-app-action-sidebar-project-row=""
+            data-app-action-sidebar-project-id="p-alpha"
+            data-app-action-sidebar-project-label="Alpha"
+            role="button"
+          >
+            <div>
+              <div><span>▸</span></div>
+              <div id="alpha-label"><span>Alpha</span><span></span></div>
+            </div>
+            <div>
+              <div><button aria-label="Actions du projet pour Alpha">…</button></div>
+            </div>
+          </div>
+          <div data-sidebar-project-container-id="project:p-alpha">
+            <div
+              data-app-action-sidebar-thread-row=""
+              data-app-action-sidebar-thread-id="local:chat-1"
+              data-app-action-sidebar-thread-active="true"
+              data-app-action-sidebar-thread-title="Fix login"
+            >
+              <button data-interactive-row-button aria-label="Fix login">Fix login</button>
+            </div>
+            <div
+              data-app-action-sidebar-thread-row=""
+              data-app-action-sidebar-thread-id="local:chat-2"
+              data-app-action-sidebar-thread-active="false"
+              data-app-action-sidebar-thread-title="Docs"
+            >
+              <button data-interactive-row-button aria-label="Docs">Docs</button>
+            </div>
+          </div>
+        </div>
+        <div data-sidebar-project-container-id="project:p-beta">
+          <div
+            data-app-action-sidebar-project-row=""
+            data-app-action-sidebar-project-id="p-beta"
+            data-app-action-sidebar-project-label="Bêta"
+            role="button"
+          >
+            <div>
+              <div><span>▸</span></div>
+              <div id="beta-label"><span>Bêta</span><span></span></div>
+            </div>
+            <div><div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <main>
+    <div data-turn-key="history-content:turn:turn-1">
+      <div data-history-message-id="user-msg-1" data-local-conversation-user-anchor="true">
+        <div>
+          <div>
+            <div data-markdown-copy="contents">
+              <div data-markdown-copy="exclude" id="user-actions">
+                <button aria-label="Copier le message">⧉</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-history-message-id="msg-1">
+        <div
+          data-response-update-host="local"
+          data-response-update-thread="chat-1"
+          data-response-update-turn="turn-1"
+          data-response-update-item="msg-1"
+        >
+          <p>Réponse</p>
+          <div data-markdown-copy="exclude">
+            <div data-markdown-copy="exclude" id="assistant-actions">
+              <button aria-label="Copier">⧉</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div data-composer-layout="multiline" role="presentation">
+      <div data-composer-body="">
+        <div contenteditable="true" role="textbox" data-codex-composer="true"><p>Bonjour</p></div>
+        <div data-composer-leading-controls="true" id="composer-leading">
+          <button aria-label="Ajouter des fichiers et plus encore">+</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>

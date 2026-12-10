@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 
-import { codexAdapter, diagnoseAnchors } from "@chatgpt-mod/codex-adapter"
+import { diagnoseAnchors, makeCodexAdapter } from "@chatgpt-mod/codex-adapter"
 import { makeHost, type Plugin } from "@chatgpt-mod/runtime"
 import {
   Anchors,
@@ -16,6 +16,7 @@ import { act, waitFor } from "@testing-library/react"
 import { Effect, Exit, Schema, Scope } from "effect"
 
 const VERIFIED = "26.1201.41126"
+const codexAdapter = makeCodexAdapter({ bridge: undefined, windowPanel: null })
 let fixture = ""
 
 beforeAll(async () => {
@@ -38,7 +39,7 @@ const start = async (appVersion: string, ...plugins: ReadonlyArray<Plugin>) => {
   const statuses = await act(() =>
     Effect.runPromise(
       Effect.forEach([codexAdapter, ...plugins], (plugin) =>
-        host.load(plugin, plugin === codexAdapter ? { appVersion } : {}),
+        host.load(plugin, plugin === codexAdapter ? { appVersion, settings: {} } : {}),
       ),
     ),
   )
@@ -65,14 +66,14 @@ const anchorHost = () => document.querySelector("#project-list")?.previousElemen
 const Badge = () => <strong>filter here</strong>
 
 const mounted: Array<MountResult> = []
-const mounter = (anchorId: "projects" | "composer") =>
+const mounter = (anchorId: "projects" | "unknown") =>
   definePlugin({
     id: `mount-${anchorId}`,
     inject: [Slots],
     config: Schema.Struct({}),
     setup: () =>
       mount(
-        anchorId === "projects" ? Anchors.Sidebar.ProjectsHeader : Anchors.Composer.Toolbar,
+        anchorId === "projects" ? Anchors.Sidebar.ProjectsHeader : { id: "nowhere.unknown" },
         Badge,
       ).pipe(Effect.tap((result) => Effect.sync(() => mounted.push(result)))),
   })
@@ -91,7 +92,7 @@ test("the projects header anchor sits above the project list and survives re-ren
 
 test("an anchor unknown to the build degrades to Unsupported without failing the plugin", async () => {
   mounted.length = 0
-  const { statuses, close } = await start(VERIFIED, mounter("composer"))
+  const { statuses, close } = await start(VERIFIED, mounter("unknown"))
   expect(statuses[1]?.state).toBe("active")
   expect(mounted[0]?._tag).toBe("Unsupported")
   await close()
@@ -139,8 +140,8 @@ test("diagnostics report anchor support for verified and unknown builds", async 
     profile: "26.1201",
     exact: true,
     anchors: [
-      { anchor: "sidebar.projects-header", status: "resolved" },
-      { anchor: "composer.toolbar", status: "unsupported" },
+      { anchor: "sidebar.projects-header", status: "resolved", instances: 1 },
+      { anchor: "composer.toolbar", status: "unresolved", instances: 0 },
     ],
   })
   document.body.replaceChildren()
@@ -152,7 +153,7 @@ test("diagnostics report anchor support for verified and unknown builds", async 
   await close()
 })
 
-test("settings persist in localStorage per plugin and notify subscribers", async () => {
+test("without the preload bridge, settings fall back to localStorage and notify subscribers", async () => {
   const notified: Array<string> = []
   const settingsUser = definePlugin({
     id: "settings-user",

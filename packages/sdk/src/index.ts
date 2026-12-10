@@ -3,9 +3,61 @@
  * nothing here exposes how the Codex app is built (docs/adr/0006-regle-d-or.md).
  */
 export { definePlugin, type Plugin, PluginContext, provide } from "@chatgpt-mod/runtime"
-export { type Anchor, Anchors } from "./anchors.ts"
+export {
+  type AgentSettingsPatch,
+  AgentSettings,
+  AgentSettingsError,
+  type AgentSettingsValue,
+  type AgentState,
+  type ModelInfo,
+  useAgentSettings,
+} from "./agent.ts"
+export { type Anchor, Anchors, type MessageActionProps } from "./anchors.ts"
+export {
+  AppServer,
+  AppServerError,
+  type AppServerMethod,
+  type AppServerParams,
+  type AppServerResults,
+  AppServerSchemas,
+  callAppServer,
+} from "./app-server.ts"
+export {
+  Composer,
+  type Prompt,
+  type PromptTransform,
+  type Support,
+  transformPrompt,
+  useComposer,
+  usePromptTransform,
+} from "./composer.ts"
+export {
+  type ApprovalInfo,
+  type ChatInfo,
+  type ChatItem,
+  Conversation,
+  type ConversationSnapshot,
+  ConversationState,
+  type ItemEvent,
+  type PromptInfo,
+  type TurnInfo,
+  type TurnStatus,
+  useConversation,
+} from "./conversation.ts"
+export { defineEvent, emit, Events, type EventType, makeEventBus, on, useEvent } from "./events.ts"
+export {
+  definePanel,
+  type Panel,
+  type PanelPlacement,
+  Panels,
+  type RegisteredPanel,
+  registerPanel,
+  usePanel,
+} from "./panels.ts"
+export { type Loadable, type Readable, useReadable, type Writable, writable } from "./readable.ts"
 export { useService } from "./react-services.tsx"
-export { type Setting, defineSetting, Settings, useSetting } from "./settings.ts"
+export { SettingsForm, settingsSection } from "./settings-form.tsx"
+export { type Setting, type SettingUi, defineSetting, Settings, useSetting } from "./settings.ts"
 export {
   Sidebar,
   type SidebarChat,
@@ -16,4 +68,5 @@ export {
   useSidebarFilter,
   visibility,
 } from "./sidebar.ts"
-export { mount, type MountResult, Slots } from "./slots.tsx"
+export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./slots.tsx"
+export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"

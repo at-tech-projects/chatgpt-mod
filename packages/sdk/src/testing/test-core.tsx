@@ -9,15 +9,42 @@ import { Effect, Exit, Schema, Scope } from "effect"
 import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
-import { Settings } from "../settings.ts"
-import { Sidebar, type SidebarFilter, type SidebarTree, visibility } from "../sidebar.ts"
-import { Slots } from "../slots.tsx"
+import {
+  AgentSettings,
+  type AnchorProps,
+  AppServer,
+  Composer,
+  ConversationState,
+  Events,
+  type EventType,
+  makeEventBus,
+  Panels,
+  Settings,
+  Sidebar,
+  type SidebarFilter,
+  type SidebarTree,
+  Slots,
+  visibility,
+  Workspace,
+} from "../index.ts"
+import {
+  elementPanels,
+  fakeAgentSettings,
+  fakeAppServer,
+  fakeComposer,
+  fakeConversation,
+  fakeWorkspace,
+} from "./fakes.tsx"
 
 interface TestCoreOptions {
   /** Sidebar content seen by filters. */
   readonly sidebar?: ReadonlyArray<SidebarTree>
   /** Anchor ids to report as unsupported, to test degradation. */
   readonly unsupported?: ReadonlyArray<string>
+  /** Props of each instance of anchors that have props (project rows, messages…). */
+  readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
+  /** App-server results by method, for AppServer.request / callAppServer. */
+  readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -37,23 +64,27 @@ const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
   }
 }
 
-const elementSlots = (root: HTMLElement, unsupported: ReadonlyArray<string>): Slots["Service"] => ({
+const elementSlots = (root: HTMLElement, options: TestCoreOptions): Slots["Service"] => ({
   mount: (anchorId, component) =>
-    unsupported.includes(anchorId)
+    (options.unsupported ?? []).includes(anchorId)
       ? Effect.succeed({ _tag: "Unsupported", reason: "unsupported in this test" })
       : Effect.acquireRelease(
-          Effect.sync(() => {
-            const container = document.createElement("section")
-            container.dataset["anchor"] = anchorId
-            root.append(container)
-            const reactRoot = createRoot(container)
-            reactRoot.render(createElement(component, {}))
-            return { container, reactRoot }
-          }),
-          ({ container, reactRoot }) =>
+          Effect.sync(() =>
+            (options.instances?.[anchorId] ?? [{}]).map((props) => {
+              const container = document.createElement("section")
+              container.dataset["anchor"] = anchorId
+              root.append(container)
+              const reactRoot = createRoot(container)
+              reactRoot.render(createElement(component, props))
+              return { container, reactRoot }
+            }),
+          ),
+          (mounted) =>
             Effect.sync(() => {
-              reactRoot.unmount()
-              container.remove()
+              for (const { container, reactRoot } of mounted) {
+                reactRoot.unmount()
+                container.remove()
+              }
             }),
         ).pipe(Effect.as({ _tag: "Mounted" } as const)),
 })
@@ -86,35 +117,59 @@ const visibleNames = (
   return names
 }
 
-/**
- * In-memory core for plugin tests (requires a DOM such as Happy DOM). Anchors render into
- * `anchor(id)` elements and the sidebar is plain data: no Codex DOM is involved.
- */
-export const testCore = (options: TestCoreOptions = {}) => {
-  // Tell React that updates are wrapped in act() (what Testing Library does for render()).
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
-  const filters = new Set<SidebarFilter>()
-  const stored = new Map<string, string>()
-  const root = document.createElement("div")
-  document.body.append(root)
+/** Doubles of every core service, kept by the test core so tests can drive them. */
+const makeState = () => ({
+  filters: new Set<SidebarFilter>(),
+  stored: new Map<string, string>(),
+  events: makeEventBus(),
+  conversation: fakeConversation(),
+  composer: fakeComposer(),
+  workspace: fakeWorkspace(),
+  agent: fakeAgentSettings(),
+})
 
-  const core = definePlugin({
+const corePlugin = (
+  root: HTMLElement,
+  options: TestCoreOptions,
+  state: ReturnType<typeof makeState>,
+) =>
+  definePlugin({
     id: "test-core",
     config: Schema.Struct({}),
     setup: () =>
       Effect.all([
-        provide(Slots, elementSlots(root, options.unsupported ?? [])),
+        provide(Slots, elementSlots(root, options)),
         provide(Sidebar, {
           addFilter: (filter) =>
             Effect.acquireRelease(
-              Effect.sync(() => filters.add(filter)),
-              () => Effect.sync(() => filters.delete(filter)),
+              Effect.sync(() => state.filters.add(filter)),
+              () => Effect.sync(() => state.filters.delete(filter)),
             ),
         }),
-        provide(Settings, memorySettings(stored)),
+        provide(Settings, memorySettings(state.stored)),
+        provide(Events, state.events),
+        provide(ConversationState, { current: state.conversation }),
+        provide(Composer, state.composer.service),
+        provide(Workspace, state.workspace),
+        provide(AgentSettings, state.agent.service),
+        provide(AppServer, fakeAppServer(options.appServer ?? {})),
+        provide(Panels, elementPanels(root)),
       ]),
   })
 
+/**
+ * In-memory core for plugin tests (requires a DOM such as Happy DOM). Anchors render into
+ * `anchor(id)` elements, the sidebar, chats and agent settings are plain data, events are
+ * emitted by the test: no Codex DOM nor app-server is involved.
+ */
+export const testCore = (options: TestCoreOptions = {}) => {
+  // Tell React that updates are wrapped in act() (what Testing Library does for render()).
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
+  const root = document.createElement("div")
+  document.body.append(root)
+  const state = makeState()
+  const core = corePlugin(root, options, state)
+  const query = (selector: string) => root.querySelector<HTMLElement>(selector)
   return {
     /** Loads the test core then `plugins`; statuses are those of `plugins`. */
     start: async (...plugins: ReadonlyArray<Plugin>) => {
@@ -122,10 +177,33 @@ export const testCore = (options: TestCoreOptions = {}) => {
       return { statuses: started.statuses.slice(1), close: started.close }
     },
     /** Element hosting what is mounted on `anchorId`, or null. */
-    anchor: (anchorId: string) => root.querySelector<HTMLElement>(`[data-anchor="${anchorId}"]`),
+    anchor: (anchorId: string) => query(`[data-anchor="${anchorId}"]`),
+    /** Every instance mounted on `anchorId` (one per entry of `instances`). */
+    anchors: (anchorId: string) => [
+      ...root.querySelectorAll<HTMLElement>(`[data-anchor="${anchorId}"]`),
+    ],
+    /** Element of an open panel ("<plugin>/<panel>"), or null. */
+    panel: (key: string) => query(`[data-panel="${key}"]`),
+    /** Emits an event (a Codex event such as Conversation.TurnCompleted, or a plugin event). */
+    emit: <A,>(event: EventType<A>, payload: A) => {
+      act(() => {
+        Effect.runSync(state.events.emit(event, payload))
+      })
+    },
+    /** State of the chat on screen, settable by the test (wrap changes in act). */
+    conversation: state.conversation,
+    /** Draft of the composer, and `submit(text)` to get the prompt after transforms. */
+    composer: { draft: state.composer.draft, submit: state.composer.submit },
+    workspace: state.workspace,
+    /** Agent settings: `current` and `models` are settable, `updates` records requests. */
+    agent: {
+      current: state.agent.current,
+      models: state.agent.models,
+      updates: state.agent.updates,
+    },
     /** Names of the sidebar projects and chats kept by the active filters. */
-    visibleSidebar: () => visibleNames(options.sidebar ?? [], [...filters]),
+    visibleSidebar: () => visibleNames(options.sidebar ?? [], [...state.filters]),
     /** Persisted settings, keyed "<plugin id>/<setting key>" (JSON text). */
-    stored,
+    stored: state.stored,
   }
 }

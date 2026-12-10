@@ -1,37 +1,93 @@
-import { definePlugin, provide, Settings, Sidebar, Slots } from "@chatgpt-mod/sdk"
+import {
+  AgentSettings,
+  AppServer,
+  Composer,
+  ConversationState,
+  definePlugin,
+  Events,
+  makeEventBus,
+  Panels,
+  provide,
+  Settings,
+  Sidebar,
+  Slots,
+  Workspace,
+} from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { addStyle, watchDom } from "./dom.ts"
-import { selectProfile } from "./profiles.ts"
-import { makeLocalSettings } from "./settings.ts"
-import { HIDDEN_ATTRIBUTE, makeSidebar } from "./sidebar.ts"
-import { makeSlots } from "./slots.ts"
+import { makeCodexServices } from "./codex-services.ts"
+import { watchDom } from "./dom.ts"
+import { type BuildProfile, selectProfile } from "./profiles.ts"
+import { makeBridgedSettings, makeLocalSettings } from "./settings.ts"
+import type { CoreBridge } from "./traffic.ts"
+import { makeUiServices } from "./ui-services.ts"
+
+/** What the renderer host knows about this page, beyond the Codex build. */
+export interface AdapterEnvironment {
+  /** The preload bridge, or undefined when the preload did not run (degraded mode). */
+  readonly bridge: CoreBridge | undefined
+  /** "<plugin>/<panel>" when this window was opened to show a plugin panel. */
+  readonly windowPanel: string | null
+}
 
 const Config = Schema.Struct({
   /** Codex version reported by the main process (app.getVersion()). */
   appVersion: Schema.String,
+  /** Persisted settings: plugin id → key → JSON text. */
+  settings: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.String)),
 })
+
+const warnings = (
+  appVersion: string,
+  profile: BuildProfile,
+  exact: boolean,
+  env: AdapterEnvironment,
+) =>
+  Effect.all([
+    exact
+      ? Effect.void
+      : Effect.logWarning(
+          `[chatgpt-mod] Codex ${appVersion} is not a verified build; using profile ${profile.name}`,
+        ),
+    env.bridge === undefined
+      ? Effect.logWarning(
+          "[chatgpt-mod] preload bridge missing: settings stay local, no interception",
+        )
+      : Effect.void,
+  ])
 
 /**
  * Core plugin publishing the SDK services for the running Codex build. Loaded first by the
  * renderer host; user plugins wait for these services through `inject`.
  */
-export const codexAdapter = definePlugin({
-  id: "codex-adapter",
-  name: "Codex adapter",
-  config: Config,
-  setup: (config) =>
-    Effect.gen(function* () {
-      const { profile, exact } = selectProfile(config.appVersion)
-      if (!exact) {
-        yield* Effect.logWarning(
-          `[chatgpt-mod] Codex ${config.appVersion} is not a verified build; using profile ${profile.name}`,
-        )
-      }
-      yield* addStyle(document, `[${HIDDEN_ATTRIBUTE}] { display: none !important; }`)
-      const watcher = yield* watchDom(document)
-      yield* provide(Slots, yield* makeSlots(document, profile, watcher))
-      yield* provide(Sidebar, yield* makeSidebar(document, profile, watcher))
-      yield* provide(Settings, makeLocalSettings(window))
-    }),
-})
+export const makeCodexAdapter = (env: AdapterEnvironment) =>
+  definePlugin({
+    id: "codex-adapter",
+    name: "Codex adapter",
+    config: Config,
+    setup: (config) =>
+      Effect.gen(function* () {
+        const { profile, exact } = selectProfile(config.appVersion)
+        yield* warnings(config.appVersion, profile, exact, env)
+        const watcher = yield* watchDom(document, profile.watchedAttributes)
+        const events = makeEventBus()
+        const ui = yield* makeUiServices(document, profile, watcher, env.bridge, env.windowPanel)
+        const codex = yield* makeCodexServices(window, profile, watcher, env.bridge, events)
+        const settings =
+          env.bridge === undefined
+            ? makeLocalSettings(window)
+            : yield* makeBridgedSettings(env.bridge, config.settings)
+        yield* Effect.all([
+          provide(Events, events),
+          provide(Slots, ui.slots),
+          provide(Sidebar, ui.sidebar),
+          provide(Panels, ui.panels),
+          provide(Settings, settings),
+          provide(AppServer, codex.appServer),
+          provide(ConversationState, codex.conversation),
+          provide(Composer, codex.composer),
+          provide(Workspace, codex.workspace),
+          provide(AgentSettings, codex.agent),
+        ])
+      }),
+  })
