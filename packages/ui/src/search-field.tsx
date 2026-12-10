@@ -1,18 +1,23 @@
 import { useRef } from "react"
 
+import { IconButton } from "./button.tsx"
+import { Icon } from "./icon.tsx"
 import { useShortcut } from "./shortcut.ts"
-import { colorTokens, cssVar } from "./tokens.ts"
+import { UiStyles } from "./styles/index.tsx"
 
 export interface SearchFieldProps {
   readonly value: string
   readonly onChange: (value: string) => void
-  readonly placeholder?: string
+  readonly placeholder?: string | undefined
   /** Focuses the field from anywhere, e.g. "mod+shift+f". */
-  readonly shortcut?: string
-  readonly label?: string
+  readonly shortcut?: string | undefined
+  readonly label?: string | undefined
 }
 
-/** Search input following the Codex tokens; Escape clears it. */
+/**
+ * Pill search field of the Codex sidebars (Settings search): Escape clears it, a clear button
+ * appears when it has text, and `shortcut` focuses it. Inset by 8px like sidebar content.
+ */
 export const SearchField = ({
   value,
   onChange,
@@ -23,34 +28,41 @@ export const SearchField = ({
   const input = useRef<HTMLInputElement>(null)
   useShortcut(shortcut ?? "", () => {
     input.current?.focus()
+    input.current?.select()
   })
   return (
-    <input
-      ref={input}
-      type="search"
-      aria-label={label ?? placeholder}
-      placeholder={placeholder}
-      value={value}
-      onChange={(event) => {
-        onChange(event.target.value)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onChange("")
-      }}
-      style={{
-        display: "block",
-        boxSizing: "border-box",
-        width: "calc(100% - 16px)",
-        margin: "4px 8px 8px",
-        padding: "6px 10px",
-        borderRadius: 10,
-        border: `1px solid ${cssVar(colorTokens.border)}`,
-        background: "transparent",
-        color: "inherit",
-        font: "inherit",
-        fontSize: 13,
-        outline: "none",
-      }}
-    />
+    <div className="cgm-input cgm-search" data-shape="pill">
+      <UiStyles />
+      <Icon name="search" />
+      <input
+        ref={input}
+        type="search"
+        className="cgm-input__control"
+        aria-label={label ?? placeholder ?? "Search"}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && value !== "") {
+            event.preventDefault()
+            onChange("")
+          }
+        }}
+      />
+      {value === "" ? null : (
+        <IconButton
+          icon="close"
+          label="Clear"
+          size="2xs"
+          tooltip={false}
+          onClick={() => {
+            onChange("")
+            input.current?.focus()
+          }}
+        />
+      )}
+    </div>
   )
 }

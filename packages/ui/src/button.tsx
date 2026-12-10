@@ -1,60 +1,132 @@
-import type { ComponentPropsWithoutRef, CSSProperties } from "react"
+import type { ComponentPropsWithRef, ReactNode } from "react"
 
-import { colorTokens, cssVar } from "./tokens.ts"
+import { Icon, type IconGlyph } from "./icon.tsx"
+import type { IconName } from "./icons.ts"
+import { cx, flag } from "./internal/cx.ts"
+import { Spinner } from "./spinner.tsx"
+import { UiStyles } from "./styles/index.tsx"
+import type { IntentColor, IntentVariant } from "./theme/intents.ts"
+import { Tooltip } from "./tooltip.tsx"
 
-export interface ButtonProps extends ComponentPropsWithoutRef<"button"> {
-  readonly tone?: "primary" | "secondary" | "ghost"
-  readonly size?: "small" | "medium"
+export type ButtonSize = "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"
+
+export interface ButtonProps extends Omit<ComponentPropsWithRef<"button">, "color"> {
+  /** Codex palette: primary, secondary (default), danger, success, warning, info, discovery, caution. */
+  readonly color?: IntentColor | undefined
+  /** solid, soft (default), outline or ghost. */
+  readonly variant?: IntentVariant | undefined
+  /** Height from 20px (3xs) to 44px (3xl); md (28px) by default, like Codex. */
+  readonly size?: ButtonSize | undefined
+  readonly pill?: boolean | undefined
+  /** Full width. */
+  readonly block?: boolean | undefined
+  readonly icon?: IconName | IconGlyph | undefined
+  readonly trailingIcon?: IconName | IconGlyph | undefined
+  /** Shows a spinner, keeps the width, and ignores clicks. */
+  readonly loading?: boolean | undefined
+  /** Pressed or current state (toolbar toggles, nav buttons). */
+  readonly selected?: boolean | undefined
+  readonly iconSize?: "sm" | "md" | "lg" | undefined
+  /** Internal: square button with an icon only (see IconButton). */
+  readonly uniform?: boolean | undefined
 }
 
-const base: CSSProperties = {
-  borderRadius: 999,
-  borderStyle: "solid",
-  borderWidth: 1,
-  cursor: "pointer",
-  font: "inherit",
-}
-
-const tones: Record<NonNullable<ButtonProps["tone"]>, CSSProperties> = {
-  primary: {
-    background: cssVar(colorTokens.text),
-    borderColor: "transparent",
-    color: cssVar(colorTokens.surface),
-  },
-  secondary: {
-    background: "transparent",
-    borderColor: cssVar(colorTokens.border),
-    color: cssVar(colorTokens.text),
-  },
-  ghost: {
-    background: "transparent",
-    borderColor: "transparent",
-    color: cssVar(colorTokens.textSecondary),
-  },
-}
-
-const sizes: Record<NonNullable<ButtonProps["size"]>, CSSProperties> = {
-  small: { fontSize: 12, padding: "2px 10px" },
-  medium: { fontSize: 13, padding: "6px 14px" },
-}
-
-/**
- * Placeholder button following the Codex tokens. The UI kit work replaces it with components
- * extracted from the app's design system (data-color / data-variant / data-size buttons).
- */
-export const Button = ({
-  tone = "secondary",
-  size = "medium",
-  type = "button",
-  style,
-  ...props
-}: ButtonProps) => (
-  <button
-    {...props}
-    type={type}
-    data-chatgpt-mod-button=""
-    data-tone={tone}
-    data-size={size}
-    style={{ ...base, ...tones[tone], ...sizes[size], ...style }}
-  />
+const content = (props: ButtonProps, children: ReactNode) => (
+  <span className="cgm-button__label">
+    {props.icon === undefined ? null : <Icon name={props.icon} />}
+    {children}
+    {props.trailingIcon === undefined ? null : <Icon name={props.trailingIcon} />}
+  </span>
 )
+
+/** Button with the variants, sizes and states of the Codex design system. */
+export const Button = (props: ButtonProps) => {
+  const {
+    color = "secondary",
+    variant = "soft",
+    size = "md",
+    pill,
+    block,
+    icon: _icon,
+    trailingIcon: _trailing,
+    loading = false,
+    selected,
+    iconSize,
+    uniform,
+    type = "button",
+    className,
+    children,
+    onClick,
+    ...rest
+  } = props
+  return (
+    <>
+      <UiStyles />
+      <button
+        {...rest}
+        type={type}
+        className={cx("cgm-button", "cgm-intent", className)}
+        data-color={color}
+        data-variant={variant}
+        data-size={size}
+        data-icon-size={iconSize}
+        data-pill={flag(pill)}
+        data-block={flag(block)}
+        data-uniform={flag(uniform)}
+        data-selected={flag(selected)}
+        data-loading={flag(loading)}
+        aria-busy={loading || undefined}
+        onClick={loading ? undefined : onClick}
+      >
+        {content(props, children)}
+        {loading ? (
+          <span className="cgm-button__loader">
+            <Spinner size={14} />
+          </span>
+        ) : null}
+      </button>
+    </>
+  )
+}
+
+export interface IconButtonProps extends Omit<
+  ButtonProps,
+  "children" | "icon" | "trailingIcon" | "uniform" | "block"
+> {
+  readonly icon: IconName | IconGlyph
+  /** Accessible name, also shown as tooltip unless `tooltip` is false or another text. */
+  readonly label: string
+  readonly tooltip?: boolean | string | undefined
+  /** Shortcut displayed in the tooltip, e.g. "mod+k". */
+  readonly shortcut?: string | undefined
+}
+
+/** Square icon button (ghost, pill, 28px by default) with a tooltip, as in the Codex toolbars. */
+export const IconButton = ({
+  icon,
+  label,
+  tooltip = true,
+  shortcut,
+  variant = "ghost",
+  pill = true,
+  iconSize = "sm",
+  ...rest
+}: IconButtonProps) => {
+  const button = (
+    <Button
+      {...rest}
+      variant={variant}
+      pill={pill}
+      iconSize={iconSize}
+      uniform
+      icon={icon}
+      aria-label={label}
+    />
+  )
+  if (tooltip === false) return button
+  return (
+    <Tooltip content={tooltip === true ? label : tooltip} shortcut={shortcut}>
+      {button}
+    </Tooltip>
+  )
+}

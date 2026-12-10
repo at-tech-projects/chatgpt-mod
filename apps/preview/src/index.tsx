@@ -1,40 +1,37 @@
 import { Anchors, definePlugin, mount, Slots } from "@chatgpt-mod/sdk"
-import { colorTokens, cssVar, useShortcut } from "@chatgpt-mod/ui"
+import { Sheet, Toaster, useShortcut } from "@chatgpt-mod/ui"
 import { Schema } from "effect"
 import { useState } from "react"
 
 import { Gallery } from "./gallery.tsx"
 
+const PREVIEW_SHORTCUT = "mod+alt+shift+d"
+
 const Preview = () => {
   const [open, setOpen] = useState(false)
-  useShortcut("mod+alt+shift+d", () => {
+  useShortcut(PREVIEW_SHORTCUT, () => {
     setOpen((current) => !current)
   })
-  if (!open) return null
   return (
-    <aside
-      aria-label="Design system preview"
-      style={{
-        position: "fixed",
-        right: 16,
-        bottom: 16,
-        maxHeight: "70vh",
-        overflow: "auto",
-        padding: 16,
-        borderRadius: 16,
-        background: cssVar(colorTokens.surfaceElevated, "Canvas"),
-        color: cssVar(colorTokens.text, "CanvasText"),
-        border: `1px solid ${cssVar(colorTokens.border)}`,
-      }}
-    >
-      <Gallery />
-    </aside>
+    <>
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Design system"
+        description="UI kit chatgpt-mod sur le thème Codex courant (Ctrl+Alt+Maj+D)."
+        width={860}
+      >
+        {open ? <Gallery /> : null}
+      </Sheet>
+      <Toaster />
+    </>
   )
 }
 
 /**
- * Skeleton of the design-system preview: Ctrl+Alt+Shift+D toggles a panel listing the UI kit.
- * The UI kit work decides whether it stays an overlay or gets its own window (docs/specs/ui-kit.md).
+ * Showcase of @chatgpt-mod/ui inside Codex: Ctrl+Alt+Shift+D opens a side sheet with the tokens,
+ * icons and components on the current theme. It stays on the overlay anchor until the core offers
+ * a panel/window service (docs/specs/ui-kit.md).
  */
 export const plugin = definePlugin({
   id: "design-preview",

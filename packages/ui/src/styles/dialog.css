@@ -1,0 +1,105 @@
+/* Modal dialog and side sheet: native <dialog> shown with showModal() (top layer, inert page). */
+.cgm-dialog {
+  box-sizing: border-box;
+  width: min(var(--_d-width, 450px), calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--cgm-dialog-radius);
+  corner-shape: var(--cgm-corner-shape);
+  background: var(--cgm-surface-elevated-secondary);
+  color: var(--cgm-text);
+  box-shadow: var(--cgm-shadow-dialog);
+  font-family: var(--cgm-font-sans);
+  font-size: var(--cgm-text-sm);
+  font-weight: var(--cgm-font-weight-normal);
+  line-height: var(--cgm-leading-sm);
+}
+.cgm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: cgm-dialog-in var(--cgm-duration-moderate) var(--cgm-ease-enter);
+}
+.cgm-dialog::backdrop {
+  background: var(--cgm-backdrop);
+  animation: cgm-fade-in var(--cgm-duration-moderate) var(--cgm-ease-out);
+}
+@keyframes cgm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes cgm-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.cgm-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 0;
+}
+.cgm-dialog__titles {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.cgm-dialog__title {
+  margin: 0;
+  font-size: var(--cgm-text-lg);
+  font-weight: var(--cgm-font-weight-semibold);
+  line-height: 1.4;
+}
+.cgm-dialog__description {
+  margin: 0;
+  color: var(--cgm-text-secondary);
+}
+.cgm-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+}
+.cgm-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.cgm-dialog__header > .cgm-button {
+  margin: -4px -6px 0 0;
+}
+
+.cgm-dialog[data-sheet] {
+  width: min(var(--_d-width, 380px), calc(100vw - 48px));
+  height: calc(100vh - 16px);
+  max-height: none;
+  margin: 8px 8px 8px auto;
+  border-radius: var(--cgm-radius-2xl);
+}
+.cgm-dialog[data-sheet="left"] {
+  margin: 8px auto 8px 8px;
+}
+.cgm-dialog[data-sheet][open] {
+  animation: cgm-sheet-in var(--cgm-duration-slow) var(--cgm-ease-enter);
+}
+.cgm-dialog[data-sheet="left"][open] {
+  animation-name: cgm-sheet-in-left;
+}
+@keyframes cgm-sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes cgm-sheet-in-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}

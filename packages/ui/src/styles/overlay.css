@@ -1,0 +1,191 @@
+/* Floating layers: native popovers in the top layer, placed with CSS anchor positioning. */
+.cgm-popover {
+  position: fixed;
+  inset: auto;
+  margin: 4px;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--cgm-text);
+  font-family: var(--cgm-font-sans);
+  font-size: var(--cgm-text-sm);
+  font-weight: var(--cgm-font-weight-normal);
+  line-height: var(--cgm-leading-sm);
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+.cgm-popover[data-placement="bottom-end"] {
+  position-area: block-end span-inline-start;
+}
+.cgm-popover[data-placement="bottom"] {
+  position-area: block-end;
+}
+.cgm-popover[data-placement="top-start"] {
+  position-area: block-start span-inline-end;
+}
+.cgm-popover[data-placement="top-end"] {
+  position-area: block-start span-inline-start;
+}
+.cgm-popover[data-placement="top"] {
+  position-area: block-start;
+}
+.cgm-popover[data-placement="right"] {
+  position-area: inline-end;
+}
+.cgm-popover[data-placement="left"] {
+  position-area: inline-start;
+}
+.cgm-popover[data-placement="point"] {
+  position-area: none;
+}
+.cgm-popover:popover-open {
+  animation: cgm-pop-in var(--cgm-duration-fast) var(--cgm-ease-out);
+}
+@keyframes cgm-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.cgm-surface {
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--cgm-menu-padding);
+  border-radius: var(--cgm-menu-radius);
+  corner-shape: var(--cgm-corner-shape);
+  background: var(--cgm-menu-bg);
+  backdrop-filter: var(--cgm-menu-blur);
+  box-shadow: var(--cgm-shadow-overlay);
+}
+.cgm-surface[data-kind="panel"] {
+  max-width: min(420px, calc(100vw - 16px));
+  max-height: none;
+  padding: 12px;
+  border-radius: var(--cgm-popover-radius);
+  background: var(--cgm-surface-elevated-secondary);
+}
+.cgm-surface:focus {
+  outline: none;
+}
+
+.cgm-menu-item {
+  appearance: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--cgm-menu-item-gap);
+  width: 100%;
+  margin: 0;
+  padding: var(--cgm-menu-item-padding);
+  border: 0;
+  border-radius: var(--cgm-menu-item-radius);
+  corner-shape: var(--cgm-corner-shape);
+  background: transparent;
+  color: var(--cgm-text);
+  font: inherit;
+  text-align: start;
+  cursor: default;
+  user-select: none;
+}
+.cgm-menu-item:focus {
+  outline: none;
+}
+.cgm-menu-item:is(:hover, :focus-visible, :focus):not([aria-disabled="true"]),
+.cgm-menu-item[aria-expanded="true"] {
+  background: var(--cgm-menu-item-hover);
+}
+.cgm-menu-item[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.cgm-menu-item[data-tone="danger"] {
+  color: var(--cgm-danger-text);
+}
+.cgm-menu-item > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.cgm-menu-item__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cgm-menu-item__description {
+  display: block;
+  color: var(--cgm-text-tertiary);
+  font-size: var(--cgm-text-xs);
+  line-height: var(--cgm-leading-xs);
+  white-space: normal;
+}
+.cgm-menu-item__meta {
+  flex-shrink: 0;
+  padding-inline-start: 8px;
+  color: var(--cgm-text-tertiary);
+  font-size: var(--cgm-text-xs);
+}
+.cgm-menu-item__check {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.cgm-menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--cgm-border);
+}
+.cgm-menu-label {
+  padding: 6px 8px 2px;
+  color: var(--cgm-text-tertiary);
+  font-size: var(--cgm-text-xs);
+  font-weight: var(--cgm-font-weight-medium);
+}
+.cgm-context-target {
+  display: contents;
+}
+
+.cgm-tooltip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  padding: var(--cgm-tooltip-padding-block) var(--cgm-tooltip-padding-inline);
+  border-radius: var(--cgm-tooltip-radius);
+  corner-shape: var(--cgm-corner-shape);
+  background: var(--cgm-tooltip-bg);
+  color: var(--cgm-tooltip-text);
+  box-shadow:
+    0 0 0 0.5px var(--cgm-tooltip-border),
+    var(--cgm-shadow-tooltip);
+  font-size: var(--cgm-tooltip-font-size);
+  line-height: 18px;
+  letter-spacing: -0.15px;
+  pointer-events: none;
+}
+.cgm-popover.cgm-tooltip {
+  margin: 6px;
+}
+.cgm-popover.cgm-tooltip:popover-open {
+  animation: cgm-tooltip-in var(--cgm-duration-fast) var(--cgm-ease-out) 400ms both;
+}
+@keyframes cgm-tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+.cgm-tooltip .cgm-kbd {
+  background: var(--cgm-tooltip-shortcut-bg);
+  color: inherit;
+  box-shadow: none;
+}
