@@ -1,6 +1,7 @@
 import { HOST_GLOBAL, type HostBoot, PROTOCOL_VERSION } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
+import { settingsSnapshot } from "./config-store.ts"
 import { readText } from "./files.ts"
 import { discoverPlugins, readModConfig } from "./plugins.ts"
 import type { LoaderSettings } from "./settings.ts"
@@ -35,7 +36,12 @@ export const injectInto = (page: AppPage, settings: LoaderSettings) =>
     )
     yield* page.run(host)
     yield* page.run(
-      bootScript({ protocol: PROTOCOL_VERSION, appVersion: settings.appVersion, configs }),
+      bootScript({
+        protocol: PROTOCOL_VERSION,
+        appVersion: settings.appVersion,
+        configs,
+        settings: settingsSnapshot(config),
+      }),
     )
     for (const bundle of bundles) {
       yield* page

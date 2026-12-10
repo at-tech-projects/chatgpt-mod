@@ -3,6 +3,7 @@ import {
   PLUGIN_MANIFEST_FILE,
   PLUGIN_RENDERER_FILE,
   type PluginManifest,
+  PRELOAD_FILE,
   PROTOCOL_VERSION,
   RENDERER_HOST_FILE,
 } from "@chatgpt-mod/protocol"
@@ -19,7 +20,10 @@ const browser = {
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
 } as const
 
-/** loader.cjs (Electron main process, CommonJS) and renderer-host.js (IIFE with shared modules). */
+/**
+ * loader.cjs (Electron main process, CommonJS), preload.cjs (sandboxed session preload) and
+ * renderer-host.js (IIFE with shared modules).
+ */
 const buildLoader = (loaderDir: string, outdir: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
@@ -31,6 +35,15 @@ const buildLoader = (loaderDir: string, outdir: string) =>
       format: "cjs",
       external: ["electron"],
       plugins: [effectImportMetaPlugin],
+    })
+    yield* bundle("preload", {
+      entrypoints: [path.join(loaderDir, "src", "preload", "index.ts")],
+      outdir,
+      naming: PRELOAD_FILE,
+      target: "browser",
+      format: "cjs",
+      external: ["electron"],
+      minify: { whitespace: true, syntax: true },
     })
     yield* bundle("renderer host", {
       ...browser,

@@ -11,7 +11,7 @@ class Clock extends Context.Service<Clock, { readonly version: string }>()("test
 const events: Array<string> = []
 
 const fakeCore: HostCore = {
-  plugins: (appVersion) => [
+  plugins: ({ appVersion }) => [
     {
       plugin: definePlugin({
         id: "fake-core",

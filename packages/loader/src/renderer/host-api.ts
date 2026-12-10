@@ -18,7 +18,7 @@ export interface HostApi {
 /** Core plugins (the Codex adapter) started before user plugins, once the app version is known. */
 export interface HostCore {
   readonly plugins: (
-    appVersion: string,
+    boot: HostBoot,
   ) => ReadonlyArray<{ readonly plugin: Plugin; readonly config: unknown }>
   readonly diagnose: (appVersion: string) => unknown
 }
@@ -40,7 +40,7 @@ export const createHostApi = (
 ): HostApi => {
   const scope = Scope.makeUnsafe()
   const host = Effect.runSync(Scope.provide(makeHost, scope))
-  let boot: HostBoot = { protocol: PROTOCOL_VERSION, appVersion: "", configs: {} }
+  let boot: HostBoot = { protocol: PROTOCOL_VERSION, appVersion: "", configs: {}, settings: {} }
   const load = (plugin: Plugin, config: unknown) =>
     host.load(plugin, config).pipe(Effect.tap(report))
 
@@ -54,7 +54,7 @@ export const createHostApi = (
         return
       }
       boot = decoded.value
-      const plugins = core.plugins(boot.appVersion)
+      const plugins = core.plugins(boot)
       Effect.runFork(Effect.forEach(plugins, ({ plugin, config }) => load(plugin, config)))
     },
     register: (plugin) => Effect.runPromise(load(plugin, boot.configs[plugin.id] ?? {})),

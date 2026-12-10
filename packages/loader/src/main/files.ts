@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises"
+import { readdir, readFile, rename, writeFile } from "node:fs/promises"
 
 import { Effect, Schema } from "effect"
 
@@ -14,6 +14,17 @@ class LoaderFileError extends Schema.TaggedError<
 export const readText = (path: string) =>
   Effect.tryPromise({
     try: () => readFile(path, "utf8"),
+    catch: (cause) => new LoaderFileError({ path, message: String(cause) }),
+  })
+
+/** Writes through a temporary file renamed into place, so readers never see a partial file. */
+export const writeTextAtomic = (path: string, text: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const partial = `${path}.partial`
+      await writeFile(partial, text, "utf8")
+      await rename(partial, path)
+    },
     catch: (cause) => new LoaderFileError({ path, message: String(cause) }),
   })
 

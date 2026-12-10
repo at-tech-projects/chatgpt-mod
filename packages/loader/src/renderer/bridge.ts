@@ -1,0 +1,39 @@
+import type { CoreBridge } from "@chatgpt-mod/codex-adapter"
+import { BRIDGE_GLOBAL, BridgeChannels, PANEL_QUERY } from "@chatgpt-mod/protocol"
+
+const method = (target: object, name: string) => {
+  const value: unknown = Reflect.get(target, name)
+  return typeof value === "function" ? value : undefined
+}
+
+/**
+ * The preload bridge exposed on `global` (docs/adr/0010), adapted for the core; undefined when
+ * the preload did not run (older loader, other session): the core then degrades.
+ */
+export const readBridge = (global: object): CoreBridge | undefined => {
+  const raw: unknown = Reflect.get(global, BRIDGE_GLOBAL)
+  if (typeof raw !== "object" || raw === null) return undefined
+  const invoke = method(raw, "invoke")
+  const on = method(raw, "on")
+  const intercept = method(raw, "intercept")
+  if (invoke === undefined || on === undefined || intercept === undefined) return undefined
+  return {
+    invoke: (channel, payload) => Promise.resolve(Reflect.apply(invoke, raw, [channel, payload])),
+    on: (channel, listener) => {
+      const off: unknown = Reflect.apply(on, raw, [channel, listener])
+      return () => {
+        if (typeof off === "function") Reflect.apply(off, undefined, [])
+      }
+    },
+    intercept: (channel, interceptor) => {
+      const off: unknown = Reflect.apply(intercept, raw, [channel, interceptor])
+      return () => {
+        if (typeof off === "function") Reflect.apply(off, undefined, [])
+      }
+    },
+    channels: BridgeChannels,
+  }
+}
+
+/** Panel a chatgpt-mod window was opened for ("<plugin>/<panel>"), from the page URL. */
+export const windowPanelOf = (search: string) => new URLSearchParams(search).get(PANEL_QUERY)

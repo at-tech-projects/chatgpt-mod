@@ -1,9 +1,11 @@
 import { appendFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
+import { PRELOAD_FILE } from "@chatgpt-mod/protocol"
 import { Cause, Effect, Layer, Logger } from "effect"
 
-import { appDataDir, appVersion, onAppPage } from "./electron.ts"
+import { installBridge } from "./bridge.ts"
+import { appDataDir, appVersion, onAppPage, registerSessionPreload } from "./electron.ts"
 import { injectInto } from "./inject.ts"
 import { resolveSettings } from "./settings.ts"
 
@@ -34,6 +36,19 @@ export const start = (options: { readonly loaderFile: string }) => {
     Effect.runFork(effect.pipe(Effect.provide(Layer.mergeAll(logs))))
   const settings = Effect.runSync(resolveSettings(options.loaderFile, appDataDir(), appVersion()))
   run(Effect.logInfo("[chatgpt-mod] loader started", settings))
+  registerSessionPreload(join(dirname(options.loaderFile), PRELOAD_FILE))
+  installBridge(settings.configFile, (effect) =>
+    Effect.runPromise(
+      effect.pipe(
+        Effect.tapCause((cause) =>
+          Effect.logWarning("[chatgpt-mod] bridge request failed", Cause.pretty(cause)),
+        ),
+        // Entry point of the main-process loader: the logger layer is provided here only.
+        // oxlint-disable-next-line effecttsgo/strict-effect-provide
+        Effect.provide(logs),
+      ),
+    ),
+  )
   onAppPage((page) => {
     run(
       injectInto(page, settings).pipe(

@@ -47,15 +47,18 @@ const recordingPage = () => {
   return { page, scripts }
 }
 
-test("injects the host, the boot payload, then enabled plugins in directory order", async () => {
+test("injects the host, the boot payload (configs and saved settings), then enabled plugins in directory order", async () => {
   const settings = await fixture({
-    plugins: { disabled: { enabled: false }, first: { config: { level: 2 } } },
+    plugins: {
+      disabled: { enabled: false },
+      first: { config: { level: 2 }, settings: { theme: "dark" } },
+    },
   })
   const { page, scripts } = recordingPage()
   await Effect.runPromise(injectInto(page, settings))
   expect(scripts).toEqual([
     "host()",
-    'globalThis["__chatgptMod"].configure({"protocol":1,"appVersion":"26.1201.41126","configs":{"first":{"level":2}}})',
+    'globalThis["__chatgptMod"].configure({"protocol":1,"appVersion":"26.1201.41126","configs":{"first":{"level":2}},"settings":{"first":{"theme":"\\"dark\\""}}})',
     'run("first")',
     'run("second")',
   ])
