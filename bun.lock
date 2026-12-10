@@ -48,6 +48,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
         "effect": "4.0.6",
         "react": "19.3.1",
         "react-dom": "19.3.1",

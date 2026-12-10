@@ -6,6 +6,7 @@ import { selectProfile } from "./profiles.ts"
 import { makeLocalSettings } from "./settings.ts"
 import { HIDDEN_ATTRIBUTE, makeSidebar } from "./sidebar.ts"
 import { makeSlots } from "./slots.ts"
+import { installTheme } from "./theme/index.ts"
 
 const Config = Schema.Struct({
   /** Codex version reported by the main process (app.getVersion()). */
@@ -29,6 +30,7 @@ export const codexAdapter = definePlugin({
         )
       }
       yield* addStyle(document, `[${HIDDEN_ATTRIBUTE}] { display: none !important; }`)
+      yield* installTheme(document, config.appVersion)
       const watcher = yield* watchDom(document)
       yield* provide(Slots, yield* makeSlots(document, profile, watcher))
       yield* provide(Sidebar, yield* makeSidebar(document, profile, watcher))

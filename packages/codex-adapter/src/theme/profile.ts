@@ -1,0 +1,10 @@
+/**
+ * How the UI kit's semantic tokens (`--cgm-*`, @chatgpt-mod/ui) map onto one family of Codex
+ * builds. A value starting with "--" names a Codex custom property (used with the kit default as
+ * fallback); anything else is a CSS expression. Unmapped tokens keep the kit default.
+ */
+export interface ThemeProfile {
+  readonly name: string
+  readonly matches: (appVersion: string) => boolean
+  readonly tokens: Readonly<Record<string, string>>
+}
