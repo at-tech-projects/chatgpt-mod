@@ -16,8 +16,14 @@ const Evaluation = Schema.Struct({
 
 const Screenshot = Schema.Struct({ data: Schema.String })
 
+/** The main window (index.html) first: detached windows are app:// pages too. */
 const firstPage = (port: number) =>
   appPages(port).pipe(
+    Effect.map((pages) =>
+      pages.toSorted(
+        (a, b) => Number(b.url.includes("/index.html")) - Number(a.url.includes("/index.html")),
+      ),
+    ),
     Effect.flatMap(([page]) =>
       page === undefined
         ? Effect.fail(new CdpError({ message: "no app:// page found" }))

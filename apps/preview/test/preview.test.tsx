@@ -4,7 +4,7 @@ import { plugin } from "@chatgpt-mod/preview"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { iconNames, INTENT_COLORS } from "@chatgpt-mod/ui"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
-import { cleanup, fireEvent, render, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 
 import { Gallery } from "../src/gallery.tsx"
@@ -64,3 +64,18 @@ test("the plugin stays active when the overlay anchor is unsupported", async () 
   expect(statuses[0]?.state).toBe("active")
   await close()
 })
+
+test("the title bar button opens the gallery as a panel of the core", async () => {
+  const core = testCore()
+  const { close } = await core.start(plugin)
+  const button = within(core.anchor("window.title-bar") ?? document.body).getByRole("button", {
+    name: "Design system (fenêtre)",
+  })
+  await act(async () => {
+    button.click()
+    await Promise.resolve()
+  })
+  expect(core.panel("design-preview/design-system")?.querySelector("[role=tablist]")).not.toBeNull()
+  await close()
+})
+

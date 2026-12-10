@@ -1,6 +1,15 @@
-import { Anchors, definePlugin, mount, Slots } from "@chatgpt-mod/sdk"
-import { Sheet, Toaster, useShortcut } from "@chatgpt-mod/ui"
-import { Schema } from "effect"
+import {
+  Anchors,
+  definePanel,
+  definePlugin,
+  mount,
+  Panels,
+  registerPanel,
+  Slots,
+  usePanel,
+} from "@chatgpt-mod/sdk"
+import { IconButton, Sheet, useShortcut } from "@chatgpt-mod/ui"
+import { Effect, Schema } from "effect"
 import { useState } from "react"
 
 import { Gallery } from "./gallery.tsx"
@@ -24,20 +33,46 @@ const Preview = () => {
       >
         {open ? <Gallery /> : null}
       </Sheet>
-      <Toaster />
     </>
+  )
+}
+
+/** The gallery in its own app window (core Panels service), from the title bar. */
+const DesignSystemPanel = definePanel({
+  id: "design-system",
+  title: "Design system",
+  component: Gallery,
+  width: 1100,
+  height: 820,
+})
+
+const OpenWindow = () => {
+  const panel = usePanel(DesignSystemPanel)
+  return (
+    <IconButton
+      icon="external"
+      label="Design system (fenêtre)"
+      size="sm"
+      onClick={() => void panel.open("window")}
+    />
   )
 }
 
 /**
  * Showcase of @chatgpt-mod/ui inside Codex: Ctrl+Alt+Shift+D opens a side sheet with the tokens,
- * icons and components on the current theme. It stays on the overlay anchor until the core offers
- * a panel/window service (docs/specs/ui-kit.md).
+ * icons and components on the current theme; the title bar button opens the same gallery in its
+ * own window. Toasts use the core's toaster.
  */
 export const plugin = definePlugin({
   id: "design-preview",
   name: "Design system preview",
-  inject: [Slots],
+  inject: [Slots, Panels],
   config: Schema.Struct({}),
-  setup: () => mount(Anchors.App.Overlay, Preview),
+  setup: () =>
+    Effect.all([
+      mount(Anchors.App.Overlay, Preview),
+      registerPanel(DesignSystemPanel),
+      mount(Anchors.Window.TitleBar, OpenWindow),
+    ]),
 })
+

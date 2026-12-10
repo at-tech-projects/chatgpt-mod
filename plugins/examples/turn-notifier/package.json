@@ -1,0 +1,21 @@
+{
+  "name": "@chatgpt-mod/plugin-example-turn-notifier",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@chatgpt-mod/sdk": "workspace:*",
+    "effect": "4.0.6"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4"
+  },
+  "chatgptMod": {
+    "id": "example-turn-notifier",
+    "name": "Example: turn notifier",
+    "entry": "src/index.ts"
+  }
+}
