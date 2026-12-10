@@ -22,7 +22,11 @@ const makeHost = (doc: Document, anchorId: string, resolve: AnchorResolver): Anc
   const place = () => {
     const target = resolve(doc)
     if (target === null) return
-    const inPlace = element.parentElement === target.parent && element.nextSibling === target.before
+    // `before: null` means "anywhere in parent": moving the overlay host to stay last whenever the
+    // app appends to <body> would drop its modal dialogs and popovers out of the top layer.
+    const inPlace =
+      element.parentElement === target.parent &&
+      (target.before === null || element.nextSibling === target.before)
     if (!inPlace) target.parent.insertBefore(element, target.before)
   }
   return { element, place, mounts: 0 }
