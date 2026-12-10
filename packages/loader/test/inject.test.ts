@@ -1,0 +1,70 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { Effect } from "effect"
+
+import { type AppPage, injectInto } from "../src/main/inject.ts"
+
+const roots: Array<string> = []
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+})
+
+const fixture = async (config: unknown) => {
+  const root = await mkdtemp(join(tmpdir(), "chatgpt-mod-loader-"))
+  roots.push(root)
+  const plugin = async (dir: string, id: string, protocol = 1) => {
+    await mkdir(join(root, "plugins", dir), { recursive: true })
+    await writeFile(
+      join(root, "plugins", dir, "plugin.json"),
+      JSON.stringify({ id, name: id, version: "1.0.0", protocol }),
+    )
+    await writeFile(join(root, "plugins", dir, "renderer.js"), `run(${JSON.stringify(id)})`)
+  }
+  await writeFile(join(root, "renderer-host.js"), "host()")
+  await writeFile(join(root, "config.json"), JSON.stringify(config))
+  await plugin("b-second", "second")
+  await plugin("a-first", "first")
+  await plugin("c-disabled", "disabled")
+  await plugin("d-future", "future", 99)
+  await mkdir(join(root, "plugins", "e-broken"))
+  return {
+    appVersion: "26.1201.41126",
+    hostFile: join(root, "renderer-host.js"),
+    pluginsDir: join(root, "plugins"),
+    configFile: join(root, "config.json"),
+  }
+}
+
+const recordingPage = () => {
+  const scripts: Array<string> = []
+  const page: AppPage = {
+    url: "app://-/index.html",
+    run: (script) => Effect.sync(() => scripts.push(script)),
+  }
+  return { page, scripts }
+}
+
+test("injects the host, the boot payload, then enabled plugins in directory order", async () => {
+  const settings = await fixture({
+    plugins: { disabled: { enabled: false }, first: { config: { level: 2 } } },
+  })
+  const { page, scripts } = recordingPage()
+  await Effect.runPromise(injectInto(page, settings))
+  expect(scripts).toEqual([
+    "host()",
+    'globalThis["__chatgptMod"].configure({"protocol":1,"appVersion":"26.1201.41126","configs":{"first":{"level":2}}})',
+    'run("first")',
+    'run("second")',
+  ])
+})
+
+test("a missing configuration file enables every compatible plugin", async () => {
+  const settings = await fixture({})
+  await rm(settings.configFile)
+  const { page, scripts } = recordingPage()
+  await Effect.runPromise(injectInto(page, settings))
+  expect(scripts.slice(2)).toEqual(['run("first")', 'run("second")', 'run("disabled")'])
+})

@@ -1,0 +1,46 @@
+import { appendFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+
+import { Cause, Effect, Layer, Logger } from "effect"
+
+import { appDataDir, appVersion, onAppPage } from "./electron.ts"
+import { injectInto } from "./inject.ts"
+import { resolveSettings } from "./settings.ts"
+
+/** The main process has no visible console: logs go to loader.log next to the loader. */
+const fileLogger = (file: string) =>
+  Logger.make((options) => {
+    try {
+      appendFileSync(file, `${Logger.formatSimple.log(options)}\n`)
+    } catch {
+      // Logging must never break the app.
+    }
+  })
+
+/**
+ * Entry point required by the bootstrap stub that the patcher prepends to the app's main
+ * script (see docs/adr/0002). Runs before the app code, so listeners are in place before the
+ * first window exists. Never throws: a broken loader must not prevent the app from starting.
+ *
+ * @public consumed by the bootstrap stub, not by repository code
+ */
+export const start = (options: { readonly loaderFile: string }) => {
+  const logs = Logger.layer([fileLogger(join(dirname(options.loaderFile), "loader.log"))], {
+    mergeWithExisting: true,
+  })
+  const run = (effect: Effect.Effect<void>) =>
+    // Entry point of the main-process loader: the logger layer is provided here only.
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide
+    Effect.runFork(effect.pipe(Effect.provide(Layer.mergeAll(logs))))
+  const settings = Effect.runSync(resolveSettings(options.loaderFile, appDataDir(), appVersion()))
+  run(Effect.logInfo("[chatgpt-mod] loader started", settings))
+  onAppPage((page) => {
+    run(
+      injectInto(page, settings).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError(`[chatgpt-mod] injection failed for ${page.url}`, Cause.pretty(cause)),
+        ),
+      ),
+    )
+  })
+}
