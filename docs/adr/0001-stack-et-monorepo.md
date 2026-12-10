@@ -1,0 +1,58 @@
+# 0001 — Stack et monorepo
+
+- Statut : accepté
+- Date : 2026-12-10
+
+## Contexte
+
+chatgpt-mod modifie l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`). Le code tourne à quatre endroits : un outil en ligne de commande sur Bun (patcher, build, outils de dev), le main process Electron de l'app (loader), le renderer de l'app (hôte de plugins, adaptateur, plugins) et les tests. Plusieurs agents vont travailler en parallèle : il faut des frontières de paquets nettes et vérifiées par les outils.
+
+## Décision
+
+Monorepo Bun (workspaces, `linker = "isolated"`, versions exactes, `bun.lock` commité) basé sur le starter du skill bun-typescript-stack : Bun 1.4.4, TypeScript 7.0.2 avec @effect/tsgo, Effect 4.0.6, Oxlint type-aware, Oxfmt, Knip en deux passes, Lefthook, `bun:test`. React 19 pour l'UI, testé avec Testing Library et Happy DOM.
+
+Chaque workspace expose une entrée publique via `exports` et déclare ses dépendances directes. Le graphe est acyclique et imposé par `no-restricted-imports` (un override par workspace dans `.oxlintrc.json`), qui interdit aussi les imports profonds (`@chatgpt-mod/x/src/...`) et les imports relatifs qui sortent du workspace.
+
+| Workspace                | Rôle                                                               | Peut importer                             |
+| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------- |
+| `packages/protocol`      | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                         |
+| `packages/runtime`       | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                         |
+| `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime                                   |
+| `packages/ui`            | Kit UI React public                                                | —                                         |
+| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk (runtime en test)                     |
+| `packages/loader`        | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter |
+| `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002)                                       | protocol                                  |
+| `apps/preview`           | Plugin de preview du design system                                 | sdk, ui                                   |
+| `plugins/*`              | Plugins                                                            | sdk, ui                                   |
+| `tools/devtools`         | Build Bun.build et client CDP de dev                               | protocol                                  |
+
+```mermaid
+graph TD
+  patcher[apps/patcher] --> protocol
+  devtools[tools/devtools] --> protocol
+  loader[packages/loader] --> protocol
+  loader --> runtime
+  loader --> sdk
+  loader --> ui
+  loader --> adapter[packages/codex-adapter]
+  adapter --> sdk
+  sdk --> runtime
+  preview[apps/preview] --> sdk
+  preview --> ui
+  plugins[plugins/*] --> sdk
+  plugins --> ui
+```
+
+Un seul `tsconfig.json` à la racine couvre tous les workspaces (lib DOM + types Bun, `jsx: react-jsx`). Les environnements (Node/Electron, navigateur) sont séparés par le lint plutôt que par plusieurs projets TypeScript, ce qui garde `tsc -b` simple.
+
+## Conséquences
+
+- Ajouter une arête au graphe demande de modifier `.oxlintrc.json` et de l'expliquer dans un ADR court.
+- Knip analyse chaque workspace ; `sdk` et `ui` sont déclarés « API publique » (leurs exports d'entrée n'ont pas besoin de consommateur interne, les plugins externes en sont les clients).
+- `bun run check` exécute en parallèle format, typecheck, lint, Knip (tout le code, puis production stricte) et tests.
+- Le dossier `dist/` produit par `bun run build` n'est pas versionné.
+
+## Alternatives écartées
+
+- Un seul paquet avec des dossiers par fonctionnalité : impossible d'imposer qu'un plugin n'importe que l'API publique.
+- Projets TypeScript séparés par environnement (références `tsc -b` avec `composite`) : plus lourd, et l'émission de déclarations imposée par `composite` n'apporte rien ici.
