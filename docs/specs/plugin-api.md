@@ -1,108 +1,135 @@
-# Spec — API plugin (contrat initial)
+# Spec — API plugin
 
-Paquets publics : `@chatgpt-mod/sdk` et `@chatgpt-mod/ui`. Règle : [ADR 0006](../adr/0006-regle-d-or.md). Modèle : [ADR 0003](../adr/0003-modele-de-plugins.md).
+Paquets publics : `@chatgpt-mod/sdk` et `@chatgpt-mod/ui`. Règle : [ADR 0006](../adr/0006-regle-d-or.md). Modèle : [ADR 0003](../adr/0003-modele-de-plugins.md). Événements et niveaux d'API : [ADR 0012](../adr/0012-evenements-et-niveaux-d-api.md). Surfaces par build : [hooks.md](hooks.md). Kit UI : [ui-kit.md](ui-kit.md).
 
 ## Un plugin
 
 ```tsx
-import {
-  Anchors,
-  definePlugin,
-  defineSetting,
-  mount,
-  Settings,
-  Sidebar,
-  type SidebarEntry,
-  Slots,
-  useSetting,
-  useSidebarFilter,
-} from "@chatgpt-mod/sdk"
-import { SearchField } from "@chatgpt-mod/ui"
+import { Anchors, Composer, definePlugin, mount, Slots, useComposer } from "@chatgpt-mod/sdk"
+import { Button } from "@chatgpt-mod/ui"
 import { Schema } from "effect"
-import { useMemo } from "react"
 
-const Query = defineSetting("query", Schema.String, "")
-
-const ProjectFilter = () => {
-  const [query, setQuery] = useSetting(Query)
-  const filter = useMemo(
-    () => (query === "" ? null : (entry: SidebarEntry) => label(entry).includes(query)),
-    [query],
+const Snippet = () => {
+  const { draft, insert } = useComposer()
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      title={`${draft.length} caractères`}
+      onClick={() => void insert("Réponds en une phrase. ")}
+    >
+      Concis
+    </Button>
   )
-  useSidebarFilter(filter)
-  return <SearchField value={query} onChange={setQuery} shortcut="mod+shift+f" />
 }
 
 export const plugin = definePlugin({
-  id: "project-filter",
-  inject: [Slots, Sidebar, Settings],
+  id: "composer-snippet",
+  inject: [Slots, Composer],
   config: Schema.Struct({}),
-  setup: () => mount(Anchors.Sidebar.ProjectsHeader, ProjectFilter),
+  setup: () => mount(Anchors.Composer.Toolbar, Snippet),
 })
 ```
 
-Un workspace de plugin (`plugins/<nom>`) déclare dans son `package.json` :
+Un workspace de plugin (`plugins/<nom>` ou `plugins/examples/<nom>`) déclare dans son `package.json` :
 
 ```json
 {
   "exports": { ".": "./src/index.tsx" },
-  "chatgptMod": { "id": "project-filter", "name": "Project filter", "entry": "src/index.tsx" }
+  "chatgptMod": { "id": "composer-snippet", "name": "Composer snippet", "entry": "src/index.tsx" }
 }
 ```
 
-Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/sdk`, `@chatgpt-mod/ui`, `effect`, `react`.
+Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/sdk`, `@chatgpt-mod/ui`, `effect`, `react`. Exemples complets, un par capacité, avec leurs tests : [plugins/examples](../../plugins/examples).
 
 ## definePlugin
 
-| Champ           | Rôle                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`            | Identifiant stable en kebab-case, clé de configuration et de réglages.                                                                                  |
-| `name`          | Libellé (défaut : `id`).                                                                                                                                |
-| `inject`        | Services requis (`Slots`, `Sidebar`, `Settings`, services d'autres plugins). Le plugin démarre quand ils sont tous publiés et s'arrête s'il en perd un. |
-| `config`        | Schéma Effect appliqué à `config.json` → `plugins.<id>.config`. Erreur de décodage → état `failed`.                                                     |
-| `setup(config)` | Effect qui installe le plugin. Tout ce qu'il acquiert dans son scope est libéré au déchargement, au rechargement ou à la perte d'un service.            |
+| Champ           | Rôle                                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | Identifiant stable en kebab-case, clé de configuration et de réglages.                                                                                               |
+| `name`          | Libellé (défaut : `id`), titre de la section de Paramètres du plugin.                                                                                                |
+| `inject`        | Services requis. Le plugin démarre quand ils sont tous publiés et s'arrête s'il en perd un. Un composant ne peut lire (`useService`, hooks) que les services listés. |
+| `config`        | Schéma Effect appliqué à `config.json` → `plugins.<id>.config`.                                                                                                      |
+| `setup(config)` | Effect qui installe le plugin ; tout ce qu'il acquiert est libéré à l'arrêt.                                                                                         |
 
-`provide(Service, impl)` publie un service pour d'autres plugins jusqu'à l'arrêt du plugin. Un service n'a qu'un fournisseur.
-
-États : `pending` (services manquants, listés dans `missing`), `active`, `failed` (`error` lisible). Recharger un plugin du même `id` dispose l'ancienne instance avant de démarrer la nouvelle ; ses dépendants s'arrêtent avant lui.
+`provide(Service, impl)` publie un service pour d'autres plugins. États : `pending`, `active`, `failed`.
 
 ## Ancres
 
-`mount(anchor, Component)` monte un composant React jusqu'à l'arrêt du plugin et renvoie `{ _tag: "Mounted" }` ou `{ _tag: "Unsupported", reason }` (le plugin reste actif). Les composants montés peuvent utiliser `useService`, `useSetting` et les autres hooks avec les services du plugin. Un composant qui plante est isolé (rendu vide, erreur journalisée).
+`mount(anchor, Component)` renvoie `{ _tag: "Mounted" }` ou `{ _tag: "Unsupported", reason }`. Les ancres à props sont rendues une fois par instance.
 
-| Ancre                            | id                        | Props           | Build 26.1201  |
-| -------------------------------- | ------------------------- | --------------- | -------------- |
-| `Anchors.App.Overlay`            | `app.overlay`             | —               | pris en charge |
-| `Anchors.Sidebar.ProjectsHeader` | `sidebar.projects-header` | —               | pris en charge |
-| `Anchors.Sidebar.ProjectRow`     | `sidebar.project-row`     | `{ projectId }` | à faire        |
-| `Anchors.Window.TitleBar`        | `window.title-bar`        | —               | à faire        |
-| `Anchors.Composer.Toolbar`       | `composer.toolbar`        | —               | à faire        |
-| `Anchors.Message.Actions`        | `message.actions`         | `{ messageId }` | à faire        |
-| `Anchors.Settings.Section`       | `settings.section`        | —               | à faire        |
+| Ancre                            | Props                                 | Emplacement (26.1201)                                       |
+| -------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| `Anchors.App.Overlay`            | —                                     | calque au-dessus de la fenêtre                              |
+| `Anchors.Window.TitleBar`        | —                                     | contrôles de fin de la barre de titre (zone non déplaçable) |
+| `Anchors.Sidebar.ProjectsHeader` | —                                     | au-dessus de la liste des projets                           |
+| `Anchors.Sidebar.ProjectRow`     | `{ projectId }`                       | fin du libellé de chaque projet                             |
+| `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche du composer                     |
+| `Anchors.Message.Actions`        | `{ messageId, chatId, turnId, role }` | fin de la barre d'actions de chaque message                 |
+| `Anchors.Settings.Section`       | —                                     | page « Mods » des Paramètres, une section titrée par plugin |
 
 ## Services et hooks
 
-| API                                                                                     | Contrat                                                                                                                                                                                            |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Slots.mount(anchorId, component)`                                                      | Utilisé via `mount`.                                                                                                                                                                               |
-| `Sidebar.addFilter(filter)` / `useSidebarFilter(filter \| null)`                        | Garde les entrées acceptées par tous les filtres. Sémantique (`visibility`) : un chat est visible si lui ou son projet correspond ; un projet est visible s'il correspond ou garde un chat.        |
-| `Settings` / `defineSetting` / `useSetting(setting)`                                    | Valeur JSON persistée par plugin, décodée par son schéma (valeur par défaut si absente ou invalide). Stockée aujourd'hui dans le `localStorage` du renderer ; passera par le pont main (ADR 0004). |
-| `useService(Service)`                                                                   | Lit un service du plugin dans un composant monté ; erreur explicite s'il n'est pas dans `inject`.                                                                                                  |
-| UI : `Button`, `SearchField`, `useShortcut("mod+shift+f", fn)`, `colorTokens`, `cssVar` | Composants qui suivent le thème Codex via ses variables CSS.                                                                                                                                       |
+| Service (à mettre dans `inject`) | Effect                                                                                        | React                                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Events`                         | `on(event, handler)`, `emit(event, payload)`, `defineEvent<A>(id)`                            | `useEvent(event, handler)`                                                                      |
+| `ConversationState`              | `.current` (`Readable<ConversationSnapshot>`)                                                 | `useConversation()` → `{ chatId, running, lastTurn, items }`                                    |
+| `Composer`                       | `transformPrompt(fn)`, `.setDraft`, `.insert`, `.draft`                                       | `useComposer()`, `usePromptTransform(fn)`                                                       |
+| `Workspace`                      | `.projects`, `.chats` (`Readable<Loadable<…>>`), `.refresh`                                   | `useProjects()`, `useChats({ projectId })`                                                      |
+| `AgentSettings`                  | `.current`, `.models`, `.update({ model, effort, speed })`                                    | `useAgentSettings()`                                                                            |
+| `Panels`                         | `registerPanel(definePanel({…}))`                                                             | `usePanel(panel)` → `open("side" \| "window")`, `close`, `isOpen`                               |
+| `Notifications`                  | `notify({ title, description, tone, duration })`                                              | `useNotify()`                                                                                   |
+| `Settings`                       | —                                                                                             | `useSetting(defineSetting(key, schema, défaut, ui?))` ; `settingsSection([...])` (avec `Slots`) |
+| `Slots`                          | `mount(anchor, Component)`                                                                    | —                                                                                               |
+| `Sidebar`                        | `.addFilter(filter)`                                                                          | `useSidebarFilter(filter \| null)`                                                              |
+| `AppServer` (avancé)             | `callAppServer("thread/list", { limit })`, `.request`, `.notifications`, `.interceptRequests` | —                                                                                               |
 
-## Configuration (`%APPDATA%\chatgpt-mod\config.json`)
+Événements Codex (`Conversation.*`) : `ChatStarted`, `ChatRenamed`, `PromptSubmitted`, `TurnStarted`, `TurnCompleted`, `ItemStarted`, `ItemCompleted`, `DiffUpdated`, `ApprovalRequested`. Exemples :
+
+```ts
+// Effect, dans setup : une notification à la fin de chaque tour
+on(Conversation.TurnCompleted, (turn) =>
+  notify({ title: "Tour terminé", tone: turn.status === "completed" ? "success" : "warning" }),
+)
+
+// Effect, dans setup : réécrire les prompts envoyés
+transformPrompt(({ text }) => text.replaceAll("::date", new Date().toLocaleDateString("sv-SE")))
+
+// React : modèle et effort du chat affiché, et changement d'effort
+const { settings, models, update } = useAgentSettings()
+void update({ effort: "high" })
+
+// Réglages générés dans la page Paramètres
+const Greeting = defineSetting("greeting", Schema.String, "Bonjour", { label: "Salutation" })
+settingsSection([Greeting])
+```
+
+Données asynchrones : `Loadable<A>` = `{ status: "loading" } | { status: "ready", value } | { status: "unsupported", reason }`. Interceptions : `Support` = `Supported | Unsupported`.
+
+## Kit UI
+
+Les composants suivent le thème de Codex par les variables `--cgm-*` que le cœur relie au build ([ui-kit.md](ui-kit.md)) : `Button` (`color`, `variant`, `size`), `IconButton`, `Badge`, `Switch`, `Select`, `TextField`, `SettingsSection`/`SettingsRow`, `Tabs`, `Menu`, `Popover`, `Dialog`/`Sheet`, `toast`… Pour un style en ligne : `cssVar("text-secondary")`, liste dans `tokens`, intentions dans `INTENT_COLORS`. Le cœur monte un `Toaster` par fenêtre : un plugin n'en monte pas.
+
+## Configuration (`config.json`)
 
 ```json
-{ "plugins": { "design-preview": { "enabled": false }, "project-filter": { "config": {} } } }
+{
+  "plugins": {
+    "design-preview": { "enabled": false },
+    "example-settings": { "config": {}, "settings": { "greeting": "Salut", "enabled": false } }
+  }
+}
 ```
+
+`settings` est écrit par le cœur ([ADR 0013](../adr/0013-reglages-persistes-et-page-parametres.md)) ; les autres clés sont conservées.
 
 ## Tests de plugin
 
-`@chatgpt-mod/sdk/testing` fournit `testCore({ sidebar, unsupported })` : un cœur en mémoire (ancres rendues dans des éléments de test, sidebar sous forme de données, réglages en mémoire). `core.start(plugin)` charge le cœur et le plugin ; `core.anchor(id)`, `core.visibleSidebar()`, `core.stored` permettent de vérifier le comportement sans DOM Codex. Voir `plugins/project-filter/test`.
+`@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `emit(event, payload)`, `conversation`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`.
 
 ## Build et développement
 
-`bun run build` produit `dist/plugins/<id>/{renderer.js, plugin.json}` (IIFE qui lit les modules partagés sur l'hôte). `bun run dev -- --port 9333` reconstruit à chaque modification et recharge la copie lancée avec `chatgpt-mod launch --dev --debug-port 9333`. Dans la console DevTools de la copie : `__chatgptMod.status()` et `__chatgptMod.diagnostics()`.
+`bun run build` produit `dist/loader/{loader.cjs, preload.cjs, renderer-host.js}` et `dist/plugins/<id>/` (y compris les exemples, désactivables dans `config.json`). `bun run dev -- --port 9333` reconstruit et recharge la copie lancée avec `--dev`. Console de la copie : `__chatgptMod.status()`, `__chatgptMod.diagnostics()`.
 
 ## Interdit dans un plugin (vérifié par le lint)
 

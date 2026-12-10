@@ -1,36 +1,87 @@
-# Spec — hooks et services du cœur (à compléter)
+# Spec — surfaces branchables et services du cœur
 
-> **À compléter par l'agent « hooks ».** Ce document liste les surfaces visées et les contraintes.
+Règle : [ADR 0006](../adr/0006-regle-d-or.md). Décisions : [0010 pont](../adr/0010-pont-renderer-main.md), [0011 interception](../adr/0011-interception-du-trafic.md), [0012 événements](../adr/0012-evenements-et-niveaux-d-api.md), [0013 réglages](../adr/0013-reglages-persistes-et-page-parametres.md), [0014 panneaux et notifications](../adr/0014-panneaux-fenetres-et-notifications.md). Recherche : [catalogue des surfaces](../research/hooks/README.md), [protocole app-server](../research/hooks/app-server-protocol.md). API des plugins : [plugin-api.md](plugin-api.md).
 
-Règle : [ADR 0006](../adr/0006-regle-d-or.md). Pour chaque surface : une API publique dans `packages/sdk` (ancre, service typé ou hook), une implémentation dans `packages/codex-adapter` (profil par build, fixture de contrat dans `test/fixtures`), des tests via `@chatgpt-mod/sdk/testing`. Une ancre absente sur un build se dégrade en `Unsupported` ; les diagnostics se lisent avec `bun run devtools status`.
+## Surfaces sur Codex 26.1201
 
-## Surfaces visées
+| Surface                                                         | API publique                                                                                                                | État sur 26.1201                                            | Vérifié en direct                                        |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------- |
+| Barre de titre                                                  | `Anchors.Window.TitleBar`                                                                                                   | supportée                                                   | oui                                                      |
+| Contrôles de fenêtre natifs                                     | —                                                                                                                           | non supportée                                               | —                                                        |
+| Sidebar : en-tête des projets                                   | `Anchors.Sidebar.ProjectsHeader`                                                                                            | supportée                                                   | oui                                                      |
+| Sidebar : ligne de projet                                       | `Anchors.Sidebar.ProjectRow` (`{projectId}`)                                                                                | supportée                                                   | oui (pastilles)                                          |
+| Sidebar : filtre                                                | `Sidebar.addFilter`, `useSidebarFilter`                                                                                     | supportée                                                   | oui                                                      |
+| Projets et chats                                                | `useProjects()`, `useChats({projectId})`, `Workspace.refresh`                                                               | supportée                                                   | oui                                                      |
+| Sidebar : navigation builtin, sections, épinglés, ligne de chat | —                                                                                                                           | non supportée                                               | —                                                        |
+| Menus contextuels projet/chat                                   | —                                                                                                                           | non supportée                                               | —                                                        |
+| Composer : brouillon                                            | `useComposer()` (`draft`, `setDraft`, `insert`)                                                                             | supportée                                                   | oui (insertion)                                          |
+| Composer : barre d'outils                                       | `Anchors.Composer.Toolbar`                                                                                                  | supportée                                                   | oui                                                      |
+| Prompt soumis                                                   | `Conversation.PromptSubmitted`                                                                                              | supportée                                                   | oui                                                      |
+| Transformation du prompt avant envoi                            | `transformPrompt`, `usePromptTransform`                                                                                     | supportée                                                   | oui (`::date` remplacé côté serveur)                     |
+| Pièces jointes du composer                                      | compteur dans `PromptSubmitted`                                                                                             | partielle                                                   | non                                                      |
+| Actions sur un message                                          | `Anchors.Message.Actions` (`{messageId, chatId, turnId, role}`)                                                             | supportée                                                   | oui                                                      |
+| Flux de conversation                                            | `Conversation.TurnStarted/TurnCompleted/ItemStarted/ItemCompleted/DiffUpdated/ChatStarted/ChatRenamed`, `useConversation()` | supportée                                                   | oui (tours, éléments) ; diff et renommage non déclenchés |
+| Approbations                                                    | `Conversation.ApprovalRequested` (observation)                                                                              | partielle                                                   | non (fixture seulement)                                  |
+| Paramètres d'agent                                              | `useAgentSettings()`, `AgentSettings.update({model, effort, speed})`                                                        | supportée (chat affiché), lecture seule pour permissions    | oui (effort lu puis changé, picker de l'app mis à jour)  |
+| Panneau latéral                                                 | `definePanel`, `registerPanel`, `usePanel().open("side")`                                                                   | supportée                                                   | oui                                                      |
+| Nouvelle fenêtre                                                | `usePanel().open("window")`                                                                                                 | partielle (pas d'app-server dans la fenêtre, thème système) | oui (preview du design system)                           |
+| Onglets natifs                                                  | —                                                                                                                           | non supportée                                               | —                                                        |
+| Notifications                                                   | `Notifications`, `notify`, `useNotify` (+ `toast` du kit)                                                                   | supportée                                                   | oui (dans une fenêtre visible)                           |
+| Page Paramètres                                                 | entrée « Mods », `Anchors.Settings.Section`, `settingsSection`                                                              | supportée                                                   | oui (écriture dans config.json)                          |
+| Réglages persistés                                              | `useSetting` → `config.json`                                                                                                | supportée                                                   | oui                                                      |
+| Requêtes app-server                                             | `AppServer`, `callAppServer`                                                                                                | supportée                                                   | oui                                                      |
+| Interception de requêtes                                        | `AppServer.interceptRequests`                                                                                               | supportée                                                   | oui (limite réécrite via le preload)                     |
+| Partage / export                                                | —                                                                                                                           | non étudiée                                                 | —                                                        |
+| Réseau HTTP, IPC brut                                           | —                                                                                                                           | non exposés (volontairement)                                | —                                                        |
 
-| Surface                | API publique envisagée                                                                                                                                                                | État                                         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Fenêtre                | `Anchors.Window.TitleBar`, événements focus/taille, thème                                                                                                                             | ancre déclarée                               |
-| Sidebar                | `useProjects()`, `useChats()`, `Sidebar.addFilter` (fait), `Anchors.Sidebar.ProjectRow`, actions de navigation (`builtin:home`, `space`, `automations`, `customize`, `pull-requests`) | filtre et en-tête faits                      |
-| Boutons                | Ajout de boutons dans les barres d'outils existantes via des ancres dédiées                                                                                                           | à concevoir                                  |
-| Paramètres d'agent     | Service de lecture/modification (modèle, effort de raisonnement, vitesse), événements de changement                                                                                   | à concevoir                                  |
-| Onglets                | Liste, onglet actif, ouverture, ancre de barre d'onglets                                                                                                                              | à concevoir                                  |
-| Nouvelles fenêtres     | Événement de création (`detached-window.html`), injection dans chaque fenêtre (déjà fait par le loader)                                                                               | à concevoir                                  |
-| Partage                | Événement et action de partage d'un chat                                                                                                                                              | à concevoir                                  |
-| Prompt / composer      | `Anchors.Composer.Toolbar`, événement « prompt soumis », transformation du prompt avant envoi, détection du texte saisi                                                               | ancre déclarée                               |
-| Actions sur un message | `Anchors.Message.Actions` (`{ messageId }`), données du message                                                                                                                       | ancre déclarée                               |
-| Réseau / IPC           | Interception côté main (handlers `ipcMain`, messages `codex_desktop:*`, requêtes app-server JSON-RPC), événements typés exposés aux plugins                                           | à concevoir, demande le pont renderer ↔ main |
-| Page Paramètres        | `Anchors.Settings.Section` + registre de sections, réglages persistés dans `config.json`                                                                                              | ancre déclarée                               |
+Une ancre que le profil ne connaît pas renvoie `Unsupported` ; une ancre connue mais absente de l'écran n'a simplement pas d'instance. Les services se dégradent en `Loadable.unsupported`, `Support.Unsupported` ou en erreur typée, sans arrêter le plugin.
 
-## Faits connus
+## Architecture du cœur
 
-- Canaux IPC repérés dans le main (21) : `codex:application-websocket`, `codex_desktop:message-for-view` (bus main → renderer), `codex_desktop:app-server-window-port` / `app-server-window-ready` (MessagePort vers le serveur Codex, JSON-RPC), `codex_desktop:connect-app-server-manager`, `codex_desktop:show-context-menu`, `codex_desktop:check-for-updates`, `codex_desktop:system-theme-variant-updated`… (liste complète dans l'inventaire `work/extracted/INVENTORY.md`).
-- Preloads : `preload.js` (fenêtre principale), `application-websocket-preload.js`, `browser-page-preload.js`, `sandbox-preload.js`.
-- Le main process injecte déjà du CSS avec `insertCSS`.
-- Sous owl, `app.getPath("appData")` ne correspond pas à `%APPDATA%` (ADR 0004).
+```mermaid
+flowchart LR
+  subgraph main[Main process]
+    L[loader.cjs] -->|registerPreloadScript| P[preload.cjs]
+    L --> B[bridge : settings-write, window-open]
+    B --> C[(config.json)]
+  end
+  subgraph page[Page app:// — monde principal]
+    H[renderer-host] --> A[codex-adapter]
+    A --> T[traffic : messages window]
+    A --> R[rpc-port : MessagePort.postMessage]
+    A --> D[DOM : ancres, sidebar, Paramètres]
+    A --> S[services SDK]
+    S --> PL[plugins]
+  end
+  P -.->|__chatgptModBridge| A
+  P -.->|intercept message-from-view| T
+```
 
-## À faire en premier
+Fichiers de l'adaptateur : `profile-26-1201.ts` (sélecteurs, ancres, canaux), `prompt-calls-26-1201.ts` (appels RPC qui portent un prompt), `traffic*.ts`, `rpc-port.ts`, `conversation.ts`, `composer.ts`, `workspace.ts`, `agent-settings.ts`, `panels.ts`, `notifications.ts`, `settings*.ts`, `slots.ts`.
 
-1. Pont renderer → main (preload de session + `contextBridge`, canaux `chatgpt-mod:*`, schémas dans `protocol`), puis plugins côté main (`plugin.json` → `main`).
-2. Persistance des réglages dans `config.json` via ce pont.
-3. Données de la sidebar (`useProjects`, `useChats`) à partir de l'adaptateur existant.
-4. Ancres composer et message, avec fixtures de contrat.
-5. Bus d'événements typé (équivalent de `ctx.on` dans Cordis, ADR 0003).
+## Diagnostics
+
+`bun run devtools status --port <port>` (vise désormais `index.html`) affiche l'état des plugins et `__chatgptMod.diagnostics()` : profil, ancres (`resolved`/`unresolved`/`unsupported` et nombre d'instances), présence du pont, panneau de la fenêtre, thème (`{ profile, missing }`).
+
+## Vérification en direct (copie isolée, port 9342)
+
+Captures dans [docs/assets/hooks](../assets/hooks) :
+
+- `settings-section.png` : page « Mods » des Paramètres, section générée, valeurs écrites dans `config.json` ;
+- `composer-toolbar.png` : bouton du composer qui insère du texte, pastilles des projets ;
+- `prompt-transform-events.png` : journal des tours (événements), boutons « Approfondir » sous les réponses, `::date` remplacé dans le message envoyé ;
+- `agent-settings-titlebar.png` : modèle et effort dans la barre de titre ; effort changé par le plugin, repris par le sélecteur de l'app ;
+- `side-panel.png` : panneau latéral d'un plugin ;
+- `design-preview-window.png` : preview du design system dans sa propre fenêtre ;
+- `notification-toast.png` : notification d'un plugin, déclenchée par un `turn/completed` synthétique.
+
+Trois chats de test « [chatgpt-mod test] » (prompts triviaux, sans outils) ont été créés hors projet, renommés puis archivés. L'install sans `--dev` avec `CHATGPT_MOD_HOME`, `CHATGPT_MOD_PLUGINS` et `CHATGPT_MOD_CONFIG` a été vérifiée (journal du loader : dossiers isolés).
+
+## Points ouverts
+
+- Menus contextuels natifs (projet, chat) : intercepter `codex_desktop:show-context-menu` dans le preload pour ajouter des entrées.
+- Paramètres d'agent du prochain nouveau chat (réécrire `startConversation`) et écriture des permissions.
+- Répondre à une approbation depuis un plugin (`mcp-response` vers le serveur).
+- Fenêtre séparée : thème courant de l'app et accès app-server (relais par la fenêtre d'origine).
+- Formulaire de réglages généré avec les composants du kit UI (service du cœur).
+- Ancre par ligne de chat, navigation builtin.

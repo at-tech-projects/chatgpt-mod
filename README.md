@@ -46,6 +46,7 @@ Voir [plugins/project-filter](plugins/project-filter/src/index.tsx) et la [spec 
 | `packages/loader`        | Loader du main process et hôte renderer                         |
 | `packages/protocol`      | Contrat partagé (constantes, schémas)                           |
 | `plugins/project-filter` | Filtre des projets et chats de la sidebar                       |
+| `plugins/examples`       | Un petit plugin d'exemple par capacité du cœur                  |
 | `tools/devtools`         | Build et client CDP de développement                            |
 | `docs/adr`, `docs/specs` | Décisions et spécifications                                     |
 
