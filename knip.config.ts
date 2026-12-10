@@ -1,0 +1,58 @@
+import type { KnipConfig } from "knip"
+
+const issues = [
+  "files",
+  "dependencies",
+  "devDependencies",
+  "optionalPeerDependencies",
+  "unlisted",
+  "binaries",
+  "unresolved",
+  "exports",
+  "nsExports",
+  "types",
+  "nsTypes",
+  "enumMembers",
+  "namespaceMembers",
+  "duplicates",
+  "catalog",
+  "catalogReferences",
+  "cycles",
+] as const
+
+/**
+ * Package "exports" are detected as entries automatically; list only extra entry files.
+ * sdk and ui are the public API for plugins built outside this repository, so their entry
+ * exports are not required to have an internal consumer (docs/adr/0006-regle-d-or.md).
+ */
+const workspace = (
+  entries: ReadonlyArray<string>,
+  options: { readonly publicApi?: boolean } = {},
+) => ({
+  entry: [...entries.map((entry) => `${entry}!`), "test/**/*.test.{ts,tsx}"],
+  project: ["src/**!", "test/**"],
+  ...(options.publicApi === true ? { includeEntryExports: false } : {}),
+})
+
+const config: KnipConfig = ({ production }) => ({
+  include: [...issues],
+  includeEntryExports: production !== true,
+  ignoreExportsUsedInFile: production === true,
+  treatConfigHintsAsErrors: true,
+  treatTagHintsAsErrors: true,
+  workspaces: {
+    ".": { entry: [], project: ["*.config.ts"] },
+    "apps/patcher": workspace(["src/main.ts"]),
+    "apps/preview": workspace([]),
+    "packages/codex-adapter": workspace([]),
+    "packages/loader": workspace(["src/main/index.ts", "src/renderer/index.ts"]),
+    "packages/protocol": workspace([]),
+    "packages/runtime": workspace([]),
+    "packages/sdk": workspace([], { publicApi: true }),
+    "packages/ui": workspace([], { publicApi: true }),
+    "plugins/*": workspace([]),
+    "tools/devtools": workspace(["src/main.ts"]),
+  },
+})
+
+export default config
