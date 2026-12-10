@@ -75,4 +75,3 @@ export const plugin = definePlugin({
       mount(Anchors.Window.TitleBar, OpenWindow),
     ]),
 })
-

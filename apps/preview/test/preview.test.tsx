@@ -78,4 +78,3 @@ test("the title bar button opens the gallery as a panel of the core", async () =
   expect(core.panel("design-preview/design-system")?.querySelector("[role=tablist]")).not.toBeNull()
   await close()
 })
-
