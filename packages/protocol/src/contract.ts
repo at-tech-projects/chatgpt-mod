@@ -50,6 +50,23 @@ export const BridgeChannels = {
   settingsChanged: "chatgpt-mod:settings-changed",
   /** invoke(WindowOpen) → void: opens a new app window showing a plugin panel. */
   windowOpen: "chatgpt-mod:window-open",
+  /** invoke(ContextMenuPrepare) → void: plugin entries of the next menu the main process builds
+   * for this page (text selection, links, editable fields: docs/adr/0020). */
+  contextMenuPrepare: "chatgpt-mod:context-menu-prepare",
+  /** event(ContextMenuSelect): the user chose a plugin entry of a menu built by the main process. */
+  contextMenuSelect: "chatgpt-mod:context-menu-select",
+  /** invoke(WindowControl) → WindowState | null: applies one declared action (docs/adr/0021). */
+  windowControl: "chatgpt-mod:window-control",
+  /** invoke(WindowQuery) → WindowState | null: current state of a window (null: not open). */
+  windowState: "chatgpt-mod:window-state",
+  /** event(WindowStateChanged): a window the page asked about changed state. */
+  windowStateChanged: "chatgpt-mod:window-state-changed",
+  /** invoke(ShortcutsSet) → void: the window-wide shortcuts of this page (replaces the list). */
+  shortcutsSet: "chatgpt-mod:shortcuts-set",
+  /** event(ShortcutPressed): one of this page's shortcuts was pressed. */
+  shortcutPressed: "chatgpt-mod:shortcut-pressed",
+  /** invoke() → NativeInfo: which main-process hooks are installed (conformance). */
+  nativeInfo: "chatgpt-mod:native-info",
 } as const
 
 /** Query parameter carrying the panel a chatgpt-mod window shows ("<plugin>/<panel>"). */
