@@ -41,15 +41,46 @@ test("the fidelity tab rebuilds the Codex Settings rows with labelled controls",
   expect(view.getByRole("switch", { name: "Affichage complet par défaut" })).toBeDefined()
 })
 
-test("Ctrl+Alt+Shift+D opens the preview sheet on the overlay anchor; Escape closes it", async () => {
+const SHORTCUT = "{Control>}{Alt>}{Shift>}D{/Shift}{/Alt}{/Control}"
+
+test("the navigation entry opens the gallery in a full view tab", async () => {
   const core = testCore()
+  const { statuses, close } = await core.start(plugin)
+  expect(statuses[0]?.state).toBe("active")
+  expect(core.tabs.destinations()).toEqual(["Design system"])
+  await core.tabs.navigate("Design system")
+  expect(core.tabs.view()).toMatchObject({ active: "design-preview/design-system", fullView: true })
+  expect(
+    core.tabs.tab("design-preview/design-system")?.querySelector("[role=tablist]"),
+  ).not.toBeNull()
+  await close()
+  expect(core.tabs.destinations()).toEqual([])
+})
+
+test("Ctrl+Alt+Shift+D opens the gallery tab in full view, then closes it", async () => {
+  const core = testCore()
+  const { close } = await core.start(plugin)
+  const user = userEvent.setup({ document })
+  await act(async () => {
+    await user.keyboard(SHORTCUT)
+  })
+  expect(core.tabs.view()).toMatchObject({ active: "design-preview/design-system", fullView: true })
+  await act(async () => {
+    await user.keyboard(SHORTCUT)
+  })
+  expect(core.tabs.view().tabs).toEqual([])
+  await close()
+})
+
+test("without tabs, Ctrl+Alt+Shift+D opens the gallery in a sheet; Escape closes it", async () => {
+  const core = testCore({ unsupported: ["tabs"] })
   const { statuses, close } = await core.start(plugin)
   expect(statuses[0]?.state).toBe("active")
   const overlay = core.anchor("app.overlay")
   if (overlay === null) throw new Error("nothing mounted on the overlay")
   const sheet = () => within(overlay).queryByRole("dialog", { name: "Design system" })
   expect(sheet()).toBeNull()
-  await userEvent.setup({ document }).keyboard("{Control>}{Alt>}{Shift>}D{/Shift}{/Alt}{/Control}")
+  await userEvent.setup({ document }).keyboard(SHORTCUT)
   const dialog = sheet()
   expect(dialog?.querySelector("[role=tablist]")).not.toBeNull()
   if (dialog !== null) fireEvent.keyDown(dialog, { key: "Escape" })
@@ -62,19 +93,5 @@ test("the plugin stays active when the overlay anchor is unsupported", async () 
   const core = testCore({ unsupported: ["app.overlay"] })
   const { statuses, close } = await core.start(plugin)
   expect(statuses[0]?.state).toBe("active")
-  await close()
-})
-
-test("the title bar button opens the gallery as a panel of the core", async () => {
-  const core = testCore()
-  const { close } = await core.start(plugin)
-  const button = within(core.anchor("window.title-bar") ?? document.body).getByRole("button", {
-    name: "Design system (fenêtre)",
-  })
-  await act(async () => {
-    button.click()
-    await Promise.resolve()
-  })
-  expect(core.panel("design-preview/design-system")?.querySelector("[role=tablist]")).not.toBeNull()
   await close()
 })
