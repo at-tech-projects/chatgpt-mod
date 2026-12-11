@@ -4,7 +4,7 @@ Décisions : [0015 conformité et fidélité par build](../adr/0015-conformite-e
 
 ## La réponse courte
 
-Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 321 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
+Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 322 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
 
 | Question                                        | Outil                               | Où ça tourne                       | Quand                                                            |
 | ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |

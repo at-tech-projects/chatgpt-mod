@@ -4,58 +4,58 @@ Généré depuis l'app live (26.1201.41126, apparence « ChatGPT », 2026-12-10)
 
 ## Couleurs sémantiques
 
-| Jeton                              | Codex                                       | Clair     | Sombre    |
-| ---------------------------------- | ------------------------------------------- | --------- | --------- |
-| `--cgm-text`                       | `--color-text`                              | #1a1c1f   | #ffffff   |
-| `--cgm-text-secondary`             | `--color-text-secondary`                    | #121c2ea6 | #f3ffffa6 |
-| `--cgm-text-tertiary`              | `--color-text-tertiary`                     | #121a2f7e | #f3ffff7f |
-| `--cgm-text-emphasis`              | `--color-text-emphasis`                     | #1a1c1f   | #ffffff   |
-| `--cgm-text-disabled`              | `--color-text-disabled`                     | #121a2f7e | #f3ffff7f |
-| `--cgm-text-inverse`               | `--color-text-inverse`                      | #ffffff   | #0d0d0d   |
-| `--cgm-text-link`                  | `--link-primary-text-color`                 | #2c67c5   | =         |
-| `--cgm-text-link-hover`            | `--link-primary-text-color-hover`           | #2c67c5   | =         |
-| `--cgm-surface`                    | `--color-token-main-surface-primary`        | #ffffff   | #15181d   |
-| `--cgm-surface-secondary`          | `--color-surface-secondary`                 | #f4f6fb   | #121419   |
-| `--cgm-surface-tertiary`           | `--color-surface-tertiary`                  | #fdffff   | #25282e   |
-| `--cgm-surface-elevated`           | `--color-surface-elevated`                  | #fdfffff5 | #33363cf5 |
-| `--cgm-surface-elevated-secondary` | `--color-surface-elevated-secondary`        | #ffffff   | #2a2d33   |
-| `--cgm-surface-control`            | `--color-token-dropdown-background`         | #ffffff   | #2a2d33   |
-| `--cgm-surface-sidebar`            | `--color-token-side-bar-background`         | #f4f6fb   | #121419   |
-| `--cgm-border`                     | `--color-border`                            | #1a1a1a14 | #ffffff15 |
-| `--cgm-border-subtle`              | `--color-border-subtle`                     | #1515150c | #ffffff0b |
-| `--cgm-border-strong`              | `--color-border-strong`                     | #1a1a221e | #ffffff28 |
-| `--cgm-border-overlay`             | `--color-border-overlay`                    | #1a1a1a14 | #ffffff15 |
-| `--cgm-ring`                       | `--color-ring`                              | #000000   | #ffffff   |
-| `--cgm-fill-hover`                 | `--color-background-secondary-ghost-hover`  | #1224240e | #ffffff14 |
-| `--cgm-fill-active`                | `--color-background-secondary-ghost-active` | #1919211f | #ffffff29 |
-| `--cgm-fill-selected`              | `--color-token-list-hover-background`       | #1224240e | #ffffff14 |
-| `--cgm-fill-soft`                  | `--color-background-neutral-soft-alpha`     | #fdfffff5 | #ffffff08 |
-| `--cgm-fill-disabled`              | `--color-background-disabled`               | #1414270d | #ffffff0d |
-| `--cgm-border-disabled`            | `--color-border-disabled`                   | #2222220f | #ffffff0f |
-| `--cgm-backdrop`                   | `--modal-backdrop-background`               | #0000004d | #00000080 |
-| `--cgm-input-border`               | `--color-border-secondary-outline`          | #1a1a221e | #ffffff28 |
-| `--cgm-input-border-hover`         | `--input-outline-border-color-hover`        | #1c1c2040 | #ffffff4c |
-| `--cgm-input-border-focus`         | `--input-outline-border-color-focus`        | #1a1c2080 | #ffffff80 |
-| `--cgm-input-border-invalid`       | `--input-border-color-invalid`              | #e02e2a   | #ba2623   |
-| `--cgm-input-placeholder`          | `--input-placeholder-text-color`            | #121a2f7e | #f3ffff7f |
-| `--cgm-input-soft-bg`              | `--input-soft-background-color`             | #fdfffff5 | #ffffff08 |
-| `--cgm-tooltip-bg`                 | `--tooltip-background-color`                | #1a1c1f   | #2a2d33   |
-| `--cgm-tooltip-text`               | `--tooltip-text-color`                      | #ffffff   | =         |
-| `--cgm-tooltip-border`             | `--tooltip-border-color`                    | #ffffff0d | =         |
-| `--cgm-tooltip-shortcut-bg`        | `--tooltip-shortcut-background-color`       | #ffffff40 | =         |
-| `--cgm-menu-bg`                    | `--menu-background-color`                   | #ffffffe6 | #2a2d33e6 |
-| `--cgm-menu-item-hover`            | `--menu-item-background-color`              | #1224240e | #ffffff14 |
-| `--cgm-switch-track`               | `--switch-track-color`                      | #1d1d1d1a | #ffffff1a |
-| `--cgm-switch-track-hover`         | `--switch-track-color-hover`                | #1d1d1d1a | #ffffff1a |
-| `--cgm-switch-track-checked`       | `--switch-track-color-checked`              | #000000   | #ffffff   |
-| `--cgm-switch-track-disabled`      | `--switch-track-color-disabled`             | #ebedf2   | #2d3036   |
-| `--cgm-switch-thumb`               | `--switch-thumb-color`                      | #ffffff   | =         |
-| `--cgm-switch-thumb-checked`       | `--switch-thumb-color-checked`              | #ffffff   | #000000   |
-| `--cgm-checkbox-checked-bg`        | `--checkbox-checked-background-color`       | #000000   | #ffffff   |
-| `--cgm-checkbox-checked-mark`      | `--checkbox-checked-mark-color`             | #ffffff   | #000000   |
-| `--cgm-segmented-bg`               | `--segmented-control-background`            | #ebedf2   | #0b0d12   |
-| `--cgm-segmented-thumb`            | `--segmented-control-thumb-background`      | #fdffff   | #2d3036   |
-| `--cgm-codeblock-bg`               | `--color-token-text-code-block-background`  | #1515150c | #ffffff0d |
+| Jeton                              | Codex                                         | Clair     | Sombre    |
+| ---------------------------------- | --------------------------------------------- | --------- | --------- |
+| `--cgm-text`                       | `--color-text`                                | #1a1c1f   | #ffffff   |
+| `--cgm-text-secondary`             | `--color-text-secondary`                      | #121c2ea6 | #f3ffffa6 |
+| `--cgm-text-tertiary`              | `--color-text-tertiary`                       | #121a2f7e | #f3ffff7f |
+| `--cgm-text-emphasis`              | `--color-text-emphasis`                       | #1a1c1f   | #ffffff   |
+| `--cgm-text-disabled`              | `--color-text-disabled`                       | #121a2f7e | #f3ffff7f |
+| `--cgm-text-inverse`               | `--color-text-inverse`                        | #ffffff   | #0d0d0d   |
+| `--cgm-text-link`                  | `--link-primary-text-color`                   | #2c67c5   | =         |
+| `--cgm-text-link-hover`            | `--link-primary-text-color-hover`             | #2c67c5   | =         |
+| `--cgm-surface`                    | `--color-token-main-surface-primary`          | #ffffff   | #15181d   |
+| `--cgm-surface-secondary`          | `--color-surface-secondary`                   | #f4f6fb   | #121419   |
+| `--cgm-surface-tertiary`           | `--color-surface-tertiary`                    | #fdffff   | #25282e   |
+| `--cgm-surface-elevated`           | `--color-surface-elevated`                    | #fdfffff5 | #33363cf5 |
+| `--cgm-surface-elevated-secondary` | `--color-surface-elevated-secondary`          | #ffffff   | #2a2d33   |
+| `--cgm-surface-control`            | `--color-token-dropdown-background`           | #ffffff   | #2a2d33   |
+| `--cgm-surface-sidebar`            | `--color-token-side-bar-background`           | #f4f6fb   | #121419   |
+| `--cgm-border`                     | `--color-border`                              | #1a1a1a14 | #ffffff15 |
+| `--cgm-border-subtle`              | `--color-border-subtle`                       | #1515150c | #ffffff0b |
+| `--cgm-border-strong`              | `--color-border-strong`                       | #1a1a221e | #ffffff28 |
+| `--cgm-border-overlay`             | `--color-border-overlay`                      | #1a1a1a14 | #ffffff15 |
+| `--cgm-ring`                       | `--color-ring`                                | #000000   | #ffffff   |
+| `--cgm-fill-hover`                 | `--color-background-secondary-ghost-hover`    | #1224240e | #ffffff14 |
+| `--cgm-fill-active`                | `--color-background-secondary-ghost-active`   | #1919211f | #ffffff29 |
+| `--cgm-fill-selected`              | `--color-token-list-hover-background`         | #1224240e | #ffffff14 |
+| `--cgm-fill-soft`                  | `--color-background-neutral-soft-alpha`       | #fdfffff5 | #ffffff08 |
+| `--cgm-fill-disabled`              | `--color-background-disabled`                 | #1414270d | #ffffff0d |
+| `--cgm-border-disabled`            | `--color-border-disabled`                     | #2222220f | #ffffff0f |
+| `--cgm-backdrop`                   | `--modal-backdrop-background`                 | #0000004d | #00000080 |
+| `--cgm-input-border`               | `--color-border-secondary-outline`            | #1a1a221e | #ffffff28 |
+| `--cgm-input-border-hover`         | `--input-outline-border-color-hover`          | #1c1c2040 | #ffffff4c |
+| `--cgm-input-border-focus`         | `--input-outline-border-color-focus`          | #1a1c2080 | #ffffff80 |
+| `--cgm-input-border-invalid`       | `--input-border-color-invalid`                | #e02e2a   | #ba2623   |
+| `--cgm-input-placeholder`          | `--input-placeholder-text-color`              | #121a2f7e | #f3ffff7f |
+| `--cgm-input-soft-bg`              | `--input-soft-background-color`               | #fdfffff5 | #ffffff08 |
+| `--cgm-tooltip-bg`                 | `--tooltip-background-color`                  | #1a1c1f   | #2a2d33   |
+| `--cgm-tooltip-text`               | `--tooltip-text-color`                        | #ffffff   | =         |
+| `--cgm-tooltip-border`             | `--tooltip-border-color`                      | #ffffff0d | =         |
+| `--cgm-tooltip-shortcut-bg`        | `--tooltip-shortcut-background-color`         | #ffffff40 | =         |
+| `--cgm-menu-bg`                    | `--color-surface-elevated-secondary` (opaque) | #ffffff   | #2a2d33   |
+| `--cgm-menu-item-hover`            | `--menu-item-background-color`                | #1224240e | #ffffff14 |
+| `--cgm-switch-track`               | `--switch-track-color`                        | #1d1d1d1a | #ffffff1a |
+| `--cgm-switch-track-hover`         | `--switch-track-color-hover`                  | #1d1d1d1a | #ffffff1a |
+| `--cgm-switch-track-checked`       | `--switch-track-color-checked`                | #000000   | #ffffff   |
+| `--cgm-switch-track-disabled`      | `--switch-track-color-disabled`               | #ebedf2   | #2d3036   |
+| `--cgm-switch-thumb`               | `--switch-thumb-color`                        | #ffffff   | =         |
+| `--cgm-switch-thumb-checked`       | `--switch-thumb-color-checked`                | #ffffff   | #000000   |
+| `--cgm-checkbox-checked-bg`        | `--checkbox-checked-background-color`         | #000000   | #ffffff   |
+| `--cgm-checkbox-checked-mark`      | `--checkbox-checked-mark-color`               | #ffffff   | #000000   |
+| `--cgm-segmented-bg`               | `--segmented-control-background`              | #ebedf2   | #0b0d12   |
+| `--cgm-segmented-thumb`            | `--segmented-control-thumb-background`        | #fdffff   | #2d3036   |
+| `--cgm-codeblock-bg`               | `--color-token-text-code-block-background`    | #1515150c | #ffffff0d |
 
 ## Intentions (boutons, badges, toasts)
 
@@ -311,7 +311,7 @@ Généré depuis l'app live (26.1201.41126, apparence « ChatGPT », 2026-12-10)
 | `--cgm-menu-padding`           | `var(--app-menu-gutter, var(--spacing))`               | 4px                                                                                    | =      |
 | `--cgm-menu-item-padding`      | `calc(var(--spacing) * 1.25) calc(var(--spacing) * 2)` | 5px 8px                                                                                | =      |
 | `--cgm-menu-item-gap`          | `--menu-item-gap`                                      | 6px                                                                                    | =      |
-| `--cgm-menu-blur`              | `--menu-backdrop-filter`                               | blur(8px)                                                                              | =      |
+| `--cgm-menu-blur`              | `none` (menus opaques)                                 | none                                                                                   | =      |
 | `--cgm-tooltip-radius`         | `--tooltip-border-radius`                              | 16px                                                                                   | =      |
 | `--cgm-tooltip-font-size`      | `--tooltip-font-size`                                  | 13px                                                                                   | =      |
 | `--cgm-tooltip-padding-block`  | `--tooltip-padding-block`                              | 5px                                                                                    | =      |
@@ -321,24 +321,25 @@ Généré depuis l'app live (26.1201.41126, apparence « ChatGPT », 2026-12-10)
 
 ## Ombres et mouvement
 
-| Jeton                          | Codex                              | Clair                                                                                                                     | Sombre                                                                                                                            |
-| ------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `--cgm-shadow-sm`              | `--shadow-sm`                      | rgba(0, 0, 0, 0.08) 0px 1px 2px -1px                                                                                      | =                                                                                                                                 |
-| `--cgm-shadow-md`              | `--shadow-md`                      | rgba(0, 0, 0, 0.08) 0px 2px 4px -1px                                                                                      | =                                                                                                                                 |
-| `--cgm-shadow-lg`              | `--shadow-lg`                      | rgba(0, 0, 0, 0.1) 0px 4px 8px -2px                                                                                       | =                                                                                                                                 |
-| `--cgm-shadow-xl`              | `--shadow-xl`                      | rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                                                                     | =                                                                                                                                 |
-| `--cgm-shadow-hairline`        | `--shadow-hairline`                | rgba(0, 0, 0, 0.1) 0px 0px 0px 0.5px                                                                                      | =                                                                                                                                 |
-| `--cgm-shadow-overlay`         | `--menu-box-shadow`                | rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px | rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px |
-| `--cgm-shadow-tooltip`         | `--tooltip-box-shadow`             | rgba(15, 23, 42, 0.2) 0px 8px 18px 0px                                                                                    | =                                                                                                                                 |
-| `--cgm-shadow-card`            | `--shadow-card`                    | rgba(0, 0, 0, 0.05) 0px 4px 16px 0px                                                                                      | =                                                                                                                                 |
-| `--cgm-shadow-dialog`          | `--shadow-xl-spread`               | rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                           | rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                               |
-| `--cgm-shadow-segmented-thumb` | `--segmented-control-thumb-shadow` | rgba(0, 0, 0, 0.2) 0px 1px 4px -1px                                                                                       | =                                                                                                                                 |
-| `--cgm-shadow-switch-thumb`    | `--switch-thumb-shadow`            | rgba(0, 0, 0, 0.2) 0px 1px 2px 0px                                                                                        | =                                                                                                                                 |
-| `--cgm-duration-fast`          | `--transition-duration-basic`      | 0.15s                                                                                                                     | =                                                                                                                                 |
-| `--cgm-duration-moderate`      | `--transition-duration-moderate`   | 0.2s                                                                                                                      | =                                                                                                                                 |
-| `--cgm-duration-slow`          | `--transition-duration-relaxed`    | 0.3s                                                                                                                      | =                                                                                                                                 |
-| `--cgm-ease-basic`             | `--transition-ease-basic`          | ease                                                                                                                      | =                                                                                                                                 |
-| `--cgm-ease-out`               | `--ease-out`                       | cubic-bezier(0, 0, 0.2, 1)                                                                                                | =                                                                                                                                 |
-| `--cgm-ease-enter`             | `--cubic-enter`                    | cubic-bezier(0.19, 1, 0.22, 1)                                                                                            | =                                                                                                                                 |
-| `--cgm-ease-exit`              | `--cubic-exit`                     | cubic-bezier(0.8, 0, 0.4, 1)                                                                                              | =                                                                                                                                 |
-| `--cgm-ease-move`              | `--cubic-move`                     | cubic-bezier(0.65, 0, 0.35, 1)                                                                                            | =                                                                                                                                 |
+| Jeton                          | Codex                                                   | Clair                                                                                                                     | Sombre                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--cgm-shadow-sm`              | `--shadow-sm`                                           | rgba(0, 0, 0, 0.08) 0px 1px 2px -1px                                                                                      | =                                                                                                                                 |
+| `--cgm-shadow-md`              | `--shadow-md`                                           | rgba(0, 0, 0, 0.08) 0px 2px 4px -1px                                                                                      | =                                                                                                                                 |
+| `--cgm-shadow-lg`              | `--shadow-lg`                                           | rgba(0, 0, 0, 0.1) 0px 4px 8px -2px                                                                                       | =                                                                                                                                 |
+| `--cgm-shadow-xl`              | `--shadow-xl`                                           | rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                                                                     | =                                                                                                                                 |
+| `--cgm-shadow-hairline`        | `--shadow-hairline`                                     | rgba(0, 0, 0, 0.1) 0px 0px 0px 0.5px                                                                                      | =                                                                                                                                 |
+| `--cgm-shadow-overlay`         | `--menu-box-shadow`                                     | rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px | rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px |
+| `--cgm-shadow-menu`            | anneau `--color-border-overlay` + `0 4px 8px -2px` 10 % | rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px                                             | rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px                                                  |
+| `--cgm-shadow-tooltip`         | `--tooltip-box-shadow`                                  | rgba(15, 23, 42, 0.2) 0px 8px 18px 0px                                                                                    | =                                                                                                                                 |
+| `--cgm-shadow-card`            | `--shadow-card`                                         | rgba(0, 0, 0, 0.05) 0px 4px 16px 0px                                                                                      | =                                                                                                                                 |
+| `--cgm-shadow-dialog`          | `--shadow-xl-spread`                                    | rgba(26, 28, 31, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                           | rgba(255, 255, 255, 0.082) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px                                               |
+| `--cgm-shadow-segmented-thumb` | `--segmented-control-thumb-shadow`                      | rgba(0, 0, 0, 0.2) 0px 1px 4px -1px                                                                                       | =                                                                                                                                 |
+| `--cgm-shadow-switch-thumb`    | `--switch-thumb-shadow`                                 | rgba(0, 0, 0, 0.2) 0px 1px 2px 0px                                                                                        | =                                                                                                                                 |
+| `--cgm-duration-fast`          | `--transition-duration-basic`                           | 0.15s                                                                                                                     | =                                                                                                                                 |
+| `--cgm-duration-moderate`      | `--transition-duration-moderate`                        | 0.2s                                                                                                                      | =                                                                                                                                 |
+| `--cgm-duration-slow`          | `--transition-duration-relaxed`                         | 0.3s                                                                                                                      | =                                                                                                                                 |
+| `--cgm-ease-basic`             | `--transition-ease-basic`                               | ease                                                                                                                      | =                                                                                                                                 |
+| `--cgm-ease-out`               | `--ease-out`                                            | cubic-bezier(0, 0, 0.2, 1)                                                                                                | =                                                                                                                                 |
+| `--cgm-ease-enter`             | `--cubic-enter`                                         | cubic-bezier(0.19, 1, 0.22, 1)                                                                                            | =                                                                                                                                 |
+| `--cgm-ease-exit`              | `--cubic-exit`                                          | cubic-bezier(0.8, 0, 0.4, 1)                                                                                              | =                                                                                                                                 |
+| `--cgm-ease-move`              | `--cubic-move`                                          | cubic-bezier(0.65, 0, 0.35, 1)                                                                                            | =                                                                                                                                 |

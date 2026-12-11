@@ -324,10 +324,6 @@
 .cgm-settings__group {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--cgm-border);
-  border-radius: var(--cgm-radius-2xl);
-  corner-shape: var(--cgm-corner-shape);
 }
 .cgm-settings-row {
   position: relative;
@@ -335,14 +331,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 12px 16px;
+  padding: 12px 0;
   font-size: var(--cgm-text-sm);
   line-height: var(--cgm-leading-sm);
 }
 .cgm-settings-row:not(:last-child)::after {
   content: "";
   position: absolute;
-  inset: auto 16px 0;
+  inset: auto 0 0;
   height: 1px;
   background: var(--cgm-border);
 }
