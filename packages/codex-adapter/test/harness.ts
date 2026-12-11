@@ -17,9 +17,15 @@ export const startCore = async (
   plugins: ReadonlyArray<Plugin>,
   env: Partial<AdapterEnvironment> & {
     readonly settings?: Readonly<Record<string, Readonly<Record<string, string>>>>
+    /** Core options (config.json plugins["codex-adapter"].config). */
+    readonly core?: unknown
   } = {},
 ) => {
-  const adapter = makeCodexAdapter({ bridge: env.bridge, windowPanel: env.windowPanel ?? null })
+  const adapter = makeCodexAdapter({
+    bridge: env.bridge,
+    windowPanel: env.windowPanel ?? null,
+    ...(env.report === undefined ? {} : { report: env.report }),
+  })
   const scope = Scope.makeUnsafe()
   const host = Effect.runSync(Scope.provide(makeHost, scope))
   const statuses = await act(() =>
@@ -27,7 +33,9 @@ export const startCore = async (
       Effect.forEach([adapter, ...plugins], (plugin) =>
         host.load(
           plugin,
-          plugin === adapter ? { appVersion: VERIFIED, settings: env.settings ?? {} } : {},
+          plugin === adapter
+            ? { appVersion: VERIFIED, settings: env.settings ?? {}, core: env.core }
+            : {},
         ),
       ),
     ),
