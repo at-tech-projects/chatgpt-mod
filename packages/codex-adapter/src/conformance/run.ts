@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect"
 import type { CodexUiReport, CodexUiStatus } from "../codex-react/index.ts"
 import type { BuildProfile } from "../profiles.ts"
 import type { Scenes } from "../scenes.ts"
+import type { TabsHandle } from "../tabs/service.ts"
 import {
   anchorCheck,
   type Check,
@@ -11,6 +12,7 @@ import {
   reactChecks,
   screenChecks,
   settingsChecks,
+  tabsChecks,
   trafficChecks,
 } from "./checks.ts"
 import type { Observed } from "./observe.ts"
@@ -32,6 +34,7 @@ export interface ConformanceContext {
   readonly codex: CodexUiStatus
   readonly codexReport: CodexUiReport
   readonly scenes: Scenes
+  readonly tabs: TabsHandle["report"]
 }
 
 const STATUSES: ReadonlyArray<CheckStatus> = ["ok", "degraded", "broken", "skipped"]
@@ -109,6 +112,7 @@ export const runConformance = (ctx: ConformanceContext) =>
         anchorCheck(doc, profile, anchor, "degraded"),
       ),
       ...screenChecks(doc, profile),
+      ...tabsChecks(doc, profile, ctx.tabs()),
     ]
     const settings = yield* settingsScreen(ctx)
     yield* ctx.scenes.home

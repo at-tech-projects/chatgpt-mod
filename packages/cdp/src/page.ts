@@ -27,14 +27,16 @@ const appPages = (port: number) =>
     Effect.map((targets) => targets.filter((target) => target.url.startsWith("app://"))),
   )
 
-/** The main window (index.html) first: detached windows are app:// pages too. */
+/**
+ * Main window first: plain index.html, then other index.html windows (Dot windows carry an
+ * `initialRoute` query), then detached windows.
+ */
+const mainRank = (url: string) =>
+  url.endsWith("/index.html") ? 2 : Number(url.includes("/index.html"))
+
 const mainAppPage = (port: number) =>
   appPages(port).pipe(
-    Effect.map((pages) =>
-      pages.toSorted(
-        (a, b) => Number(b.url.includes("/index.html")) - Number(a.url.includes("/index.html")),
-      ),
-    ),
+    Effect.map((pages) => pages.toSorted((a, b) => mainRank(b.url) - mainRank(a.url))),
     Effect.flatMap(([page]) =>
       page === undefined
         ? Effect.fail(new CdpError({ message: "no app:// page found" }))

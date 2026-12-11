@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
+import { panelKey as keyOf, type PanelRegistry } from "./panel-registry.ts"
 import type { CoreBridge } from "./traffic.ts"
 
 const sideStyle = (width = 440) =>
@@ -26,8 +27,6 @@ interface Shown {
   readonly element: HTMLElement
   readonly root: Root
 }
-
-const keyOf = (plugin: string, panel: string) => `${plugin}/${panel}`
 
 const build = (
   doc: Document,
@@ -116,28 +115,29 @@ const openWindow = (bridge: CoreBridge | undefined, plugin: string, panel: Regis
 /**
  * Plugin panels: "side" panels float over the right of this window; "window" panels open a new
  * app window (through the bridge) whose core renders the panel full size, `windowPanel` being
- * the panel that window was opened for.
+ * the panel that window was opened for; "tab" panels go to the app's tab strip (`openTab`).
  */
 export const makePanels = (
   doc: Document,
   bridge: CoreBridge | undefined,
   windowPanel: string | null,
+  registry: PanelRegistry,
+  openTab: (plugin: string, panel: string) => Effect.Effect<Support>,
 ) =>
   Effect.gen(function* () {
-    const registry = new Map<string, RegisteredPanel>()
     const { opened, show, hide, hideAll } = makeShown(doc)
     yield* Effect.addFinalizer(() => Effect.sync(hideAll))
     const register = (panel: RegisteredPanel) =>
       Effect.acquireRelease(
         Effect.sync(() => {
           const key = keyOf(panel.owner.id, panel.id)
-          registry.set(key, panel)
+          registry.add(key, panel)
           if (windowPanel === key) show(key, panel, "window")
           return key
         }),
         (key) =>
           Effect.sync(() => {
-            registry.delete(key)
+            registry.remove(key)
             hide(key)
           }),
       ).pipe(Effect.asVoid)
@@ -149,6 +149,7 @@ export const makePanels = (
       const key = keyOf(plugin, id)
       const panel = registry.get(key)
       if (panel === undefined) return Effect.succeed(unsupported(`panel ${key} is not registered`))
+      if (placement === "tab") return openTab(plugin, id)
       if (placement === "window") return openWindow(bridge, plugin, panel)
       return Effect.sync(() => {
         show(key, panel, "side")

@@ -44,6 +44,8 @@ export interface CodexReact {
     readonly unmount: () => void
   }
   readonly flushSync: (run: () => void) => void
+  /** Calls one of the app's React hooks (only inside a component rendered by the app's React). */
+  readonly hook: (name: "useRef" | "useLayoutEffect", ...args: ReadonlyArray<unknown>) => unknown
   readonly modules: ModuleCache
 }
 
@@ -87,6 +89,7 @@ export const findCodexReact = (modules: ModuleCache): CodexReact | string => {
     flushSync: (run) => {
       flushSync(run)
     },
+    hook: (name, ...args) => method(react, name)?.(...args),
     modules,
   }
 }

@@ -12,6 +12,7 @@ import {
   Settings,
   Sidebar,
   Slots,
+  Tabs,
   Workspace,
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
@@ -88,11 +89,7 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         yield* installProbes(
           env,
           { appVersion: config.appVersion, core: config.core, ...selected },
-          {
-            theme,
-            watcher,
-            codex,
-          },
+          { theme, watcher, codex, codexUi: ui.codexUi, tabs: ui.tabsReport },
         )
         const settings =
           env.bridge === undefined
@@ -103,6 +100,7 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
           provide(Slots, ui.slots),
           provide(Sidebar, ui.sidebar),
           provide(Panels, ui.panels),
+          provide(Tabs, ui.tabs),
           provide(Notifications, ui.notifications),
           provide(Settings, settings),
           provide(AppServer, codex.appServer),

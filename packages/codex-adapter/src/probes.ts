@@ -1,10 +1,10 @@
 import { Effect, Option, Schema } from "effect"
 import type { Scope } from "effect"
 
-import { installCodexUi, resolveCodexUi } from "./codex-react/index.ts"
+import { type CodexUiStatus, installCodexUi } from "./codex-react/index.ts"
 import type { makeCodexServices } from "./codex-services.ts"
 import { observeTraffic } from "./conformance/observe.ts"
-import { runConformance } from "./conformance/run.ts"
+import { type ConformanceContext, runConformance } from "./conformance/run.ts"
 import type { DomWatcher } from "./dom.ts"
 import { runFidelity } from "./fidelity/run.ts"
 import type { AdapterEnvironment } from "./plugin.ts"
@@ -50,6 +50,9 @@ interface Base {
   }
   readonly watcher: DomWatcher
   readonly codex: Effect.Success<ReturnType<typeof makeCodexServices>>
+  /** The app's React, resolved once by the core. */
+  readonly codexUi: CodexUiStatus
+  readonly tabs: ConformanceContext["tabs"]
 }
 
 /** A read-only app-server request: null when its response was decoded, else the error. */
@@ -75,7 +78,7 @@ export const installProbes = (
   Effect.gen(function* () {
     const { profile, appVersion } = selected
     const options = yield* coreOptions(selected.core)
-    const codex = yield* resolveCodexUi(document, profile)
+    const codex = base.codexUi
     const codexReport = yield* installCodexUi(document, profile, codex, base.watcher, options)
     env.report?.("codexUi", codexReport)
     const observed = yield* observeTraffic(base.codex.rpc, base.codex.traffic)
@@ -94,6 +97,7 @@ export const installProbes = (
       codex,
       codexReport,
       scenes,
+      tabs: base.tabs,
     }
     env.probe?.("conformance", () => run(runConformance(conformance)))
     env.probe?.("fidelity", () =>
