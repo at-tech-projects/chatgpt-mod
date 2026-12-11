@@ -3,6 +3,8 @@ import type { ComponentPropsWithRef, ReactNode } from "react"
 import { Icon, type IconGlyph } from "./icon.tsx"
 import type { IconName } from "./icons.ts"
 import { cx, flag } from "./internal/cx.ts"
+import { type NativeButtonHost, useNativeButton } from "./internal/host.ts"
+import { NativeButton, plainText } from "./native-button.tsx"
 import { Spinner } from "./spinner.tsx"
 import { UiStyles } from "./styles/index.tsx"
 import type { IntentColor, IntentVariant } from "./theme/intents.ts"
@@ -39,8 +41,57 @@ const content = (props: ButtonProps, children: ReactNode) => (
   </span>
 )
 
+/**
+ * The host's own button when the core provides one (opt-in, docs/adr/0016) and the content is
+ * plain text; otherwise the kit's button.
+ */
+const nativeFor = (props: ButtonProps, host: NativeButtonHost | undefined) => {
+  if (host === undefined || props.icon !== undefined || props.trailingIcon !== undefined) {
+    return null
+  }
+  const text = plainText(props.children)
+  if (text === undefined) return null
+  const {
+    color = "secondary",
+    variant = "soft",
+    size = "md",
+    pill,
+    block,
+    loading,
+    selected,
+    iconSize,
+    uniform,
+    type = "button",
+    icon: _icon,
+    trailingIcon: _trailing,
+    children: _children,
+    ...dom
+  } = props
+  return (
+    <NativeButton
+      host={host}
+      props={{
+        color,
+        variant,
+        size,
+        pill: pill === true,
+        block: block === true,
+        uniform: uniform === true,
+        selected: selected === true,
+        loading: loading === true,
+        iconSize,
+        text,
+        dom: { ...dom, type },
+      }}
+    />
+  )
+}
+
 /** Button with the variants, sizes and states of the Codex design system. */
-export const Button = (props: ButtonProps) => {
+export const Button = (props: ButtonProps) =>
+  nativeFor(props, useNativeButton()) ?? <KitButton {...props} />
+
+const KitButton = (props: ButtonProps) => {
   const {
     color = "secondary",
     variant = "soft",

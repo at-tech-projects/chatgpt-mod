@@ -1,10 +1,17 @@
 import { type IconName, icons } from "./icons.ts"
 import { cx, withVars } from "./internal/cx.ts"
+import { useIconOverride } from "./internal/host.ts"
 import { UiStyles } from "./styles/index.tsx"
 
-/** A custom glyph: one or more SVG path data strings drawn on a 20×20 grid. */
+/**
+ * A custom glyph: one or more SVG path data strings, stroked on a 20×20 grid by default, or
+ * filled (`filled`) on their own `viewBox`.
+ */
 export interface IconGlyph {
   readonly paths: ReadonlyArray<string>
+  readonly viewBox?: string | undefined
+  readonly filled?: boolean | undefined
+  readonly fillRule?: "nonzero" | "evenodd" | undefined
 }
 
 export interface IconProps {
@@ -16,9 +23,24 @@ export interface IconProps {
   readonly className?: string | undefined
 }
 
-/** An icon from the kit registry (`<Icon name="search" />`) or a custom glyph. */
+const paint = (glyph: IconGlyph) =>
+  glyph.filled === true
+    ? { fill: "currentColor", fillRule: glyph.fillRule, clipRule: glyph.fillRule }
+    : {
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.5,
+        strokeLinecap: "round" as const,
+        strokeLinejoin: "round" as const,
+      }
+
+/**
+ * An icon from the kit registry (`<Icon name="search" />`) or a custom glyph. Inside Codex the
+ * core may draw registry names with the app's own glyph (same name, same size).
+ */
 export const Icon = ({ name, size, label, className }: IconProps) => {
-  const paths = typeof name === "string" ? [icons[name]] : name.paths
+  const override = useIconOverride(typeof name === "string" ? name : "")
+  const glyph = typeof name === "string" ? (override ?? { paths: [icons[name]] }) : name
   const style = withVars({ "--_icon-size": size === undefined ? undefined : `${size}px` })
   return (
     <>
@@ -26,19 +48,16 @@ export const Icon = ({ name, size, label, className }: IconProps) => {
       <svg
         className={cx("cgm-icon", className)}
         style={style}
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        viewBox={glyph.viewBox ?? "0 0 20 20"}
+        {...paint(glyph)}
         role={label === undefined ? undefined : "img"}
         aria-label={label}
         aria-hidden={label === undefined ? true : undefined}
         focusable="false"
         data-icon={typeof name === "string" ? name : undefined}
+        data-glyph={override === undefined ? undefined : "host"}
       >
-        {paths.map((d) => (
+        {glyph.paths.map((d) => (
           <path key={d} d={d} />
         ))}
       </svg>

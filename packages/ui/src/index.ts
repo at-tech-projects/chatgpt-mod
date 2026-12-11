@@ -17,6 +17,12 @@ export { Dialog, type DialogProps, Sheet, type SheetProps } from "./dialog.tsx"
 export { TextArea, type TextAreaProps, TextField, type TextFieldProps } from "./field.tsx"
 export { Icon, type IconGlyph, type IconProps } from "./icon.tsx"
 export { type IconName, iconNames, icons } from "./icons.ts"
+export {
+  KitHost,
+  type NativeButtonHost,
+  type NativeButtonIsland,
+  type NativeButtonProps,
+} from "./internal/host.ts"
 export type { Placement } from "./internal/popover.ts"
 export { formatShortcut, Kbd, type KbdProps } from "./kbd.tsx"
 export { ListRow, type ListRowProps } from "./list-row.tsx"
