@@ -1,3 +1,5 @@
+import { dirname } from "node:path"
+
 import { Effect } from "effect"
 import {
   app,
@@ -35,6 +37,11 @@ export const onAppPage = (handler: (page: AppPage) => void) => {
 export const appDataDir = () => app.getPath("appData")
 
 export const appVersion = () => app.getVersion()
+
+/** Folder of the running ChatGPT.exe: the patched copy's app folder. */
+export const appExeDir = () => dirname(app.getPath("exe"))
+
+export const homeDir = () => app.getPath("home")
 
 const registerOn = (session: Session, file: string) => {
   if (session.getPreloadScripts().some((script) => script.filePath === file)) return

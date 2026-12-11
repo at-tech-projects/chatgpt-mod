@@ -5,6 +5,7 @@ import type { Scope } from "effect"
 import { type Layout, LayoutLive } from "../src/layout.ts"
 import { AppProbe } from "../src/probe.ts"
 import { type AppProcess, AppProcesses } from "../src/processes.ts"
+import { LivePipes } from "../src/shared-config.ts"
 import { StoreApp } from "../src/store.ts"
 import { makeAsar, makeExe } from "./fixtures.ts"
 
@@ -22,6 +23,8 @@ export interface World {
   readonly probes: Array<string>
   /** Whether the fake core reports a broken check. */
   readonly broken: { value: boolean }
+  /** Named pipes open on the fake machine. */
+  readonly pipes: Array<string>
 }
 
 /** Fake Store install (two versions), a build output and empty user directories. */
@@ -53,6 +56,7 @@ const makeWorld = Effect.gen(function* () {
     stopped: [],
     probes: [],
     broken: { value: false },
+    pipes: [],
   }
   return world
 })
@@ -66,6 +70,7 @@ const services = (world: World) =>
             LOCALAPPDATA: `${world.root}/local`,
             APPDATA: `${world.root}/roaming`,
             CHATGPT_MOD_DIST: `${world.root}/dist`,
+            CODEX_HOME: `${world.root}/codex`,
           }),
         ),
       ),
@@ -90,6 +95,7 @@ const services = (world: World) =>
       start: (exe, args, env) => Effect.sync(() => world.started.push({ exe, args, env })),
     }),
     Layer.succeed(AppProbe, fakeProbe(world)),
+    Layer.succeed(LivePipes, { list: Effect.sync(() => world.pipes) }),
   )
 
 /** The core of a copy that came up: the started exe now runs, and probes return reports. */
@@ -113,7 +119,14 @@ const fakeProbe = (world: World): AppProbe["Service"] => ({
     }),
 })
 
-type Services = BunServices.BunServices | Layout | StoreApp | AppProcesses | AppProbe | Scope.Scope
+type Services =
+  | BunServices.BunServices
+  | Layout
+  | StoreApp
+  | AppProcesses
+  | AppProbe
+  | LivePipes
+  | Scope.Scope
 
 /** Runs \`body\` against a fresh fake Store install, build output and user directories. */
 export const scenario = <A, E>(body: (world: World) => Effect.Effect<A, E, Services>) =>

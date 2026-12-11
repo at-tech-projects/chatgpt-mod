@@ -7,12 +7,14 @@ import { cli } from "./cli.ts"
 import { LayoutLive } from "./layout.ts"
 import { AppProbeLive } from "./probe.ts"
 import { AppProcessesLive } from "./processes.ts"
+import { LivePipesLive } from "./shared-config.ts"
 import { StoreAppLive } from "./store.ts"
 
 const PatcherLive = Layer.mergeAll(
   LayoutLive,
   StoreAppLive,
   AppProcessesLive,
+  LivePipesLive,
   AppProbeLive.pipe(Layer.provide(FetchHttpClient.layer)),
 ).pipe(Layer.provideMerge(BunServices.layer))
 

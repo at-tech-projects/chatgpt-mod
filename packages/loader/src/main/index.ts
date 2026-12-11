@@ -5,10 +5,18 @@ import { PRELOAD_FILE } from "@chatgpt-mod/protocol"
 import { Cause, Effect, Layer, Logger } from "effect"
 
 import { installBridge } from "./bridge.ts"
-import { appDataDir, appVersion, onAppPage, registerSessionPreload } from "./electron.ts"
+import {
+  appDataDir,
+  appExeDir,
+  appVersion,
+  homeDir,
+  onAppPage,
+  registerSessionPreload,
+} from "./electron.ts"
 import { injectInto } from "./inject.ts"
 import { installNativeBridge } from "./native-bridge.ts"
 import { resolveSettings } from "./settings.ts"
+import { codexHomeOf, guardSharedConfig, officialAppDirOf } from "./shared-config.ts"
 
 /** The main process has no visible console: logs go to loader.log next to the loader. */
 const fileLogger = (file: string) =>
@@ -37,6 +45,14 @@ export const start = (options: { readonly loaderFile: string }) => {
     Effect.runFork(effect.pipe(Effect.provide(Layer.mergeAll(logs))))
   const settings = Effect.runSync(resolveSettings(options.loaderFile, appDataDir(), appVersion()))
   run(Effect.logInfo("[chatgpt-mod] loader started", settings))
+  // Lives as long as the app: the scope is never closed.
+  run(
+    guardSharedConfig({
+      codexHome: Effect.runSync(codexHomeOf(homeDir())),
+      copyAppDir: appExeDir(),
+      officialAppDir: officialAppDirOf(options.loaderFile),
+    }).pipe(Effect.andThen(Effect.never), Effect.scoped),
+  )
   registerSessionPreload(join(dirname(options.loaderFile), PRELOAD_FILE))
   const bridgeRun = <A, E>(effect: Effect.Effect<A, E>) =>
     Effect.runPromise(

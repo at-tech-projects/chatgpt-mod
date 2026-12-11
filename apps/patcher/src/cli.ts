@@ -3,10 +3,10 @@ import { Command, Flag } from "effect/cli"
 
 import { DOCTOR_PORT, doctor } from "./doctor.ts"
 import { DoctorError } from "./errors.ts"
-import { status, stop } from "./inspect.ts"
 import { install } from "./install.ts"
 import { launch } from "./launch.ts"
 import { Layout } from "./layout.ts"
+import { repairConfigCommand, statusCommand, stopCommand } from "./maintenance-commands.ts"
 import { readManifest } from "./manifest.ts"
 import { StoreApp } from "./store.ts"
 
@@ -52,10 +52,6 @@ const installCommand = Command.make(
   },
   installAndCheck,
 ).pipe(Command.withDescription("Create or refresh the patched copy for the current Store version"))
-
-const statusCommand = Command.make("status", {}, () => status.pipe(Effect.flatMap(print))).pipe(
-  Command.withDescription("Show the Store version, the patched copy and running copies"),
-)
 
 const launchCommand = Command.make(
   "launch",
@@ -109,10 +105,6 @@ const doctorCommand = Command.make(
   ),
 )
 
-const stopCommand = Command.make("stop", {}, () =>
-  stop.pipe(Effect.flatMap((pids) => print({ stopped: pids }))),
-).pipe(Command.withDescription("Stop the patched copy (never the official app)"))
-
 export const cli = Command.make("chatgpt-mod").pipe(
   Command.withDescription("Patch, run and inspect the modded copy of the Codex desktop app"),
   Command.withSubcommands([
@@ -122,5 +114,6 @@ export const cli = Command.make("chatgpt-mod").pipe(
     launchCommand,
     doctorCommand,
     stopCommand,
+    repairConfigCommand,
   ]),
 )

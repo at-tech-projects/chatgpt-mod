@@ -28,6 +28,8 @@ export const LOADER_ENV = "CHATGPT_MOD_LOADER"
 export const PLUGINS_ENV = "CHATGPT_MOD_PLUGINS"
 /** Overrides the user configuration file (default: %APPDATA%/chatgpt-mod/config.json). */
 export const CONFIG_ENV = "CHATGPT_MOD_CONFIG"
+/** App folder of the official Store install, given by the patcher to the copy it starts. */
+export const OFFICIAL_APP_ENV = "CHATGPT_MOD_OFFICIAL_APP"
 
 export const LOADER_FILE = "loader.cjs"
 export const RENDERER_HOST_FILE = "renderer-host.js"

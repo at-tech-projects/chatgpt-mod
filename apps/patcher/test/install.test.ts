@@ -49,7 +49,11 @@ test("launch installs on first run and repatches after a Store update", async ()
       expect(first?.args[1]).toBe("--remote-debugging-port=9333")
       expect(first?.args[0]).toStartWith("--user-data-dir=")
       expect(second?.exe.replaceAll("\\", "/")).toEndWith("chatgpt-mod/app-1.1.0.0/ChatGPT.exe")
-      expect(Object.keys(second?.env ?? {})).toEqual(["CHATGPT_MOD_LOADER", "CHATGPT_MOD_PLUGINS"])
+      expect(Object.keys(second?.env ?? {})).toEqual([
+        "CHATGPT_MOD_OFFICIAL_APP",
+        "CHATGPT_MOD_LOADER",
+        "CHATGPT_MOD_PLUGINS",
+      ])
       const current = yield* status
       expect(current.upToDate).toBe(true)
       expect(current.installed?.storeVersion).toBe("1.1.0.0")

@@ -4,6 +4,7 @@ import { ProcessError } from "./errors.ts"
 import { Layout } from "./layout.ts"
 import { readManifest } from "./manifest.ts"
 import { AppProcesses, processesUnder } from "./processes.ts"
+import { repairCodexConfigQuietly } from "./shared-config.ts"
 import { StoreApp } from "./store.ts"
 
 /** Store version, installed copy, running copies and installed plugins. */
@@ -27,7 +28,10 @@ export const status = Effect.gen(function* () {
   }
 })
 
-/** Stops the patched copies only: processes whose executable is under the chatgpt-mod root. */
+/**
+ * Stops the patched copies only: processes whose executable is under the chatgpt-mod root.
+ * ~/.codex/config.toml is then given back to the official app if a copy left its paths there.
+ */
 export const stop = Effect.gen(function* () {
   const layout = yield* Layout
   const processes = yield* AppProcesses
@@ -36,5 +40,8 @@ export const stop = Effect.gen(function* () {
   }
   const running = processesUnder(layout.root, yield* processes.list)
   yield* processes.stop(running.map((process) => process.id))
+  // Let the stopped copies close their pipes before telling which one is the official app's.
+  if (running.length > 0) yield* Effect.sleep("500 millis")
+  yield* repairCodexConfigQuietly
   return running.map((process) => process.id)
 })

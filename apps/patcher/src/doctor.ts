@@ -38,7 +38,7 @@ const ownCopy = (options: DoctorOptions) =>
     Effect.gen(function* () {
       yield* ensureStopped
       const { manifest } = yield* currentInstall
-      yield* startCopy(manifest.appDir, { debugPort: Option.some(options.port), dev: options.dev })
+      yield* startCopy(manifest, { debugPort: Option.some(options.port), dev: options.dev })
     }),
     () =>
       stop.pipe(

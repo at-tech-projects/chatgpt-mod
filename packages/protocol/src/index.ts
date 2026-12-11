@@ -6,6 +6,7 @@ export {
   HOST_GLOBAL,
   LOADER_ENV,
   LOADER_FILE,
+  OFFICIAL_APP_ENV,
   PANEL_QUERY,
   PLUGIN_MANIFEST_FILE,
   PLUGIN_RENDERER_FILE,
@@ -17,6 +18,12 @@ export {
   type SharedModule,
 } from "./contract.ts"
 export { HostBoot, ModConfig, PluginManifest, SettingsWrite, WindowOpen } from "./schemas.ts"
+export {
+  findComputerUsePipe,
+  findCopyDirs,
+  findOfficialAppDir,
+  repairSharedConfig,
+} from "./codex-config.ts"
 export {
   ContextMenuPrepare,
   ContextMenuSelect,

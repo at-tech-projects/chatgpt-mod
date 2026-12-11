@@ -7,6 +7,7 @@ import { Layout } from "./layout.ts"
 import { type InstallManifest, writeManifest } from "./manifest.ts"
 import { patchApp } from "./patch-app.ts"
 import { AppProcesses, processesUnder } from "./processes.ts"
+import { repairCodexConfigQuietly } from "./shared-config.ts"
 import { StoreApp } from "./store.ts"
 
 /** Refuses to touch the patched copy while one of its processes is running. */
@@ -96,6 +97,8 @@ export const install = (options: { readonly force: boolean }) =>
       installedAt: DateTime.formatIso(yield* DateTime.now),
     }
     yield* writeManifest(layout.manifestFile, manifest)
+    // A previous copy (older Store version) may still be named in ~/.codex/config.toml.
+    yield* repairCodexConfigQuietly
     yield* Effect.logInfo(`patched copy ready in ${appDir}`)
     return manifest
   })

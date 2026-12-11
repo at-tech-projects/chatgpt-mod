@@ -1,10 +1,11 @@
-import { LOADER_ENV, LOADER_FILE, PLUGINS_ENV } from "@chatgpt-mod/protocol"
+import { LOADER_ENV, LOADER_FILE, OFFICIAL_APP_ENV, PLUGINS_ENV } from "@chatgpt-mod/protocol"
 import { Effect, FileSystem, Option, Path } from "effect"
 
 import { install } from "./install.ts"
 import { Layout } from "./layout.ts"
-import { readManifest } from "./manifest.ts"
+import { type InstallManifest, readManifest } from "./manifest.ts"
 import { AppProcesses } from "./processes.ts"
+import { repairCodexConfigQuietly } from "./shared-config.ts"
 import { StoreApp } from "./store.ts"
 
 /**
@@ -33,12 +34,16 @@ export interface StartOptions {
   readonly dev: boolean
 }
 
-/** Starts the installed copy with its own profile (never the official app). */
-export const startCopy = (appDir: string, options: StartOptions) =>
+/**
+ * Starts the installed copy with its own profile (never the official app). The copy is told
+ * where the official app lives so that its loader keeps ~/.codex/config.toml pointing there.
+ */
+export const startCopy = (manifest: InstallManifest, options: StartOptions) =>
   Effect.gen(function* () {
     const layout = yield* Layout
     const path = yield* Path.Path
-    const exe = path.join(appDir, "ChatGPT.exe")
+    yield* repairCodexConfigQuietly
+    const exe = path.join(manifest.appDir, "ChatGPT.exe")
     const args = [
       `--user-data-dir=${layout.profileDir}`,
       ...Option.match(options.debugPort, {
@@ -46,12 +51,15 @@ export const startCopy = (appDir: string, options: StartOptions) =>
         onSome: (port) => [`--remote-debugging-port=${port}`],
       }),
     ]
-    const env: Record<string, string> = options.dev
-      ? {
-          [LOADER_ENV]: path.join(layout.distLoaderDir, LOADER_FILE),
-          [PLUGINS_ENV]: layout.distPluginsDir,
-        }
-      : {}
+    const env: Record<string, string> = {
+      [OFFICIAL_APP_ENV]: path.join(manifest.storeLocation, "app"),
+      ...(options.dev
+        ? {
+            [LOADER_ENV]: path.join(layout.distLoaderDir, LOADER_FILE),
+            [PLUGINS_ENV]: layout.distPluginsDir,
+          }
+        : {}),
+    }
     yield* (yield* AppProcesses).start(exe, args, env)
     return { exe, args, env }
   })

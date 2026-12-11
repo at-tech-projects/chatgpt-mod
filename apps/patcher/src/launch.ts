@@ -25,5 +25,5 @@ export const launch = (options: LaunchOptions) =>
         Effect.catch((error) => Effect.logWarning(`doctor failed: ${error.message}`)),
       )
     }
-    return yield* startCopy(manifest.appDir, options)
+    return yield* startCopy(manifest, options)
   })
