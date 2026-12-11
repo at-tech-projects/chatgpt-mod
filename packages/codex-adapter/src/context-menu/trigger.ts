@@ -17,6 +17,8 @@ const MAX_AGE_MS = 1500
 export interface Triggers {
   /** The latest trigger, once: the next menu does not reuse it. */
   readonly take: () => Trigger | null
+  /** Called after each trigger is recorded (a menu is about to open). */
+  readonly listen: (listener: () => void) => void
 }
 
 const clock = (doc: Document) => doc.defaultView?.performance.now() ?? 0
@@ -28,14 +30,19 @@ const clock = (doc: Document) => doc.defaultView?.performance.now() ?? 0
 export const trackTriggers = (doc: Document, profile: BuildProfile) =>
   Effect.gen(function* () {
     let last: Trigger | null = null
+    let listener: (() => void) | null = null
+    const record = (trigger: Trigger) => {
+      last = trigger
+      listener?.()
+    }
     const onContextMenu = (event: Event) => {
       if (!(event.target instanceof Element)) return
-      last = { targets: profile.menus.targets(event.target, doc), event, at: clock(doc) }
+      record({ targets: profile.menus.targets(event.target, doc), event, at: clock(doc) })
     }
     const onPointerDown = (event: Event) => {
       if (!(event.target instanceof Element)) return
       const targets = profile.menus.menuButton(event.target)
-      if (targets !== null) last = { targets, event: null, at: clock(doc) }
+      if (targets !== null) record({ targets, event: null, at: clock(doc) })
     }
     yield* Effect.acquireRelease(
       Effect.sync(() => {
@@ -53,6 +60,9 @@ export const trackTriggers = (doc: Document, profile: BuildProfile) =>
         const trigger = last
         last = null
         return trigger !== null && clock(doc) - trigger.at <= MAX_AGE_MS ? trigger : null
+      },
+      listen: (next) => {
+        listener = next
       },
     }
     return triggers
