@@ -1,10 +1,10 @@
+import { evaluate, reloadPages, screenshot } from "@chatgpt-mod/cdp"
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, FileSystem, Layer, Path } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
 import { buildAll } from "./build/build.ts"
-import { evaluate, reloadPages, screenshot } from "./cdp/commands.ts"
 import { dev } from "./dev.ts"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..", "..", "..")))

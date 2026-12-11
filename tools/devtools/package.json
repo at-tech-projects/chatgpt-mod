@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@chatgpt-mod/cdp": "workspace:*",
     "@chatgpt-mod/protocol": "workspace:*",
     "@effect/platform-bun": "4.0.6",
     "effect": "4.0.6"

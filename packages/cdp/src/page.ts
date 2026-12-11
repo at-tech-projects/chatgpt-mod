@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Schema } from "effect"
 
-import { appPages, CdpError, openSession } from "./session.ts"
+import { CdpError, type CdpSession, openSession, pageTargets } from "./session.ts"
 
 const Evaluation = Schema.Struct({
   result: Schema.Struct({ value: Schema.optionalKey(Schema.Unknown) }),
@@ -16,8 +16,19 @@ const Evaluation = Schema.Struct({
 
 const Screenshot = Schema.Struct({ data: Schema.String })
 
+const decode = <A>(schema: Schema.ConstraintDecoder<A>, value: unknown) =>
+  Schema.decodeUnknownEffect(schema)(value).pipe(
+    Effect.mapError((error) => new CdpError({ message: error.message })),
+  )
+
+/** App pages (main and detached windows) of a patched copy. */
+const appPages = (port: number) =>
+  pageTargets(port).pipe(
+    Effect.map((targets) => targets.filter((target) => target.url.startsWith("app://"))),
+  )
+
 /** The main window (index.html) first: detached windows are app:// pages too. */
-const firstPage = (port: number) =>
+const mainAppPage = (port: number) =>
   appPages(port).pipe(
     Effect.map((pages) =>
       pages.toSorted(
@@ -31,15 +42,9 @@ const firstPage = (port: number) =>
     ),
   )
 
-const decode = <A>(schema: Schema.ConstraintDecoder<A>, value: unknown) =>
-  Schema.decodeUnknownEffect(schema)(value).pipe(
-    Effect.mapError((error) => new CdpError({ message: error.message })),
-  )
-
-/** Evaluates an expression in the main app page and returns its JSON value. */
-export const evaluate = (port: number, expression: string) =>
+/** Evaluates an expression (awaiting promises) in a session and returns its JSON value. */
+const evaluateOn = (session: CdpSession, expression: string) =>
   Effect.gen(function* () {
-    const session = yield* openSession(yield* firstPage(port))
     const reply = yield* decode(
       Evaluation,
       yield* session.send("Runtime.evaluate", {
@@ -53,21 +58,31 @@ export const evaluate = (port: number, expression: string) =>
       return yield* new CdpError({ message: details.exception?.description ?? details.text })
     }
     return reply.result.value
+  })
+
+/** Evaluates an expression in the main app page and returns its JSON value. */
+export const evaluate = (port: number, expression: string) =>
+  Effect.gen(function* () {
+    const session = yield* openSession(yield* mainAppPage(port))
+    return yield* evaluateOn(session, expression)
   }).pipe(Effect.scoped)
+
+/** PNG bytes of the page (Page.captureScreenshot parameters: clip, captureBeyondViewport…). */
+const captureScreenshot = (session: CdpSession, params: object = {}) =>
+  Effect.gen(function* () {
+    const shot = yield* decode(
+      Screenshot,
+      yield* session.send("Page.captureScreenshot", { format: "png", ...params }),
+    )
+    return Uint8Array.from(atob(shot.data), (char) => char.codePointAt(0) ?? 0)
+  })
 
 /** Saves a PNG capture of the main app page. */
 export const screenshot = (port: number, file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const session = yield* openSession(yield* firstPage(port))
-    const shot = yield* decode(
-      Screenshot,
-      yield* session.send("Page.captureScreenshot", { format: "png" }),
-    )
-    yield* fs.writeFile(
-      file,
-      Uint8Array.from(atob(shot.data), (char) => char.codePointAt(0) ?? 0),
-    )
+    const session = yield* openSession(yield* mainAppPage(port))
+    yield* fs.writeFile(file, yield* captureScreenshot(session))
     return file
   }).pipe(Effect.scoped)
 

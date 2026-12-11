@@ -24,14 +24,12 @@ const Reply = Schema.fromJsonString(
   }),
 )
 
-/** App pages (main and detached windows) exposed on the remote debugging port. */
-export const appPages = (port: number) =>
+/** Page targets exposed on a remote debugging port. */
+export const pageTargets = (port: number) =>
   HttpClient.get(`http://127.0.0.1:${port}/json/list`).pipe(
     Effect.flatMap((response) => response.json),
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Target))),
-    Effect.map((targets) =>
-      targets.filter((target) => target.type === "page" && target.url.startsWith("app://")),
-    ),
+    Effect.map((targets) => targets.filter((target) => target.type === "page")),
     Effect.mapError(
       (error) => new CdpError({ message: `no debugging port on ${port}: ${error.message}` }),
     ),

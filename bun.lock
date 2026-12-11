@@ -20,6 +20,7 @@
       "name": "@chatgpt-mod/patcher",
       "version": "0.0.0",
       "dependencies": {
+        "@chatgpt-mod/cdp": "workspace:*",
         "@chatgpt-mod/protocol": "workspace:*",
         "@effect/platform-bun": "4.0.6",
         "effect": "4.0.6",
@@ -41,6 +42,13 @@
         "@testing-library/user-event": "14.6.15",
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
+      },
+    },
+    "packages/cdp": {
+      "name": "@chatgpt-mod/cdp",
+      "version": "0.0.0",
+      "dependencies": {
+        "effect": "4.0.6",
       },
     },
     "packages/codex-adapter": {
@@ -291,6 +299,7 @@
       "name": "@chatgpt-mod/devtools",
       "version": "0.0.0",
       "dependencies": {
+        "@chatgpt-mod/cdp": "workspace:*",
         "@chatgpt-mod/protocol": "workspace:*",
         "@effect/platform-bun": "4.0.6",
         "effect": "4.0.6",
@@ -303,6 +312,8 @@
     "@babel/helper-validator-identifier": ["@babel/helper-validator-identifier@7.29.17", "", {}, "sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.17", "", {}, "sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw=="],
+
+    "@chatgpt-mod/cdp": ["@chatgpt-mod/cdp@workspace:packages/cdp"],
 
     "@chatgpt-mod/codex-adapter": ["@chatgpt-mod/codex-adapter@workspace:packages/codex-adapter"],
 

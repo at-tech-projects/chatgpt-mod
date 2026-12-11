@@ -44,6 +44,7 @@ const config: KnipConfig = ({ production }) => ({
     ".": { entry: [], project: ["*.config.ts"] },
     "apps/patcher": workspace(["src/main.ts"]),
     "apps/preview": workspace([]),
+    "packages/cdp": workspace([]),
     "packages/codex-adapter": workspace([]),
     "packages/loader": workspace([
       "src/main/index.ts",

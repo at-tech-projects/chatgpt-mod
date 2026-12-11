@@ -147,6 +147,26 @@
       }
     },
     {
+      "files": ["packages/cdp/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/cdp"],
+                "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
+              },
+              {
+                "regex": "^(\\.\\./){2,}",
+                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/runtime/**"],
       "rules": {
         "no-restricted-imports": [
@@ -288,7 +308,12 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/patcher", "!@chatgpt-mod/protocol"],
+                "group": [
+                  "@chatgpt-mod/*",
+                  "!@chatgpt-mod/patcher",
+                  "!@chatgpt-mod/protocol",
+                  "!@chatgpt-mod/cdp"
+                ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
@@ -312,7 +337,12 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/devtools", "!@chatgpt-mod/protocol"],
+                "group": [
+                  "@chatgpt-mod/*",
+                  "!@chatgpt-mod/devtools",
+                  "!@chatgpt-mod/protocol",
+                  "!@chatgpt-mod/cdp"
+                ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
