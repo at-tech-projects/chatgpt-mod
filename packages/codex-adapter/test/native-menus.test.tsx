@@ -98,12 +98,12 @@ test("a page-rendered menu opened on a chat row gets a Mods section styled like 
   try {
     rightClick(document.querySelector('[data-app-action-sidebar-thread-id="local:chat-1"] button'))
     document.body.insertAdjacentHTML("beforeend", menu)
+    // The section host is inserted before React renders its entries: wait for the content.
     await waitFor(() => {
-      expect(section()).not.toBeNull()
+      expect(section()?.textContent).toBe("Modschat chat-1 Fix login")
     })
     const content = document.querySelector("[data-radix-menu-content]")
     const entries = [...(section()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-    expect(section()?.textContent).toBe("Modschat chat-1 Fix login")
     expect(entries.map((entry) => entry.className)).toEqual(["menu-item"])
     expect(section()?.querySelector(".menu-icon-slot .menu-icon")).not.toBeNull()
     expect(section()?.querySelector('[role="separator"]')?.className).toBe("menu-separator")
