@@ -1,0 +1,21 @@
+{
+  "name": "@chatgpt-mod/plugin-example-approval-guard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@chatgpt-mod/sdk": "workspace:*",
+    "effect": "4.0.6"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4"
+  },
+  "chatgptMod": {
+    "id": "example-approval-guard",
+    "name": "Example: approval guard",
+    "entry": "src/index.ts"
+  }
+}

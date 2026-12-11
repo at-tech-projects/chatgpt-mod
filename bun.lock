@@ -154,6 +154,17 @@
         "react": "19.3.1",
       },
     },
+    "plugins/examples/approval-guard": {
+      "name": "@chatgpt-mod/plugin-example-approval-guard",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+      },
+    },
     "plugins/examples/composer-snippet": {
       "name": "@chatgpt-mod/plugin-example-composer-snippet",
       "version": "0.0.0",
@@ -341,6 +352,8 @@
     "@chatgpt-mod/patcher": ["@chatgpt-mod/patcher@workspace:apps/patcher"],
 
     "@chatgpt-mod/plugin-example-agent-status": ["@chatgpt-mod/plugin-example-agent-status@workspace:plugins/examples/agent-status"],
+
+    "@chatgpt-mod/plugin-example-approval-guard": ["@chatgpt-mod/plugin-example-approval-guard@workspace:plugins/examples/approval-guard"],
 
     "@chatgpt-mod/plugin-example-composer-snippet": ["@chatgpt-mod/plugin-example-composer-snippet@workspace:plugins/examples/composer-snippet"],
 

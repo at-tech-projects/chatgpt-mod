@@ -138,8 +138,16 @@ test("the Settings page gets a Mods entry showing a section per plugin, saved th
       modsButton()?.click()
     })
     await waitFor(() => {
-      expect(document.querySelector('[data-chatgpt-mod-section="with-settings"]')).not.toBeNull()
+      expect(document.querySelector("#chatgpt-mod-setting-greeting")).not.toBeNull()
     })
+    // The core's own section comes first, with the global auto-approval switch.
+    expect(
+      document
+        .querySelector(
+          '[data-chatgpt-mod-section="codex-adapter"] #chatgpt-mod-setting-autoApprove',
+        )
+        ?.getAttribute("aria-checked"),
+    ).toBe("true")
     expect(document.querySelector("#native-content[data-chatgpt-mod-replaced]") !== null).toBe(true)
     expect(document.querySelector('[aria-label="Compte"]')?.hasAttribute("aria-current")).toBe(
       false,

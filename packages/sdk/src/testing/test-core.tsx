@@ -13,6 +13,7 @@ import {
   AgentSettings,
   type AnchorProps,
   AppServer,
+  Approvals,
   Composer,
   ConversationState,
   Events,
@@ -28,6 +29,7 @@ import {
   visibility,
   Workspace,
 } from "../index.ts"
+import { chatControls, testApprovals } from "./chat-controls.ts"
 import {
   elementPanels,
   fakeAgentSettings,
@@ -47,6 +49,8 @@ interface TestCoreOptions {
   readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
   /** App-server results by method, for AppServer.request / callAppServer. */
   readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
+  /** Longest wait for approval handlers in milliseconds (default 3000, as in the core). */
+  readonly approvalTimeout?: number
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -120,7 +124,7 @@ const visibleNames = (
 }
 
 /** Doubles of every core service, kept by the test core so tests can drive them. */
-const makeState = () => ({
+const makeState = (options: TestCoreOptions) => ({
   filters: new Set<SidebarFilter>(),
   stored: new Map<string, string>(),
   events: makeEventBus(),
@@ -129,6 +133,7 @@ const makeState = () => ({
   workspace: fakeWorkspace(),
   agent: fakeAgentSettings(),
   notifications: fakeNotifications(),
+  approvals: testApprovals(options.approvalTimeout ?? 3000),
 })
 
 const corePlugin = (
@@ -152,6 +157,7 @@ const corePlugin = (
         provide(Settings, memorySettings(state.stored)),
         provide(Events, state.events),
         provide(ConversationState, { current: state.conversation }),
+        provide(Approvals, state.approvals.engine.service),
         provide(Composer, state.composer.service),
         provide(Workspace, state.workspace),
         provide(AgentSettings, state.agent.service),
@@ -171,9 +177,14 @@ export const testCore = (options: TestCoreOptions = {}) => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
   const root = document.createElement("div")
   document.body.append(root)
-  const state = makeState()
+  const state = makeState(options)
   const core = corePlugin(root, options, state)
   const query = (selector: string) => root.querySelector<HTMLElement>(selector)
+  const emit = <A,>(event: EventType<A>, payload: A) => {
+    act(() => {
+      Effect.runSync(state.events.emit(event, payload))
+    })
+  }
   return {
     /** Loads the test core then `plugins`; statuses are those of `plugins`. */
     start: async (...plugins: ReadonlyArray<Plugin>) => {
@@ -189,13 +200,10 @@ export const testCore = (options: TestCoreOptions = {}) => {
     /** Element of an open panel ("<plugin>/<panel>"), or null. */
     panel: (key: string) => query(`[data-panel="${key}"]`),
     /** Emits an event (a Codex event such as Conversation.TurnCompleted, or a plugin event). */
-    emit: <A,>(event: EventType<A>, payload: A) => {
-      act(() => {
-        Effect.runSync(state.events.emit(event, payload))
-      })
-    },
+    emit,
     /** State of the chat on screen, settable by the test (wrap changes in act). */
     conversation: state.conversation,
+    ...chatControls(state.conversation, state.approvals, emit),
     /** Draft of the composer, and `submit(text)` to get the prompt after transforms. */
     composer: { draft: state.composer.draft, submit: state.composer.submit },
     workspace: state.workspace,

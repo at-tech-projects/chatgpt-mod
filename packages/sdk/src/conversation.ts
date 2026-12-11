@@ -1,6 +1,8 @@
 import { Context } from "effect"
+import { useSyncExternalStore } from "react"
 
-import { defineEvent } from "./events.ts"
+import type { ApprovalInfo } from "./approvals.ts"
+import { type ChatScoped, defineChatEvent, defineEvent } from "./events.ts"
 import { useService } from "./react-services.tsx"
 import { type Readable, useReadable } from "./readable.ts"
 
@@ -34,7 +36,7 @@ export type ChatItem =
 
 export type TurnStatus = "running" | "completed" | "interrupted" | "failed"
 
-export interface TurnInfo {
+export interface TurnInfo extends ChatScoped {
   readonly chatId: string
   readonly turnId: string
   readonly status: TurnStatus
@@ -42,13 +44,14 @@ export interface TurnInfo {
   readonly durationMs: number | null
 }
 
-export interface ItemEvent {
+export interface ItemEvent extends ChatScoped {
   readonly chatId: string
   readonly turnId: string
   readonly item: ChatItem
 }
 
-export interface PromptInfo {
+/** A prompt sent from this window's composer (origin "user"). */
+export interface PromptInfo extends ChatScoped {
   /** null when the prompt starts a new chat. */
   readonly chatId: string | null
   readonly text: string
@@ -56,38 +59,43 @@ export interface PromptInfo {
   readonly attachments: number
 }
 
-export interface ApprovalInfo {
-  readonly chatId: string
-  readonly turnId: string
-  readonly kind: "command" | "file-change" | "permissions" | "user-input" | "other"
-  /** Command line, reason or question shown to the user. */
-  readonly summary: string
-}
-
-export interface ChatInfo {
+export interface ChatInfo extends ChatScoped {
   readonly chatId: string
   readonly title: string | null
   readonly projectId: string | null
 }
 
+export interface DiffInfo extends ChatScoped {
+  readonly chatId: string
+  readonly turnId: string
+  readonly diff: string
+}
+
+/** The chat shown in this window changed (null: home, settings, new chat). */
+export interface ActiveChatChange {
+  readonly chatId: string | null
+  readonly previous: string | null
+}
+
 /**
- * Codex conversation events, emitted by the core for every chat of the app (listen with
- * `on(Conversation.TurnCompleted, …)` or `useEvent`, inject `Events`).
+ * Codex conversation events (listen with `on(Conversation.TurnCompleted, …)` or `useEvent`,
+ * inject `Events`). By default handlers get the turns started by the user in every chat; pass
+ * `{ scope: "active" }` for the chat on screen only, `{ auxiliary: true }` for the app's own
+ * turns (automatic titles, subagents) too.
  */
 export const Conversation = {
-  ChatStarted: defineEvent<ChatInfo>("codex.chat-started"),
-  ChatRenamed: defineEvent<ChatInfo>("codex.chat-renamed"),
-  PromptSubmitted: defineEvent<PromptInfo>("codex.prompt-submitted"),
-  TurnStarted: defineEvent<TurnInfo>("codex.turn-started"),
-  TurnCompleted: defineEvent<TurnInfo>("codex.turn-completed"),
-  ItemStarted: defineEvent<ItemEvent>("codex.item-started"),
-  ItemCompleted: defineEvent<ItemEvent>("codex.item-completed"),
-  DiffUpdated: defineEvent<{
-    readonly chatId: string
-    readonly turnId: string
-    readonly diff: string
-  }>("codex.diff-updated"),
-  ApprovalRequested: defineEvent<ApprovalInfo>("codex.approval-requested"),
+  ChatStarted: defineChatEvent<ChatInfo>("codex.chat-started"),
+  ChatRenamed: defineChatEvent<ChatInfo>("codex.chat-renamed"),
+  PromptSubmitted: defineChatEvent<PromptInfo>("codex.prompt-submitted"),
+  TurnStarted: defineChatEvent<TurnInfo>("codex.turn-started"),
+  TurnCompleted: defineChatEvent<TurnInfo>("codex.turn-completed"),
+  ItemStarted: defineChatEvent<ItemEvent>("codex.item-started"),
+  ItemCompleted: defineChatEvent<ItemEvent>("codex.item-completed"),
+  DiffUpdated: defineChatEvent<DiffInfo>("codex.diff-updated"),
+  /** Observation only; answer with `onApproval`. */
+  ApprovalRequested: defineChatEvent<ApprovalInfo>("codex.approval-requested"),
+  /** Not filtered: every change of the chat on screen. */
+  ActiveChanged: defineEvent<ActiveChatChange>("codex.active-changed"),
 } as const
 
 /** State of the chat shown in this window. */
@@ -108,3 +116,10 @@ export class ConversationState extends Context.Service<
 
 /** The chat shown in this window, kept current by the core (inject `ConversationState`). */
 export const useConversation = () => useReadable(useService(ConversationState).current)
+
+/** Id of the chat shown in this window, or null (inject `ConversationState`). */
+export const useActiveChat = (): string | null => {
+  const { current } = useService(ConversationState)
+  const read = () => current.get().chatId
+  return useSyncExternalStore(current.subscribe, read, read)
+}

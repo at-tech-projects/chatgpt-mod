@@ -1,22 +1,26 @@
 import {
+  type Chat,
   type ChatItem,
+  type ChatScoped,
   Conversation,
   type ConversationSnapshot,
-  type ConversationState,
   type Events,
   type EventType,
+  type Loadable,
+  type Readable,
   type TurnInfo,
   writable,
 } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
 import type { DomWatcher } from "./dom.ts"
-import { approvalKind, inputText, toChatItem, toTurnInfo } from "./items.ts"
+import { inputText, toChatItem, toTurnInfo } from "./items.ts"
+import { makeOrigins, type Origins } from "./origin.ts"
 import type { BuildProfile } from "./profiles.ts"
 import {
-  ApprovalParams,
   DiffNotification,
   ItemNotification,
+  ThreadFlags,
   ThreadNameUpdated,
   ThreadStarted,
   TurnNotification,
@@ -44,15 +48,23 @@ const upsert = (items: ReadonlyArray<ChatItem>, item: ChatItem) =>
     : [...items, item]
 
 type Emit = <A>(event: EventType<A>, payload: A) => void
-type Remember = (chatId: string, change: (chat: ChatMemory) => ChatMemory) => void
 type Handler = (method: string, params: unknown) => void
+/** Origin and window scope of an event about a chat (null = new chat from this window). */
+export type ChatScope = (chatId: string | null) => Omit<ChatScoped, "chatId">
 
-const turnHandler =
-  (emit: Emit, remember: Remember): Handler =>
+interface Mapping {
+  readonly emit: Emit
+  readonly remember: (chatId: string, change: (chat: ChatMemory) => ChatMemory) => void
+  readonly scope: ChatScope
+  readonly origins: Origins
+}
+
+const onTurn =
+  ({ emit, remember, scope }: Mapping): Handler =>
   (method, params) => {
     const turn = decode(TurnNotification, params)
     if (turn === undefined) return
-    const info = toTurnInfo(turn.threadId, turn.turn)
+    const info = toTurnInfo(turn.threadId, turn.turn, scope(turn.threadId))
     const started = method === "turn/started"
     remember(turn.threadId, (chat) => ({
       running: info.status === "running",
@@ -62,89 +74,81 @@ const turnHandler =
     emit(started ? Conversation.TurnStarted : Conversation.TurnCompleted, info)
   }
 
-const itemHandler =
-  (emit: Emit, remember: Remember): Handler =>
+const onItem =
+  ({ emit, remember, scope }: Mapping): Handler =>
   (method, params) => {
     const update = decode(ItemNotification, params)
     if (update === undefined) return
     const item = toChatItem(update.item)
     remember(update.threadId, (chat) => ({ ...chat, items: upsert(chat.items, item) }))
     const event = method === "item/started" ? Conversation.ItemStarted : Conversation.ItemCompleted
-    emit(event, { chatId: update.threadId, turnId: update.turnId, item })
+    emit(event, { chatId: update.threadId, turnId: update.turnId, item, ...scope(update.threadId) })
+  }
+
+const onThreadStarted =
+  ({ emit, scope, origins }: Mapping): Handler =>
+  (_method, params) => {
+    const flags = decode(ThreadFlags, params)?.thread
+    if (flags !== undefined) origins.started(flags)
+    const thread = decode(ThreadStarted, params)?.thread
+    if (thread === undefined) return
+    emit(Conversation.ChatStarted, {
+      chatId: thread.id,
+      title: thread.name,
+      projectId: thread.projectId ?? null,
+      ...scope(thread.id),
+    })
   }
 
 /** App-server notification → SDK event (and chat memory). */
-const notificationHandlers = (
-  emit: Emit,
-  remember: Remember,
-): Readonly<Record<string, Handler>> => {
-  const onTurn = turnHandler(emit, remember)
-  const onItem = itemHandler(emit, remember)
+const notificationHandlers = (mapping: Mapping): Readonly<Record<string, Handler>> => {
+  const { emit, scope } = mapping
+  const turn = onTurn(mapping)
+  const item = onItem(mapping)
   return {
-    "turn/started": onTurn,
-    "turn/completed": onTurn,
-    "item/started": onItem,
-    "item/completed": onItem,
+    "turn/started": turn,
+    "turn/completed": turn,
+    "item/started": item,
+    "item/completed": item,
     "turn/diff/updated": (_method, params) => {
       const diff = decode(DiffNotification, params)
-      if (diff !== undefined) {
-        emit(Conversation.DiffUpdated, {
-          chatId: diff.threadId,
-          turnId: diff.turnId,
-          diff: diff.diff,
-        })
-      }
-    },
-    "thread/started": (_method, params) => {
-      const thread = decode(ThreadStarted, params)?.thread
-      if (thread === undefined) return
-      emit(Conversation.ChatStarted, {
-        chatId: thread.id,
-        title: thread.name,
-        projectId: thread.projectId ?? null,
+      if (diff === undefined) return
+      const { threadId, turnId } = diff
+      emit(Conversation.DiffUpdated, {
+        chatId: threadId,
+        turnId,
+        diff: diff.diff,
+        ...scope(threadId),
       })
     },
+    "thread/started": onThreadStarted(mapping),
     "thread/name/updated": (_method, params) => {
       const renamed = decode(ThreadNameUpdated, params)
       if (renamed === undefined) return
-      emit(Conversation.ChatRenamed, {
-        chatId: renamed.threadId,
-        title: renamed.threadName ?? null,
-        projectId: null,
-      })
+      const chatId = renamed.threadId
+      const title = renamed.threadName ?? null
+      emit(Conversation.ChatRenamed, { chatId, title, projectId: null, ...scope(chatId) })
     },
   }
 }
 
-const onServerRequest =
-  (emit: Emit): Handler =>
-  (method, params) => {
-    const kind = approvalKind(method)
-    const request = kind === undefined ? undefined : decode(ApprovalParams, params)
-    if (kind === undefined || request === undefined) return
-    const summary = request.command ?? request.reason ?? ""
-    emit(Conversation.ApprovalRequested, {
-      chatId: request.threadId,
-      turnId: request.turnId,
-      kind,
-      summary,
-    })
-  }
-
-const onSentRequest =
-  (emit: Emit): Handler =>
-  (method, params) => {
-    const prompt = PROMPT_REQUESTS.has(method) ? decode(UserInputParams, params) : undefined
-    if (prompt === undefined) return
-    emit(Conversation.PromptSubmitted, {
-      chatId: prompt.threadId ?? null,
-      text: inputText(prompt.input),
-      attachments: prompt.input.filter((part) => part["type"] !== "text").length,
-    })
+const prompted =
+  ({ emit, scope, origins }: Mapping) =>
+  (prompt: {
+    readonly chatId: string | null
+    readonly text: string
+    readonly attachments: number
+  }) => {
+    origins.prompted(prompt.chatId)
+    emit(Conversation.PromptSubmitted, { ...prompt, ...scope(prompt.chatId) })
   }
 
 /** The chat on screen (from the page) with what this session saw of it. */
-const makeState = (doc: Document, profile: BuildProfile) => {
+const makeState = (
+  doc: Document,
+  profile: BuildProfile,
+  changed: (chatId: string | null, previous: string | null) => void,
+) => {
   const memory = new Map<string, ChatMemory>()
   const current = writable<ConversationSnapshot>({ chatId: null, ...EMPTY })
   const publish = () => {
@@ -156,42 +160,69 @@ const makeState = (doc: Document, profile: BuildProfile) => {
       before.running === next.running &&
       before.lastTurn === next.lastTurn &&
       before.items === next.items
-    if (!same) current.set(next)
+    if (same) return
+    current.set(next)
+    if (before.chatId !== chatId) changed(chatId, before.chatId)
   }
-  const remember: Remember = (chatId, change) => {
+  const remember: Mapping["remember"] = (chatId, change) => {
     memory.set(chatId, change(memory.get(chatId) ?? EMPTY))
     publish()
   }
-  return { current, publish, remember }
+  const item = (chatId: string, itemId: string) =>
+    memory.get(chatId)?.items.find((entry) => entry.id === itemId)
+  return { current, publish, remember, item }
+}
+
+const listedIn = (chats: Readable<Loadable<ReadonlyArray<Chat>>>) => (chatId: string) => {
+  const loaded = chats.get()
+  return loaded.status === "ready" && loaded.value.some((chat) => chat.id === chatId)
 }
 
 /**
- * Maps app-server traffic and the prompt RPC calls to the SDK conversation events, and keeps
- * the state of the chat on screen.
+ * Maps app-server traffic and the prompt RPC calls to the SDK conversation events, stamped with
+ * their origin and window scope, and keeps the state of the chat on screen.
  */
-export const makeConversation = (
-  doc: Document,
-  profile: BuildProfile,
-  traffic: Traffic,
-  rpc: RpcCalls,
-  events: Events["Service"],
-  watcher: DomWatcher,
-) =>
+export const makeConversation = (services: {
+  readonly doc: Document
+  readonly profile: BuildProfile
+  readonly traffic: Traffic
+  readonly rpc: RpcCalls
+  readonly events: Events["Service"]
+  readonly watcher: DomWatcher
+  readonly chats: Readable<Loadable<ReadonlyArray<Chat>>>
+}) =>
   Effect.gen(function* () {
-    const { current, publish, remember } = makeState(doc, profile)
+    const { doc, profile, traffic, rpc, events, watcher } = services
     const context = yield* Effect.context()
     const emit: Emit = (event, payload) => {
       Effect.runSyncWith(context)(events.emit(event, payload))
     }
-    const handlers = notificationHandlers(emit, remember)
-    yield* traffic.notifications((method, params) => handlers[method]?.(method, params))
-    yield* traffic.serverRequests(onServerRequest(emit))
-    yield* traffic.sent(onSentRequest(emit))
-    yield* rpc.listen((method, args) => {
-      const prompt = profile.rpc.prompts.find((call) => call.method === method)?.read(args)
-      if (prompt !== undefined) emit(Conversation.PromptSubmitted, prompt)
+    const origins = makeOrigins(doc, profile, listedIn(services.chats))
+    const state = makeState(doc, profile, (chatId, previous) => {
+      origins.shown(chatId)
+      emit(Conversation.ActiveChanged, { chatId, previous })
     })
-    yield* watcher.subscribe(publish)
-    publish()
-    return { current } satisfies ConversationState["Service"]
+    const scope: ChatScope = (chatId) => {
+      state.publish()
+      return origins.scope(chatId, state.current.get().chatId)
+    }
+    const mapping: Mapping = { emit, remember: state.remember, scope, origins }
+    const handlers = notificationHandlers(mapping)
+    const prompt = prompted(mapping)
+    yield* traffic.notifications((method, params) => handlers[method]?.(method, params))
+    yield* traffic.sent((method, params) => {
+      const sent = PROMPT_REQUESTS.has(method) ? decode(UserInputParams, params) : undefined
+      if (sent === undefined) return
+      const attachments = sent.input.filter((part) => part["type"] !== "text").length
+      prompt({ chatId: sent.threadId ?? null, text: inputText(sent.input), attachments })
+    })
+    yield* rpc.listen((method, args) => {
+      const read = profile.rpc.prompts.find((call) => call.method === method)?.read(args)
+      if (read !== undefined) prompt(read)
+    })
+    yield* watcher.subscribe(state.publish)
+    state.publish()
+    return { current: state.current, scope, item: state.item, emit }
   })
+
+export type ConversationCore = Effect.Success<ReturnType<typeof makeConversation>>

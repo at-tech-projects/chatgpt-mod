@@ -5,6 +5,7 @@ import {
   AppServer,
   Composer,
   Conversation,
+  ConversationState,
   definePanel,
   definePlugin,
   defineEvent,
@@ -14,6 +15,7 @@ import {
   Panels,
   registerPanel,
   transformPrompt,
+  useActiveChat,
   useEvent,
   usePanel,
   mount,
@@ -73,29 +75,41 @@ test("plugins exchange typed events; handlers stop with their plugin", async () 
 
 const LastTurn = () => {
   const [status, setStatus] = useState("none")
-  useEvent(Conversation.TurnCompleted, (turn) => {
-    setStatus(`${turn.chatId} ${turn.status}`)
-  })
-  return <output>{status}</output>
+  const chatId = useActiveChat()
+  useEvent(
+    Conversation.TurnCompleted,
+    (turn) => {
+      setStatus(`${turn.chatId} ${turn.status}`)
+    },
+    { scope: "active" },
+  )
+  return <output>{`${chatId ?? "home"}: ${status}`}</output>
 }
 
-test("components follow Codex events emitted by the test core", async () => {
+test("components follow the chat on screen and its user turns only", async () => {
   const plugin = definePlugin({
     id: "last-turn",
-    inject: [Slots, Events],
+    inject: [Slots, Events, ConversationState],
     config: Schema.Struct({}),
     setup: () => mount(Anchors.Window.TitleBar, LastTurn),
   })
   const core = testCore()
   const { close } = await core.start(plugin)
-  core.emit(Conversation.TurnCompleted, {
+  core.showChat("c1")
+  const turn = {
     chatId: "c1",
     turnId: "t1",
     status: "failed",
     error: "boom",
     durationMs: 3,
-  })
-  expect(core.anchor("window.title-bar")?.textContent).toBe("c1 failed")
+    origin: "user",
+    active: true,
+  } as const
+  core.emit(Conversation.TurnCompleted, turn)
+  expect(core.anchor("window.title-bar")?.textContent).toBe("c1: c1 failed")
+  core.emit(Conversation.TurnCompleted, { ...turn, chatId: "title", origin: "auxiliary" })
+  core.emit(Conversation.TurnCompleted, { ...turn, chatId: "c2", active: false })
+  expect(core.anchor("window.title-bar")?.textContent).toBe("c1: c1 failed")
   await close()
 })
 

@@ -24,6 +24,12 @@ interface TrafficProfile {
   readonly outgoingEvent: string
   /** Function sending a page → main message, or null when this build has none. */
   readonly sender: (view: Window) => ((message: unknown) => Promise<unknown>) | null
+  /** Page → main message answering a server request (approvals), sent with `sender`. */
+  readonly response: (reply: {
+    readonly id: string | number
+    readonly threadId: string
+    readonly result: unknown
+  }) => unknown
 }
 
 /** An RPC call that carries what the user typed. */
@@ -124,6 +130,8 @@ export interface BuildProfile {
   readonly sidebarProjects: (doc: Document) => ReadonlyArray<SidebarProjectInfo>
   /** Chat shown in the window, or null. */
   readonly activeChat: (doc: Document) => string | null
+  /** The sidebar lists this chat (an app-server thread id). */
+  readonly chatListed: (doc: Document, chatId: string) => boolean
   readonly traffic: TrafficProfile
   readonly rpc: RpcProfile
   readonly settingsPage: SettingsPageProfile

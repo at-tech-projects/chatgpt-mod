@@ -1,0 +1,52 @@
+import type { Events, Notifications } from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+import { makeApprovals } from "./approvals.ts"
+import { makeConversation } from "./conversation.ts"
+import type { DomWatcher } from "./dom.ts"
+import type { BuildProfile } from "./profiles.ts"
+import type { RpcCalls } from "./rpc-port.ts"
+import type { Traffic } from "./traffic.ts"
+import { makeWorkspace } from "./workspace.ts"
+
+/** Core services the chat services rely on. */
+export interface CoreParts {
+  readonly events: Events["Service"]
+  readonly notifications: Notifications["Service"]
+  /** Global switch: plugins may approve requests (core setting). */
+  readonly autoApprove: () => boolean
+}
+
+/**
+ * Workspace, conversation and approvals: the conversation tells user chats from auxiliary ones
+ * with the workspace's recent chats, approvals read the chat scope and items it keeps.
+ */
+export const makeChatServices = (
+  view: Window,
+  profile: BuildProfile,
+  watcher: DomWatcher,
+  wires: { readonly traffic: Traffic; readonly rpc: RpcCalls },
+  core: CoreParts,
+) =>
+  Effect.gen(function* () {
+    const doc = view.document
+    const { traffic, rpc } = wires
+    const workspace = yield* makeWorkspace(doc, profile, traffic, watcher)
+    const conversation = yield* makeConversation({
+      doc,
+      profile,
+      traffic,
+      rpc,
+      events: core.events,
+      watcher,
+      chats: workspace.chats,
+    })
+    const approvals = yield* makeApprovals({
+      traffic,
+      conversation,
+      notifications: core.notifications,
+      autoApprove: core.autoApprove,
+      canAnswer: profile.traffic.sender(view) !== null,
+    })
+    return { workspace, conversation, approvals }
+  })

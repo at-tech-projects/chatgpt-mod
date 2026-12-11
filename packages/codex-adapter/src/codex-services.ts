@@ -1,21 +1,20 @@
 import type {
   AgentSettings,
   AppServer,
+  Approvals,
   Composer,
   ConversationState,
-  Events,
   Workspace,
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { makeAgentSettings } from "./agent-settings.ts"
+import { type CoreParts, makeChatServices } from "./chat-services.ts"
 import { makeComposer } from "./composer.ts"
-import { makeConversation } from "./conversation.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeRpcCalls, type RpcCalls } from "./rpc-port.ts"
 import { type CoreBridge, makeTraffic, type Traffic } from "./traffic-live.ts"
-import { makeWorkspace } from "./workspace.ts"
 
 /**
  * Requests are intercepted on both paths the page uses: the RPC call carrying app-server
@@ -63,6 +62,7 @@ const portPrototype = (view: Window): object => {
 interface CodexServices {
   readonly appServer: AppServer["Service"]
   readonly conversation: ConversationState["Service"]
+  readonly approvals: Approvals["Service"]
   readonly composer: Composer["Service"]
   readonly workspace: Workspace["Service"]
   readonly agent: AgentSettings["Service"]
@@ -77,18 +77,25 @@ export const makeCodexServices = (
   profile: BuildProfile,
   watcher: DomWatcher,
   bridge: CoreBridge | undefined,
-  events: Events["Service"],
+  core: CoreParts,
 ) =>
   Effect.gen(function* () {
     const doc = view.document
     const traffic = yield* makeTraffic(view, profile, bridge)
     const rpc = yield* makeRpcCalls(portPrototype(view))
-    const conversation = yield* makeConversation(doc, profile, traffic, rpc, events, watcher)
+    const { workspace, conversation, approvals } = yield* makeChatServices(
+      view,
+      profile,
+      watcher,
+      { traffic, rpc },
+      core,
+    )
     return {
       appServer: appServer(traffic, rpc, profile),
       conversation,
+      approvals,
       composer: yield* makeComposer(doc, profile, rpc, watcher),
-      workspace: yield* makeWorkspace(doc, profile, traffic, watcher),
+      workspace,
       agent: yield* makeAgentSettings(traffic, conversation),
       rpc,
       traffic,

@@ -22,22 +22,26 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-test("the panel lists prompts and turns, newest first", async () => {
+test("the panel lists the chat on screen and its prompts and user turns, newest first", async () => {
   const core = testCore()
   const { close } = await core.start(plugin)
-  core.emit(Conversation.PromptSubmitted, { chatId: "c1", text: "Salut", attachments: 0 })
-  core.emit(Conversation.TurnStarted, {
+  core.showChat("thread-123456")
+  const scope = { origin: "user", active: true } as const
+  core.emit(Conversation.PromptSubmitted, { chatId: "c1", text: "Salut", attachments: 0, ...scope })
+  const turn = {
     chatId: "c1",
     turnId: "turn-abcdef",
     status: "running",
     error: null,
     durationMs: null,
-  })
+    ...scope,
+  } as const
+  core.emit(Conversation.TurnStarted, turn)
+  core.emit(Conversation.TurnStarted, { ...turn, chatId: "title", origin: "auxiliary" })
+  core.emit(Conversation.TurnStarted, { ...turn, chatId: "c2", active: false })
   core.emit(Conversation.TurnCompleted, {
-    chatId: "c1",
-    turnId: "turn-abcdef",
+    ...turn,
     status: "completed",
-    error: null,
     durationMs: 42,
   })
   await tick()
@@ -52,6 +56,7 @@ test("the panel lists prompts and turns, newest first", async () => {
     "tour completed en 42 ms",
     "tour démarré (abcdef)",
     "prompt envoyé : « Salut »",
+    "chat affiché : 123456",
   ])
   await close()
 })

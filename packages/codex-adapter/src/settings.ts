@@ -1,9 +1,30 @@
-import type { Settings } from "@chatgpt-mod/sdk"
+import { defineSetting, Settings, settingsSection, Slots } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
 import type { CoreBridge } from "./traffic.ts"
 
 const PREFIX = "chatgpt-mod:"
+
+/** Id of the core plugin: its settings live under config.json plugins["codex-adapter"]. */
+export const CORE_ID = "codex-adapter"
+
+/** Global switch of plugin approvals (docs/adr/0018). */
+const AutoApprove = defineSetting("autoApprove", Schema.Boolean, true, {
+  label: "Laisser les plugins approuver",
+  description:
+    "Désactivé : les approbations décidées par des plugins vous sont demandées par Codex ; leurs refus s'appliquent toujours.",
+})
+
+/** Current value of the switch (read on each request, so a change applies at once). */
+export const autoApproveOf = (settings: Settings["Service"]) => () =>
+  settings.read(CORE_ID, AutoApprove.key) !== "false"
+
+/** The core's own section of the Mods settings page. */
+export const coreSettingsSection = (slots: Slots["Service"], settings: Settings["Service"]) =>
+  settingsSection([AutoApprove]).pipe(
+    Effect.provideService(Slots, slots),
+    Effect.provideService(Settings, settings),
+  )
 
 const listeners = () => {
   const set = new Set<() => void>()

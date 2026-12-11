@@ -79,6 +79,15 @@ export const DiffNotification = Schema.Struct({
 
 export const ThreadStarted = Schema.Struct({ thread: AppServerSchemas.Thread })
 
+/** Flags of a started thread that mark the app's own threads (titles, subagents). */
+export const ThreadFlags = Schema.Struct({
+  thread: Schema.Struct({
+    id: Schema.String,
+    ephemeral: Schema.optionalKey(Schema.Boolean),
+    parentThreadId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  }),
+})
+
 export const ThreadNameUpdated = Schema.Struct({
   threadId: Schema.String,
   threadName: Schema.optionalKey(Schema.String),
@@ -105,9 +114,38 @@ export const UserInputParams = Schema.Struct({
   input: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
 })
 
-export const ApprovalParams = Schema.Struct({
+const ApprovalBase = {
   threadId: Schema.String,
   turnId: Schema.String,
-  command: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  itemId: Schema.optionalKey(Schema.String),
   reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
-})
+}
+
+const Paths = Schema.NullOr(Schema.Array(Schema.String))
+
+/** Server requests waiting on the user (protocol v2), by method. */
+export const ApprovalParams = {
+  command: Schema.Struct({
+    ...ApprovalBase,
+    command: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    cwd: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    commandActions: Schema.optionalKey(
+      Schema.NullOr(Schema.Array(Schema.Struct({ command: Schema.String }))),
+    ),
+  }),
+  fileChange: Schema.Struct({
+    ...ApprovalBase,
+    grantRoot: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  }),
+  permissions: Schema.Struct({
+    ...ApprovalBase,
+    permissions: Schema.Struct({
+      network: Schema.NullOr(Schema.Struct({ enabled: Schema.NullOr(Schema.Boolean) })),
+      fileSystem: Schema.NullOr(Schema.Struct({ read: Paths, write: Paths })),
+    }),
+  }),
+  userInput: Schema.Struct({
+    ...ApprovalBase,
+    questions: Schema.Array(Schema.Struct({ question: Schema.String })),
+  }),
+}

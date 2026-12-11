@@ -156,6 +156,10 @@ export const codex26_1201: BuildProfile = {
     const shown = doc.querySelector<HTMLElement>("[data-response-update-thread]")
     return shown?.dataset["responseUpdateThread"] ?? null
   },
+  chatListed: (doc, chatId) =>
+    [...doc.querySelectorAll<HTMLElement>("[data-app-action-sidebar-thread-id]")].some(
+      (row) => threadId(row.dataset["appActionSidebarThreadId"] ?? "") === chatId,
+    ),
   traffic: {
     hostId: "local",
     outgoingChannel: "codex_desktop:message-from-view",
@@ -170,6 +174,12 @@ export const codex26_1201: BuildProfile = {
         ? (message) => Promise.resolve(Reflect.apply(send, bridge, [message]))
         : null
     },
+    response: (reply) => ({
+      type: "mcp-response",
+      hostId: "local",
+      threadId: reply.threadId,
+      response: { id: reply.id, result: reply.result },
+    }),
   },
   rpc: { prompts: PROMPT_CALLS_26_1201, request: "sendRequest" },
   settingsPage: {

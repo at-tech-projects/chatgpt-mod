@@ -1,4 +1,4 @@
-import type { ApprovalInfo, ChatItem, TurnInfo } from "@chatgpt-mod/sdk"
+import type { ChatItem, ChatScoped, TurnInfo } from "@chatgpt-mod/sdk"
 import type { Schema } from "effect"
 
 import type { Turn } from "./protocol.ts"
@@ -79,22 +79,15 @@ const STATUS = {
   failed: "failed",
 } as const
 
-export const toTurnInfo = (chatId: string, turn: Schema.Schema.Type<typeof Turn>): TurnInfo => ({
+export const toTurnInfo = (
+  chatId: string,
+  turn: Schema.Schema.Type<typeof Turn>,
+  scope: Omit<ChatScoped, "chatId">,
+): TurnInfo => ({
   chatId,
   turnId: turn.id,
   status: STATUS[turn.status],
   error: turn.error?.message ?? null,
   durationMs: turn.durationMs,
+  ...scope,
 })
-
-const APPROVALS: Readonly<Record<string, ApprovalInfo["kind"]>> = {
-  "item/commandExecution/requestApproval": "command",
-  execCommandApproval: "command",
-  "item/fileChange/requestApproval": "file-change",
-  applyPatchApproval: "file-change",
-  "item/permissions/requestApproval": "permissions",
-  "item/tool/requestUserInput": "user-input",
-}
-
-/** Kind of a server request that waits for the user, or undefined for other requests. */
-export const approvalKind = (method: string) => APPROVALS[method]

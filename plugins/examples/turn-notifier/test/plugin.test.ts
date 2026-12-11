@@ -13,18 +13,22 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-test("a completed or failed turn shows a notification", async () => {
+test("a completed or failed user turn shows a notification, auxiliary turns do not", async () => {
   const core = testCore()
   const { close } = await core.start(plugin)
-  core.emit(Conversation.TurnCompleted, {
+  const turn = {
     chatId: "c",
     turnId: "t",
     status: "completed",
     error: null,
     durationMs: 4200,
-  })
+    origin: "user",
+    active: false,
+  } as const
+  core.emit(Conversation.TurnCompleted, turn)
+  core.emit(Conversation.TurnCompleted, { ...turn, chatId: "title", origin: "auxiliary" })
   core.emit(Conversation.TurnCompleted, {
-    chatId: "c",
+    ...turn,
     turnId: "u",
     status: "failed",
     error: "quota",

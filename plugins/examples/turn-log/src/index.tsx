@@ -16,8 +16,13 @@ import {
 import { Button } from "@chatgpt-mod/ui"
 import { Effect, Schema } from "effect"
 
-/** Events: prompts sent and turns started/completed in any chat, listed in a side panel. */
+/**
+ * Events: the chat on screen, then prompts sent and turns started/completed in it (user turns
+ * only, the default), listed in a side panel.
+ */
 const log = writable<ReadonlyArray<string>>([])
+/** Only the chat shown in this window. */
+const ACTIVE = { scope: "active" } as const
 const record = (line: string) =>
   Effect.sync(() => {
     log.set([line, ...log.get()].slice(0, 30))
@@ -64,15 +69,31 @@ export const plugin = definePlugin({
       Effect.sync(() => {
         log.set([])
       }),
-      on(Conversation.PromptSubmitted, (prompt) => record(`prompt envoyé : « ${prompt.text} »`)),
-      on(Conversation.TurnStarted, (turn) => record(`tour démarré (${turn.turnId.slice(-6)})`)),
-      on(Conversation.TurnCompleted, (turn) =>
-        record(`tour ${turn.status} en ${turn.durationMs ?? "?"} ms`),
+      on(Conversation.ActiveChanged, ({ chatId }) =>
+        record(chatId === null ? "chat affiché : aucun" : `chat affiché : ${chatId.slice(-6)}`),
       ),
-      on(Conversation.ItemCompleted, ({ item }) =>
-        item.kind === "agent-message" || item.kind === "user-message"
-          ? record(`${item.kind} : « ${item.text} »`)
-          : Effect.void,
+      on(
+        Conversation.PromptSubmitted,
+        (prompt) => record(`prompt envoyé : « ${prompt.text} »`),
+        ACTIVE,
+      ),
+      on(
+        Conversation.TurnStarted,
+        (turn) => record(`tour démarré (${turn.turnId.slice(-6)})`),
+        ACTIVE,
+      ),
+      on(
+        Conversation.TurnCompleted,
+        (turn) => record(`tour ${turn.status} en ${turn.durationMs ?? "?"} ms`),
+        ACTIVE,
+      ),
+      on(
+        Conversation.ItemCompleted,
+        ({ item }) =>
+          item.kind === "agent-message" || item.kind === "user-message"
+            ? record(`${item.kind} : « ${item.text} »`)
+            : Effect.void,
+        ACTIVE,
       ),
       registerPanel(TurnLogPanel),
       mount(Anchors.Window.TitleBar, Toggle),

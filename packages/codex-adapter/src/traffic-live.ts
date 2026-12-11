@@ -2,6 +2,7 @@ import { AppServerError } from "@chatgpt-mod/sdk"
 import { Deferred, Effect, Exit, Option } from "effect"
 
 import type { BuildProfile } from "./profiles.ts"
+import { makeGate, makeRespond } from "./traffic-gate.ts"
 import {
   type CoreBridge,
   decodeIncoming,
@@ -194,5 +195,7 @@ export const makeTraffic = (view: Window, profile: BuildProfile, bridge: CoreBri
       results: channels.results.add,
       request: makeRequest(view, profile, channels.ours),
       intercept: makeIntercept(profile, bridge),
+      gate: makeGate(view, profile.traffic.hostId),
+      respond: makeRespond(view, profile),
     } satisfies Traffic
   })

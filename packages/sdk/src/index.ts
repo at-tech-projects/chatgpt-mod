@@ -13,6 +13,20 @@ export {
   useAgentSettings,
 } from "./agent.ts"
 export { type Anchor, Anchors, type MessageActionProps } from "./anchors.ts"
+export { type ApprovalEngineOptions, makeApprovalEngine } from "./approval-engine.ts"
+export {
+  Approval,
+  type ApprovalDecision,
+  type ApprovalHandler,
+  type ApprovalInfo,
+  type ApprovalOutcome,
+  type ApprovalRecord,
+  type ApprovalRequest,
+  Approvals,
+  type ApprovalVote,
+  onApproval,
+  useApprovalLog,
+} from "./approvals.ts"
 export {
   AppServer,
   AppServerError,
@@ -32,19 +46,34 @@ export {
   usePromptTransform,
 } from "./composer.ts"
 export {
-  type ApprovalInfo,
+  type ActiveChatChange,
   type ChatInfo,
   type ChatItem,
   Conversation,
   type ConversationSnapshot,
   ConversationState,
+  type DiffInfo,
   type ItemEvent,
   type PromptInfo,
   type TurnInfo,
   type TurnStatus,
+  useActiveChat,
   useConversation,
 } from "./conversation.ts"
-export { defineEvent, emit, Events, type EventType, makeEventBus, on, useEvent } from "./events.ts"
+export {
+  type ChatScoped,
+  defineChatEvent,
+  defineEvent,
+  emit,
+  type EventFilter,
+  Events,
+  type EventType,
+  type FilterFor,
+  makeEventBus,
+  on,
+  type TurnOrigin,
+  useEvent,
+} from "./events.ts"
 export { type Notice, Notifications, notify, useNotify } from "./notifications.ts"
 export {
   definePanel,
@@ -58,7 +87,14 @@ export {
 export { type Loadable, type Readable, useReadable, type Writable, writable } from "./readable.ts"
 export { useService } from "./react-services.tsx"
 export { SettingsForm, settingsSection } from "./settings-form.tsx"
-export { type Setting, type SettingUi, defineSetting, Settings, useSetting } from "./settings.ts"
+export {
+  defineSetting,
+  readSetting,
+  type Setting,
+  Settings,
+  type SettingUi,
+  useSetting,
+} from "./settings.ts"
 export {
   Sidebar,
   type SidebarChat,
