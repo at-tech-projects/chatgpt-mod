@@ -25,7 +25,7 @@ Tout service se dégrade sans échouer : données `Loadable` (`loading` / `ready
 
 - Un plugin de journal des tours tient en une vingtaine de lignes ; un plugin de notification de fin de tour en dix.
 - Le kit de test (`@chatgpt-mod/sdk/testing`) émet ces événements et pilote ces états sans Codex : `core.emit(...)`, `core.conversation.set(...)`, `core.composer.submit(...)`, `core.agent.updates`, `core.notices`, `instances` pour les ancres à props.
-- Les événements valent pour tous les chats de la fenêtre, y compris les tours auxiliaires (titres automatiques).
+- ~~Les événements valent pour tous les chats de la fenêtre, y compris les tours auxiliaires (titres automatiques).~~ Remplacé par [0019](0019-chat-courant-et-filtrage-des-evenements.md) : par défaut, tours de l'utilisateur dans tous les chats, `scope: "active"` pour le chat affiché.
 
 ## Alternatives écartées
 
