@@ -61,7 +61,7 @@ Fichiers de l'adaptateur : `profile-26-1201.ts` (sélecteurs, ancres, canaux), `
 
 ## Diagnostics
 
-`bun run devtools status --port <port>` (vise désormais `index.html`) affiche l'état des plugins et `__chatgptMod.diagnostics()` : profil, ancres (`resolved`/`unresolved`/`unsupported` et nombre d'instances), présence du pont, panneau de la fenêtre, thème (`{ profile, missing }`).
+`bun run devtools status --port <port>` (vise désormais `index.html`) affiche l'état des plugins et `__chatgptMod.diagnostics()` : profil, ancres (`resolved`/`unresolved`/`unsupported` et nombre d'instances), présence du pont, panneau de la fenêtre, thème (`{ profile, source, missing }`), `codexUi` (glyphes de l'app fournis au kit, forme des boutons, bouton natif) et la liste des sondes. `__chatgptMod.probe("conformance" | "fidelity")` exécute les contrôles par build décrits dans [fidelity.md](fidelity.md) ; `bun run chatgpt-mod doctor` les lance sur une copie et écrit les rapports.
 
 ## Vérification en direct (copie isolée, port 9342)
 

@@ -108,6 +108,8 @@ Ctrl+Alt+Maj+D ouvre un panneau latéral non modal (l'app reste utilisable) sur 
 
 ## Fidélité
 
+La fidélité est désormais mesurée par build (styles calculés, 100 mesures sur 26.1201, 92 identiques) et le rendu du kit protégé par une suite visuelle : voir [fidelity.md](fidelity.md). Dans Codex, le cœur dessine les icônes du kit avec les glyphes de l'app et règle la forme par défaut des boutons sur celle de l'app ([ADR 0016](../adr/0016-composants-codex-reutilises.md)).
+
 Captures du 2026-12-10, copie patchée isolée, Codex 26.1201.41126 à gauche, kit à droite (scène « Fidélité » de la preview). Le thème clair est forcé par `data-theme="light"` sur la copie de test.
 
 | Scène                        | Codex                                          | Kit                                          |
@@ -119,7 +121,7 @@ Captures du 2026-12-10, copie patchée isolée, Codex 26.1201.41126 à gauche, k
 | Barre latérale, sombre       | ![](../assets/ui-kit/codex-sidebar-dark.png)   | ![](../assets/ui-kit/kit-sidebar-dark.png)   |
 | Barre latérale, clair        | ![](../assets/ui-kit/codex-sidebar-light.png)  | ![](../assets/ui-kit/kit-sidebar-light.png)  |
 
-Mesuré égal : hauteurs (lignes de 30 px, contrôles de 28 px), rayons (10, 12, 16), padding des items de menu (5×8), lignes de Paramètres (12×16, gap 24, libellé 13 px medium, description secondaire), interrupteur 32×20, menu translucide flouté, couleurs des deux thèmes (même variables). Écarts restants : icônes au trait (Codex : glyphes pleins), largeur minimale des menus (180 px contre 228 px pour le menu du compte), pas de sous-menus ni d'avatar, sélection de la barre latérale non reproduite à l'identique quand le fond d'écran teinte la sidebar (même variables, pas vérifié).
+Mesuré égal : hauteurs (lignes de 30 px, contrôles de 28 px), rayons (10, 12, 16), padding des items de menu (5×8), lignes de Paramètres (12×16, gap 24, libellé 13 px medium, description secondaire), interrupteur 32×20, menu translucide flouté, couleurs des deux thèmes (même variables). Écarts de l'époque, depuis traités : icônes au trait (dans Codex, glyphes de l'app pour 51 noms) et largeur minimale des menus (180 px = celle des menus à popover natif de Codex ; 228 px est la largeur propre du menu du compte). Restent : pas de sous-menus ni d'avatar, sélection de la barre latérale non reproduite à l'identique quand le fond d'écran teinte la sidebar (même variables, pas vérifié).
 
 Galerie complète : [jetons](../assets/ui-kit/preview-tokens-dark.png), [icônes](../assets/ui-kit/preview-icons-dark.png), [boutons sombre](../assets/ui-kit/preview-buttons-dark.png) / [clair](../assets/ui-kit/preview-buttons-light.png), [champs sombre](../assets/ui-kit/preview-forms-dark.png) / [clair](../assets/ui-kit/preview-forms-light.png), [calques](../assets/ui-kit/preview-overlays-dark.png), [listes](../assets/ui-kit/preview-lists-dark.png), [fidélité](../assets/ui-kit/preview-fidelity-dark.png), [infobulle](../assets/ui-kit/kit-tooltip-dark.png), [menu au clavier](../assets/ui-kit/kit-menu-keyboard-dark.png), [menu contextuel](../assets/ui-kit/kit-context-menu-dark.png), [toasts](../assets/ui-kit/kit-toast-dark.png), [vue d'ensemble](../assets/ui-kit/live-overview-dark.png).
 

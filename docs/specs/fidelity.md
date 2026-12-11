@@ -1,0 +1,86 @@
+# Spec — fidélité au design de Codex et détection des régressions
+
+Décisions : [0015 conformité et fidélité par build](../adr/0015-conformite-et-fidelite-par-build.md), [0016 composants de Codex réutilisés](../adr/0016-composants-codex-reutilises.md), [0017 régression visuelle](../adr/0017-regression-visuelle-du-kit.md). Recherche et rapports réels : [docs/research/fidelity](../research/fidelity/README.md).
+
+## La réponse courte
+
+Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 321 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
+
+| Question                                        | Outil                               | Où ça tourne                       | Quand                                                            |
+| ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| Le cœur marche-t-il encore sur ce build Codex ? | conformité (`doctor`)               | copie live                         | automatiquement après une nouvelle version Store ; à la demande  |
+| De combien le kit s'écarte-t-il de Codex ?      | fidélité mesurée (`doctor`)         | copie live, thèmes sombre et clair | nouvelle version Store ; après un changement du kit ou du profil |
+| Avons-nous changé le rendu du kit ?             | régression visuelle (`test:visual`) | Chromium headless, sans Codex      | avant de commiter un changement du kit ; en CI Windows           |
+| Le comportement et les contrats tiennent-ils ?  | `bun run check`                     | Bun, Happy DOM                     | toujours                                                         |
+
+## Commandes
+
+```powershell
+bun run chatgpt-mod doctor                     # lance la copie (port 9339), conformité + fidélité, arrête la copie
+bun run chatgpt-mod doctor --skip-fidelity     # conformité seule
+bun run chatgpt-mod doctor --attach --port 9343 # copie déjà lancée avec --debug-port, laissée ouverte
+bun run chatgpt-mod doctor --dev --port 9343   # loader et plugins de dist/ (développement)
+bun run test:visual                            # captures de la galerie comparées aux références
+bun run visual:update                          # réécrit les références (changement voulu)
+bun run visual:snapshot --port 9343            # refige le thème Codex depuis une copie lancée
+```
+
+Dans la console de la copie : `await __chatgptMod.probe("conformance")`, `await __chatgptMod.probe("fidelity")`, `__chatgptMod.diagnostics().codexUi`.
+
+`install` et `launch` exécutent `doctor` (sans la fidélité) quand ils installent une nouvelle version Store ; `--skip-doctor` l'évite. Un échec est journalisé et n'empêche pas le lancement.
+
+## Conformité de l'adaptateur
+
+Rapport : `%LOCALAPPDATA%\chatgpt-mod\reports\<version de l'app>\conformance.json` et `summary.md` (avec `diagnostics()`). Chaque contrôle a un statut et, s'il n'est pas `ok`, le fichier et la clé à mettre à jour :
+
+```text
+Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped
+broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/src/profile-26-1201.ts (anchors["composer.toolbar"])
+```
+
+| Contrôle                                                            | Vérifie                                                                                    | Échec            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------- |
+| `build.profile`                                                     | un profil correspond exactement à la version                                               | dégradé          |
+| `theme.variables`                                                   | toutes les variables Codex du profil de thème sont définies                                | cassé            |
+| `traffic.app-server`                                                | `model/list` (lecture seule) envoyé et sa réponse décodée                                  | cassé            |
+| `traffic.page-sender`, `bridge.preload`                             | envoi page → main, pont preload                                                            | cassé            |
+| `rpc.message-port`                                                  | appels Cap'n Web décodés, dont `sendRequest`                                               | cassé            |
+| `anchor.*` (accueil)                                                | barre de titre, en-tête des projets, composer, overlay                                     | cassé            |
+| `anchor.sidebar.project-row`, `sidebar.projects`, `composer.editor` | lignes de projet, lecture des projets, éditeur                                             | dégradé ou cassé |
+| `router`, `settings.*`, `anchor.settings.section`                   | routeur de l'app, navigation et panneau des Paramètres, page « Mods »                      | cassé            |
+| `react.runtime`, `react.button`, `react.tooltip`, `react.icons`     | React de l'app, composants et glyphes ([0016](../adr/0016-composants-codex-reutilises.md)) | dégradé          |
+| `anchor.message.actions`                                            | non vérifié : demande un chat ouvert                                                       | ignoré           |
+
+## Fidélité mesurée
+
+Rapport : `fidelity.json` (toutes les valeurs) et `summary.md` (les écarts). Paires et propriétés comparées :
+
+| Paire                                                  | Référence Codex                                      | Propriétés                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `button.<couleur>.<variante>.<taille>[.icon][.pill-x]` | matrice rendue par le `Button` de Codex (43 boutons) | hauteur, paddings, rayon, police, graisse, couleur, fond peint, bordure |
+| `sidebar.project-row`                                  | ligne de projet de la barre latérale                 | hauteur, rayon, police, couleur                                         |
+| `menu`                                                 | menu à popover natif ouvert par son invocateur       | surface (min-width, padding, rayon, fond, flou, ombre) et item          |
+| `tooltip`                                              | `Tooltip` de Codex forcé ouvert                      | surface                                                                 |
+| `settings.row`                                         | ligne de Paramètres avec interrupteur                | paddings, libellé, description                                          |
+| `switch`, `select`, `search`                           | contrôles de Paramètres › Général et recherche       | piste, déclencheur, champ                                               |
+
+Tolérances : 0,5 px ; 3/255 par canal de couleur (couleurs converties en sRGB par le navigateur) ; couches d'ombre transparentes ignorées. Les sélecteurs des références sont dans le profil (`FIDELITY_26_1201`), les échantillons du kit dans `packages/codex-adapter/src/fidelity/samples.tsx`.
+
+**Ajouter une paire** : un échantillon dans `SAMPLES` (composition du kit, sans rien de Codex), une entrée dans `references` du profil (scène, sélecteur de l'élément Codex, parties et jeu de propriétés), puis `doctor --attach` sur une copie lancée.
+
+## Régression visuelle
+
+`tools/visual` : la galerie de la preview, sept onglets × deux thèmes + menu, liste et infobulle ouverts (17 scénarios), rendue avec le thème Codex figé dans un Chromium headless (Edge, sinon Chrome, sinon `CHATGPT_MOD_BROWSER`). Références : `tools/visual/references/*.png` ; en cas d'écart, `tools/visual/.output/<scénario>.actual.png` et `.diff.png` (pixels changés en rouge, [exemple](../assets/fidelity/visual-diff-example.png)). Seuils : 24/255 par canal, 0,1 % des pixels.
+
+Ajouter un état : un scénario dans `tools/visual/src/scenarios.ts` (onglet, thème, script d'action), puis `bun run visual:update --only <nom>`.
+
+## Ce que fait chaque mécanisme quand Codex change
+
+| Changement de Codex                   | Conformité               | Fidélité                       | Visuel                  |
+| ------------------------------------- | ------------------------ | ------------------------------ | ----------------------- |
+| attribut ou structure DOM d'une ancre | `broken anchor.*`        | —                              | —                       |
+| variable CSS renommée                 | `broken theme.variables` | couleurs ou tailles en écart   | —                       |
+| nouveau design d'un composant         | —                        | écarts sur la paire            | —                       |
+| API du `Button` ou module d'icônes    | `degraded react.*`       | matrice sans référence         | —                       |
+| nouveau thème par défaut              | —                        | écarts de couleur              | après `visual:snapshot` |
+| changement du kit (le nôtre)          | —                        | écart si on s'éloigne de Codex | captures en écart       |

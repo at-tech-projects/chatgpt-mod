@@ -19,23 +19,31 @@ Chaque workspace expose une entrée publique via `exports` et déclare ses dépe
 | `packages/runtime`       | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                         |
 | `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime                                   |
 | `packages/ui`            | Kit UI React public                                                | —                                         |
-| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk (runtime en test)                     |
+| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk, ui (runtime en test)                 |
+| `packages/cdp`           | Client CDP partagé (ADR 0017)                                      | —                                         |
 | `packages/loader`        | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter |
-| `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002)                                       | protocol                                  |
+| `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp                             |
 | `apps/preview`           | Plugin de preview du design system                                 | sdk, ui                                   |
 | `plugins/*`              | Plugins                                                            | sdk, ui                                   |
-| `tools/devtools`         | Build Bun.build et client CDP de dev                               | protocol                                  |
+| `tools/devtools`         | Build Bun.build et commandes CDP de dev                            | protocol, cdp                             |
+| `tools/visual`           | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)      |
 
 ```mermaid
 graph TD
   patcher[apps/patcher] --> protocol
   devtools[tools/devtools] --> protocol
+  devtools --> cdp[packages/cdp]
+  patcher --> cdp
+  visual[tools/visual] --> cdp
+  visual --> ui
+  visual --> preview
   loader[packages/loader] --> protocol
   loader --> runtime
   loader --> sdk
   loader --> ui
   loader --> adapter[packages/codex-adapter]
   adapter --> sdk
+  adapter --> ui
   sdk --> runtime
   preview[apps/preview] --> sdk
   preview --> ui

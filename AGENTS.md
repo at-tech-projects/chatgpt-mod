@@ -11,7 +11,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 ## Règle d'or (ADR 0006)
 
-- Un plugin n'importe que `@chatgpt-mod/sdk`, `@chatgpt-mod/ui`, `effect` et `react`. Il n'ajoute du front qu'en montant des composants React sur des ancres (`mount(Anchors.X, Component)`) et n'agit que via des services/hooks typés.
+- Un plugin n'importe que `@chatgpt-mod/sdk`, `@chatgpt-mod/ui` (sauf `KitHost`, réservé au cœur), `effect` et `react`. Il n'ajoute du front qu'en montant des composants React sur des ancres (`mount(Anchors.X, Component)`) et n'agit que via des services/hooks typés.
 - Aucun sélecteur, classe, data-attribute, `querySelector`, `MutationObserver`, `localStorage`, canal IPC ni détail réseau dans un plugin. Le lint l'impose ; ne pas contourner.
 - Toute connaissance du build Codex vit dans `packages/codex-adapter`, dans un profil par build (`src/profiles.ts`), couverte par une fixture de contrat (`test/fixtures`).
 - Nouvelle capacité : contrat dans `packages/sdk` (ancre, service, hook), implémentation dans l'adaptateur, fake dans `@chatgpt-mod/sdk/testing`, puis seulement le plugin.
@@ -34,5 +34,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 ## Commandes
 
 - `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Le hook pre-push (`bun run hooks:install`) ne le remplace pas.
-- `bun run build`, `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|stop>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
+- `bun run build`, `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
+- Fidélité et régressions ([docs/specs/fidelity.md](docs/specs/fidelity.md)) : `bun run chatgpt-mod doctor` (conformité du cœur et fidélité du kit sur le build installé, rapports dans `<racine>\reports\<version>`), `bun run test:visual` / `bun run visual:update` (suite visuelle opt-in, hors de `check`), `bun run visual:snapshot --port <port>` (refiger le thème Codex). Un changement voulu du rendu du kit s'accompagne de `visual:update` et du commit des références.
+- Nouveau build Codex : `doctor`, corriger le profil indiqué par chaque contrôle `broken`, relancer `doctor` ; les références de fidélité et les composants de Codex retrouvés par l'adaptateur sont dans le profil (`profile-*-ui.ts`).
 - Essai live : `bun run build`, `bun run chatgpt-mod install`, `bun run chatgpt-mod launch --debug-port 9333`, `bun run devtools status --port 9333`, puis `bun run chatgpt-mod stop`. Journal du main process : `%LOCALAPPDATA%\chatgpt-mod\loader\loader.log`.

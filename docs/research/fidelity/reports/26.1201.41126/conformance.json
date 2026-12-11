@@ -1,0 +1,205 @@
+{
+  "appVersion": "26.1201.41126",
+  "profile": "26.1201",
+  "ok": true,
+  "summary": ["Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped"],
+  "diagnostics": {
+    "appVersion": "26.1201.41126",
+    "profile": "26.1201",
+    "exact": true,
+    "anchors": [
+      {
+        "anchor": "app.overlay",
+        "status": "resolved",
+        "instances": 1
+      },
+      {
+        "anchor": "window.title-bar",
+        "status": "resolved",
+        "instances": 1
+      },
+      {
+        "anchor": "sidebar.projects-header",
+        "status": "resolved",
+        "instances": 1
+      },
+      {
+        "anchor": "sidebar.project-row",
+        "status": "resolved",
+        "instances": 6
+      },
+      {
+        "anchor": "composer.toolbar",
+        "status": "resolved",
+        "instances": 1
+      },
+      {
+        "anchor": "message.actions",
+        "status": "unresolved",
+        "instances": 0
+      },
+      {
+        "anchor": "settings.section",
+        "status": "unresolved",
+        "instances": 0
+      }
+    ],
+    "bridge": true,
+    "windowPanel": null,
+    "probes": ["conformance", "fidelity"],
+    "theme": {
+      "profile": "26.1201",
+      "source": "packages/codex-adapter/src/theme/codex-26.1201.ts",
+      "missing": []
+    },
+    "codexUi": {
+      "buttonPill": true,
+      "glyphs": 51,
+      "wanted": 51,
+      "missingGlyphs": [],
+      "nativeButton": "off"
+    }
+  },
+  "report": {
+    "kind": "conformance",
+    "appVersion": "26.1201.41126",
+    "profile": "26.1201",
+    "exact": true,
+    "generatedAt": "2026-12-11T09:09:25.811Z",
+    "ok": true,
+    "counts": {
+      "ok": 24,
+      "degraded": 0,
+      "broken": 0,
+      "skipped": 1
+    },
+    "summary": ["Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped"],
+    "checks": [
+      {
+        "id": "build.profile",
+        "status": "ok",
+        "detail": "app 26.1201.41126 -> profile 26.1201"
+      },
+      {
+        "id": "theme.variables",
+        "status": "ok",
+        "detail": "all mapped variables defined"
+      },
+      {
+        "id": "traffic.app-server",
+        "status": "ok",
+        "detail": "model/list answered; 1 message(s) observed"
+      },
+      {
+        "id": "traffic.page-sender",
+        "status": "ok",
+        "detail": "page → main sender"
+      },
+      {
+        "id": "rpc.message-port",
+        "status": "ok",
+        "detail": "766 call(s) of 89 method(s), sendRequest included"
+      },
+      {
+        "id": "bridge.preload",
+        "status": "ok",
+        "detail": "preload bridge"
+      },
+      {
+        "id": "anchor.app.overlay",
+        "status": "ok",
+        "detail": "1 instance(s)"
+      },
+      {
+        "id": "anchor.window.title-bar",
+        "status": "ok",
+        "detail": "1 instance(s)"
+      },
+      {
+        "id": "anchor.sidebar.projects-header",
+        "status": "ok",
+        "detail": "1 instance(s)"
+      },
+      {
+        "id": "anchor.composer.toolbar",
+        "status": "ok",
+        "detail": "1 instance(s)"
+      },
+      {
+        "id": "anchor.sidebar.project-row",
+        "status": "ok",
+        "detail": "6 instance(s)"
+      },
+      {
+        "id": "composer.editor",
+        "status": "ok",
+        "detail": "composer editor"
+      },
+      {
+        "id": "sidebar.projects",
+        "status": "ok",
+        "detail": "6 project(s) read from the sidebar"
+      },
+      {
+        "id": "router",
+        "status": "ok",
+        "detail": "app router"
+      },
+      {
+        "id": "settings.nav",
+        "status": "ok",
+        "detail": "nav [data-settings-nav-scroll-container]"
+      },
+      {
+        "id": "settings.nav-item",
+        "status": "ok",
+        "detail": "[data-settings-panel-slug]"
+      },
+      {
+        "id": "settings.panel",
+        "status": "ok",
+        "detail": "[data-settings-panel]"
+      },
+      {
+        "id": "settings.mods-entry",
+        "status": "ok",
+        "detail": "Mods entry injected"
+      },
+      {
+        "id": "anchor.settings.section",
+        "status": "ok",
+        "detail": "1 instance(s)"
+      },
+      {
+        "id": "anchor.message.actions",
+        "status": "skipped",
+        "detail": "needs an open chat (not opened by the probe)"
+      },
+      {
+        "id": "react.runtime",
+        "status": "ok",
+        "detail": "React 19.2.7"
+      },
+      {
+        "id": "react.button",
+        "status": "ok",
+        "detail": "app Button"
+      },
+      {
+        "id": "react.tooltip",
+        "status": "ok",
+        "detail": "app Tooltip"
+      },
+      {
+        "id": "react.icons",
+        "status": "ok",
+        "detail": "51/51 glyphs"
+      },
+      {
+        "id": "react.native-button",
+        "status": "ok",
+        "detail": "off"
+      }
+    ]
+  }
+}

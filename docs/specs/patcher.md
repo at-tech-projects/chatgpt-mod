@@ -6,13 +6,14 @@ Code : `apps/patcher`. Décision : [ADR 0002](../adr/0002-strategie-de-patch.md)
 
 Toutes s'exécutent avec `bun run chatgpt-mod <commande>` et affichent du JSON.
 
-| Commande                          | Effet                                                                                                                                                                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `detect`                          | Version et emplacement du paquet Store `OpenAI.Codex` (`Get-AppxPackage`).                                                                                                                                              |
-| `install [--force]`               | Crée ou rafraîchit la copie patchée de la version Store courante. `--force` recopie le dossier de l'app même s'il existe.                                                                                               |
-| `status`                          | Version Store, `install.json`, copie à jour ou non, PID des copies en cours, plugins installés.                                                                                                                         |
-| `launch [--debug-port N] [--dev]` | Lance la copie (profil séparé). Repatche d'abord si la version Store a changé ou si la copie manque. `--debug-port` ouvre le port CDP (développement). `--dev` charge le loader et les plugins depuis `dist/` du dépôt. |
-| `stop`                            | Arrête les processus de la copie, et seulement eux.                                                                                                                                                                     |
+| Commande                                                 | Effet                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detect`                                                 | Version et emplacement du paquet Store `OpenAI.Codex` (`Get-AppxPackage`).                                                                                                                                                                                                                                           |
+| `install [--force]`                                      | Crée ou rafraîchit la copie patchée de la version Store courante. `--force` recopie le dossier de l'app même s'il existe. Une nouvelle version Store est ensuite contrôlée par `doctor` (`--skip-doctor`).                                                                                                           |
+| `status`                                                 | Version Store, `install.json`, copie à jour ou non, PID des copies en cours, plugins installés.                                                                                                                                                                                                                      |
+| `launch [--debug-port N] [--dev]`                        | Lance la copie (profil séparé). Repatche d'abord si la version Store a changé ou si la copie manque. `--debug-port` ouvre le port CDP (développement). `--dev` charge le loader et les plugins depuis `dist/` du dépôt. Une nouvelle version Store est contrôlée par `doctor` avant le lancement (`--skip-doctor`).  |
+| `doctor [--port N] [--attach] [--dev] [--skip-fidelity]` | Lance la copie avec un port de débogage (9339 par défaut), attend l'app, exécute les sondes de conformité et de fidélité du cœur, écrit les rapports, arrête la copie. `--attach` contrôle une copie déjà lancée sans l'arrêter. Code de sortie non nul si un contrôle est cassé. Spec : [fidelity.md](fidelity.md). |
+| `stop`                                                   | Arrête les processus de la copie, et seulement eux.                                                                                                                                                                                                                                                                  |
 
 ## Emplacements
 
@@ -22,6 +23,7 @@ Toutes s'exécutent avec `bun run chatgpt-mod <commande>` et affichent du JSON.
 | `%LOCALAPPDATA%\chatgpt-mod\loader\`              | `loader.cjs`, `renderer-host.js`, `loader.log`                                                 |
 | `%LOCALAPPDATA%\chatgpt-mod\profile\`             | Profil Chromium de la copie (`--user-data-dir`)                                                |
 | `%LOCALAPPDATA%\chatgpt-mod\install.json`         | Manifeste d'installation                                                                       |
+| `%LOCALAPPDATA%\chatgpt-mod\reports\<version>\`   | Rapports de `doctor` : `conformance.json`, `fidelity.json`, `summary.md`                       |
 | `%APPDATA%\chatgpt-mod\plugins\<id>\`             | `plugin.json` + `renderer.js` de chaque plugin                                                 |
 | `%APPDATA%\chatgpt-mod\config.json`               | Activation et configuration des plugins (optionnel)                                            |
 
@@ -78,12 +80,12 @@ La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effec
 
 ## Erreurs
 
-`StoreAppNotFoundError`, `AppRunningError`, `BuildMissingError` (lancer `bun run build`), `AsarFormatError`, `ExeHashError`, `ProcessError`, plus les `PlatformError` de fichiers.
+`StoreAppNotFoundError`, `AppRunningError`, `DoctorError`, `BuildMissingError` (lancer `bun run build`), `AsarFormatError`, `ExeHashError`, `ProcessError`, plus les `PlatformError` de fichiers.
 
 ## Tests
 
 - `test/asar.test.ts` : archive ASAR réelle fabriquée en test (format et intégrité écrits indépendamment du code testé), blocs multiples, directive `use strict`, entrées `unpacked`/absentes/corrompues, remplacement du hash (0, 1, 2 occurrences).
-- `test/install.test.ts` : install complète dans des dossiers temporaires avec un faux paquet Store à deux versions ; seules les coutures externes (`StoreApp`, `AppProcesses`) sont simulées. Vérifie la copie, l'intégrité de l'original, le loader, les plugins, le repatch après mise à jour Store, le refus quand la copie tourne et le ciblage de `stop`.
+- `test/install.test.ts` : install complète dans des dossiers temporaires avec un faux paquet Store à deux versions ; seules les coutures externes (`StoreApp`, `AppProcesses`, `AppProbe`) sont simulées. Vérifie la copie, l'intégrité de l'original, le loader, les plugins, le repatch après mise à jour Store, le refus quand la copie tourne, le ciblage de `stop`, et `doctor` : contrôle d'une nouvelle version avant le lancement, rapports écrits, copie contrôlée arrêtée, copie attachée laissée ouverte.
 - `test/live.test.ts` (`bun run test:live`, opt-in) : lit l'app Store réelle et la patche en mémoire, sans rien écrire.
 
 ## Points ouverts

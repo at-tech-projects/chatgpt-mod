@@ -1,6 +1,6 @@
 # 0008 — Composants du kit : primitives natives, styles isolés, icônes propres
 
-- Statut : accepté
+- Statut : accepté ; icônes amendées par [0016](0016-composants-codex-reutilises.md) (dans Codex, le cœur fournit les glyphes de l'app)
 - Date : 2026-12-10
 
 ## Contexte

@@ -1,0 +1,1332 @@
+{
+  "kind": "fidelity",
+  "appVersion": "26.1201.41126",
+  "profile": "26.1201",
+  "themes": ["dark", "light"],
+  "generatedAt": "2026-12-11T09:09:36.259Z",
+  "summary": [
+    "Codex 26.1201.41126, profile 26.1201: 100 measurement(s) (pairs x themes): 92 match, 8 drift, 0 incomplete, 0 no-reference",
+    "drift menu [dark] surface.background codex=rgb(42, 45, 51) kit=rgba(42, 45, 51, 0.9); surface.backdrop-filter codex=none kit=blur(8px); surface.box-shadow codex=rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px kit=rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px; surface.font-size codex=16px kit=13px",
+    "drift menu [light] surface.background codex=rgb(255, 255, 255) kit=rgba(255, 255, 255, 0.9); surface.backdrop-filter codex=none kit=blur(8px); surface.box-shadow codex=rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px kit=rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px; surface.font-size codex=16px kit=13px",
+    "drift tooltip [dark] surface.box-shadow codex=rgba(15, 25, 40, 0.2) 0px 8px 18px 0px kit=rgba(255, 255, 255, 0.05) 0px 0px 0px 0.5px, rgba(15, 25, 40, 0.2) 0px 8px 18px 0px",
+    "drift tooltip [light] surface.box-shadow codex=rgba(15, 25, 40, 0.2) 0px 8px 18px 0px kit=rgba(255, 255, 255, 0.05) 0px 0px 0px 0.5px, rgba(15, 25, 40, 0.2) 0px 8px 18px 0px",
+    "drift settings.row [dark] row.padding-left codex=0px kit=16px; row.padding-right codex=0px kit=16px",
+    "drift search [dark] field.color codex=rgb(255, 255, 255) kit=rgb(243, 255, 255)",
+    "drift settings.row [light] row.padding-left codex=0px kit=16px; row.padding-right codex=0px kit=16px",
+    "drift search [light] field.color codex=rgb(26, 28, 31) kit=rgb(18, 27, 46)"
+  ],
+  "pairs": [
+    {
+      "id": "button.primary.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.solid.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.soft.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.outline.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.ghost.md",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.3xs",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.2xs",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.xs",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.sm",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.lg",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.xl",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.2xl",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.3xl",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md.pill-true",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md.pill-false",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.ghost.md.icon.pill-true",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "sidebar.project-row",
+      "scene": "home",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "row",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.primary.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.danger.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.success.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.warning.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.info.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.discovery.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.solid.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.soft.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.outline.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.caution.ghost.md",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.3xs",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.2xs",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.xs",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.sm",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.lg",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.xl",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.2xl",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.3xl",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md.pill-true",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.soft.md.pill-false",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "button.secondary.ghost.md.icon.pill-true",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "button",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "sidebar.project-row",
+      "scene": "home",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "row",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "menu",
+      "scene": "menu",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "surface",
+          "differences": [
+            {
+              "property": "background",
+              "codex": "rgb(42, 45, 51)",
+              "kit": "rgba(42, 45, 51, 0.9)"
+            },
+            {
+              "property": "backdrop-filter",
+              "codex": "none",
+              "kit": "blur(8px)"
+            },
+            {
+              "property": "box-shadow",
+              "codex": "rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px",
+              "kit": "rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(255, 255, 255, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px"
+            },
+            {
+              "property": "font-size",
+              "codex": "16px",
+              "kit": "13px"
+            }
+          ]
+        },
+        {
+          "part": "item",
+          "differences": []
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "menu",
+      "scene": "menu",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "surface",
+          "differences": [
+            {
+              "property": "background",
+              "codex": "rgb(255, 255, 255)",
+              "kit": "rgba(255, 255, 255, 0.9)"
+            },
+            {
+              "property": "backdrop-filter",
+              "codex": "none",
+              "kit": "blur(8px)"
+            },
+            {
+              "property": "box-shadow",
+              "codex": "rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.1) 0px 4px 8px -2px",
+              "kit": "rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(26, 26, 26, 0.08) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.12) 0px 8px 16px -4px"
+            },
+            {
+              "property": "font-size",
+              "codex": "16px",
+              "kit": "13px"
+            }
+          ]
+        },
+        {
+          "part": "item",
+          "differences": []
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "tooltip",
+      "scene": "tooltip",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "surface",
+          "differences": [
+            {
+              "property": "box-shadow",
+              "codex": "rgba(15, 25, 40, 0.2) 0px 8px 18px 0px",
+              "kit": "rgba(255, 255, 255, 0.05) 0px 0px 0px 0.5px, rgba(15, 25, 40, 0.2) 0px 8px 18px 0px"
+            }
+          ]
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "tooltip",
+      "scene": "tooltip",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "surface",
+          "differences": [
+            {
+              "property": "box-shadow",
+              "codex": "rgba(15, 25, 40, 0.2) 0px 8px 18px 0px",
+              "kit": "rgba(255, 255, 255, 0.05) 0px 0px 0px 0.5px, rgba(15, 25, 40, 0.2) 0px 8px 18px 0px"
+            }
+          ]
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "settings.row",
+      "scene": "settings",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "row",
+          "differences": [
+            {
+              "property": "padding-left",
+              "codex": "0px",
+              "kit": "16px"
+            },
+            {
+              "property": "padding-right",
+              "codex": "0px",
+              "kit": "16px"
+            }
+          ]
+        },
+        {
+          "part": "label",
+          "differences": []
+        },
+        {
+          "part": "description",
+          "differences": []
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "switch",
+      "scene": "settings",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "track",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "select",
+      "scene": "settings",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "trigger",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "search",
+      "scene": "settings",
+      "theme": "dark",
+      "parts": [
+        {
+          "part": "field",
+          "differences": [
+            {
+              "property": "color",
+              "codex": "rgb(255, 255, 255)",
+              "kit": "rgb(243, 255, 255)"
+            }
+          ]
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "settings.row",
+      "scene": "settings",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "row",
+          "differences": [
+            {
+              "property": "padding-left",
+              "codex": "0px",
+              "kit": "16px"
+            },
+            {
+              "property": "padding-right",
+              "codex": "0px",
+              "kit": "16px"
+            }
+          ]
+        },
+        {
+          "part": "label",
+          "differences": []
+        },
+        {
+          "part": "description",
+          "differences": []
+        }
+      ],
+      "status": "drift"
+    },
+    {
+      "id": "switch",
+      "scene": "settings",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "track",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "select",
+      "scene": "settings",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "trigger",
+          "differences": []
+        }
+      ],
+      "status": "match"
+    },
+    {
+      "id": "search",
+      "scene": "settings",
+      "theme": "light",
+      "parts": [
+        {
+          "part": "field",
+          "differences": [
+            {
+              "property": "color",
+              "codex": "rgb(26, 28, 31)",
+              "kit": "rgb(18, 27, 46)"
+            }
+          ]
+        }
+      ],
+      "status": "drift"
+    }
+  ]
+}

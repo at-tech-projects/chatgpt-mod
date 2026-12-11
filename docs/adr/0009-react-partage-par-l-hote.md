@@ -1,6 +1,6 @@
 # 0009 — React fourni par l'hôte, jamais celui de Codex
 
-- Statut : accepté
+- Statut : accepté ; amendé par [0016](0016-composants-codex-reutilises.md) : le React de Codex est atteignable sans patch et l'adaptateur s'en sert pour rendre des composants de Codex, jamais ceux des plugins
 - Date : 2026-12-10
 
 ## Contexte
