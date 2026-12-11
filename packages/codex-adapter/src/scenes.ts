@@ -65,7 +65,17 @@ export const makeScenes = (doc: Document, profile: BuildProfile) => {
       Effect.andThen(Effect.sleep("1 second")),
     ),
     home: navigate(router, profile.react.routes.home),
-    settings: navigate(router, profile.react.routes.settings),
+    /** Settings are loaded on demand: wait (bounded) for their navigation and panel. */
+    settings: navigate(router, profile.react.routes.settings).pipe(
+      Effect.tap(() =>
+        until(
+          () =>
+            doc.querySelector(profile.settingsPage.nav) !== null &&
+            doc.querySelector(profile.settingsPage.panel) !== null,
+          40,
+        ),
+      ),
+    ),
     theme: (value: Theme) => withTheme(doc, value),
     /** No transitions or animations while measuring (computed values are final). */
     freeze: addStyle(doc, FREEZE).pipe(Effect.asVoid),

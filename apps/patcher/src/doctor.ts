@@ -81,8 +81,9 @@ export const doctor = (options: DoctorOptions) =>
     const probe = yield* AppProbe
     if (!options.attach) yield* ownCopy(options)
     yield* probe.ready(options.port)
-    const diagnostics = yield* probe.diagnostics(options.port)
     const rawConformance = yield* probe.run(options.port, "conformance")
+    // After the probe: it waits for the app to render, so anchors are on screen.
+    const diagnostics = yield* probe.diagnostics(options.port)
     const conformance = yield* decode(Conformance, "conformance", rawConformance)
     const rawFidelity = options.fidelity ? yield* probe.run(options.port, "fidelity") : null
     const fidelity = rawFidelity === null ? null : yield* decode(Fidelity, "fidelity", rawFidelity)
