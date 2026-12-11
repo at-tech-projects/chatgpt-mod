@@ -43,6 +43,8 @@ export const makeChatServices = (
     })
     const approvals = yield* makeApprovals({
       traffic,
+      rpc,
+      serverRequests: profile.rpc.serverRequests,
       conversation,
       notifications: core.notifications,
       autoApprove: core.autoApprove,

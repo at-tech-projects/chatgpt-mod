@@ -1,6 +1,7 @@
 import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
 import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
 import { PROMPT_CALLS_26_1201 } from "./prompt-calls-26-1201.ts"
+import { serverRequests26_1201 } from "./server-requests-26-1201.ts"
 
 /** Codex 26.1201.x (MSIX 26.1201.5006.0, app 26.1201.41126), inspected on 2026-12-10. */
 
@@ -181,7 +182,11 @@ export const codex26_1201: BuildProfile = {
       response: { id: reply.id, result: reply.result },
     }),
   },
-  rpc: { prompts: PROMPT_CALLS_26_1201, request: "sendRequest" },
+  rpc: {
+    prompts: PROMPT_CALLS_26_1201,
+    request: "sendRequest",
+    serverRequests: serverRequests26_1201,
+  },
   settingsPage: {
     nav: "nav [data-settings-nav-scroll-container]",
     navItem: "[data-settings-panel-slug]",

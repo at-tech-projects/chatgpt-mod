@@ -9,6 +9,8 @@ import type { Scope } from "effect"
  * rewritten args back. RPC references and other special values are carried through untouched.
  */
 export type CallListener = (method: string, args: ReadonlyArray<unknown>) => void
+/** Calls the main process makes into the page (callbacks the page exported), wire args. */
+export type IncomingListener = (args: ReadonlyArray<unknown>) => void
 /** Returns rewritten args (plain JSON), or the same args to leave the call untouched. */
 export type CallInterceptor = (
   args: ReadonlyArray<unknown>,
@@ -77,6 +79,8 @@ const writeCall = (call: Call, args: ReadonlyArray<unknown>) => [
 
 export interface RpcCalls {
   readonly listen: (listener: CallListener) => Effect.Effect<void, never, Scope.Scope>
+  /** Calls received on the ports the page uses (state pushed by the main process). */
+  readonly incoming: (listener: IncomingListener) => Effect.Effect<void, never, Scope.Scope>
   readonly intercept: (
     method: string,
     interceptor: CallInterceptor,
@@ -98,6 +102,39 @@ const runChain = (chain: ReadonlyArray<CallInterceptor>, args: ReadonlyArray<unk
     Promise.resolve(args),
   )
 
+/** Wire args of a call received from the other end (["push", ["pipeline", id, path, args]]). */
+const readIncoming = (message: unknown): ReadonlyArray<unknown> | undefined => {
+  if (!Array.isArray(message) || message[0] !== "push") return undefined
+  const expression: unknown = message[1]
+  if (!Array.isArray(expression) || expression[0] !== "pipeline") return undefined
+  const args: unknown = expression[3]
+  return Array.isArray(args) ? args : undefined
+}
+
+/** Observes what arrives on each port the page posts on (once per port). */
+const makeWatch = (incoming: ReadonlySet<IncomingListener>) => {
+  const watched = new WeakSet<object>()
+  const receive = (event: Event) => {
+    if (incoming.size === 0) return
+    const data: unknown = Reflect.get(event, "data")
+    const args = readIncoming(data)
+    if (args === undefined) return
+    for (const listener of incoming) {
+      try {
+        listener(args)
+      } catch (error) {
+        Effect.runFork(Effect.logWarning("[chatgpt-mod] RPC listener failed", error))
+      }
+    }
+  }
+  return (port: object) => {
+    if (watched.has(port)) return
+    watched.add(port)
+    const add: unknown = Reflect.get(port, "addEventListener")
+    if (typeof add === "function") Reflect.apply(add, port, ["message", receive])
+  }
+}
+
 interface Held {
   readonly message: unknown
   readonly rest: ReadonlyArray<unknown>
@@ -108,9 +145,11 @@ const makePost = (
   original: (port: object, args: ReadonlyArray<unknown>) => void,
   listeners: ReadonlySet<CallListener>,
   chains: ReadonlyMap<string, ReadonlyArray<CallInterceptor>>,
+  watch: (port: object) => void,
 ) => {
   const held = new WeakMap<object, Array<Held>>()
   const post = (port: object, message: unknown, rest: ReadonlyArray<unknown>): void => {
+    watch(port)
     const queue = held.get(port)
     if (queue !== undefined) {
       queue.push({ message, rest })
@@ -160,12 +199,13 @@ const registry = <K, V>(map: Map<K, ReadonlyArray<V>>, key: K, value: V) =>
 export const makeRpcCalls = (proto: object) =>
   Effect.gen(function* () {
     const listeners = new Set<CallListener>()
+    const incoming = new Set<IncomingListener>()
     const chains = new Map<string, ReadonlyArray<CallInterceptor>>()
     const found: unknown = Reflect.get(proto, "postMessage")
     const original = (port: object, args: ReadonlyArray<unknown>) => {
       if (typeof found === "function") Reflect.apply(found, port, args)
     }
-    const post = makePost(original, listeners, chains)
+    const post = makePost(original, listeners, chains, makeWatch(incoming))
     function wrapped(this: object, message: unknown, ...rest: ReadonlyArray<unknown>) {
       post(this, message, rest)
     }
@@ -182,6 +222,11 @@ export const makeRpcCalls = (proto: object) =>
         Effect.acquireRelease(
           Effect.sync(() => listeners.add(listener)),
           () => Effect.sync(() => listeners.delete(listener)),
+        ).pipe(Effect.asVoid),
+      incoming: (listener) =>
+        Effect.acquireRelease(
+          Effect.sync(() => incoming.add(listener)),
+          () => Effect.sync(() => incoming.delete(listener)),
         ).pipe(Effect.asVoid),
       intercept: (method, interceptor) => registry(chains, method, interceptor).pipe(Effect.asVoid),
     }

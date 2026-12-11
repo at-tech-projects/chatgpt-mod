@@ -2,14 +2,8 @@ import type { ApprovalInfo, ApprovalOutcome, ChatItem } from "@chatgpt-mod/sdk"
 import { Option, Schema } from "effect"
 
 import type { ChatScope } from "./conversation.ts"
+import type { ServerRequest } from "./profiles.ts"
 import { ApprovalParams } from "./protocol.ts"
-
-/** A request from the app-server to the page (JSON-RPC). */
-export interface ServerRequest {
-  readonly id: string | number
-  readonly method: string
-  readonly params?: unknown
-}
 
 export type Answer = Exclude<ApprovalOutcome, "ask">
 
@@ -49,7 +43,18 @@ const DECISIONS = {
   cancel: "cancel",
 } as const
 
-const decision = (outcome: Answer) => ({ decision: DECISIONS[outcome] })
+/**
+ * The decision to send; a request may restrict the decisions it accepts (a sandbox escalation
+ * offers accept and cancel only): refusing it then cancels, a session approval approves once.
+ */
+const decision = (available: ReadonlyArray<string> | null) => (outcome: Answer) => {
+  const wanted = DECISIONS[outcome]
+  if (available === null || available.includes(wanted)) return { decision: wanted }
+  return { decision: outcome === "allow-session" ? "accept" : "cancel" }
+}
+
+const names = (decisions: ReadonlyArray<unknown> | null | undefined) =>
+  decisions?.filter((entry): entry is string => typeof entry === "string") ?? null
 
 const command: Reader = (request, lookup) => {
   const params = decode(ApprovalParams.command, request.params)
@@ -67,7 +72,7 @@ const command: Reader = (request, lookup) => {
       cwd,
       summary: shown,
     },
-    answer: decision,
+    answer: decision(names(params.availableDecisions)),
   }
 }
 
@@ -80,7 +85,7 @@ const fileChange: Reader = (request, lookup) => {
   const grantRoot = params.grantRoot ?? null
   return {
     info: { ...base(request, params, lookup), kind: "file-change", files, grantRoot, summary },
-    answer: decision,
+    answer: decision(null),
   }
 }
 

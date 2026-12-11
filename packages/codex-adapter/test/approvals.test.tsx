@@ -199,3 +199,45 @@ test("without plugin handlers, requests reach the app at once", async () => {
     await close()
   }
 })
+
+test("requests pushed by the main process in the chat state are answered once, in place", async () => {
+  document.body.innerHTML = codex
+  const sent = appSender()
+  const { close } = await startCore([guard])
+  const { port1, port2 } = new MessageChannel()
+  port1.start()
+  try {
+    // The page's RPC session posts first: the core starts watching that port.
+    port1.postMessage(["pull", 1])
+    const request = {
+      method: "item/commandExecution/requestApproval",
+      id: 2,
+      params: {
+        threadId: "chat-1",
+        turnId: "turn-1",
+        itemId: "exec-1",
+        command: "pwsh -Command 'rm -rf build'",
+        commandActions: [{ type: "unknown", command: "rm -rf build" }],
+        availableDecisions: ["accept", "cancel"],
+      },
+    }
+    const push = ["push", ["pipeline", -53, [], [{ summary: {}, requests: [request] }]]]
+    port2.postMessage(push)
+    port2.postMessage(push)
+    await waitFor(() => {
+      expect(sent).toHaveLength(1)
+    })
+    await Effect.runPromise(Effect.sleep("30 millis"))
+    expect(sent).toEqual([
+      {
+        type: "mcp-response",
+        hostId: "local",
+        threadId: "chat-1",
+        response: { id: 2, result: { decision: "cancel" } },
+      },
+    ])
+  } finally {
+    port1.close()
+    await close()
+  }
+})

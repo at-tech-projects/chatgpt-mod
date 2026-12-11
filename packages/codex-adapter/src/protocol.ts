@@ -132,6 +132,7 @@ export const ApprovalParams = {
     commandActions: Schema.optionalKey(
       Schema.NullOr(Schema.Array(Schema.Struct({ command: Schema.String }))),
     ),
+    availableDecisions: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.Unknown))),
   }),
   fileChange: Schema.Struct({
     ...ApprovalBase,

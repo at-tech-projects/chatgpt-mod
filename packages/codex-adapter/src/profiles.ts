@@ -49,6 +49,15 @@ interface RpcProfile {
   readonly prompts: ReadonlyArray<PromptCall>
   /** Call carrying app-server requests: args = [method, params, options]. */
   readonly request: string
+  /** Requests from the server (approvals) found in a call the main process makes to the page. */
+  readonly serverRequests: (args: ReadonlyArray<unknown>) => ReadonlyArray<ServerRequest>
+}
+
+/** A request from the app-server to the client (JSON-RPC). */
+export interface ServerRequest {
+  readonly id: string | number
+  readonly method: string
+  readonly params?: unknown
 }
 
 export interface SettingsPageProfile {
