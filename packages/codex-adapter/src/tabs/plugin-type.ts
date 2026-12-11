@@ -74,6 +74,9 @@ const typeFields = (codex: CodexReact, panels: PanelRegistry, openIn: OpenIn) =>
   dropDestinations: ["right"],
   durableRoute: {
     version: 1,
+    // Chat layouts live in the app data shared with the official app: plugin tabs stay out of
+    // them (the core remembers them, tabs/memory.ts); undo-close still uses serialize/restore.
+    shouldPersist: () => false,
     serialize: (_scope: unknown, props: unknown) => ({
       kind: PLUGIN_TAB_KIND,
       payloadVersion: 1,

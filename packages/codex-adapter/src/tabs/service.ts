@@ -1,6 +1,5 @@
 import {
   type Loadable,
-  type Support,
   type TabOpenOptions,
   type Tabs,
   type TabsView,
@@ -12,84 +11,19 @@ import type { CodexUiStatus } from "../codex-react/index.ts"
 import type { DomWatcher } from "../dom.ts"
 import { panelKey, type PanelRegistry } from "../panel-registry.ts"
 import type { BuildProfile } from "../profiles.ts"
-import {
-  type ChatScope,
-  chatScope,
-  type Controller,
-  findController,
-  findRegistry,
-  findScope,
-} from "./native.ts"
+import { chatScope, findScope } from "./native.ts"
 import { makeNavigation } from "./navigation.tsx"
-import { makePluginTabType, type PluginTabType } from "./plugin-type.ts"
-import { EMPTY_VIEW, readStrip, sameView, type StripTab } from "./view.ts"
-
-interface Native {
-  readonly controller: Controller
-  readonly registry: boolean
-  readonly type: PluginTabType
-}
-
-interface Ctx {
-  readonly doc: Document
-  readonly profile: BuildProfile
-  readonly codexUi: CodexUiStatus
-  readonly panels: PanelRegistry
-  readonly current: ReturnType<typeof writable<Loadable<TabsView>>>
-  readonly state: {
-    native: Native | undefined
-    attempts: number
-    lastAttempt: number
-    reason: string
-    scope: ChatScope | undefined
-    unwatch: (() => void) | undefined
-    strip: ReadonlyArray<StripTab>
-    readonly replacing: Set<string>
-  }
-}
-
-const SUPPORTED: Support = { _tag: "Supported" }
-const unsupported = (reason: string): Support => ({ _tag: "Unsupported", reason })
-/** The controller loads with the app's chunks: searched again at most every 2 s. */
-const RETRY_MS = 2000
-const LOADING_ATTEMPTS = 5
-
-const resolveNative = (ctx: Ctx, force = false): Native | undefined => {
-  const { state, codexUi } = ctx
-  if (state.native !== undefined) return state.native
-  if (codexUi._tag === "Unavailable") {
-    state.reason = `the app's React was not found: ${codexUi.reason}`
-    state.attempts = LOADING_ATTEMPTS
-    return undefined
-  }
-  const now = Date.now()
-  if (!force && now - state.lastAttempt < RETRY_MS) return undefined
-  state.lastAttempt = now
-  state.attempts += 1
-  const codex = codexUi.ui.react
-  const controller = findController(codex.modules, ctx.profile.tabs)
-  if (controller === undefined) {
-    state.reason = "the app's tab controller was not found"
-    return undefined
-  }
-  const registry = findRegistry(codex.modules, ctx.profile.tabs)
-  const type = makePluginTabType(codex, controller, ctx.panels, registry)
-  state.native = { controller, registry: registry !== undefined, type }
-  return state.native
-}
-
-/** Saved plugin tabs the app showed as placeholders are reopened once their plugin is back. */
-const restorePlaceholders = (ctx: Ctx, native: Native, scope: ChatScope) => {
-  for (const tab of ctx.state.strip) {
-    const panel = tab.placeholder === undefined ? undefined : ctx.panels.get(tab.placeholder)
-    if (panel === undefined || ctx.state.replacing.has(tab.nativeId)) continue
-    ctx.state.replacing.add(tab.nativeId)
-    queueMicrotask(() => {
-      native.type.openIn(scope.raw, panel, false, tab.nativeId)
-      ctx.state.replacing.delete(tab.nativeId)
-    })
-  }
-}
+import {
+  type Ctx,
+  LOADING_ATTEMPTS,
+  makeCtx,
+  remember,
+  resolveNative,
+  restorePlaceholders,
+  SUPPORTED,
+  unsupported,
+} from "./state.ts"
+import { EMPTY_VIEW, readStrip, sameView } from "./view.ts"
 
 const publish = (ctx: Ctx) => {
   const { native, scope } = ctx.state
@@ -108,7 +42,9 @@ const publish = (ctx: Ctx) => {
   if (previous.status !== "ready" || !sameView(previous.value, strip.view)) {
     ctx.current.set({ status: "ready", value: strip.view })
   }
-  if (scope !== undefined) restorePlaceholders(ctx, native, scope)
+  if (scope === undefined) return
+  restorePlaceholders(ctx, native, scope)
+  remember(ctx, native, scope)
 }
 
 /** Follows the chat on screen: its scope changes when the user opens another chat. */
@@ -171,16 +107,31 @@ const act = (ctx: Ctx, id: string, name: "activateTab" | "closeTab") =>
     return SUPPORTED
   })
 
-const initialState = (): Ctx["state"] => ({
-  native: undefined,
-  attempts: 0,
-  lastAttempt: 0,
-  reason: "not searched yet",
-  scope: undefined,
-  unwatch: undefined,
-  strip: [],
-  replacing: new Set(),
-})
+/** Keeps the published strip in line with the chat on screen and the registered tabs. */
+const follow = (ctx: Ctx, watcher: DomWatcher) =>
+  Effect.gen(function* () {
+    refresh(ctx)
+    yield* watcher.subscribe(() => {
+      refresh(ctx)
+    })
+    // A plugin registering its tab may have a remembered tab to reopen.
+    const stop = ctx.panels.all.subscribe(() => {
+      refresh(ctx)
+    })
+    yield* Effect.addFinalizer(() => Effect.sync(stop))
+  })
+
+/** What the conformance probe checks. */
+const reportOf = (ctx: Ctx, windowPanel: string | null, placed: () => boolean) => () => {
+  const native = windowPanel === null ? resolveNative(ctx, true) : undefined
+  return {
+    controller: native !== undefined,
+    registry: native?.registry === true,
+    scope: findScope(ctx.doc, ctx.profile.tabs) !== undefined,
+    navigation: placed(),
+    reason: native === undefined ? ctx.state.reason : null,
+  }
+}
 
 /**
  * The app's tabs (docs/adr/0022): plugin tabs open in the app's own tab strip, in the chat on
@@ -201,14 +152,9 @@ export const makeTabs = (
         ? { status: "loading" }
         : { status: "unsupported", reason: "no tabs in a panel window" },
     )
-    const ctx: Ctx = { doc, profile, codexUi, panels, current, state: initialState() }
+    const ctx = makeCtx({ doc, profile, codexUi, panels, current })
     yield* Effect.addFinalizer(() => Effect.sync(() => ctx.state.unwatch?.()))
-    if (windowPanel === null) {
-      refresh(ctx)
-      yield* watcher.subscribe(() => {
-        refresh(ctx)
-      })
-    }
+    if (windowPanel === null) yield* follow(ctx, watcher)
     const openTab = (plugin: string, tab: string, options?: TabOpenOptions) =>
       open(ctx, plugin, tab, options)
     const navigation = yield* makeNavigation(doc, profile.tabs, watcher, current, openTab)
@@ -222,18 +168,7 @@ export const makeTabs = (
           ? navigation.add(destination)
           : Effect.succeed(unsupported("no navigation in a panel window")),
     }
-    /** What the conformance probe checks. */
-    const report = () => {
-      const native = windowPanel === null ? resolveNative(ctx, true) : undefined
-      return {
-        controller: native !== undefined,
-        registry: native?.registry === true,
-        scope: findScope(doc, profile.tabs) !== undefined,
-        navigation: navigation.placed(),
-        reason: native === undefined ? ctx.state.reason : null,
-      }
-    }
-    return { service, report }
+    return { service, report: reportOf(ctx, windowPanel, navigation.placed) }
   })
 
 export type TabsHandle = Effect.Success<ReturnType<typeof makeTabs>>

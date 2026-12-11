@@ -26,6 +26,7 @@ afterEach(() => {
   document.body.replaceChildren()
   document.head.replaceChildren()
   setFakeModules(null)
+  localStorage.clear()
 })
 afterAll(async () => {
   await GlobalRegistrator.unregister()
@@ -123,6 +124,7 @@ interface RegisteredType {
   readonly durableRoute?: {
     readonly serialize: (scope: unknown, props: unknown) => unknown
     readonly restore: (request: unknown) => Promise<boolean>
+    readonly shouldPersist?: () => boolean
   }
 }
 
@@ -311,6 +313,32 @@ test("saved plugin tabs come back: placeholder replaced, registry restore", asyn
   expect(restored).toBe(true)
   expect(tabsOf(scope).map((tab) => tab.tabId)).toEqual([BOARD_ID])
   await core.close()
+})
+
+test("plugin tabs stay out of the app's saved layouts and reopen after a restart", async () => {
+  const scope = startApp()
+  const first = await startCore([boardPlugin])
+  await settle()
+  document.querySelector<HTMLElement>('[data-chatgpt-mod-destination="board/board"]')?.click()
+  await settle()
+  const route = kinds.get("chatgpt-mod:tab")?.durableRoute
+  expect(route?.shouldPersist?.()).toBe(false)
+  await first.close()
+  act(() => {
+    scope.setTabs([])
+  })
+  const second = await startCore([boardPlugin])
+  await settle()
+  expect(tabsOf(scope).map((tab) => tab.tabId)).toEqual([BOARD_ID])
+  act(() => {
+    controller.closeTab(scope, BOARD_ID)
+  })
+  await settle()
+  await second.close()
+  const third = await startCore([boardPlugin])
+  await settle()
+  expect(tabsOf(scope)).toEqual([])
+  await third.close()
 })
 
 test("the Tabs service lists, activates and closes the app's own tabs", async () => {
