@@ -10,6 +10,8 @@ export const TABS_26_1201: TabsProfile = {
   registry: { module: "EpL9", probeKind: "unrestored-route" },
   scopeElement: "[data-app-shell-main-surface]",
   scopeKey: "clientThreadId",
+  // The home draft gets a new clientThreadId on every load: home is identified by its path.
+  identityKeys: ["routeConversationId", "pathname"],
   layout: {
     selector: "[data-app-shell-workspace-layout]",
     attribute: "data-app-shell-workspace-layout",

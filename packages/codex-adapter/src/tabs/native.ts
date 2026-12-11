@@ -23,6 +23,7 @@ export interface Registry {
 /** The store of the chat on screen, holding its tabs. */
 export interface ChatScope {
   readonly raw: object
+  /** Stable identity of the chat across restarts (where its plugin tabs are remembered). */
   readonly id: string
   readonly get: (atom: unknown) => unknown
   /** Calls `listener` whenever an atom it read through `get` changes; returns the unsubscribe. */
@@ -106,8 +107,14 @@ export const findRegistry = (modules: ModuleCache, profile: TabsProfile) => {
   return hinted
 }
 
-const scopeOf = (value: unknown, key: string): ChatScope | undefined => {
-  const id = prop(prop(value, "value"), key)
+/** First string among the profile's identity keys (the chat id, else the page). */
+const stableId = (chat: unknown, profile: TabsProfile) =>
+  profile.identityKeys.map((key) => prop(chat, key)).find((id) => typeof id === "string") ??
+  profile.scopeKey
+
+const scopeOf = (value: unknown, profile: TabsProfile): ChatScope | undefined => {
+  const chat = prop(value, "value")
+  const id = typeof prop(chat, profile.scopeKey) === "string" ? stableId(chat, profile) : undefined
   const get = method(value, "get")
   const watch = method(value, "watch")
   if (!isObject(value) || typeof id !== "string" || get === undefined || watch === undefined) {
@@ -133,7 +140,7 @@ export const findScope = (doc: Document, profile: TabsProfile) => {
   const element = doc.querySelector(profile.scopeElement)
   if (element === null) return
   return providersAbove(element)
-    .map(({ value }) => scopeOf(value, profile.scopeKey))
+    .map(({ value }) => scopeOf(value, profile))
     .find((scope) => scope !== undefined)
 }
 

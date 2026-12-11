@@ -109,6 +109,8 @@ export interface TabsProfile {
   readonly scopeElement: string
   /** Key of the scope's value identifying the chat (proves the context is a chat scope). */
   readonly scopeKey: string
+  /** Keys of the scope's value giving a chat identity stable across restarts, tried in order. */
+  readonly identityKeys: ReadonlyArray<string>
   /** Element and attribute telling the layout of the tab panel, and the full view value. */
   readonly layout: { readonly selector: string; readonly attribute: string; readonly full: string }
   /** Button switching the tab panel between split and full view. */

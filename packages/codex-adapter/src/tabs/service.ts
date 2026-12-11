@@ -107,6 +107,8 @@ const act = (ctx: Ctx, id: string, name: "activateTab" | "closeTab") =>
     return SUPPORTED
   })
 
+const SEARCH_POLLS = 120
+
 /** Keeps the published strip in line with the chat on screen and the registered tabs. */
 const follow = (ctx: Ctx, watcher: DomWatcher) =>
   Effect.gen(function* () {
@@ -119,6 +121,16 @@ const follow = (ctx: Ctx, watcher: DomWatcher) =>
       refresh(ctx)
     })
     yield* Effect.addFinalizer(() => Effect.sync(stop))
+    // The DOM watcher runs per animation frame, which a hidden window does not get: until the
+    // app's tab controller and the chat view are found, look again every second (bounded).
+    yield* Effect.forkScoped(
+      Effect.gen(function* () {
+        for (let poll = 0; poll < SEARCH_POLLS && ctx.state.scope === undefined; poll += 1) {
+          yield* Effect.sleep("1 second")
+          refresh(ctx)
+        }
+      }),
+    )
   })
 
 /** What the conformance probe checks. */
