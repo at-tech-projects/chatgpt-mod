@@ -46,6 +46,20 @@ export {
   usePromptTransform,
 } from "./composer.ts"
 export {
+  ContextMenu,
+  contextMenu,
+  type ContextMenuItem,
+  type ContextSubmenuItem,
+  type MenuContext,
+  type MenuContribution,
+  type MenuTarget,
+  type MenuTargetKind,
+  type MenuTargetOf,
+  type ResolvedMenuEntry,
+  resolveContextMenu,
+  useContextMenuItem,
+} from "./context-menu.ts"
+export {
   type ActiveChatChange,
   type ChatInfo,
   type ChatItem,
@@ -96,6 +110,13 @@ export {
   useSetting,
 } from "./settings.ts"
 export {
+  addShortcut,
+  type RegisteredShortcut,
+  Shortcuts,
+  useWindowShortcut,
+  type WindowShortcut,
+} from "./shortcuts.ts"
+export {
   Sidebar,
   type SidebarChat,
   type SidebarEntry,
@@ -107,3 +128,12 @@ export {
 } from "./sidebar.ts"
 export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./slots.tsx"
 export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"
+export {
+  AppWindow,
+  controlWindow,
+  useWindowControls,
+  useWindowState,
+  type WindowAction,
+  type WindowBounds,
+  type WindowState,
+} from "./window.ts"

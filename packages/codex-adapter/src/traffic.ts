@@ -9,10 +9,23 @@ export interface CoreBridge {
   readonly invoke: (channel: string, payload: unknown) => Promise<unknown>
   readonly on: (channel: string, listener: (payload: unknown) => void) => () => void
   readonly intercept: (channel: string, interceptor: (payload: unknown) => unknown) => () => void
+  /** Transforms invoke replies on a channel (absent with an older preload). */
+  readonly interceptReply?: (
+    channel: string,
+    interceptor: (reply: unknown) => unknown,
+  ) => () => void
   readonly channels: {
     readonly settingsWrite: string
     readonly settingsChanged: string
     readonly windowOpen: string
+    readonly contextMenuPrepare: string
+    readonly contextMenuSelect: string
+    readonly windowControl: string
+    readonly windowState: string
+    readonly windowStateChanged: string
+    readonly shortcutsSet: string
+    readonly shortcutPressed: string
+    readonly nativeInfo: string
   }
 }
 

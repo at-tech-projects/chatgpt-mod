@@ -42,7 +42,7 @@ const listeners = () => {
 }
 
 /** Fallback when the preload bridge is missing: localStorage of this profile, no config.json. */
-export const makeLocalSettings = (view: Window): Settings["Service"] => {
+const makeLocalSettings = (view: Window): Settings["Service"] => {
   const { notify, subscribe } = listeners()
   view.addEventListener("storage", notify)
   return {
@@ -68,7 +68,7 @@ const Changed = Schema.Struct({
  * from the snapshot sent at boot, kept current by the change events every window receives;
  * a write updates this window at once and is then saved and broadcast by the main process.
  */
-export const makeBridgedSettings = (
+const makeBridgedSettings = (
   bridge: CoreBridge,
   initial: Readonly<Record<string, Readonly<Record<string, string>>>>,
 ) =>
@@ -108,3 +108,13 @@ export const makeBridgedSettings = (
       subscribe,
     } satisfies Settings["Service"]
   })
+
+/** config.json through the preload bridge, or localStorage when the preload did not run. */
+export const makeSettings = (
+  view: Window,
+  bridge: CoreBridge | undefined,
+  initial: Readonly<Record<string, Readonly<Record<string, string>>>>,
+) =>
+  bridge === undefined
+    ? Effect.succeed(makeLocalSettings(view))
+    : makeBridgedSettings(bridge, initial)

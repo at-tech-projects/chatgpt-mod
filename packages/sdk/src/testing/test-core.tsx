@@ -14,7 +14,9 @@ import {
   type AnchorProps,
   AppServer,
   Approvals,
+  AppWindow,
   Composer,
+  ContextMenu,
   ConversationState,
   Events,
   type EventType,
@@ -22,6 +24,7 @@ import {
   Notifications,
   Panels,
   Settings,
+  Shortcuts,
   Sidebar,
   type SidebarFilter,
   type SidebarTree,
@@ -39,6 +42,7 @@ import {
   fakeNotifications,
   fakeWorkspace,
 } from "./fakes.tsx"
+import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
 
 interface TestCoreOptions {
   /** Sidebar content seen by filters. */
@@ -51,6 +55,8 @@ interface TestCoreOptions {
   readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
   /** Longest wait for approval handlers in milliseconds (default 3000, as in the core). */
   readonly approvalTimeout?: number
+  /** False: context menus, window controls and shortcuts answer Unsupported (no preload). */
+  readonly native?: boolean
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -134,6 +140,9 @@ const makeState = (options: TestCoreOptions) => ({
   agent: fakeAgentSettings(),
   notifications: fakeNotifications(),
   approvals: testApprovals(options.approvalTimeout ?? 3000),
+  contextMenu: fakeContextMenu(options.native ?? true),
+  window: fakeAppWindow(options.native ?? true),
+  shortcuts: fakeShortcuts(options.native ?? true),
 })
 
 const corePlugin = (
@@ -164,6 +173,9 @@ const corePlugin = (
         provide(AppServer, fakeAppServer(options.appServer ?? {})),
         provide(Panels, elementPanels(root)),
         provide(Notifications, state.notifications.service),
+        provide(ContextMenu, state.contextMenu.service),
+        provide(AppWindow, state.window.service),
+        provide(Shortcuts, state.shortcuts.service),
       ]),
   })
 
@@ -219,5 +231,15 @@ export const testCore = (options: TestCoreOptions = {}) => {
     visibleSidebar: () => visibleNames(options.sidebar ?? [], [...state.filters]),
     /** Persisted settings, keyed "<plugin id>/<setting key>" (JSON text). */
     stored: state.stored,
+    ...nativeAccess(state),
   }
 }
+/** Test accessors of the native doubles (menus, windows, shortcuts). */
+const nativeAccess = (state: ReturnType<typeof makeState>) => ({
+  /** Context menus: open(...targets) lists the plugin entries (select() runs one). */
+  contextMenu: { open: state.contextMenu.open },
+  /** Windows: state("current" | "<plugin>/<panel>") is settable; actions are recorded. */
+  window: { state: state.window.state, actions: state.window.actions },
+  /** Window shortcuts: press("Mod+K") runs the matching one; registered() lists the keys. */
+  shortcuts: { press: state.shortcuts.press, registered: state.shortcuts.registered },
+})

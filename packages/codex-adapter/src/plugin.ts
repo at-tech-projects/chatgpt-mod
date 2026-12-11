@@ -2,7 +2,9 @@ import {
   AgentSettings,
   AppServer,
   Approvals,
+  AppWindow,
   Composer,
+  ContextMenu,
   ConversationState,
   definePlugin,
   Events,
@@ -11,6 +13,7 @@ import {
   Panels,
   provide,
   Settings,
+  Shortcuts,
   Sidebar,
   Slots,
   Workspace,
@@ -18,16 +21,10 @@ import {
 import { Effect, Schema } from "effect"
 
 import { makeCodexServices } from "./codex-services.ts"
-import { watchDom } from "./dom.ts"
+import { makeNativeServices } from "./native-services.ts"
 import { installProbes } from "./probes.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
-import {
-  autoApproveOf,
-  CORE_ID,
-  coreSettingsSection,
-  makeBridgedSettings,
-  makeLocalSettings,
-} from "./settings.ts"
+import { autoApproveOf, CORE_ID, coreSettingsSection, makeSettings } from "./settings.ts"
 import { installTheme } from "./theme/index.ts"
 import type { CoreBridge } from "./traffic.ts"
 import { makeUiServices } from "./ui-services.ts"
@@ -88,27 +85,18 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         yield* warnings(config.appVersion, profile, exact, env)
         const theme = yield* installTheme(document, config.appVersion)
         env.report?.("theme", theme)
-        const watcher = yield* watchDom(document, profile.watchedAttributes)
         const events = makeEventBus()
-        const ui = yield* makeUiServices(document, profile, watcher, env.bridge, env.windowPanel)
-        const settings =
-          env.bridge === undefined
-            ? makeLocalSettings(window)
-            : yield* makeBridgedSettings(env.bridge, config.settings)
+        const ui = yield* makeUiServices(document, profile, env.bridge, env.windowPanel)
+        const watcher = ui.watcher
+        const settings = yield* makeSettings(window, env.bridge, config.settings)
         const codex = yield* makeCodexServices(window, profile, watcher, env.bridge, {
           events,
           notifications: ui.notifications,
           autoApprove: autoApproveOf(settings),
         })
-        yield* installProbes(
-          env,
-          { appVersion: config.appVersion, core: config.core, ...selected },
-          {
-            theme,
-            watcher,
-            codex,
-          },
-        )
+        const native = yield* makeNativeServices(document, profile, watcher, env.bridge)
+        const build = { appVersion: config.appVersion, core: config.core, ...selected }
+        yield* installProbes(env, build, { theme, watcher, codex, native })
         yield* coreSettingsSection(ui.slots, settings)
         yield* Effect.all([
           provide(Events, events),
@@ -123,6 +111,9 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
           provide(Composer, codex.composer),
           provide(Workspace, codex.workspace),
           provide(AgentSettings, codex.agent),
+          provide(ContextMenu, native.contextMenu),
+          provide(AppWindow, native.appWindow),
+          provide(Shortcuts, native.shortcuts),
         ])
       }),
   })

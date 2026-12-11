@@ -75,7 +75,13 @@ export const REACT_26_1201: ReactProfile = {
 }
 
 export const CONFORMANCE_26_1201: ConformanceProfile = {
-  home: ["app.overlay", "window.title-bar", "sidebar.projects-header", "composer.toolbar"],
+  home: [
+    "app.overlay",
+    "window.title-bar",
+    "window.caption-bar",
+    "sidebar.projects-header",
+    "composer.toolbar",
+  ],
   optional: ["sidebar.project-row"],
   settings: ["settings.section"],
   contextual: { "message.actions": "needs an open chat (not opened by the probe)" },

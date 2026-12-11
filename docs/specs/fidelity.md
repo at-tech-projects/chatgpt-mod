@@ -4,7 +4,7 @@ Décisions : [0015 conformité et fidélité par build](../adr/0015-conformite-e
 
 ## La réponse courte
 
-Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 321 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
+Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 322 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
 
 | Question                                        | Outil                               | Où ça tourne                       | Quand                                                            |
 | ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
@@ -38,18 +38,22 @@ Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped
 broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/src/profile-26-1201.ts (anchors["composer.toolbar"])
 ```
 
-| Contrôle                                                            | Vérifie                                                                                    | Échec            |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------- |
-| `build.profile`                                                     | un profil correspond exactement à la version                                               | dégradé          |
-| `theme.variables`                                                   | toutes les variables Codex du profil de thème sont définies                                | cassé            |
-| `traffic.app-server`                                                | `model/list` (lecture seule) envoyé et sa réponse décodée                                  | cassé            |
-| `traffic.page-sender`, `bridge.preload`                             | envoi page → main, pont preload                                                            | cassé            |
-| `rpc.message-port`                                                  | appels Cap'n Web décodés, dont `sendRequest`                                               | cassé            |
-| `anchor.*` (accueil)                                                | barre de titre, en-tête des projets, composer, overlay                                     | cassé            |
-| `anchor.sidebar.project-row`, `sidebar.projects`, `composer.editor` | lignes de projet, lecture des projets, éditeur                                             | dégradé ou cassé |
-| `router`, `settings.*`, `anchor.settings.section`                   | routeur de l'app, navigation et panneau des Paramètres, page « Mods »                      | cassé            |
-| `react.runtime`, `react.button`, `react.tooltip`, `react.icons`     | React de l'app, composants et glyphes ([0016](../adr/0016-composants-codex-reutilises.md)) | dégradé          |
-| `anchor.message.actions`                                            | non vérifié : demande un chat ouvert                                                       | ignoré           |
+| Contrôle                                                            | Vérifie                                                                                                                                             | Échec            |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `build.profile`                                                     | un profil correspond exactement à la version                                                                                                        | dégradé          |
+| `theme.variables`                                                   | toutes les variables Codex du profil de thème sont définies                                                                                         | cassé            |
+| `traffic.app-server`                                                | `model/list` (lecture seule) envoyé et sa réponse décodée                                                                                           | cassé            |
+| `traffic.page-sender`, `bridge.preload`                             | envoi page → main, pont preload                                                                                                                     | cassé            |
+| `rpc.message-port`                                                  | appels Cap'n Web décodés, dont `sendRequest`                                                                                                        | cassé            |
+| `anchor.*` (accueil)                                                | barre de titre, en-tête des projets, composer, overlay                                                                                              | cassé            |
+| `anchor.sidebar.project-row`, `sidebar.projects`, `composer.editor` | lignes de projet, lecture des projets, éditeur                                                                                                      | dégradé ou cassé |
+| `router`, `settings.*`, `anchor.settings.section`                   | routeur de l'app, navigation et panneau des Paramètres, page « Mods »                                                                               | cassé            |
+| `menu.react`                                                        | le menu d'une ligne de chat, ouvert par la sonde, reçoit la section « Mods » aux classes de l'app ([0020](../adr/0020-menus-contextuels-natifs.md)) | cassé ou dégradé |
+| `menu.page`, `menu.main`                                            | interception des menus natifs de la page ; crochet du main sur `Menu.prototype.popup` (avec compteurs)                                              | dégradé          |
+| `window.state`, `shortcuts.main`                                    | état de la fenêtre lu par le pont ; `before-input-event` observé ([0021](../adr/0021-controles-de-fenetre-et-raccourcis.md))                        | dégradé          |
+| `anchor.window.caption-bar`, `window.caption-bar.region`            | bande du haut de la fenêtre : région `drag`, hôte du cœur `no-drag`                                                                                 | cassé ou dégradé |
+| `react.runtime`, `react.button`, `react.tooltip`, `react.icons`     | React de l'app, composants et glyphes ([0016](../adr/0016-composants-codex-reutilises.md))                                                          | dégradé          |
+| `anchor.message.actions`                                            | non vérifié : demande un chat ouvert                                                                                                                | ignoré           |
 
 ## Fidélité mesurée
 

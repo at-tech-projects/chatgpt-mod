@@ -68,7 +68,7 @@
   corner-shape: var(--cgm-corner-shape);
   background: var(--cgm-menu-bg);
   backdrop-filter: var(--cgm-menu-blur);
-  box-shadow: var(--cgm-shadow-overlay);
+  box-shadow: var(--cgm-shadow-menu);
 }
 .cgm-surface[data-kind="panel"] {
   max-width: min(420px, calc(100vw - 16px));

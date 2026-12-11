@@ -182,6 +182,22 @@
         "react": "19.3.1",
       },
     },
+    "plugins/examples/context-menu": {
+      "name": "@chatgpt-mod/plugin-example-context-menu",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
     "plugins/examples/message-quote": {
       "name": "@chatgpt-mod/plugin-example-message-follow-up",
       "version": "0.0.0",
@@ -288,6 +304,23 @@
         "@happy-dom/global-registrator": "21.0.4",
       },
     },
+    "plugins/examples/window-controls": {
+      "name": "@chatgpt-mod/plugin-example-window-controls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "effect": "4.0.6",
+      },
+      "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "react": "19.3.1",
+      },
+    },
     "plugins/project-filter": {
       "name": "@chatgpt-mod/plugin-project-filter",
       "version": "0.0.0",
@@ -357,6 +390,8 @@
 
     "@chatgpt-mod/plugin-example-composer-snippet": ["@chatgpt-mod/plugin-example-composer-snippet@workspace:plugins/examples/composer-snippet"],
 
+    "@chatgpt-mod/plugin-example-context-menu": ["@chatgpt-mod/plugin-example-context-menu@workspace:plugins/examples/context-menu"],
+
     "@chatgpt-mod/plugin-example-message-follow-up": ["@chatgpt-mod/plugin-example-message-follow-up@workspace:plugins/examples/message-quote"],
 
     "@chatgpt-mod/plugin-example-panel": ["@chatgpt-mod/plugin-example-panel@workspace:plugins/examples/panel-demo"],
@@ -370,6 +405,8 @@
     "@chatgpt-mod/plugin-example-turn-log": ["@chatgpt-mod/plugin-example-turn-log@workspace:plugins/examples/turn-log"],
 
     "@chatgpt-mod/plugin-example-turn-notifier": ["@chatgpt-mod/plugin-example-turn-notifier@workspace:plugins/examples/turn-notifier"],
+
+    "@chatgpt-mod/plugin-example-window-controls": ["@chatgpt-mod/plugin-example-window-controls@workspace:plugins/examples/window-controls"],
 
     "@chatgpt-mod/plugin-project-filter": ["@chatgpt-mod/plugin-project-filter@workspace:plugins/project-filter"],
 

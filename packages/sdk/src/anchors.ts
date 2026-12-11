@@ -28,8 +28,10 @@ export const Anchors = {
     Overlay: anchor("app.overlay"),
   },
   Window: {
-    /** Trailing controls of the window title bar (small buttons). */
+    /** Trailing controls of the screen's title bar, the header of the chat or page shown. */
     TitleBar: anchor("window.title-bar"),
+    /** Trailing side of the window's caption bar (top strip, before the system window buttons). */
+    CaptionBar: anchor("window.caption-bar"),
   },
   Sidebar: {
     /** Above the list of projects. */

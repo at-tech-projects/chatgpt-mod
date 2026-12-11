@@ -117,5 +117,5 @@ export const openWindow = (opener: WebContents, request: WindowRequest) => {
     },
   })
   window.setMenuBarVisibility(false)
-  return window.loadURL(request.url)
+  return { window, loaded: window.loadURL(request.url) }
 }

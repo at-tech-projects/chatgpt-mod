@@ -16,7 +16,16 @@ export const readBridge = (global: object): CoreBridge | undefined => {
   const invoke = method(raw, "invoke")
   const on = method(raw, "on")
   const intercept = method(raw, "intercept")
+  const interceptReply = method(raw, "interceptReply")
   if (invoke === undefined || on === undefined || intercept === undefined) return undefined
+  const wrap =
+    (fn: NonNullable<ReturnType<typeof method>>) =>
+    (channel: string, interceptor: (payload: unknown) => unknown) => {
+      const off: unknown = Reflect.apply(fn, raw, [channel, interceptor])
+      return () => {
+        if (typeof off === "function") Reflect.apply(off, undefined, [])
+      }
+    }
   return {
     invoke: (channel, payload) => Promise.resolve(Reflect.apply(invoke, raw, [channel, payload])),
     on: (channel, listener) => {
@@ -25,12 +34,8 @@ export const readBridge = (global: object): CoreBridge | undefined => {
         if (typeof off === "function") Reflect.apply(off, undefined, [])
       }
     },
-    intercept: (channel, interceptor) => {
-      const off: unknown = Reflect.apply(intercept, raw, [channel, interceptor])
-      return () => {
-        if (typeof off === "function") Reflect.apply(off, undefined, [])
-      }
-    },
+    intercept: wrap(intercept),
+    ...(interceptReply === undefined ? {} : { interceptReply: wrap(interceptReply) }),
     channels: BridgeChannels,
   }
 }

@@ -1,3 +1,5 @@
+import type { MenuTarget, MenuTargetKind } from "@chatgpt-mod/sdk"
+
 import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profile-26-1201.ts"
 
@@ -112,6 +114,50 @@ export interface ConformanceProfile {
   readonly request: string
 }
 
+/** An entry of a native menu (built by the page or by the main process). */
+export interface NativeEntry {
+  readonly id: string
+  readonly label: string
+  readonly icon?: string
+  readonly enabled: boolean
+  readonly separator?: boolean
+  readonly submenu?: ReadonlyArray<NativeEntry>
+}
+
+/** How plugin entries reach a kind of menu: rendered by the page in React, native menus the
+ * page asks the main process for, or menus the main process builds itself. */
+export type MenuPath = "react" | "page" | "main"
+
+/** Context menus of a build (docs/adr/0020). */
+export interface MenuProfile {
+  /** Targets under the element the user right-clicked, innermost first. */
+  readonly targets: (element: Element, doc: Document) => ReadonlyArray<MenuTarget>
+  /** Targets of a button that opens a context menu (row "more" buttons), or null. */
+  readonly menuButton: (element: Element) => ReadonlyArray<MenuTarget> | null
+  readonly react: {
+    /** Menu contents rendered by the page (roots and submenus). */
+    readonly content: string
+    readonly isRoot: (content: Element, doc: Document) => boolean
+    /** Classes of the page's menu parts, read from an open menu ("" when absent). */
+    readonly classes: (
+      content: Element,
+    ) => Readonly<Record<"item" | "row" | "iconSlot" | "icon" | "label" | "separator", string>>
+  }
+  /** Native menus the page builds and the main process shows (intercepted in the preload). */
+  readonly page: {
+    readonly channel: string
+    readonly available: (view: Window) => boolean
+    readonly toItems: (entries: ReadonlyArray<NativeEntry>) => ReadonlyArray<unknown>
+    /** Id of the chosen item in the main process reply, or null. */
+    readonly chosen: (reply: unknown) => string | null
+    /** The reply meaning "nothing chosen" (sent back when a plugin entry was chosen). */
+    readonly nothing: unknown
+  }
+  readonly paths: Readonly<Record<MenuTargetKind, ReadonlyArray<MenuPath>>>
+  /** An element whose right click opens a menu rendered by the page (conformance), "" if none. */
+  readonly probe: string
+}
+
 /** Everything the adapter knows about one family of Codex builds. */
 export interface BuildProfile {
   /** Codex app versions (app.getVersion()) this profile was verified against. */
@@ -147,6 +193,7 @@ export interface BuildProfile {
   readonly react: ReactProfile
   readonly conformance: ConformanceProfile
   readonly fidelity: FidelityProfile
+  readonly menus: MenuProfile
 }
 
 /** Newest first: an unknown build falls back to the first profile, with a diagnostic. */
