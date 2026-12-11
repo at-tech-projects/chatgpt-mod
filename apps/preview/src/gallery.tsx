@@ -20,6 +20,9 @@ const GALLERY_TABS = [
 
 export type GalleryTab = (typeof GALLERY_TABS)[number]["value"]
 
+/** Tab ids, in order (the visual suite captures each of them). */
+export const GALLERY_TAB_IDS: ReadonlyArray<GalleryTab> = GALLERY_TABS.map((tab) => tab.value)
+
 /** The design system: tokens, icons and every component with its variants and states. */
 export const Gallery = ({ initialTab = "tokens" }: { readonly initialTab?: GalleryTab }) => (
   <Tabs label="Design system" defaultValue={initialTab} items={GALLERY_TABS} />

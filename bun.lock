@@ -305,6 +305,23 @@
         "effect": "4.0.6",
       },
     },
+    "tools/visual": {
+      "name": "@chatgpt-mod/visual",
+      "version": "0.0.0",
+      "dependencies": {
+        "@chatgpt-mod/cdp": "workspace:*",
+        "@chatgpt-mod/preview": "workspace:*",
+        "@chatgpt-mod/ui": "workspace:*",
+        "@effect/platform-bun": "4.0.6",
+        "effect": "4.0.6",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+      },
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.17", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.17", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA=="],
@@ -352,6 +369,8 @@
     "@chatgpt-mod/sdk": ["@chatgpt-mod/sdk@workspace:packages/sdk"],
 
     "@chatgpt-mod/ui": ["@chatgpt-mod/ui@workspace:packages/ui"],
+
+    "@chatgpt-mod/visual": ["@chatgpt-mod/visual@workspace:tools/visual"],
 
     "@effect/language-service": ["@effect/language-service@0.87.5", "", { "bin": { "effect-language-service": "cli.js" } }, "sha512-np/zJgk71/PyHxtoqyUKLYcpQhoRBI+L6+1Z0ILk35JSQ/lvXzwlwOwddYZLDkeC4bdF2ukKekqKlla/F88R5w=="],
 

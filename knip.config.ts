@@ -58,6 +58,8 @@ const config: KnipConfig = ({ production }) => ({
     "plugins/*": workspace([]),
     "plugins/examples/*": workspace([]),
     "tools/devtools": workspace(["src/main.ts"]),
+    // page.tsx is bundled by build.ts for the headless browser.
+    "tools/visual": workspace(["src/main.ts", "src/page.tsx"]),
   },
 })
 

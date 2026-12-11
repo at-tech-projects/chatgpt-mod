@@ -359,6 +359,36 @@
       }
     },
     {
+      "files": ["tools/visual/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@chatgpt-mod/*",
+                  "!@chatgpt-mod/visual",
+                  "!@chatgpt-mod/cdp",
+                  "!@chatgpt-mod/ui",
+                  "!@chatgpt-mod/preview"
+                ],
+                "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
+              },
+              {
+                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/preview/gallery"],
+                "message": "Import a workspace through its public entry, not a deep path (the gallery is a public subpath of the preview, docs/adr/0017)."
+              },
+              {
+                "regex": "^(\\.\\./){2,}",
+                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["plugins/**"],
       "rules": {
         "no-restricted-imports": [

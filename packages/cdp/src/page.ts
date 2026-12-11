@@ -43,7 +43,7 @@ const mainAppPage = (port: number) =>
   )
 
 /** Evaluates an expression (awaiting promises) in a session and returns its JSON value. */
-const evaluateOn = (session: CdpSession, expression: string) =>
+export const evaluateOn = (session: CdpSession, expression: string) =>
   Effect.gen(function* () {
     const reply = yield* decode(
       Evaluation,
@@ -68,7 +68,7 @@ export const evaluate = (port: number, expression: string) =>
   }).pipe(Effect.scoped)
 
 /** PNG bytes of the page (Page.captureScreenshot parameters: clip, captureBeyondViewport…). */
-const captureScreenshot = (session: CdpSession, params: object = {}) =>
+export const captureScreenshot = (session: CdpSession, params: object = {}) =>
   Effect.gen(function* () {
     const shot = yield* decode(
       Screenshot,

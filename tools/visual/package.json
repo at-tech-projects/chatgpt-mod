@@ -1,0 +1,19 @@
+{
+  "name": "@chatgpt-mod/visual",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@chatgpt-mod/cdp": "workspace:*",
+    "@chatgpt-mod/preview": "workspace:*",
+    "@chatgpt-mod/ui": "workspace:*",
+    "@effect/platform-bun": "4.0.6",
+    "effect": "4.0.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

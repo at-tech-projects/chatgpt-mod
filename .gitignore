@@ -1,8 +1,10 @@
 node_modules/
 dist/
 coverage/
+tools/visual/.output/
 *.tsbuildinfo
 .env
 .env.*
 !.env.example
 .DS_Store
+

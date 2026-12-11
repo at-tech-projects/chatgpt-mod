@@ -3,5 +3,5 @@
  * one WebSocket session per page, evaluation and captures. Shared by the devtools CLI, the
  * patcher's `doctor` and the visual regression suite.
  */
-export { CdpError } from "./session.ts"
-export { evaluate, reloadPages, screenshot } from "./page.ts"
+export { CdpError, type CdpSession, openSession, pageTargets } from "./session.ts"
+export { captureScreenshot, evaluate, evaluateOn, reloadPages, screenshot } from "./page.ts"

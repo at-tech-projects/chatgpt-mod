@@ -25,6 +25,9 @@
     "knip:production": "bun --bun knip-bun --production --strict",
     "test": "bun test --parallel",
     "test:live": "CHATGPT_MOD_LIVE=1 bun test apps/patcher/test/live.test.ts",
+    "test:visual": "bun run tools/visual/src/main.ts check",
+    "visual:update": "bun run tools/visual/src/main.ts update",
+    "visual:snapshot": "bun run tools/visual/src/main.ts snapshot-theme",
     "check": "bun run --parallel --no-exit-on-error format:check typecheck lint knip:all knip:production test",
     "prepare": "effect-tsgo patch --typescript --oxlint",
     "hooks:install": "lefthook install"
