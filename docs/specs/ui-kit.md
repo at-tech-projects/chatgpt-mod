@@ -95,7 +95,7 @@ Retirés par rapport au squelette : `colorTokens`, `ColorToken`, l'ancien `cssVa
 
 ## Jetons et profils de thème
 
-- 320 jetons `--cgm-*` : couleurs (texte, surfaces, bordures, anneau, remplissages, champs, infobulle, menu, interrupteur, case, contrôle segmenté, code), intentions (`<couleur>-<variante>-<partie>` et `<couleur>-text`), typographie, espacement, rayons, `corner-shape`, tailles/gouttières/icônes/rayons de contrôles, métriques de menus, infobulles, popovers et dialogues, ombres et mouvement. Table complète et valeurs : [tokens.md](../research/ui-kit/tokens.md).
+- 322 jetons `--cgm-*` : couleurs (texte, surfaces, bordures, anneau, remplissages, champs, infobulle, menu, interrupteur, case, contrôle segmenté, code), intentions (`<couleur>-<variante>-<partie>` et `<couleur>-text`), typographie, espacement, rayons, `corner-shape`, tailles/gouttières/icônes/rayons de contrôles, métriques de menus, infobulles, popovers et dialogues, ombres et mouvement. Table complète et valeurs : [tokens.md](../research/ui-kit/tokens.md).
 - Défauts dans `@layer cgm-defaults` sur `:root` (clair/sombre par `light-dark()`).
 - Profil `codex-26.1201` (`packages/codex-adapter/src/theme/codex-26.1201.ts`) installé par le plugin cœur au démarrage, retiré à son arrêt. Valeur commençant par `--` : variable Codex avec repli sur le défaut ; sinon expression CSS. Variables Codex absentes : avertissement `[chatgpt-mod] theme …: n Codex variable(s) missing` dans la console.
 - **Nouveau build Codex** : relancer la mesure (méthode dans la recherche), comparer à tokens.md, ajouter un profil `codex-<version>.ts` en tête de `THEMES`.

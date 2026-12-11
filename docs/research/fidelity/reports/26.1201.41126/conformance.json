@@ -65,7 +65,7 @@
     "appVersion": "26.1201.41126",
     "profile": "26.1201",
     "exact": true,
-    "generatedAt": "2026-12-11T09:09:25.811Z",
+    "generatedAt": "2026-12-11T11:35:48.224Z",
     "ok": true,
     "counts": {
       "ok": 24,
@@ -88,7 +88,7 @@
       {
         "id": "traffic.app-server",
         "status": "ok",
-        "detail": "model/list answered; 1 message(s) observed"
+        "detail": "model/list answered; 0 message(s) observed"
       },
       {
         "id": "traffic.page-sender",
@@ -98,7 +98,7 @@
       {
         "id": "rpc.message-port",
         "status": "ok",
-        "detail": "766 call(s) of 89 method(s), sendRequest included"
+        "detail": "781 call(s) of 88 method(s), sendRequest included"
       },
       {
         "id": "bridge.preload",

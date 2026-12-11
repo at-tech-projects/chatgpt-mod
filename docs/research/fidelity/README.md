@@ -15,14 +15,15 @@ Copie patchée isolée (`CHATGPT_MOD_HOME=%LOCALAPPDATA%\chatgpt-mod-fidelity`, 
 
 Corrections apportées au kit, toutes vérifiées par une nouvelle mesure : jeton `font-weight-regular` (400, mappé sur `--font-weight-normal`) pour les boutons et les descriptions ; forme par défaut des boutons fournie par le cœur d'après le vrai `Button` (pilule sur 26.1201) ; `Select` toujours à bords carrés comme le déclencheur de Codex ; lignes de Paramètres qui fixent leur propre taille de texte (13 px).
 
+Décisions de style (11/12/2026) : les **menus du kit sont opaques** comme les popovers natifs récents de Codex (fond `--color-surface-elevated-secondary`, pas de flou, ombre `0 4px 8px -2px` à 10 % dans les deux thèmes, jeton `shadow-menu`) ; les **lignes de Paramètres n'ont plus de retrait ni de carte**, séparateurs pleine largeur, comme Paramètres › Général. Nouvelle mesure : 94 identiques sur 100.
+
 Écarts restants (deux thèmes chacun), laissés en connaissance de cause :
 
-| Paire          | Écart                                                                                                      | Lecture                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu`         | Codex : fond opaque, pas de flou, ombre `0 4px 8px -2px` ; kit : 90 % + flou 8 px, ombre `0 8px 16px -4px` | Codex a deux familles de menus : popovers natifs récents (mesurés) et menus Radix (menu du compte, que le kit imite). Choix à trancher. |
-| `tooltip`      | le kit ajoute un anneau de 0,5 px                                                                          | détail de style du kit                                                                                                                  |
-| `settings.row` | Codex : aucun retrait horizontal ; kit : 16 px                                                             | sur 26.1201 les lignes de Paramètres › Général ne sont plus dans une carte                                                              |
-| `search`       | couleur du texte : `#fff` contre `--color-text` teinté de la barre latérale                                | le champ de Codex lit une autre variable                                                                                                |
+| Paire     | Écart                                                                       | Lecture                                                                             |
+| --------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `menu`    | taille de police de la surface : 16 px (héritée) contre 13 px               | invisible : la surface ne porte pas de texte et les items font 13 px des deux côtés |
+| `tooltip` | le kit ajoute un anneau de 0,5 px                                           | détail de style du kit                                                              |
+| `search`  | couleur du texte : `#fff` contre `--color-text` teinté de la barre latérale | le champ de Codex lit une autre variable                                            |
 
 Les deux écarts connus avant ce travail : **icônes** — dans Codex le kit dessine désormais 51 de ses 57 icônes avec les glyphes de Codex ([capture](../../assets/fidelity/kit-icons-codex-glyphs-dark.png)) ; `chevron-up`, `chevron-up-down`, `more-vertical`, `sun`, `moon` et `keyboard` n'ont pas d'équivalent dans la bibliothèque chargée et gardent le glyphe du kit. **Largeur des menus** — la mesure montre `min-width: 180px` et `max-width: min(320px, …)` sur les menus à popover natif de Codex, comme le kit ; les 228 px venaient du menu du compte (Radix), dont la largeur est propre à ce menu. La hauteur maximale du kit passe de 360 à 350 px comme Codex.
 
