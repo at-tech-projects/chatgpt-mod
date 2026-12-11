@@ -1,0 +1,46 @@
+<!-- A Radix context menu as Codex 26.1201 renders it for a sidebar chat row (2026-12-11:
+     attributes as shipped, classes shortened, icon masks removed). Used by native-menus.test.tsx. -->
+<div data-radix-popper-content-wrapper="" dir="ltr" style="position: fixed">
+  <div
+    data-side="right"
+    data-align="start"
+    role="menu"
+    aria-orientation="vertical"
+    data-state="open"
+    data-radix-menu-content=""
+    dir="ltr"
+    class="menu-surface"
+    tabindex="-1"
+  >
+    <div
+      role="menuitem"
+      aria-disabled="false"
+      class="menu-item"
+      aria-keyshortcuts="R"
+      data-state="closed"
+      tabindex="0"
+      data-radix-collection-item=""
+    >
+      <span class="menu-row"
+        ><span data-leading-icon-slot="menu" class="menu-icon-slot"
+          ><span aria-hidden="true" class="menu-icon"></span></span
+        ><span class="truncate">Renommer</span></span
+      >
+    </div>
+    <div
+      role="menuitem"
+      id="radix-sub-trigger"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      class="menu-sub-item"
+      tabindex="-1"
+      data-radix-collection-item=""
+    >
+      <span class="menu-row"><span class="truncate">Projet</span></span>
+    </div>
+    <div role="separator" aria-orientation="horizontal" class="menu-separator"></div>
+    <div role="menuitem" class="menu-item" tabindex="-1" data-radix-collection-item="">
+      <span class="menu-row"><span class="truncate">Archiver</span></span>
+    </div>
+  </div>
+</div>

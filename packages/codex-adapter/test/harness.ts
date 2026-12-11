@@ -44,15 +44,19 @@ export const startCore = async (
   return { statuses, host, close }
 }
 
-/** In-memory preload bridge: records invocations, lets the test emit events and intercept. */
-export const fakeBridge = () => {
+/** In-memory preload bridge: records invocations, answers from answers (channel → reply), lets
+ * the test emit events and run the interceptors of the core. */
+export const fakeBridge = (
+  answers: Readonly<Record<string, (payload: unknown) => unknown>> = {},
+) => {
   const invoked: Array<{ readonly channel: string; readonly payload: unknown }> = []
   const listeners = new Map<string, Set<(payload: unknown) => void>>()
   const interceptors = new Map<string, (payload: unknown) => unknown>()
+  const replyInterceptors = new Map<string, (reply: unknown) => unknown>()
   const bridge: CoreBridge = {
     invoke: (channel, payload) => {
       invoked.push({ channel, payload })
-      return Promise.resolve(null)
+      return Promise.resolve(answers[channel]?.(payload) ?? null)
     },
     on: (channel, listener) => {
       const set = listeners.get(channel) ?? new Set()
@@ -68,12 +72,30 @@ export const fakeBridge = () => {
         interceptors.delete(channel)
       }
     },
-    channels: { settingsWrite: "w", settingsChanged: "c", windowOpen: "o" },
+    interceptReply: (channel, interceptor) => {
+      replyInterceptors.set(channel, interceptor)
+      return () => {
+        replyInterceptors.delete(channel)
+      }
+    },
+    channels: {
+      settingsWrite: "w",
+      settingsChanged: "c",
+      windowOpen: "o",
+      contextMenuPrepare: "menu-prepare",
+      contextMenuSelect: "menu-select",
+      windowControl: "window-control",
+      windowState: "window-state",
+      windowStateChanged: "window-changed",
+      shortcutsSet: "shortcuts-set",
+      shortcutPressed: "shortcut-pressed",
+      nativeInfo: "native-info",
+    },
   }
   const emit = (channel: string, payload: unknown) => {
     for (const listener of listeners.get(channel) ?? []) listener(payload)
   }
-  return { bridge, invoked, emit, interceptors }
+  return { bridge, invoked, emit, interceptors, replyInterceptors }
 }
 
 /** What the main process sends to the page: a window message from the page itself. */

@@ -1,7 +1,9 @@
 import {
   AgentSettings,
   AppServer,
+  AppWindow,
   Composer,
+  ContextMenu,
   ConversationState,
   definePlugin,
   Events,
@@ -10,6 +12,7 @@ import {
   Panels,
   provide,
   Settings,
+  Shortcuts,
   Sidebar,
   Slots,
   Workspace,
@@ -17,7 +20,7 @@ import {
 import { Effect, Schema } from "effect"
 
 import { makeCodexServices } from "./codex-services.ts"
-import { watchDom } from "./dom.ts"
+import { makeNativeServices } from "./native-services.ts"
 import { installProbes } from "./probes.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
 import { makeBridgedSettings, makeLocalSettings } from "./settings.ts"
@@ -81,10 +84,11 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         yield* warnings(config.appVersion, profile, exact, env)
         const theme = yield* installTheme(document, config.appVersion)
         env.report?.("theme", theme)
-        const watcher = yield* watchDom(document, profile.watchedAttributes)
         const events = makeEventBus()
-        const ui = yield* makeUiServices(document, profile, watcher, env.bridge, env.windowPanel)
+        const ui = yield* makeUiServices(document, profile, env.bridge, env.windowPanel)
+        const watcher = ui.watcher
         const codex = yield* makeCodexServices(window, profile, watcher, env.bridge, events)
+        const native = yield* makeNativeServices(document, profile, watcher, env.bridge)
         yield* installProbes(
           env,
           { appVersion: config.appVersion, core: config.core, ...selected },
@@ -92,6 +96,7 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
             theme,
             watcher,
             codex,
+            native,
           },
         )
         const settings =
@@ -110,6 +115,9 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
           provide(Composer, codex.composer),
           provide(Workspace, codex.workspace),
           provide(AgentSettings, codex.agent),
+          provide(ContextMenu, native.contextMenu),
+          provide(AppWindow, native.appWindow),
+          provide(Shortcuts, native.shortcuts),
         ])
       }),
   })
