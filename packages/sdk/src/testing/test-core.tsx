@@ -20,14 +20,18 @@ import {
   makeEventBus,
   Notifications,
   Panels,
+  type RegisteredPanel,
   Settings,
   Sidebar,
   type SidebarFilter,
   type SidebarTree,
   Slots,
+  type TabInfo,
+  Tabs,
   visibility,
   Workspace,
 } from "../index.ts"
+import { fakeTabs } from "./fake-tabs.tsx"
 import {
   elementPanels,
   fakeAgentSettings,
@@ -41,12 +45,14 @@ import {
 interface TestCoreOptions {
   /** Sidebar content seen by filters. */
   readonly sidebar?: ReadonlyArray<SidebarTree>
-  /** Anchor ids to report as unsupported, to test degradation. */
+  /** Anchor ids (and "tabs" for the Tabs service) to report as unsupported, to test degradation. */
   readonly unsupported?: ReadonlyArray<string>
   /** Props of each instance of anchors that have props (project rows, messages…). */
   readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
   /** App-server results by method, for AppServer.request / callAppServer. */
   readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
+  /** The app's own tabs open in the chat on screen (changes, browser…). */
+  readonly appTabs?: ReadonlyArray<TabInfo>
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -120,16 +126,26 @@ const visibleNames = (
 }
 
 /** Doubles of every core service, kept by the test core so tests can drive them. */
-const makeState = () => ({
-  filters: new Set<SidebarFilter>(),
-  stored: new Map<string, string>(),
-  events: makeEventBus(),
-  conversation: fakeConversation(),
-  composer: fakeComposer(),
-  workspace: fakeWorkspace(),
-  agent: fakeAgentSettings(),
-  notifications: fakeNotifications(),
-})
+const makeState = (root: HTMLElement, options: TestCoreOptions) => {
+  const panels = new Map<string, RegisteredPanel>()
+  const supported = !(options.unsupported ?? []).includes("tabs")
+  const tabs = fakeTabs(root, panels, {
+    supported,
+    ...(options.appTabs === undefined ? {} : { appTabs: options.appTabs }),
+  })
+  return {
+    filters: new Set<SidebarFilter>(),
+    stored: new Map<string, string>(),
+    events: makeEventBus(),
+    conversation: fakeConversation(),
+    composer: fakeComposer(),
+    workspace: fakeWorkspace(),
+    agent: fakeAgentSettings(),
+    notifications: fakeNotifications(),
+    panels: elementPanels(root, panels, tabs),
+    tabs,
+  }
+}
 
 const corePlugin = (
   root: HTMLElement,
@@ -156,7 +172,8 @@ const corePlugin = (
         provide(Workspace, state.workspace),
         provide(AgentSettings, state.agent.service),
         provide(AppServer, fakeAppServer(options.appServer ?? {})),
-        provide(Panels, elementPanels(root)),
+        provide(Panels, state.panels),
+        provide(Tabs, state.tabs.service),
         provide(Notifications, state.notifications.service),
       ]),
   })
@@ -171,7 +188,7 @@ export const testCore = (options: TestCoreOptions = {}) => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
   const root = document.createElement("div")
   document.body.append(root)
-  const state = makeState()
+  const state = makeState(root, options)
   const core = corePlugin(root, options, state)
   const query = (selector: string) => root.querySelector<HTMLElement>(selector)
   return {
@@ -188,6 +205,8 @@ export const testCore = (options: TestCoreOptions = {}) => {
     ],
     /** Element of an open panel ("<plugin>/<panel>"), or null. */
     panel: (key: string) => query(`[data-panel="${key}"]`),
+    /** The tab strip: `view()`, `tab(key)`, `destinations()`, `navigate(label)`. */
+    tabs: state.tabs.handle,
     /** Emits an event (a Codex event such as Conversation.TurnCompleted, or a plugin event). */
     emit: <A,>(event: EventType<A>, payload: A) => {
       act(() => {

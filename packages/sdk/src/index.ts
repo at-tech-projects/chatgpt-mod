@@ -70,4 +70,18 @@ export {
   visibility,
 } from "./sidebar.ts"
 export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./slots.tsx"
+export {
+  defineTab,
+  openTab,
+  type RegisteredDestination,
+  registerTab,
+  type Tab,
+  type TabInfo,
+  type TabOpenOptions,
+  Tabs,
+  type TabsView,
+  useTab,
+  useTabs,
+  useTabState,
+} from "./tabs.ts"
 export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"
