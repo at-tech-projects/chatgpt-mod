@@ -22,6 +22,7 @@ const fakeCore: HostCore = {
     },
   ],
   diagnose: (appVersion) => ({ appVersion }),
+  probe: (name) => Promise.resolve({ probe: name }),
 }
 
 const counter = (version: string) =>

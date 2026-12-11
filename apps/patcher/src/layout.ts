@@ -11,6 +11,8 @@ export class Layout extends Context.Service<
     readonly profileDir: string
     readonly loaderDir: string
     readonly manifestFile: string
+    /** Conformance and fidelity reports, one folder per Codex app version. */
+    readonly reportsDir: string
     /** %APPDATA%/chatgpt-mod/plugins, read by the loader at every page load. */
     readonly pluginsDir: string
     /** Output of `bun run build` in this repository. */
@@ -40,6 +42,7 @@ export const LayoutLive = Layer.effect(
       profileDir: path.join(root, "profile"),
       loaderDir: path.join(root, "loader"),
       manifestFile: path.join(root, "install.json"),
+      reportsDir: path.join(root, "reports"),
       pluginsDir,
       distLoaderDir: path.join(dist, "loader"),
       distPluginsDir: path.join(dist, "plugins"),

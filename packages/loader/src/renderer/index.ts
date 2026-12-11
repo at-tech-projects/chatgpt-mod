@@ -10,25 +10,35 @@ const anchorIds = Object.values(Anchors).flatMap(
     Object.values(group).map((anchor) => anchor.id),
 )
 
+const CORE_ID = "codex-adapter"
 const bridge = readBridge(globalThis)
 const windowPanel = windowPanelOf(location.search)
 const reported: Record<string, unknown> = {}
+const probes = new Map<string, () => Promise<unknown>>()
 const adapter = makeCodexAdapter({
   bridge,
   windowPanel,
   report: (key, value) => {
     reported[key] = value
   },
+  probe: (name, run) => {
+    probes.set(name, run)
+  },
 })
 
 installHost(sharedModules, {
   plugins: (boot) => [
-    { plugin: adapter, config: { appVersion: boot.appVersion, settings: boot.settings } },
+    {
+      plugin: adapter,
+      config: { appVersion: boot.appVersion, settings: boot.settings, core: boot.configs[CORE_ID] },
+    },
   ],
   diagnose: (appVersion) => ({
     ...diagnoseAnchors(document, appVersion, anchorIds),
     bridge: bridge !== undefined,
     windowPanel,
+    probes: [...probes.keys()],
     ...reported,
   }),
+  probe: (name) => probes.get(name)?.() ?? Promise.reject(new Error(`unknown probe ${name}`)),
 })

@@ -10,7 +10,7 @@ import { AppProcesses, processesUnder } from "./processes.ts"
 import { StoreApp } from "./store.ts"
 
 /** Refuses to touch the patched copy while one of its processes is running. */
-const ensureStopped = Effect.gen(function* () {
+export const ensureStopped = Effect.gen(function* () {
   const layout = yield* Layout
   const running = processesUnder(layout.root, yield* (yield* AppProcesses).list)
   if (running.length > 0) {

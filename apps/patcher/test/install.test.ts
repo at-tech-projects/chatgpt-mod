@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { Effect, FileSystem, Option } from "effect"
 
 import { parseAsar, readEntry } from "../src/asar.ts"
+import { doctor } from "../src/doctor.ts"
 import { status, stop } from "../src/inspect.ts"
 import { install } from "../src/install.ts"
 import { launch } from "../src/launch.ts"
@@ -40,9 +41,9 @@ test("install patches a copy of the Store app and leaves the Store files untouch
 test("launch installs on first run and repatches after a Store update", async () => {
   await scenario((world) =>
     Effect.gen(function* () {
-      yield* launch({ debugPort: Option.some(9333), dev: false })
+      yield* launch({ debugPort: Option.some(9333), dev: false, doctor: false })
       world.storeVersion.current = "1.1.0.0"
-      yield* launch({ debugPort: Option.none(), dev: true })
+      yield* launch({ debugPort: Option.none(), dev: true, doctor: false })
       const [first, second] = world.started
       expect(first?.exe.replaceAll("\\", "/")).toEndWith("chatgpt-mod/app-1.0.0.0/ChatGPT.exe")
       expect(first?.args[1]).toBe("--remote-debugging-port=9333")
@@ -78,6 +79,45 @@ test("install explains that the build is missing", async () => {
       yield* fs.remove(`${world.root}/dist/loader/loader.cjs`)
       const error = yield* Effect.flip(install({ force: false }))
       expect(error._tag).toBe("BuildMissingError")
+    }),
+  )
+})
+
+test("a new build is checked before launch: reports are written and the checked copy stopped", async () => {
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      yield* launch({ debugPort: Option.none(), dev: false, doctor: true })
+      const [checked, started] = world.started
+      expect(checked?.args).toContain("--remote-debugging-port=9339")
+      expect(world.probes).toEqual(["ready:9339", "conformance:9339"])
+      expect(world.stopped).toEqual([4242])
+      expect(started?.args).not.toContain("--remote-debugging-port=9339")
+      const reports = `${world.root}/local/chatgpt-mod/reports/1.0.0.0`
+      const summary = yield* fs.readFileString(`${reports}/summary.md`)
+      expect(summary).toContain("conformance ok")
+      expect(yield* fs.exists(`${reports}/conformance.json`)).toBe(true)
+
+      world.probes.length = 0
+      yield* launch({ debugPort: Option.none(), dev: false, doctor: true })
+      expect(world.probes).toEqual([])
+    }),
+  )
+})
+
+test("doctor reports a broken build, writes the fidelity report and never stops an attached copy", async () => {
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      yield* install({ force: false })
+      world.broken.value = true
+      const report = yield* doctor({ port: 9400, attach: true, dev: false, fidelity: true })
+      expect(report.ok).toBe(false)
+      expect(report.summary[0]).toContain("-> update profile")
+      expect(world.started).toEqual([])
+      expect(world.stopped).toEqual([])
+      expect(world.probes).toEqual(["ready:9400", "conformance:9400", "fidelity:9400"])
+      expect(yield* fs.exists(`${report.reports}/fidelity.json`)).toBe(true)
     }),
   )
 })

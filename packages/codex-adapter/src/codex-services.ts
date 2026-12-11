@@ -66,6 +66,9 @@ interface CodexServices {
   readonly composer: Composer["Service"]
   readonly workspace: Workspace["Service"]
   readonly agent: AgentSettings["Service"]
+  /** Internal: the two traffic paths, observed by the conformance probe. */
+  readonly rpc: RpcCalls
+  readonly traffic: Traffic
 }
 
 /** Services built on the page's traffic with its main process (app-server, prompts, chats). */
@@ -87,5 +90,7 @@ export const makeCodexServices = (
       composer: yield* makeComposer(doc, profile, rpc, watcher),
       workspace: yield* makeWorkspace(doc, profile, traffic, watcher),
       agent: yield* makeAgentSettings(traffic, conversation),
+      rpc,
+      traffic,
     } satisfies CodexServices
   })

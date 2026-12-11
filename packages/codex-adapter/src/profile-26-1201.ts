@@ -1,3 +1,4 @@
+import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
 import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
 import { PROMPT_CALLS_26_1201 } from "./prompt-calls-26-1201.ts"
 
@@ -123,6 +124,7 @@ const INLINE = "display:inline-flex;align-items:center;gap:4px"
 
 export const codex26_1201: BuildProfile = {
   name: "26.1201",
+  source: "packages/codex-adapter/src/profile-26-1201.ts",
   matches: (appVersion) => appVersion.startsWith("26.1201."),
   sidebar: SIDEBAR,
   anchors: {
@@ -178,4 +180,7 @@ export const codex26_1201: BuildProfile = {
     titleClass: "text-default heading-xl",
     columnClass: "mx-auto w-full px-panel max-w-3xl",
   },
+  react: REACT_26_1201,
+  conformance: CONFORMANCE_26_1201,
+  fidelity: FIDELITY_26_1201,
 }

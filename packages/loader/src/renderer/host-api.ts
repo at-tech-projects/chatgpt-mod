@@ -12,6 +12,8 @@ export interface HostApi {
   readonly status: () => ReadonlyArray<PluginStatus>
   /** Which anchors the core resolves on this page (live contract check of the Codex adapter). */
   readonly diagnostics: () => unknown
+  /** Runs an on-demand check of the core ("conformance", "fidelity"; docs/specs/fidelity.md). */
+  readonly probe: (name: string) => Promise<unknown>
   readonly dispose: () => void
 }
 
@@ -21,6 +23,7 @@ export interface HostCore {
     boot: HostBoot,
   ) => ReadonlyArray<{ readonly plugin: Plugin; readonly config: unknown }>
   readonly diagnose: (appVersion: string) => unknown
+  readonly probe: (name: string) => Promise<unknown>
 }
 
 const isHostApi = (value: unknown): value is HostApi =>
@@ -61,6 +64,7 @@ export const createHostApi = (
     unregister: (id) => Effect.runPromise(host.unload(id)),
     status: () => Effect.runSync(host.status),
     diagnostics: () => core.diagnose(boot.appVersion),
+    probe: (name) => core.probe(name),
     dispose: () => {
       Effect.runFork(Scope.close(scope, Exit.void))
     },

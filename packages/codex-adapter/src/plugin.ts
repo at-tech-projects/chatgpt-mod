@@ -18,6 +18,7 @@ import { Effect, Schema } from "effect"
 
 import { makeCodexServices } from "./codex-services.ts"
 import { watchDom } from "./dom.ts"
+import { installProbes } from "./probes.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
 import { makeBridgedSettings, makeLocalSettings } from "./settings.ts"
 import { installTheme } from "./theme/index.ts"
@@ -32,6 +33,8 @@ export interface AdapterEnvironment {
   readonly windowPanel: string | null
   /** Receives diagnostics the host shows in __chatgptMod.diagnostics() (theme…). */
   readonly report?: (key: string, value: unknown) => void
+  /** Registers an on-demand check the host runs with __chatgptMod.probe(name). */
+  readonly probe?: (name: string, run: () => Promise<unknown>) => void
 }
 
 const Config = Schema.Struct({
@@ -39,6 +42,8 @@ const Config = Schema.Struct({
   appVersion: Schema.String,
   /** Persisted settings: plugin id → key → JSON text. */
   settings: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.String)),
+  /** Core options (config.json plugins["codex-adapter"].config); invalid ones are ignored. */
+  core: Schema.optionalKey(Schema.Unknown),
 })
 
 const warnings = (
@@ -71,7 +76,8 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
     config: Config,
     setup: (config) =>
       Effect.gen(function* () {
-        const { profile, exact } = selectProfile(config.appVersion)
+        const selected = selectProfile(config.appVersion)
+        const { profile, exact } = selected
         yield* warnings(config.appVersion, profile, exact, env)
         const theme = yield* installTheme(document, config.appVersion)
         env.report?.("theme", theme)
@@ -79,6 +85,15 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         const events = makeEventBus()
         const ui = yield* makeUiServices(document, profile, watcher, env.bridge, env.windowPanel)
         const codex = yield* makeCodexServices(window, profile, watcher, env.bridge, events)
+        yield* installProbes(
+          env,
+          { appVersion: config.appVersion, core: config.core, ...selected },
+          {
+            theme,
+            watcher,
+            codex,
+          },
+        )
         const settings =
           env.bridge === undefined
             ? makeLocalSettings(window)

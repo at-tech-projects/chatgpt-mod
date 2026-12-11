@@ -1,3 +1,4 @@
+import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profile-26-1201.ts"
 
 /** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
@@ -64,10 +65,44 @@ export interface SidebarProjectInfo {
   readonly chatIds: ReadonlyArray<string>
 }
 
+/** Where the app's own React lives and how its components, icons and screens are reached. */
+export interface ReactProfile {
+  /** Export of a page module script holding the bundler's require (its `c` is the cache). */
+  readonly runtimeExport: string
+  /** An element always rendered inside the app's router and providers (contexts are read there). */
+  readonly contextElement: string
+  /** A component is the nearest one above `selector` whose props have every name in `props`. */
+  readonly components: Readonly<
+    Record<
+      "button" | "tooltip",
+      { readonly selector: string; readonly props: ReadonlyArray<string> }
+    >
+  >
+  readonly routes: { readonly home: string; readonly settings: string }
+  /** Module id of the icon library and, for each kit icon name, the app's icon name. */
+  readonly icons: { readonly module: string; readonly names: Readonly<Record<string, string>> }
+}
+
+/** Anchors the conformance probe expects, by screen. */
+export interface ConformanceProfile {
+  /** Must resolve on the home screen. */
+  readonly home: ReadonlyArray<string>
+  /** Depend on the user's data (projects): reported as degraded when absent. */
+  readonly optional: ReadonlyArray<string>
+  /** Must resolve on the core's Mods page of the Settings. */
+  readonly settings: ReadonlyArray<string>
+  /** Not checked, with the reason. */
+  readonly contextual: Readonly<Record<string, string>>
+  /** Read-only app-server request sent to prove both traffic directions decode. */
+  readonly request: string
+}
+
 /** Everything the adapter knows about one family of Codex builds. */
 export interface BuildProfile {
   /** Codex app versions (app.getVersion()) this profile was verified against. */
   readonly name: string
+  /** Source file of the profile, named in conformance reports. */
+  readonly source: string
   readonly matches: (appVersion: string) => boolean
   readonly sidebar: {
     /** Any project container (projects can nest containers). */
@@ -92,6 +127,9 @@ export interface BuildProfile {
   readonly traffic: TrafficProfile
   readonly rpc: RpcProfile
   readonly settingsPage: SettingsPageProfile
+  readonly react: ReactProfile
+  readonly conformance: ConformanceProfile
+  readonly fidelity: FidelityProfile
 }
 
 /** Newest first: an unknown build falls back to the first profile, with a diagnostic. */

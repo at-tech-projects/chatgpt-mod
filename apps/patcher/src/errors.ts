@@ -27,6 +27,10 @@ export class BuildMissingError extends Schema.TaggedError<BuildMissingError, Bra
   { message: Schema.String },
 ) {}
 
+export class DoctorError extends Schema.TaggedError<DoctorError, Brand>()("DoctorError", {
+  message: Schema.String,
+}) {}
+
 export class ProcessError extends Schema.TaggedError<ProcessError, Brand>()("ProcessError", {
   message: Schema.String,
 }) {}

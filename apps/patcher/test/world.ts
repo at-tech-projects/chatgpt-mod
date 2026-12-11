@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import type { Scope } from "effect"
 
 import { type Layout, LayoutLive } from "../src/layout.ts"
+import { AppProbe } from "../src/probe.ts"
 import { type AppProcess, AppProcesses } from "../src/processes.ts"
 import { StoreApp } from "../src/store.ts"
 import { makeAsar, makeExe } from "./fixtures.ts"
@@ -17,6 +18,10 @@ export interface World {
     readonly env: object
   }>
   readonly stopped: Array<number>
+  /** Probes run through the fake core, with their port. */
+  readonly probes: Array<string>
+  /** Whether the fake core reports a broken check. */
+  readonly broken: { value: boolean }
 }
 
 /** Fake Store install (two versions), a build output and empty user directories. */
@@ -46,6 +51,8 @@ const makeWorld = Effect.gen(function* () {
     processes: [],
     started: [],
     stopped: [],
+    probes: [],
+    broken: { value: false },
   }
   return world
 })
@@ -71,12 +78,42 @@ const services = (world: World) =>
     }),
     Layer.succeed(AppProcesses, {
       list: Effect.sync(() => world.processes),
-      stop: (ids) => Effect.sync(() => world.stopped.push(...ids)),
+      stop: (ids) =>
+        Effect.sync(() => {
+          world.stopped.push(...ids)
+          world.processes.splice(
+            0,
+            world.processes.length,
+            ...world.processes.filter((p) => !ids.includes(p.id)),
+          )
+        }),
       start: (exe, args, env) => Effect.sync(() => world.started.push({ exe, args, env })),
     }),
+    Layer.succeed(AppProbe, fakeProbe(world)),
   )
 
-type Services = BunServices.BunServices | Layout | StoreApp | AppProcesses | Scope.Scope
+/** The core of a copy that came up: the started exe now runs, and probes return reports. */
+const fakeProbe = (world: World): AppProbe["Service"] => ({
+  ready: (port) =>
+    Effect.sync(() => {
+      const exe = world.started.at(-1)?.exe ?? ""
+      world.processes.push({ id: 4242, path: exe })
+      world.probes.push(`ready:${port}`)
+    }),
+  diagnostics: () => Effect.succeed({ profile: "fake" }),
+  run: (port, probe) =>
+    Effect.sync(() => {
+      world.probes.push(`${probe}:${port}`)
+      return {
+        appVersion: world.storeVersion.current,
+        profile: "fake",
+        ok: !world.broken.value,
+        summary: [world.broken.value ? `broken anchor.x -> update profile` : `${probe} ok`],
+      }
+    }),
+})
+
+type Services = BunServices.BunServices | Layout | StoreApp | AppProcesses | AppProbe | Scope.Scope
 
 /** Runs \`body\` against a fresh fake Store install, build output and user directories. */
 export const scenario = <A, E>(body: (world: World) => Effect.Effect<A, E, Services>) =>
