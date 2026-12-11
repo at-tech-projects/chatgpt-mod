@@ -93,6 +93,20 @@ const settingsSection = (doc: Document) =>
 /** Thread ids are "<host>:<id>" in the sidebar. */
 const threadId = (value: string) => value.slice(value.indexOf(":") + 1)
 
+/**
+ * A chat started in this window keeps a client key in the sidebar ("client-new-thread:<uuid>")
+ * after the server created its thread (seen live on 2026-12-11).
+ */
+const CLIENT_THREAD = "client-new-thread:"
+
+/** Thread of the messages on screen; other chats stay mounted but hidden. */
+const visibleThread = (doc: Document) => {
+  const shown = [...doc.querySelectorAll<HTMLElement>("[data-response-update-thread]")].filter(
+    (message) => message.getClientRects().length > 0,
+  )
+  return shown.at(-1)?.dataset["responseUpdateThread"] ?? null
+}
+
 /** The sidebar can be rendered twice (docked and peek): entries are merged by project id. */
 const sidebarProjects = (doc: Document): ReadonlyArray<SidebarProjectInfo> => {
   const byId = new Map<string, SidebarProjectInfo>()
@@ -152,10 +166,13 @@ export const codex26_1201: BuildProfile = {
   activeChat: (doc) => {
     const row = doc.querySelector<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')
     const id = row?.dataset["appActionSidebarThreadId"]
-    if (id !== undefined) return threadId(id)
+    if (id !== undefined) {
+      const thread = threadId(id)
+      return thread.startsWith(CLIENT_THREAD) ? visibleThread(doc) : thread
+    }
     if (doc.querySelector("[data-codex-composer][data-placeholder-is-label]") !== null) return null
     const shown = doc.querySelector<HTMLElement>("[data-response-update-thread]")
-    return shown?.dataset["responseUpdateThread"] ?? null
+    return visibleThread(doc) ?? shown?.dataset["responseUpdateThread"] ?? null
   },
   chatListed: (doc, chatId) =>
     [...doc.querySelectorAll<HTMLElement>("[data-app-action-sidebar-thread-id]")].some(
