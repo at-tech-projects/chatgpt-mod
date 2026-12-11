@@ -13,7 +13,9 @@ import {
   AgentSettings,
   type AnchorProps,
   AppServer,
+  AppWindow,
   Composer,
+  ContextMenu,
   ConversationState,
   Events,
   type EventType,
@@ -21,6 +23,7 @@ import {
   Notifications,
   Panels,
   Settings,
+  Shortcuts,
   Sidebar,
   type SidebarFilter,
   type SidebarTree,
@@ -37,6 +40,7 @@ import {
   fakeNotifications,
   fakeWorkspace,
 } from "./fakes.tsx"
+import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
 
 interface TestCoreOptions {
   /** Sidebar content seen by filters. */
@@ -47,6 +51,8 @@ interface TestCoreOptions {
   readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
   /** App-server results by method, for AppServer.request / callAppServer. */
   readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
+  /** False: context menus, window controls and shortcuts answer Unsupported (no preload). */
+  readonly native?: boolean
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -120,7 +126,7 @@ const visibleNames = (
 }
 
 /** Doubles of every core service, kept by the test core so tests can drive them. */
-const makeState = () => ({
+const makeState = (native: boolean) => ({
   filters: new Set<SidebarFilter>(),
   stored: new Map<string, string>(),
   events: makeEventBus(),
@@ -129,6 +135,9 @@ const makeState = () => ({
   workspace: fakeWorkspace(),
   agent: fakeAgentSettings(),
   notifications: fakeNotifications(),
+  contextMenu: fakeContextMenu(native),
+  window: fakeAppWindow(native),
+  shortcuts: fakeShortcuts(native),
 })
 
 const corePlugin = (
@@ -158,6 +167,9 @@ const corePlugin = (
         provide(AppServer, fakeAppServer(options.appServer ?? {})),
         provide(Panels, elementPanels(root)),
         provide(Notifications, state.notifications.service),
+        provide(ContextMenu, state.contextMenu.service),
+        provide(AppWindow, state.window.service),
+        provide(Shortcuts, state.shortcuts.service),
       ]),
   })
 
@@ -171,7 +183,7 @@ export const testCore = (options: TestCoreOptions = {}) => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true)
   const root = document.createElement("div")
   document.body.append(root)
-  const state = makeState()
+  const state = makeState(options.native ?? true)
   const core = corePlugin(root, options, state)
   const query = (selector: string) => root.querySelector<HTMLElement>(selector)
   return {
@@ -211,5 +223,15 @@ export const testCore = (options: TestCoreOptions = {}) => {
     visibleSidebar: () => visibleNames(options.sidebar ?? [], [...state.filters]),
     /** Persisted settings, keyed "<plugin id>/<setting key>" (JSON text). */
     stored: state.stored,
+    ...nativeAccess(state),
   }
 }
+/** Test accessors of the native doubles (menus, windows, shortcuts). */
+const nativeAccess = (state: ReturnType<typeof makeState>) => ({
+  /** Context menus: open(...targets) lists the plugin entries (select() runs one). */
+  contextMenu: { open: state.contextMenu.open },
+  /** Windows: state("current" | "<plugin>/<panel>") is settable; actions are recorded. */
+  window: { state: state.window.state, actions: state.window.actions },
+  /** Window shortcuts: press("Mod+K") runs the matching one; registered() lists the keys. */
+  shortcuts: { press: state.shortcuts.press, registered: state.shortcuts.registered },
+})

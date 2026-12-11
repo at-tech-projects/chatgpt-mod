@@ -32,6 +32,20 @@ export {
   usePromptTransform,
 } from "./composer.ts"
 export {
+  ContextMenu,
+  contextMenu,
+  type ContextMenuItem,
+  type ContextSubmenuItem,
+  type MenuContext,
+  type MenuContribution,
+  type MenuTarget,
+  type MenuTargetKind,
+  type MenuTargetOf,
+  type ResolvedMenuEntry,
+  resolveContextMenu,
+  useContextMenuItem,
+} from "./context-menu.ts"
+export {
   type ApprovalInfo,
   type ChatInfo,
   type ChatItem,
@@ -60,6 +74,13 @@ export { useService } from "./react-services.tsx"
 export { SettingsForm, settingsSection } from "./settings-form.tsx"
 export { type Setting, type SettingUi, defineSetting, Settings, useSetting } from "./settings.ts"
 export {
+  addShortcut,
+  type RegisteredShortcut,
+  Shortcuts,
+  useWindowShortcut,
+  type WindowShortcut,
+} from "./shortcuts.ts"
+export {
   Sidebar,
   type SidebarChat,
   type SidebarEntry,
@@ -71,3 +92,12 @@ export {
 } from "./sidebar.ts"
 export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./slots.tsx"
 export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"
+export {
+  AppWindow,
+  controlWindow,
+  useWindowControls,
+  useWindowState,
+  type WindowAction,
+  type WindowBounds,
+  type WindowState,
+} from "./window.ts"
