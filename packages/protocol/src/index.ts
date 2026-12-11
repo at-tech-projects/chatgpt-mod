@@ -17,3 +17,18 @@ export {
   type SharedModule,
 } from "./contract.ts"
 export { HostBoot, ModConfig, PluginManifest, SettingsWrite, WindowOpen } from "./schemas.ts"
+export {
+  ContextMenuPrepare,
+  ContextMenuSelect,
+  NativeInfo,
+  NativeMenuItem,
+  ShortcutChord,
+  ShortcutPressed,
+  ShortcutsSet,
+  WindowAction,
+  WindowControl,
+  WindowQuery,
+  WindowState,
+  WindowStateChanged,
+  WindowTarget,
+} from "./native.ts"

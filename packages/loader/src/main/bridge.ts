@@ -3,7 +3,9 @@ import { Effect, Schema, Semaphore } from "effect"
 import type { WebContents } from "electron"
 
 import { writeSetting } from "./config-store.ts"
-import { broadcast, handleBridge, openWindow } from "./electron.ts"
+import { openPanelWindow } from "./electron-window.ts"
+import { broadcast, handleBridge } from "./electron.ts"
+import { notifyWindow } from "./native-bridge.ts"
 
 type Run = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>
 
@@ -41,12 +43,17 @@ export const installBridge = (configFile: string, run: Run) => {
       decode(WindowOpen)(payload).pipe(
         Effect.flatMap((request) =>
           Effect.tryPromise(() =>
-            openWindow(sender, {
-              url: panelUrl(sender, request),
-              title: request.title,
-              width: request.width ?? 960,
-              height: request.height ?? 720,
-            }),
+            openPanelWindow(
+              sender,
+              `${request.plugin}/${request.panel}`,
+              {
+                url: panelUrl(sender, request),
+                title: request.title,
+                width: request.width ?? 960,
+                height: request.height ?? 720,
+              },
+              notifyWindow,
+            ),
           ),
         ),
         Effect.asVoid,

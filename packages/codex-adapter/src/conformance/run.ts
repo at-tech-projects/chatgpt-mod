@@ -35,6 +35,8 @@ export interface ConformanceContext {
   readonly codexReport: CodexUiReport
   readonly scenes: Scenes
   readonly tabs: TabsHandle["report"]
+  /** Checks of the native capabilities (menus, windows, shortcuts), run on the home screen. */
+  readonly native: Effect.Effect<ReadonlyArray<Check>>
 }
 
 const STATUSES: ReadonlyArray<CheckStatus> = ["ok", "degraded", "broken", "skipped"]
@@ -114,6 +116,7 @@ export const runConformance = (ctx: ConformanceContext) =>
       ...screenChecks(doc, profile),
       ...tabsChecks(doc, profile, ctx.tabs()),
     ]
+    const native = yield* ctx.native
     const settings = yield* settingsScreen(ctx)
     yield* ctx.scenes.home
     const contextual = Object.entries(profile.conformance.contextual).map(
@@ -123,6 +126,7 @@ export const runConformance = (ctx: ConformanceContext) =>
       ...buildChecks(ctx),
       ...trafficChecks(doc.defaultView ?? window, profile, ctx.observed, ctx.bridge, request),
       ...home,
+      ...native,
       ...settings,
       ...contextual,
       ...reactChecks(profile, ctx.codex, ctx.codexReport),

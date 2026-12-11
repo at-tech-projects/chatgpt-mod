@@ -9,6 +9,8 @@ import { contextBridge, ipcRenderer } from "electron"
  *   `chatgpt-mod:*` channels;
  * - lets the core (main world) transform outgoing payloads of a channel the page sends on, which
  *   is the only way to modify requests: the app's own bridge object is frozen.
+ * - lets the core transform the reply of an invoke on such a channel (the entry chosen in a native
+ *   menu the page asked for, docs/adr/0020).
  */
 type Interceptor = (payload: unknown) => unknown
 
@@ -16,6 +18,7 @@ type Interceptor = (payload: unknown) => unknown
 const INTERCEPT_TIMEOUT_MS = 3000
 
 const interceptors = new Map<string, Interceptor>()
+const replyInterceptors = new Map<string, Interceptor>()
 
 const withTimeout = (pending: Promise<unknown>, fallback: unknown) => {
   let timer: Parameters<typeof clearTimeout>[0]
@@ -31,8 +34,8 @@ const withTimeout = (pending: Promise<unknown>, fallback: unknown) => {
   })
 }
 
-const transform = (channel: string, payload: unknown) => {
-  const interceptor = interceptors.get(channel)
+const transform = (registry: Map<string, Interceptor>, channel: string, payload: unknown) => {
+  const interceptor = registry.get(channel)
   if (interceptor === undefined) return Promise.resolve(payload)
   try {
     return withTimeout(Promise.resolve(interceptor(payload)), payload)
@@ -51,7 +54,7 @@ const wrapAcknowledgedSenders = () => {
     const send: unknown = Reflect.apply(create, ipcRenderer, [channel])
     if (typeof send !== "function") return send
     const sender: Sender = async (payload) =>
-      Reflect.apply(send, undefined, [await transform(channel, payload)])
+      Reflect.apply(send, undefined, [await transform(interceptors, channel, payload)])
     return sender
   })
 }
@@ -60,16 +63,27 @@ const wrapInvoke = () => {
   const invoke = ipcRenderer.invoke.bind(ipcRenderer)
   ipcRenderer.invoke = async (channel: string, ...args: Array<unknown>): Promise<unknown> => {
     const sent = interceptors.has(channel)
-      ? [await transform(channel, args[0]), ...args.slice(1)]
+      ? [await transform(interceptors, channel, args[0]), ...args.slice(1)]
       : args
     const result: unknown = await invoke(channel, ...sent)
-    return result
+    return replyInterceptors.has(channel) ? transform(replyInterceptors, channel, result) : result
   }
 }
 
 const owned = (channel: string) => {
   if (!channel.startsWith(BRIDGE_PREFIX)) throw new Error(`${channel} is not a chatgpt-mod channel`)
   return channel
+}
+
+const register = (
+  registry: Map<string, Interceptor>,
+  channel: string,
+  interceptor: Interceptor,
+) => {
+  registry.set(channel, interceptor)
+  return () => {
+    if (registry.get(channel) === interceptor) registry.delete(channel)
+  }
 }
 
 const bridge = {
@@ -85,12 +99,10 @@ const bridge = {
       ipcRenderer.removeListener(channel, handler)
     }
   },
-  intercept: (channel: string, interceptor: Interceptor) => {
-    interceptors.set(channel, interceptor)
-    return () => {
-      if (interceptors.get(channel) === interceptor) interceptors.delete(channel)
-    }
-  },
+  intercept: (channel: string, interceptor: Interceptor) =>
+    register(interceptors, channel, interceptor),
+  interceptReply: (channel: string, interceptor: Interceptor) =>
+    register(replyInterceptors, channel, interceptor),
 }
 
 if (location.protocol === "app:" && globalThis.top === globalThis.self) {

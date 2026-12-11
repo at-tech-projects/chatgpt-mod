@@ -7,6 +7,7 @@ import { Cause, Effect, Layer, Logger } from "effect"
 import { installBridge } from "./bridge.ts"
 import { appDataDir, appVersion, onAppPage, registerSessionPreload } from "./electron.ts"
 import { injectInto } from "./inject.ts"
+import { installNativeBridge } from "./native-bridge.ts"
 import { resolveSettings } from "./settings.ts"
 
 /** The main process has no visible console: logs go to loader.log next to the loader. */
@@ -37,7 +38,7 @@ export const start = (options: { readonly loaderFile: string }) => {
   const settings = Effect.runSync(resolveSettings(options.loaderFile, appDataDir(), appVersion()))
   run(Effect.logInfo("[chatgpt-mod] loader started", settings))
   registerSessionPreload(join(dirname(options.loaderFile), PRELOAD_FILE))
-  installBridge(settings.configFile, (effect) =>
+  const bridgeRun = <A, E>(effect: Effect.Effect<A, E>) =>
     Effect.runPromise(
       effect.pipe(
         Effect.tapCause((cause) =>
@@ -47,8 +48,9 @@ export const start = (options: { readonly loaderFile: string }) => {
         // oxlint-disable-next-line effecttsgo/strict-effect-provide
         Effect.provide(logs),
       ),
-    ),
-  )
+    )
+  installBridge(settings.configFile, bridgeRun)
+  installNativeBridge(bridgeRun)
   onAppPage((page) => {
     run(
       injectInto(page, settings).pipe(

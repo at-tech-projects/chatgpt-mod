@@ -53,6 +53,8 @@ interface Base {
   /** The app's React, resolved once by the core. */
   readonly codexUi: CodexUiStatus
   readonly tabs: ConformanceContext["tabs"]
+  /** Checks of the native capabilities (built by native-services.ts). */
+  readonly native: { readonly conformance: ConformanceContext["native"] }
 }
 
 /** A read-only app-server request: null when its response was decoded, else the error. */
@@ -98,6 +100,7 @@ export const installProbes = (
       codexReport,
       scenes,
       tabs: base.tabs,
+      native: base.native.conformance,
     }
     env.probe?.("conformance", () => run(runConformance(conformance)))
     env.probe?.("fidelity", () =>

@@ -1,7 +1,7 @@
 import type { Notifications, Sidebar, Slots } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { addStyle, type DomWatcher } from "./dom.ts"
+import { addStyle, type DomWatcher, watchDom } from "./dom.ts"
 import { mountToaster, notifications } from "./notifications.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeSettingsPage, REPLACED_ATTRIBUTE } from "./settings-page.ts"
@@ -14,17 +14,19 @@ interface UiServices extends Surfaces {
   readonly slots: Slots["Service"]
   readonly sidebar: Sidebar["Service"]
   readonly notifications: Notifications["Service"]
+  /** Observer of the page shared by every part of the core. */
+  readonly watcher: DomWatcher
 }
 
 /** What the core adds to the page: anchors, sidebar filters, the Mods settings page, panels, tabs. */
 export const makeUiServices = (
   doc: Document,
   profile: BuildProfile,
-  watcher: DomWatcher,
   bridge: CoreBridge | undefined,
   windowPanel: string | null,
 ) =>
   Effect.gen(function* () {
+    const watcher = yield* watchDom(doc, profile.watchedAttributes)
     yield* addStyle(
       doc,
       `[${HIDDEN_ATTRIBUTE}], [${REPLACED_ATTRIBUTE}] { display: none !important; }`,
@@ -35,6 +37,7 @@ export const makeUiServices = (
     const surfaces = yield* makeSurfaces(doc, profile, watcher, { bridge, windowPanel })
     return {
       notifications,
+      watcher,
       slots: yield* makeSlots(doc, profile, watcher),
       sidebar: yield* makeSidebar(doc, profile, watcher),
       ...surfaces,

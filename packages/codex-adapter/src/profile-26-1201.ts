@@ -1,3 +1,4 @@
+import { MENUS_26_1201 } from "./profile-26-1201-menus.ts"
 import { TABS_26_1201 } from "./profile-26-1201-tabs.ts"
 import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
 import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
@@ -83,6 +84,15 @@ const titleBar = (doc: Document) => {
   return one(controls, controls?.firstChild ?? null)
 }
 
+/** Top strip of the window (drag region holding the application menu bar); the system window
+ * buttons are drawn over its reserved trailing padding. */
+const captionBar = (doc: Document) => {
+  const menubar = doc
+    .querySelector("#application-menu-trigger-file-menu")
+    ?.closest('[role="menubar"]')
+  return one(menubar?.parentElement)
+}
+
 const composerToolbar = (doc: Document) =>
   one(doc.querySelector('[data-composer-leading-controls="true"]'))
 
@@ -134,6 +144,7 @@ export const codex26_1201: BuildProfile = {
     "sidebar.project-row": projectRows,
     "message.actions": messageActions,
     "window.title-bar": titleBar,
+    "window.caption-bar": captionBar,
     "composer.toolbar": composerToolbar,
     "settings.section": settingsSection,
   },
@@ -143,6 +154,7 @@ export const codex26_1201: BuildProfile = {
     "sidebar.project-row": INLINE,
     "message.actions": INLINE,
     "window.title-bar": `${INLINE};pointer-events:auto;-webkit-app-region:no-drag`,
+    "window.caption-bar": `${INLINE};margin-inline-start:auto;pointer-events:auto;-webkit-app-region:no-drag`,
     "composer.toolbar": INLINE,
     "settings.section": "display:flex;flex-direction:column;gap:24px",
   },
@@ -189,4 +201,5 @@ export const codex26_1201: BuildProfile = {
   tabs: TABS_26_1201,
   conformance: CONFORMANCE_26_1201,
   fidelity: FIDELITY_26_1201,
+  menus: MENUS_26_1201,
 }

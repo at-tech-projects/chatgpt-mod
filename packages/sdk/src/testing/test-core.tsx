@@ -13,7 +13,9 @@ import {
   AgentSettings,
   type AnchorProps,
   AppServer,
+  AppWindow,
   Composer,
+  ContextMenu,
   ConversationState,
   Events,
   type EventType,
@@ -22,6 +24,7 @@ import {
   Panels,
   type RegisteredPanel,
   Settings,
+  Shortcuts,
   Sidebar,
   type SidebarFilter,
   type SidebarTree,
@@ -41,6 +44,7 @@ import {
   fakeNotifications,
   fakeWorkspace,
 } from "./fakes.tsx"
+import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
 
 interface TestCoreOptions {
   /** Sidebar content seen by filters. */
@@ -53,6 +57,8 @@ interface TestCoreOptions {
   readonly appServer?: Readonly<Record<string, (params: unknown) => unknown>>
   /** The app's own tabs open in the chat on screen (changes, browser…). */
   readonly appTabs?: ReadonlyArray<TabInfo>
+  /** False: context menus, window controls and shortcuts answer Unsupported (no preload). */
+  readonly native?: boolean
 }
 
 const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
@@ -128,9 +134,9 @@ const visibleNames = (
 /** Doubles of every core service, kept by the test core so tests can drive them. */
 const makeState = (root: HTMLElement, options: TestCoreOptions) => {
   const panels = new Map<string, RegisteredPanel>()
-  const supported = !(options.unsupported ?? []).includes("tabs")
+  const native = options.native ?? true
   const tabs = fakeTabs(root, panels, {
-    supported,
+    supported: !(options.unsupported ?? []).includes("tabs"),
     ...(options.appTabs === undefined ? {} : { appTabs: options.appTabs }),
   })
   return {
@@ -144,6 +150,9 @@ const makeState = (root: HTMLElement, options: TestCoreOptions) => {
     notifications: fakeNotifications(),
     panels: elementPanels(root, panels, tabs),
     tabs,
+    contextMenu: fakeContextMenu(native),
+    window: fakeAppWindow(native),
+    shortcuts: fakeShortcuts(native),
   }
 }
 
@@ -175,6 +184,9 @@ const corePlugin = (
         provide(Panels, state.panels),
         provide(Tabs, state.tabs.service),
         provide(Notifications, state.notifications.service),
+        provide(ContextMenu, state.contextMenu.service),
+        provide(AppWindow, state.window.service),
+        provide(Shortcuts, state.shortcuts.service),
       ]),
   })
 
@@ -230,5 +242,15 @@ export const testCore = (options: TestCoreOptions = {}) => {
     visibleSidebar: () => visibleNames(options.sidebar ?? [], [...state.filters]),
     /** Persisted settings, keyed "<plugin id>/<setting key>" (JSON text). */
     stored: state.stored,
+    ...nativeAccess(state),
   }
 }
+/** Test accessors of the native doubles (menus, windows, shortcuts). */
+const nativeAccess = (state: ReturnType<typeof makeState>) => ({
+  /** Context menus: open(...targets) lists the plugin entries (select() runs one). */
+  contextMenu: { open: state.contextMenu.open },
+  /** Windows: state("current" | "<plugin>/<panel>") is settable; actions are recorded. */
+  window: { state: state.window.state, actions: state.window.actions },
+  /** Window shortcuts: press("Mod+K") runs the matching one; registered() lists the keys. */
+  shortcuts: { press: state.shortcuts.press, registered: state.shortcuts.registered },
+})

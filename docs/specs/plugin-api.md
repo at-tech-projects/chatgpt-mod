@@ -61,7 +61,8 @@ Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/s
 | Ancre                            | Props                                 | Emplacement (26.1201)                                       |
 | -------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
 | `Anchors.App.Overlay`            | —                                     | calque au-dessus de la fenêtre                              |
-| `Anchors.Window.TitleBar`        | —                                     | contrôles de fin de la barre de titre (zone non déplaçable) |
+| `Anchors.Window.TitleBar`        | —                                     | contrôles de fin de l'en-tête de l'écran (chat, page)       |
+| `Anchors.Window.CaptionBar`      | —                                     | fin de la barre de la fenêtre, avant les boutons système    |
 | `Anchors.Sidebar.ProjectsHeader` | —                                     | au-dessus de la liste des projets                           |
 | `Anchors.Sidebar.ProjectRow`     | `{ projectId }`                       | fin du libellé de chaque projet                             |
 | `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche du composer                     |
@@ -83,6 +84,9 @@ Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/s
 | `Settings`                       | —                                                                                             | `useSetting(defineSetting(key, schema, défaut, ui?))` ; `settingsSection([...])` (avec `Slots`) |
 | `Slots`                          | `mount(anchor, Component)`                                                                    | —                                                                                               |
 | `Sidebar`                        | `.addFilter(filter)`                                                                          | `useSidebarFilter(filter \| null)`                                                              |
+| `ContextMenu`                    | `contextMenu.add({ target, label, icon, when, onSelect, submenu })`                           | `useContextMenuItem(item \| null)`                                                              |
+| `AppWindow`                      | `controlWindow(action, panel?)`                                                               | `useWindowState(panel?)`, `useWindowControls(panel?)`                                           |
+| `Shortcuts`                      | `addShortcut({ keys, description, onPress })`                                                 | `useWindowShortcut(keys, onPress)`                                                              |
 | `AppServer` (avancé)             | `callAppServer("thread/list", { limit })`, `.request`, `.notifications`, `.interceptRequests` | —                                                                                               |
 
 Événements Codex (`Conversation.*`) : `ChatStarted`, `ChatRenamed`, `PromptSubmitted`, `TurnStarted`, `TurnCompleted`, `ItemStarted`, `ItemCompleted`, `DiffUpdated`, `ApprovalRequested`. Exemples :
@@ -103,9 +107,27 @@ void update({ effort: "high" })
 // Réglages générés dans la page Paramètres
 const Greeting = defineSetting("greeting", Schema.String, "Bonjour", { label: "Salutation" })
 settingsSection([Greeting])
+
+// Effect, dans setup : une entrée dans le menu contextuel des messages
+contextMenu.add({
+  target: "message",
+  label: "Citer dans le composer",
+  icon: "chat",
+  onSelect: ({ target }) => composer.insert(`> ${target.text}\n\n`),
+})
+
+// React : la fenêtre au premier plan, depuis un bouton ou par Ctrl+Alt+T
+const state = useWindowState()
+const { setAlwaysOnTop } = useWindowControls()
+useWindowShortcut(
+  "Mod+Alt+T",
+  () => void setAlwaysOnTop(!(state.status === "ready" && state.value?.alwaysOnTop)),
+)
 ```
 
 Données asynchrones : `Loadable<A>` = `{ status: "loading" } | { status: "ready", value } | { status: "unsupported", reason }`. Interceptions : `Support` = `Supported | Unsupported`.
+
+Cibles des menus contextuels (`MenuTarget`, [ADR 0020](../adr/0020-menus-contextuels-natifs.md)) : `message { messageId, chatId, turnId, role, text }`, `chat { chatId, title }`, `project { projectId, name }`, `selection { text, editable }`, `link { url, text }`, `composer { draft, selection }`. Une entrée reçoit `{ target, targets }` : la première cible de ses types et toutes celles sous le pointeur. Les entrées de tous les plugins forment une section « Mods » après celles de l'app. Fenêtres et raccourcis : [ADR 0021](../adr/0021-controles-de-fenetre-et-raccourcis.md) ; un plugin ne pilote que la fenêtre courante et ses propres fenêtres de panneaux, avec des actions déclarées (`minimize`, `maximize`, `restore`, `toggle-maximize`, `focus`, `close`, `set-full-screen`, `set-always-on-top`, `set-bounds`).
 
 ## Onglets et navigation ([ADR 0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md), [0023](../adr/0023-persistance-des-onglets-de-plugin.md))
 
@@ -154,7 +176,7 @@ Les composants suivent le thème de Codex par les variables `--cgm-*` que le cœ
 
 ## Tests de plugin
 
-`@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres, et `"tabs"` pour un build sans onglets), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode), `appTabs` (onglets de Codex déjà ouverts). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `tabs` (`view()`, `tab("<plugin>/<onglet>")`, `destinations()`, `navigate(label)`), `emit(event, payload)`, `conversation`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`.
+`@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres, et `"tabs"` pour un build sans onglets), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode), `native: false` (menus, fenêtres et raccourcis répondent `Unsupported`, comme sans preload), `appTabs` (onglets de Codex déjà ouverts). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `tabs` (`view()`, `tab("<plugin>/<onglet>")`, `destinations()`, `navigate(label)`), `emit(event, payload)`, `conversation`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`, `contextMenu.open(...cibles)` (entrées que verrait l'utilisateur, `select()` pour en choisir une), `window.state("current" | "<plugin>/<panel>")` et `window.actions`, `shortcuts.press(keys)` et `shortcuts.registered()`.
 
 ## Build et développement
 
