@@ -12,7 +12,7 @@ Les tests Happy DOM du kit vérifient le comportement, pas le rendu : un padding
 
 `tools/visual` rend la galerie de la preview (`@chatgpt-mod/preview/gallery`, les sept onglets) dans un Chromium headless et compare chaque capture à une image de référence commitée.
 
-- **Thème** : un instantané figé des 321 jetons `--cgm-*` résolus dans la copie live, en sombre et en clair (`tools/visual/fixtures/codex-theme.json`, `bun run visual:snapshot --port <port>`). Les variables de Codex y sont déjà substituées : la suite ne dépend pas de Codex.
+- **Thème** : un instantané figé des 322 jetons `--cgm-*` résolus dans la copie live, en sombre et en clair (`tools/visual/fixtures/codex-theme.json`, `bun run visual:snapshot --port <port>`). Les variables de Codex y sont déjà substituées : la suite ne dépend pas de Codex.
 - **Scénarios** : chaque onglet dans les deux thèmes, plus menu ouvert, liste déroulante ouverte et infobulle (17 captures, 930 Ko de références).
 - **Déterminisme** : largeur 960 px, hauteur du contenu, échelle 1, profil de couleur sRGB, animations terminées à l'instant (`animation-duration: 0s`), transitions et curseur désactivés. Deux exécutions successives donnent 17 captures identiques au pixel.
 - **Comparaison** dans le navigateur lui-même (canvas) : un pixel diffère si un canal bouge de plus de 24/255 ; une capture échoue au-delà de 0,1 % de pixels. Les captures et les images de diff (pixels changés en rouge) vont dans `tools/visual/.output/` (ignoré par Git). Une régression volontaire (graisse des boutons) donne 3,3 % de pixels changés.

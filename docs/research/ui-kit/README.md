@@ -2,7 +2,7 @@
 
 Cartographie du design system du renderer Codex (app 26.1201.41126, MSIX 26.1201.5006.0), faite le 2026-12-10 pour construire `@chatgpt-mod/ui`. Elle sert de référence pour les profils de thème de `packages/codex-adapter/src/theme` et pour la prochaine mise à jour de Codex.
 
-- [tokens.md](tokens.md) : les 320 jetons du kit, la variable Codex associée et leurs valeurs mesurées en clair et en sombre.
+- [tokens.md](tokens.md) : les 322 jetons du kit, la variable Codex associée et leurs valeurs mesurées en clair et en sombre.
 - [components.md](components.md) : catalogue des composants Codex, variantes, états, jetons et équivalent dans le kit.
 - Captures : [docs/assets/ui-kit](../../assets/ui-kit).
 

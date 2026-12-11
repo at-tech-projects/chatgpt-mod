@@ -81,7 +81,8 @@ const colors = {
   "tooltip-text": "--tooltip-text-color",
   "tooltip-border": "--tooltip-border-color",
   "tooltip-shortcut-bg": "--tooltip-shortcut-background-color",
-  "menu-bg": "--menu-background-color",
+  // Opaque like the native popover menus of 26.1201; --menu-background-color is translucent in some subtrees.
+  "menu-bg": "--color-surface-elevated-secondary",
   "menu-item-hover": "--menu-item-background-color",
   "switch-track": "--switch-track-color",
   "switch-track-hover": "--switch-track-color-hover",
@@ -129,7 +130,7 @@ const scale = {
   "menu-padding": "var(--app-menu-gutter, var(--spacing))",
   "menu-item-padding": "calc(var(--spacing) * 1.25) calc(var(--spacing) * 2)",
   "menu-item-gap": "--menu-item-gap",
-  "menu-blur": "--menu-backdrop-filter",
+  "menu-blur": "none",
   "tooltip-radius": "--tooltip-border-radius",
   "tooltip-font-size": "--tooltip-font-size",
   "tooltip-padding-block": "--tooltip-padding-block",
@@ -167,6 +168,9 @@ const effects = {
   "shadow-xl": "--shadow-xl",
   "shadow-hairline": "--shadow-hairline",
   "shadow-overlay": "--menu-box-shadow",
+  // Native popover menus keep the same light drop shadow in both themes (measured on 26.1201).
+  "shadow-menu":
+    "0 0 0 0.5px var(--color-border-overlay, var(--color-border-subtle)), 0 4px 8px -2px rgb(0 0 0 / 0.1)",
   "shadow-tooltip": "--tooltip-box-shadow",
   "shadow-card": "--shadow-card",
   "shadow-dialog": "--shadow-xl-spread",
