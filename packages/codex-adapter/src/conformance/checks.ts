@@ -1,5 +1,6 @@
 import type { CodexUiReport, CodexUiStatus } from "../codex-react/index.ts"
 import type { BuildProfile } from "../profiles.ts"
+import type { TabsHandle } from "../tabs/service.ts"
 import type { Observed } from "./observe.ts"
 
 export type CheckStatus = "ok" | "degraded" | "broken" | "skipped"
@@ -166,6 +167,50 @@ export const settingsChecks = (doc: Document, profile: BuildProfile): ReadonlyAr
       doc.querySelector("[data-chatgpt-mod-settings-nav]") !== null,
       "Mods entry injected",
       "src/settings-page.ts",
+    ),
+  ]
+}
+
+/** Tabs and navigation (docs/adr/0022), checked on the home screen. */
+export const tabsChecks = (
+  doc: Document,
+  profile: BuildProfile,
+  report: ReturnType<TabsHandle["report"]>,
+): ReadonlyArray<Check> => {
+  const fix = `${profile.source} (tabs) -> src/profile-26-1201-tabs.ts`
+  const { tabs } = profile
+  return [
+    check(
+      "tabs.controller",
+      report.controller,
+      report.reason ?? "app tab controller",
+      `${fix} controller`,
+    ),
+    check(
+      "tabs.registry",
+      report.registry,
+      "tab type registry (plugin tabs saved per chat and restored)",
+      `${fix} registry`,
+      "degraded",
+    ),
+    check(
+      "tabs.scope",
+      report.scope,
+      "chat store above the main view",
+      `${fix} scopeElement, scopeKey`,
+    ),
+    check(
+      "tabs.layout",
+      doc.querySelector(tabs.layout.selector) !== null,
+      "layout of the tab panel (full view)",
+      `${fix} layout, layoutToggle`,
+      "degraded",
+    ),
+    check(
+      "navigation.destinations",
+      doc.querySelector(tabs.navigation.anchor) !== null,
+      "app destinations in the main navigation",
+      `${fix} navigation`,
     ),
   ]
 }

@@ -8,19 +8,24 @@ import { useService } from "./react-services.tsx"
 import { type Readable, useReadable } from "./readable.ts"
 import { type AnchorProps, bindComponent, type Owner } from "./slots.tsx"
 
-/** React content a plugin can show in a side panel or in its own window. */
+/** React content a plugin can show in a side panel, in its own window or in a tab (see tabs.ts). */
 export interface Panel {
   /** Lowercase kebab-case, unique within the plugin. */
   readonly id: string
   readonly title: string
   readonly component: ComponentType
+  /** Kit icon name (`IconName` of @chatgpt-mod/ui), shown where the app shows one (tabs). */
+  readonly icon?: string
   /** Preferred window size. */
   readonly width?: number
   readonly height?: number
 }
 
-/** "side": docked over the right of the window; "window": a separate app window. */
-export type PanelPlacement = "side" | "window"
+/**
+ * "side": docked over the right of the window; "window": a separate app window; "tab": a tab of
+ * the app's own tab strip, next to its changes, browser and file tabs (docs/adr/0022).
+ */
+export type PanelPlacement = "side" | "window" | "tab"
 
 export const definePanel = (panel: Panel): Panel => panel
 
@@ -29,6 +34,7 @@ export interface RegisteredPanel {
   readonly id: string
   readonly title: string
   readonly component: ComponentType<AnchorProps>
+  readonly icon?: string
   readonly width?: number
   readonly height?: number
 }

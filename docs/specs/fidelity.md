@@ -53,6 +53,8 @@ broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/s
 | `window.state`, `shortcuts.main`                                    | état de la fenêtre lu par le pont ; `before-input-event` observé ([0021](../adr/0021-controles-de-fenetre-et-raccourcis.md))                        | dégradé          |
 | `anchor.window.caption-bar`, `window.caption-bar.region`            | bande du haut de la fenêtre : région `drag`, hôte du cœur `no-drag`                                                                                 | cassé ou dégradé |
 | `react.runtime`, `react.button`, `react.tooltip`, `react.icons`     | React de l'app, composants et glyphes ([0016](../adr/0016-composants-codex-reutilises.md))                                                          | dégradé          |
+| `tabs.controller`, `tabs.scope`, `navigation.destinations`          | contrôleur d'onglets, scope du chat, rail de navigation ([0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md))                           | cassé            |
+| `tabs.registry`, `tabs.layout`                                      | registre des types d'onglets, disposition (affichage complet)                                                                                       | dégradé          |
 | `anchor.message.actions`                                            | non vérifié : demande un chat ouvert                                                                                                                | ignoré           |
 
 ## Fidélité mesurée

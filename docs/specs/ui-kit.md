@@ -102,9 +102,7 @@ Retirés par rapport au squelette : `colorTokens`, `ColorToken`, l'ancien `cssVa
 
 ## Preview (`apps/preview`, plugin `design-preview`)
 
-Ctrl+Alt+Maj+D ouvre un panneau latéral non modal (l'app reste utilisable) sur `Anchors.App.Overlay`, avec sept onglets : Jetons (nuanciers par groupe, intentions, typographie, rayons, ombres, mouvement), Icônes (grille filtrable), Boutons (couleurs × variantes, tailles, formes, états), Champs (champs, recherche, listes, interrupteurs, cases, segmenté, onglets), Calques (menus, menu contextuel, popover, infobulles, dialogue, panneau, toasts), Listes (lignes de barre latérale, en-têtes repliables, Paramètres, cartes, badges, touches, spinners) et Fidélité (scènes de Codex reconstruites pour les captures). Le plugin n'utilise que le SDK et le kit (lint de la règle d'or). Il monte aussi le `Toaster`.
-
-**Branchement à faire** : quand le cœur offrira un service d'ouverture de panneau, fenêtre ou onglet (agent « hooks »), la preview y montera `<Gallery />` et gagnera une entrée de navigation ; aucune ancre de navigation n'existe aujourd'hui, d'où le raccourci seul.
+La galerie s'ouvre dans un onglet de Codex en affichage complet, depuis son entrée « Design system » de la navigation principale ou avec Ctrl+Alt+Maj+D (qui le referme s'il est actif) ; sur un build sans onglets, le raccourci ouvre un panneau latéral non modal sur `Anchors.App.Overlay` ([ADR 0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md)). Elle a sept onglets : Jetons (nuanciers par groupe, intentions, typographie, rayons, ombres, mouvement), Icônes (grille filtrable), Boutons (couleurs × variantes, tailles, formes, états), Champs (champs, recherche, listes, interrupteurs, cases, segmenté, onglets), Calques (menus, menu contextuel, popover, infobulles, dialogue, panneau, toasts), Listes (lignes de barre latérale, en-têtes repliables, Paramètres, cartes, badges, touches, spinners) et Fidélité (scènes de Codex reconstruites pour les captures). Le plugin n'utilise que le SDK et le kit (lint de la règle d'or). Il monte aussi le `Toaster`.
 
 ## Fidélité
 
@@ -139,7 +137,6 @@ Non vérifié en direct : la sous-arborescence teintée de la sidebar (prérégl
 
 ## Points ouverts
 
-- Service de panneau/fenêtre/onglet et entrée de navigation pour la preview (agent « hooks »).
 - `Toaster` monté par chaque plugin qui en veut un : à remplacer par un service de notifications du cœur pour éviter les doublons.
 - Sous-menus, `RadioGroup`, `Avatar`, `Alert`, recherche dans `Select`, pouce glissant du contrôle segmenté.
 - Diagnostics du thème dans `__chatgptMod.diagnostics()` (aujourd'hui un avertissement console) : demande un petit changement du loader.

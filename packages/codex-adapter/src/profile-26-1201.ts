@@ -1,4 +1,5 @@
 import { MENUS_26_1201 } from "./profile-26-1201-menus.ts"
+import { TABS_26_1201 } from "./profile-26-1201-tabs.ts"
 import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
 import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
 import { PROMPT_CALLS_26_1201 } from "./prompt-calls-26-1201.ts"
@@ -172,7 +173,11 @@ export const codex26_1201: BuildProfile = {
     "composer.toolbar": INLINE,
     "settings.section": "display:flex;flex-direction:column;gap:24px",
   },
-  watchedAttributes: ["data-app-action-sidebar-thread-active", "data-settings-panel-slug"],
+  watchedAttributes: [
+    "data-app-action-sidebar-thread-active",
+    "data-settings-panel-slug",
+    "data-app-shell-workspace-layout",
+  ],
   sidebarProjects,
   composer: { editor: '[contenteditable="true"][data-codex-composer]' },
   activeChat: (doc) => {
@@ -225,6 +230,7 @@ export const codex26_1201: BuildProfile = {
     columnClass: "mx-auto w-full px-panel max-w-3xl",
   },
   react: REACT_26_1201,
+  tabs: TABS_26_1201,
   conformance: CONFORMANCE_26_1201,
   fidelity: FIDELITY_26_1201,
   menus: MENUS_26_1201,

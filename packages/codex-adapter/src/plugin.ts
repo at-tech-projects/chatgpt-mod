@@ -16,6 +16,7 @@ import {
   Shortcuts,
   Sidebar,
   Slots,
+  Tabs,
   Workspace,
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
@@ -96,24 +97,44 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         })
         const native = yield* makeNativeServices(document, profile, watcher, env.bridge)
         const build = { appVersion: config.appVersion, core: config.core, ...selected }
-        yield* installProbes(env, build, { theme, watcher, codex, native })
+        yield* installProbes(env, build, {
+          theme,
+          watcher,
+          codex,
+          codexUi: ui.codexUi,
+          tabs: ui.tabsReport,
+          native,
+        })
         yield* coreSettingsSection(ui.slots, settings)
-        yield* Effect.all([
-          provide(Events, events),
-          provide(Slots, ui.slots),
-          provide(Sidebar, ui.sidebar),
-          provide(Panels, ui.panels),
-          provide(Notifications, ui.notifications),
-          provide(Settings, settings),
-          provide(AppServer, codex.appServer),
-          provide(ConversationState, codex.conversation),
-          provide(Approvals, codex.approvals),
-          provide(Composer, codex.composer),
-          provide(Workspace, codex.workspace),
-          provide(AgentSettings, codex.agent),
-          provide(ContextMenu, native.contextMenu),
-          provide(AppWindow, native.appWindow),
-          provide(Shortcuts, native.shortcuts),
-        ])
+        yield* publish({ events, ui, settings, codex, native })
       }),
   })
+
+interface CoreParts {
+  readonly events: Events["Service"]
+  readonly ui: Effect.Success<ReturnType<typeof makeUiServices>>
+  readonly settings: Settings["Service"]
+  readonly codex: Effect.Success<ReturnType<typeof makeCodexServices>>
+  readonly native: Effect.Success<ReturnType<typeof makeNativeServices>>
+}
+
+/** Publishes the SDK services for the user plugins. */
+const publish = ({ events, ui, settings, codex, native }: CoreParts) =>
+  Effect.all([
+    provide(Events, events),
+    provide(Slots, ui.slots),
+    provide(Sidebar, ui.sidebar),
+    provide(Panels, ui.panels),
+    provide(Tabs, ui.tabs),
+    provide(Notifications, ui.notifications),
+    provide(Settings, settings),
+    provide(AppServer, codex.appServer),
+    provide(ConversationState, codex.conversation),
+    provide(Approvals, codex.approvals),
+    provide(Composer, codex.composer),
+    provide(Workspace, codex.workspace),
+    provide(AgentSettings, codex.agent),
+    provide(ContextMenu, native.contextMenu),
+    provide(AppWindow, native.appWindow),
+    provide(Shortcuts, native.shortcuts),
+  ])

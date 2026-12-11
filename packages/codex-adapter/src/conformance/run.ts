@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect"
 import type { CodexUiReport, CodexUiStatus } from "../codex-react/index.ts"
 import type { BuildProfile } from "../profiles.ts"
 import type { Scenes } from "../scenes.ts"
+import type { TabsHandle } from "../tabs/service.ts"
 import {
   anchorCheck,
   chatChecks,
@@ -12,6 +13,7 @@ import {
   reactChecks,
   screenChecks,
   settingsChecks,
+  tabsChecks,
   trafficChecks,
 } from "./checks.ts"
 import type { Observed } from "./observe.ts"
@@ -35,6 +37,7 @@ export interface ConformanceContext {
   readonly codex: CodexUiStatus
   readonly codexReport: CodexUiReport
   readonly scenes: Scenes
+  readonly tabs: TabsHandle["report"]
   /** Checks of the native capabilities (menus, windows, shortcuts), run on the home screen. */
   readonly native: Effect.Effect<ReadonlyArray<Check>>
 }
@@ -115,6 +118,7 @@ export const runConformance = (ctx: ConformanceContext) =>
       ),
       ...screenChecks(doc, profile),
       ...chatChecks(doc.defaultView ?? window, profile, ctx.observed, ctx.approvals()),
+      ...tabsChecks(doc, profile, ctx.tabs()),
     ]
     const native = yield* ctx.native
     const settings = yield* settingsScreen(ctx)

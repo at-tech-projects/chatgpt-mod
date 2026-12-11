@@ -1,25 +1,24 @@
-import type { Notifications, Panels, Sidebar, Slots } from "@chatgpt-mod/sdk"
+import type { Notifications, Sidebar, Slots } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { addStyle, type DomWatcher, watchDom } from "./dom.ts"
 import { mountToaster, notifications } from "./notifications.ts"
-import { makePanels } from "./panels.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeSettingsPage, REPLACED_ATTRIBUTE } from "./settings-page.ts"
 import { HIDDEN_ATTRIBUTE, makeSidebar } from "./sidebar.ts"
 import { makeSlots } from "./slots.ts"
+import { makeSurfaces, type Surfaces } from "./surfaces.ts"
 import type { CoreBridge } from "./traffic.ts"
 
-interface UiServices {
+interface UiServices extends Surfaces {
   readonly slots: Slots["Service"]
   readonly sidebar: Sidebar["Service"]
-  readonly panels: Panels["Service"]
   readonly notifications: Notifications["Service"]
   /** Observer of the page shared by every part of the core. */
   readonly watcher: DomWatcher
 }
 
-/** What the core adds to the page: anchors, sidebar filters, the Mods settings page, panels. */
+/** What the core adds to the page: anchors, sidebar filters, the Mods settings page, panels, tabs. */
 export const makeUiServices = (
   doc: Document,
   profile: BuildProfile,
@@ -35,11 +34,12 @@ export const makeUiServices = (
     // Before the slots: the settings section anchor lives in the page it creates.
     yield* makeSettingsPage(doc, profile, watcher)
     yield* mountToaster(doc)
+    const surfaces = yield* makeSurfaces(doc, profile, watcher, { bridge, windowPanel })
     return {
       notifications,
       watcher,
       slots: yield* makeSlots(doc, profile, watcher),
       sidebar: yield* makeSidebar(doc, profile, watcher),
-      panels: yield* makePanels(doc, bridge, windowPanel),
+      ...surfaces,
     } satisfies UiServices
   })

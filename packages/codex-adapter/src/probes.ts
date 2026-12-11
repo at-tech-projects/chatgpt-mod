@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect"
 import type { Scope } from "effect"
 
-import { installCodexUi, resolveCodexUi } from "./codex-react/index.ts"
+import { type CodexUiStatus, installCodexUi } from "./codex-react/index.ts"
 import type { makeCodexServices } from "./codex-services.ts"
 import { observeTraffic } from "./conformance/observe.ts"
 import { type ConformanceContext, runConformance } from "./conformance/run.ts"
@@ -50,6 +50,9 @@ interface Base {
   }
   readonly watcher: DomWatcher
   readonly codex: Effect.Success<ReturnType<typeof makeCodexServices>>
+  /** The app's React, resolved once by the core. */
+  readonly codexUi: CodexUiStatus
+  readonly tabs: ConformanceContext["tabs"]
   /** Checks of the native capabilities (built by native-services.ts). */
   readonly native: { readonly conformance: ConformanceContext["native"] }
 }
@@ -77,7 +80,7 @@ export const installProbes = (
   Effect.gen(function* () {
     const { profile, appVersion } = selected
     const options = yield* coreOptions(selected.core)
-    const codex = yield* resolveCodexUi(document, profile)
+    const codex = base.codexUi
     const codexReport = yield* installCodexUi(document, profile, codex, base.watcher, options)
     env.report?.("codexUi", codexReport)
     const observed = yield* observeTraffic(base.codex.rpc, base.codex.traffic)
@@ -97,6 +100,7 @@ export const installProbes = (
       codex,
       codexReport,
       scenes,
+      tabs: base.tabs,
       native: base.native.conformance,
     }
     env.probe?.("conformance", () => run(runConformance(conformance)))

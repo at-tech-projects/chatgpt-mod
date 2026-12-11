@@ -1,4 +1,5 @@
 import type { MenuTarget, MenuTargetKind } from "@chatgpt-mod/sdk"
+import type { IconButtonProps } from "@chatgpt-mod/ui"
 
 import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profile-26-1201.ts"
@@ -114,6 +115,34 @@ export interface ConformanceProfile {
   readonly request: string
 }
 
+/** How the app's tabs and main navigation are reached (docs/adr/0022). */
+export interface TabsProfile {
+  /** Hint module id and panel id of the app's tab panel controller (found by shape). */
+  readonly controller: { readonly module: string; readonly panel: string }
+  /** Hint module id of the tab type registry, and a tab kind the app always registers. */
+  readonly registry: { readonly module: string; readonly probeKind: string }
+  /** An element of the main view: the chat's scope is the nearest store context above it. */
+  readonly scopeElement: string
+  /** Key of the scope's value identifying the chat (proves the context is a chat scope). */
+  readonly scopeKey: string
+  /** Keys of the scope's value giving a chat identity stable across restarts, tried in order. */
+  readonly identityKeys: ReadonlyArray<string>
+  /** Element and attribute telling the layout of the tab panel, and the full view value. */
+  readonly layout: { readonly selector: string; readonly attribute: string; readonly full: string }
+  /** Button switching the tab panel between split and full view. */
+  readonly layoutToggle: string
+  /** A tab of the strip, and the attribute holding its id (its text is the title). */
+  readonly tabTitle: { readonly selector: string; readonly idAttribute: string }
+  readonly navigation: {
+    /** A destination always in the main navigation: its list receives the plugin entries. */
+    readonly anchor: string
+    /** The app's destinations in that list; plugin entries follow the last one. */
+    readonly destination: string
+    /** Kit button props matching the app's navigation entries. */
+    readonly button: Pick<IconButtonProps, "color" | "variant" | "size" | "iconSize" | "pill">
+  }
+}
+
 /** An entry of a native menu (built by the page or by the main process). */
 export interface NativeEntry {
   readonly id: string
@@ -191,6 +220,7 @@ export interface BuildProfile {
   readonly rpc: RpcProfile
   readonly settingsPage: SettingsPageProfile
   readonly react: ReactProfile
+  readonly tabs: TabsProfile
   readonly conformance: ConformanceProfile
   readonly fidelity: FidelityProfile
   readonly menus: MenuProfile
