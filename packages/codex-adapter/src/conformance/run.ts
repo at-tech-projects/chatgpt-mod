@@ -5,6 +5,7 @@ import type { BuildProfile } from "../profiles.ts"
 import type { Scenes } from "../scenes.ts"
 import {
   anchorCheck,
+  chatChecks,
   type Check,
   check,
   type CheckStatus,
@@ -27,6 +28,8 @@ export interface ConformanceContext {
   }
   readonly bridge: boolean
   readonly observed: Observed
+  /** Approval requests decoded since the core started. */
+  readonly approvals: () => number
   /** Sends the profile's read-only request; error message or null. */
   readonly request: Effect.Effect<string | null>
   readonly codex: CodexUiStatus
@@ -109,6 +112,7 @@ export const runConformance = (ctx: ConformanceContext) =>
         anchorCheck(doc, profile, anchor, "degraded"),
       ),
       ...screenChecks(doc, profile),
+      ...chatChecks(doc.defaultView ?? window, profile, ctx.observed, ctx.approvals()),
     ]
     const settings = yield* settingsScreen(ctx)
     yield* ctx.scenes.home

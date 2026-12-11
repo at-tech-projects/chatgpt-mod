@@ -90,6 +90,7 @@ export const installProbes = (
       theme: base.theme,
       bridge: env.bridge !== undefined,
       observed,
+      approvals: base.codex.approvals.seen,
       request: pingAppServer(base, profile),
       codex,
       codexReport,

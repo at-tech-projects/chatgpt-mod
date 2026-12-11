@@ -47,6 +47,32 @@ interface ApprovalDeps {
   readonly canAnswer: boolean
 }
 
+type Engine = ReturnType<typeof makeApprovalEngine>
+
+/** Asks the plugins; sends their answer when there is one (true) or leaves it to Codex (false). */
+const settleWith =
+  (deps: ApprovalDeps, engine: Engine) =>
+  (id: string | number, request: ApprovalRequest, answer: (outcome: Answer) => unknown) =>
+    Effect.gen(function* () {
+      const record = yield* engine.decide(request)
+      const outcome = record.outcome
+      if (outcome === "ask") return false
+      const sent = yield* deps.traffic.respond(id, request.chatId, answer(outcome)).pipe(
+        Effect.as(true),
+        Effect.catch((error) =>
+          Effect.logWarning(`[chatgpt-mod] approval answer not sent: ${error.message}`).pipe(
+            Effect.as(false),
+          ),
+        ),
+      )
+      if (!sent) return false
+      yield* Effect.logInfo(
+        `[chatgpt-mod] ${request.kind} "${request.summary}": ${outcome} by ${record.decidedBy ?? "?"}`,
+      )
+      yield* deps.notifications.show(notice(record, outcome))
+      return true
+    })
+
 /**
  * Approval requests from the server: observed by every plugin (ApprovalRequested), answered by
  * plugin handlers when they agree before the delay, otherwise handed to Codex unchanged.
@@ -55,40 +81,19 @@ export const makeApprovals = (deps: ApprovalDeps) =>
   Effect.gen(function* () {
     const engine = makeApprovalEngine({ timeout: APPROVAL_TIMEOUT, autoApprove: deps.autoApprove })
     const context = yield* Effect.context()
-    const settle = (
-      id: string | number,
-      request: ApprovalRequest,
-      answer: (outcome: Answer) => unknown,
-    ) =>
-      Effect.gen(function* () {
-        const record = yield* engine.decide(request)
-        const outcome = record.outcome
-        if (outcome === "ask") return false
-        const sent = yield* deps.traffic.respond(id, request.chatId, answer(outcome)).pipe(
-          Effect.as(true),
-          Effect.catch((error) =>
-            Effect.logWarning(`[chatgpt-mod] approval answer not sent: ${error.message}`).pipe(
-              Effect.as(false),
-            ),
-          ),
-        )
-        if (!sent) return false
-        yield* Effect.logInfo(
-          `[chatgpt-mod] ${request.kind} "${request.summary}": ${outcome} by ${record.decidedBy ?? "?"}`,
-        )
-        yield* deps.notifications.show(notice(record, outcome))
-        return true
-      })
+    const settle = settleWith(deps, engine)
+    let seen = 0
     yield* deps.traffic.gate((held) => {
       const read = readApproval(held, deps.conversation)
       if (read === undefined) return
+      seen += 1
       const { info, answer } = read
       deps.conversation.emit(Conversation.ApprovalRequested, info)
       if (answer === undefined || info.kind === "user-input") return
       if (!deps.canAnswer || !engine.hasHandlers()) return
       return Effect.runPromiseWith(context)(settle(held.id, info, answer))
     })
-    return {
+    const service: Approvals["Service"] = {
       register: deps.canAnswer
         ? engine.service.register
         : () =>
@@ -97,5 +102,7 @@ export const makeApprovals = (deps: ApprovalDeps) =>
               reason: "this Codex build cannot answer approvals",
             }),
       log: engine.service.log,
-    } satisfies Approvals["Service"]
+    }
+    /** Internal: approval requests decoded since the core started (conformance probe). */
+    return { ...service, seen: () => seen }
   })

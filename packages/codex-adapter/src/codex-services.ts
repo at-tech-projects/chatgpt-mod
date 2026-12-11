@@ -62,7 +62,8 @@ const portPrototype = (view: Window): object => {
 interface CodexServices {
   readonly appServer: AppServer["Service"]
   readonly conversation: ConversationState["Service"]
-  readonly approvals: Approvals["Service"]
+  /** `seen`: approval requests decoded, read by the conformance probe. */
+  readonly approvals: Approvals["Service"] & { readonly seen: () => number }
   readonly composer: Composer["Service"]
   readonly workspace: Workspace["Service"]
   readonly agent: AgentSettings["Service"]

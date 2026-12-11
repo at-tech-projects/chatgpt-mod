@@ -87,6 +87,70 @@ export const screenChecks = (doc: Document, profile: BuildProfile): ReadonlyArra
   ),
 ]
 
+/** Capture listeners on the window run before others there (the approval gate relies on it). */
+const captureRunsFirst = (view: Window) => {
+  const order: Array<string> = []
+  const later = () => {
+    order.push("bubble")
+  }
+  const first = () => {
+    order.push("capture")
+  }
+  view.addEventListener("chatgpt-mod-probe", later)
+  view.addEventListener("chatgpt-mod-probe", first, { capture: true })
+  view.dispatchEvent(new Event("chatgpt-mod-probe"))
+  view.removeEventListener("chatgpt-mod-probe", later)
+  view.removeEventListener("chatgpt-mod-probe", first, { capture: true })
+  return order[0] === "capture"
+}
+
+const seen = (id: string, count: number, what: string, missing: string): Check =>
+  count > 0
+    ? { id, status: "ok", detail: `${count} ${what}` }
+    : { id, status: "skipped", detail: missing }
+
+/** Approvals and chat scope (docs/adr/0018, 0019); run on the home screen. */
+export const chatChecks = (
+  view: Window,
+  profile: BuildProfile,
+  observed: Observed,
+  approvals: number,
+): ReadonlyArray<Check> => {
+  const doc = view.document
+  const listed = profile.sidebarProjects(doc).flatMap((project) => project.chatIds)[0]
+  return [
+    check(
+      "approvals.gate",
+      captureRunsFirst(view),
+      "window capture listeners run before the app's",
+      "packages/codex-adapter/src/traffic-gate.ts",
+    ),
+    check(
+      "approvals.answer",
+      profile.traffic.sender(view) !== null,
+      "server requests answered with the page sender",
+      `${profile.source} (traffic.sender, traffic.response)`,
+    ),
+    seen("approvals.requests", approvals, "approval request(s) decoded", "no approval request yet"),
+    seen("chat.origin", observed.threads, "thread/started flags decoded", "no chat started yet"),
+    check(
+      "chat.active",
+      profile.activeChat(doc) === null,
+      "no chat on screen at home",
+      `${profile.source} (activeChat)`,
+    ),
+    listed === undefined
+      ? { id: "chat.listed", status: "skipped", detail: "no chat in the sidebar projects" }
+      : check(
+          "chat.listed",
+          profile.chatListed(doc, listed),
+          "sidebar chats recognized",
+          `${profile.source} (chatListed)`,
+          "degraded",
+        ),
+  ]
+}
+
 export const reactChecks = (
   profile: BuildProfile,
   status: CodexUiStatus,
