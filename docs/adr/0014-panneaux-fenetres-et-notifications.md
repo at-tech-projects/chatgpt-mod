@@ -20,7 +20,7 @@ Des plugins (dont la preview du design system) veulent afficher du contenu React
 
 - La preview du design system s'ouvre dans sa propre fenêtre depuis la barre de titre, en plus du raccourci Ctrl+Alt+Maj+D (feuille latérale).
 - Le thème de la fenêtre séparée suit le thème système (l'app ne s'y initialise pas) ; passer le thème courant à la fenêtre est un point ouvert.
-- Les onglets natifs de l'app ne sont pas utilisés : leur barre (`data-app-shell-tab-*`) est trop liée à l'état interne.
+- Les onglets natifs de l'app ne sont pas utilisés : leur barre (`data-app-shell-tab-*`) est trop liée à l'état interne. Revu par [0022](0022-onglets-de-plugin-dans-la-barre-de-codex.md) : le cœur passe par le contrôleur d'onglets de l'app, et un onglet est un mode de panneau (`open("tab")`).
 
 ## Alternatives écartées
 

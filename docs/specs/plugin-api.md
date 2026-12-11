@@ -77,7 +77,8 @@ Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/s
 | `Composer`                       | `transformPrompt(fn)`, `.setDraft`, `.insert`, `.draft`                                       | `useComposer()`, `usePromptTransform(fn)`                                                       |
 | `Workspace`                      | `.projects`, `.chats` (`Readable<Loadable<…>>`), `.refresh`                                   | `useProjects()`, `useChats({ projectId })`                                                      |
 | `AgentSettings`                  | `.current`, `.models`, `.update({ model, effort, speed })`                                    | `useAgentSettings()`                                                                            |
-| `Panels`                         | `registerPanel(definePanel({…}))`                                                             | `usePanel(panel)` → `open("side" \| "window")`, `close`, `isOpen`                               |
+| `Panels`                         | `registerPanel(definePanel({…}))`                                                             | `usePanel(panel)` → `open("side" \| "window" \| "tab")`, `close`, `isOpen`                      |
+| `Tabs`                           | `registerTab(defineTab({…}))`, `openTab(tab)`, `.current`, `.activate`, `.close`              | `useTabs()`, `useTab(tab)`, `useTabState(tab)`                                                  |
 | `Notifications`                  | `notify({ title, description, tone, duration })`                                              | `useNotify()`                                                                                   |
 | `Settings`                       | —                                                                                             | `useSetting(defineSetting(key, schema, défaut, ui?))` ; `settingsSection([...])` (avec `Slots`) |
 | `Slots`                          | `mount(anchor, Component)`                                                                    | —                                                                                               |
@@ -106,6 +107,34 @@ settingsSection([Greeting])
 
 Données asynchrones : `Loadable<A>` = `{ status: "loading" } | { status: "ready", value } | { status: "unsupported", reason }`. Interceptions : `Support` = `Supported | Unsupported`.
 
+## Onglets et navigation ([ADR 0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md), [0023](../adr/0023-persistance-des-onglets-de-plugin.md))
+
+```tsx
+const NotesTab = defineTab({
+  id: "notes",
+  title: "Notes",
+  icon: "pencil", // nom d'icône du kit
+  component: Notes,
+  state: defineSetting("notes", Schema.String, ""), // persisté dans config.json
+  navigation: { label: "Notes" }, // entrée dans la navigation principale
+})
+
+const Notes = () => {
+  const [text, setText] = useTabState(NotesTab)
+  const { tabs, active, activate, close } = useTabs() // onglets du chat affiché, ceux de Codex compris
+  …
+}
+
+export const plugin = definePlugin({
+  id: "example-tab",
+  inject: [Panels, Tabs, Settings],
+  config: Schema.Struct({}),
+  setup: () => registerTab(NotesTab),
+})
+```
+
+Un onglet s'ouvre dans la barre d'onglets du chat affiché, à côté de Modifications, du navigateur ou du terminal ; chaque chat a ses onglets. `useTab(tab)` donne `isOpen`, `isActive`, `fullView`, `open({ focus, fullView })`, `activate`, `close` ; `openTab(tab)` l'ouvre depuis un Effect ; `usePanel(tab).open("tab")` aussi. L'entrée de navigation ouvre l'onglet en affichage complet. Les onglets de plugin se rouvrent au redémarrage dans le chat où ils étaient ouverts. Là où le build n'a pas d'onglets, `useTabs().supported` est faux et `open` renvoie `Unsupported`.
+
 ## Kit UI
 
 Les composants suivent le thème de Codex par les variables `--cgm-*` que le cœur relie au build ([ui-kit.md](ui-kit.md)) : `Button` (`color`, `variant`, `size`), `IconButton`, `Badge`, `Switch`, `Select`, `TextField`, `SettingsSection`/`SettingsRow`, `Tabs`, `Menu`, `Popover`, `Dialog`/`Sheet`, `toast`… Pour un style en ligne : `cssVar("text-secondary")`, liste dans `tokens`, intentions dans `INTENT_COLORS`. Le cœur monte un `Toaster` par fenêtre : un plugin n'en monte pas.
@@ -125,7 +154,7 @@ Les composants suivent le thème de Codex par les variables `--cgm-*` que le cœ
 
 ## Tests de plugin
 
-`@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `emit(event, payload)`, `conversation`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`.
+`@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres, et `"tabs"` pour un build sans onglets), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode), `appTabs` (onglets de Codex déjà ouverts). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `tabs` (`view()`, `tab("<plugin>/<onglet>")`, `destinations()`, `navigate(label)`), `emit(event, payload)`, `conversation`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`.
 
 ## Build et développement
 
