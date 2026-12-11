@@ -99,3 +99,50 @@ test("turn events carry their origin and window scope; on() filters them", async
     await close()
   }
 })
+
+test("a chat started from this window is the active chat before the page shows it", async () => {
+  document.body.innerHTML = codex
+  const lines: Array<string> = []
+  const listener = definePlugin({
+    id: "listener",
+    inject: [Events],
+    config: Schema.Struct({}),
+    setup: () =>
+      on(
+        Conversation.TurnStarted,
+        (info) => {
+          lines.push(info.chatId)
+        },
+        { scope: "active" },
+      ),
+  })
+  const { close } = await startCore([listener])
+  try {
+    act(() => {
+      const first = row("chat-1")
+      if (first !== null) first.dataset["appActionSidebarThreadActive"] = "false"
+      const composer = document.querySelector<HTMLElement>("[data-codex-composer]")
+      if (composer !== null) composer.dataset["placeholderIsLabel"] = ""
+    })
+    act(() => {
+      const request = {
+        id: 1,
+        method: "turn/start",
+        params: { input: [{ type: "text", text: "hi" }] },
+      }
+      window.dispatchEvent(
+        new CustomEvent("codex-message-from-view", {
+          detail: { type: "mcp-request", hostId: "local", request },
+        }),
+      )
+    })
+    await started("new-1")
+    await notify("turn/started", turn("new-1", "t1"))
+    await notify("turn/started", turn("chat-2", "t2"))
+    await waitFor(() => {
+      expect(lines).toEqual(["new-1"])
+    })
+  } finally {
+    await close()
+  }
+})
