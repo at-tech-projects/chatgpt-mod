@@ -100,6 +100,7 @@ const scale = {
   "font-sans": "--font-sans",
   "font-mono": "--font-mono",
   "font-weight-normal": "--font-ui-weight",
+  "font-weight-regular": "--font-weight-normal",
   "font-weight-medium": "--font-weight-medium",
   "font-weight-semibold": "--font-weight-semibold",
   "text-xs": "--text-xs",
@@ -184,6 +185,7 @@ const effects = {
 /** Codex 26.1201.x: verified live on 26.1201.41126 (MSIX 26.1201.5006.0) on 2026-12-10. */
 export const codex26_1201Theme: ThemeProfile = {
   name: "26.1201",
+  source: "packages/codex-adapter/src/theme/codex-26.1201.ts",
   matches: (appVersion) => appVersion.startsWith("26.1201."),
   tokens: {
     ...colors,

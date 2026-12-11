@@ -3,7 +3,7 @@ import type { ComponentPropsWithRef, ReactNode } from "react"
 import { Icon, type IconGlyph } from "./icon.tsx"
 import type { IconName } from "./icons.ts"
 import { cx, flag } from "./internal/cx.ts"
-import { type NativeButtonHost, useNativeButton } from "./internal/host.ts"
+import { type NativeButtonHost, useKitDefaults, useNativeButton } from "./internal/host.ts"
 import { NativeButton, plainText } from "./native-button.tsx"
 import { Spinner } from "./spinner.tsx"
 import { UiStyles } from "./styles/index.tsx"
@@ -19,6 +19,7 @@ export interface ButtonProps extends Omit<ComponentPropsWithRef<"button">, "colo
   readonly variant?: IntentVariant | undefined
   /** Height from 20px (3xs) to 44px (3xl); md (28px) by default, like Codex. */
   readonly size?: ButtonSize | undefined
+  /** Rounded ends; defaults to the host's button shape (square ends outside an app). */
   readonly pill?: boolean | undefined
   /** Full width. */
   readonly block?: boolean | undefined
@@ -88,8 +89,11 @@ const nativeFor = (props: ButtonProps, host: NativeButtonHost | undefined) => {
 }
 
 /** Button with the variants, sizes and states of the Codex design system. */
-export const Button = (props: ButtonProps) =>
-  nativeFor(props, useNativeButton()) ?? <KitButton {...props} />
+export const Button = (props: ButtonProps) => {
+  const { buttonPill } = useKitDefaults()
+  const resolved = { ...props, pill: props.pill ?? buttonPill }
+  return nativeFor(resolved, useNativeButton()) ?? <KitButton {...resolved} />
+}
 
 const KitButton = (props: ButtonProps) => {
   const {

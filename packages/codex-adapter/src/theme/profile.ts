@@ -5,6 +5,8 @@
  */
 export interface ThemeProfile {
   readonly name: string
+  /** Source file of the mapping, named in conformance reports. */
+  readonly source: string
   readonly matches: (appVersion: string) => boolean
   readonly tokens: Readonly<Record<string, string>>
 }

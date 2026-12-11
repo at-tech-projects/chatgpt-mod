@@ -54,5 +54,5 @@ export const installTheme = (doc: Document, appVersion: string) =>
         missing,
       )
     }
-    return { profile: theme.name, missing }
+    return { profile: theme.name, source: theme.source, missing }
   })

@@ -63,6 +63,8 @@ export const scaleTokens = {
   "font-sans": raw('-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'),
   "font-mono": raw('ui-monospace, "SFMono-Regular", "SF Mono", menlo, consolas, monospace'),
   "font-weight-normal": raw("430"),
+  /** Regular weight of buttons and secondary text (menus and rows use the UI weight). */
+  "font-weight-regular": raw("400"),
   "font-weight-medium": raw("500"),
   "font-weight-semibold": raw("600"),
   "text-xs": raw("12px"),

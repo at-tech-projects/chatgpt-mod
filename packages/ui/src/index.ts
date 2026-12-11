@@ -18,6 +18,7 @@ export { TextArea, type TextAreaProps, TextField, type TextFieldProps } from "./
 export { Icon, type IconGlyph, type IconProps } from "./icon.tsx"
 export { type IconName, iconNames, icons } from "./icons.ts"
 export {
+  type KitDefaults,
   KitHost,
   type NativeButtonHost,
   type NativeButtonIsland,

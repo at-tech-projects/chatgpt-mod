@@ -29,12 +29,20 @@ export interface NativeButtonHost {
   readonly mount: (container: HTMLElement) => NativeButtonIsland
 }
 
+/** Defaults of the host's design system that differ between apps (e.g. pill buttons). */
+export interface KitDefaults {
+  readonly buttonPill: boolean
+}
+
 interface HostState {
   readonly glyphs: Readonly<Record<string, IconGlyph>>
   readonly button: NativeButtonHost | undefined
+  readonly defaults: KitDefaults
 }
 
-let state: HostState = { glyphs: {}, button: undefined }
+const KIT_DEFAULTS: KitDefaults = { buttonPill: false }
+
+let state: HostState = { glyphs: {}, button: undefined, defaults: KIT_DEFAULTS }
 const listeners = new Set<() => void>()
 
 const update = (next: HostState) => {
@@ -62,6 +70,13 @@ export const KitHost = {
       update({ ...state, glyphs: Object.fromEntries(kept) })
     }
   },
+  provideDefaults: (defaults: Partial<KitDefaults>) => {
+    const next = { ...state.defaults, ...defaults }
+    update({ ...state, defaults: next })
+    return () => {
+      if (state.defaults === next) update({ ...state, defaults: KIT_DEFAULTS })
+    }
+  },
   provideNativeButton: (button: NativeButtonHost) => {
     update({ ...state, button })
     return () => {
@@ -72,6 +87,9 @@ export const KitHost = {
 
 export const useIconOverride = (name: string): IconGlyph | undefined =>
   useSyncExternalStore(subscribe, () => state.glyphs[name])
+
+export const useKitDefaults = (): KitDefaults =>
+  useSyncExternalStore(subscribe, () => state.defaults)
 
 export const useNativeButton = (): NativeButtonHost | undefined =>
   useSyncExternalStore(subscribe, () => state.button)

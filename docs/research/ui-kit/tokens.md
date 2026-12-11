@@ -253,6 +253,7 @@ Généré depuis l'app live (26.1201.41126, apparence « ChatGPT », 2026-12-10)
 | `--cgm-font-sans`              | `--font-sans`                                          | -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif                              | =      |
 | `--cgm-font-mono`              | `--font-mono`                                          | ui-monospace, SFMono-Regular, "SF Mono", menlo, consolas, "Liberation Mono", monospace | =      |
 | `--cgm-font-weight-normal`     | `--font-ui-weight`                                     | 430                                                                                    | =      |
+| `--cgm-font-weight-regular`    | `--font-weight-normal`                                 | 400 (boutons, descriptions ; mesuré le 2026-12-11)                                     | =      |
 | `--cgm-font-weight-medium`     | `--font-weight-medium`                                 | 500                                                                                    | =      |
 | `--cgm-font-weight-semibold`   | `--font-weight-semibold`                               | 600                                                                                    | =      |
 | `--cgm-text-xs`                | `--text-xs`                                            | 12px                                                                                   | =      |

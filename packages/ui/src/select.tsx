@@ -126,6 +126,7 @@ const selectTrigger = <V extends string>(
     variant={props.variant === "ghost" ? "ghost" : "soft"}
     data-variant-look={props.variant ?? "toolbar"}
     size={props.size}
+    pill={false}
     disabled={props.disabled}
     role="combobox"
     aria-label={props.label}
