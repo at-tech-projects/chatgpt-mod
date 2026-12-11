@@ -540,6 +540,11 @@
               {
                 "name": "@chatgpt-mod/sdk/testing",
                 "message": "The testing kit is for tests only."
+              },
+              {
+                "name": "@chatgpt-mod/ui",
+                "importNames": ["KitHost"],
+                "message": "Golden rule (docs/adr/0006-regle-d-or.md): KitHost is the core's integration point (docs/adr/0016); plugins use the kit components only."
               }
             ]
           }
@@ -698,6 +703,11 @@
               {
                 "name": "@chatgpt-mod/sdk/testing",
                 "message": "The testing kit is for tests only."
+              },
+              {
+                "name": "@chatgpt-mod/ui",
+                "importNames": ["KitHost"],
+                "message": "Golden rule (docs/adr/0006-regle-d-or.md): KitHost is the core's integration point (docs/adr/0016); plugins use the kit components only."
               }
             ]
           }
@@ -712,3 +722,4 @@
     }
   ]
 }
+
