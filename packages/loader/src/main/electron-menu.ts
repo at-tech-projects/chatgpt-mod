@@ -31,9 +31,18 @@ type Select = (contents: WebContents, id: string) => void
 const prepared = new WeakMap<WebContents, Prepared>()
 let pending: { readonly contents: WebContents; popped: boolean } | null = null
 let hooked = false
+const stats = { prepared: 0, appended: 0, own: 0, open: 0 }
+
+const opened = () => {
+  stats.open += 1
+}
+const closed = () => {
+  stats.open = Math.max(0, stats.open - 1)
+}
 
 /** Entries the page prepared for the menu about to open (consumed once). */
 export const prepareMenu = (contents: WebContents, items: ReadonlyArray<NativeMenuItem>) => {
+  if (items.length > 0) stats.prepared += 1
   prepared.set(contents, { items, at: Date.now() })
 }
 
@@ -86,7 +95,12 @@ const wrapPopup = (select: Select) => {
     if (current !== null && !current.popped) {
       current.popped = true
       const items = take(current.contents)
-      if (items.length > 0) this.append(new MenuItem({ type: "separator" }))
+      if (items.length > 0) {
+        this.append(new MenuItem({ type: "separator" }))
+        stats.appended += 1
+        opened()
+        this.once("menu-will-close", closed)
+      }
       for (const entry of templateFor(current.contents, items, select))
         this.append(new MenuItem(entry))
     }
@@ -104,7 +118,9 @@ const settle = (contents: WebContents, select: Select) => {
   const window = BrowserWindow.fromWebContents(contents)
   if (items.length === 0 || window === null) return
   current.popped = true
-  Menu.buildFromTemplate(templateFor(contents, items, select)).popup({ window })
+  stats.own += 1
+  opened()
+  Menu.buildFromTemplate(templateFor(contents, items, select)).popup({ window, callback: closed })
 }
 
 const hookContents = (contents: WebContents, select: Select) => {
@@ -131,3 +147,6 @@ export const installMenuHooks = (select: Select) => {
 }
 
 export const menuHooked = () => hooked
+
+/** Counters of the menus that got plugin entries (conformance, live checks). */
+export const menuStats = () => ({ ...stats })

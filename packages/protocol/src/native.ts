@@ -130,5 +130,13 @@ export const NativeInfo = Schema.Struct({
   window: Schema.Boolean,
   /** before-input-event is observed on the sender (window-wide shortcuts). */
   shortcuts: Schema.Boolean,
+  /** Menus since start: entries prepared by pages, app menus extended, menus of our own shown,
+   * and those still open. */
+  menus: Schema.Struct({
+    prepared: Schema.Int,
+    appended: Schema.Int,
+    own: Schema.Int,
+    open: Schema.Int,
+  }),
 })
 export type NativeInfo = typeof NativeInfo.Type

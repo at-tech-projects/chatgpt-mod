@@ -41,6 +41,9 @@ const ask = (
 const flag = (value: unknown, key: string) =>
   typeof value === "object" && value !== null && Reflect.get(value, key) === true
 
+const field = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined
+
 const region = (element: Element) => {
   const style = element.ownerDocument.defaultView?.getComputedStyle(element)
   if (style === undefined) return ""
@@ -135,7 +138,7 @@ export const nativeChecks = (ctx: NativeContext) =>
       check(
         "menu.main",
         flag(info, "menuHook"),
-        "Menu.prototype.popup wrapped",
+        `Menu.prototype.popup wrapped; menus ${JSON.stringify(field(info, "menus") ?? null)}`,
         `${LOADER}/electron-menu.ts`,
         "degraded",
       ),

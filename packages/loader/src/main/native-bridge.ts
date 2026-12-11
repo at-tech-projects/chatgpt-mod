@@ -13,7 +13,7 @@ import {
 import { Effect, Schema } from "effect"
 import { BrowserWindow, type WebContents } from "electron"
 
-import { installMenuHooks, menuHooked, prepareMenu } from "./electron-menu.ts"
+import { installMenuHooks, menuHooked, menuStats, prepareMenu } from "./electron-menu.ts"
 import { installShortcutHooks, setShortcuts, shortcutsObserved } from "./electron-shortcuts.ts"
 import { applyAction, stateOf, targetWindow, watchWindow } from "./electron-window.ts"
 import { broadcast, handleBridge } from "./electron.ts"
@@ -109,6 +109,7 @@ export const installNativeBridge = (run: Run) => {
       menuHook: menuHooked(),
       window: BrowserWindow.fromWebContents(sender) !== null,
       shortcuts: shortcutsObserved(sender),
+      menus: menuStats(),
     }
     return Promise.resolve(info)
   })
