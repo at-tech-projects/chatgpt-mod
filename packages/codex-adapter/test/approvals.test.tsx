@@ -102,7 +102,7 @@ const guard = definePlugin({
     }),
 })
 
-test("plugins answer approvals in the app's place; ask hands the request to the app unchanged", async () => {
+test("plugins answer approvals in the app's place; ask leaves them to the app", async () => {
   document.body.innerHTML = codex
   observed.length = 0
   const sent = appSender()
@@ -117,7 +117,7 @@ test("plugins answer approvals in the app's place; ask hands the request to the 
     await commandRequest(10, "npm install")
     await waitFor(() => {
       expect(sent).toHaveLength(3)
-      expect(router.seen).toEqual([10])
+      expect(router.seen).toEqual([7, 8, 9, 10])
     })
     expect(sent).toEqual([
       {
@@ -162,7 +162,7 @@ test("plugins answer approvals in the app's place; ask hands the request to the 
   }
 })
 
-test("with auto-approval switched off, approvals go to the app and refusals still apply", async () => {
+test("with auto-approval switched off, approvals are left to the app and refusals still apply", async () => {
   document.body.innerHTML = codex
   const sent = appSender()
   const { bridge } = fakeBridge()
@@ -175,7 +175,7 @@ test("with auto-approval switched off, approvals go to the app and refusals stil
     await commandRequest(11, "echo ok")
     await commandRequest(12, "rm -rf build")
     await waitFor(() => {
-      expect(router.seen).toEqual([11])
+      expect(router.seen).toEqual([11, 12])
       expect(sent).toHaveLength(1)
     })
     expect(log?.get()[1]).toMatchObject({ outcome: "ask", note: "auto-approval disabled" })
@@ -185,7 +185,7 @@ test("with auto-approval switched off, approvals go to the app and refusals stil
   }
 })
 
-test("without plugin handlers, requests reach the app at once", async () => {
+test("without plugin handlers, nothing is answered", async () => {
   document.body.innerHTML = codex
   const sent = appSender()
   const { close } = await startCore([])

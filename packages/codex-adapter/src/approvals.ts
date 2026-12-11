@@ -61,6 +61,12 @@ const Resolved = Schema.Struct({
 
 const key = (threadId: string, id: string | number) => `${threadId}/${String(id)}`
 
+const isServerRequest = (value: unknown): value is ServerRequest =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof Reflect.get(value, "method") === "string" &&
+  ["string", "number"].includes(typeof Reflect.get(value, "id"))
+
 /**
  * Requests seen once whatever the path (window message or state pushed over RPC, repeated on
  * each push), and those already answered (serverRequest/resolved), by the user or another window.
@@ -119,9 +125,9 @@ const settleWith =
 
 /**
  * Approval requests from the server: observed by every plugin (ApprovalRequested), answered by
- * plugin handlers when they agree before the delay, otherwise left to Codex. Requests the page
- * receives as window messages are held while plugins decide; those the main process pushes in
- * the chat state (26.1201) are already on screen and are answered in place.
+ * plugin handlers when they agree before the delay, otherwise left to Codex. The request reaches
+ * the page either in the chat state the main process pushes over RPC (26.1201) or as a window
+ * message; the app shows its card at once in both cases, and a plugin's answer resolves it.
  */
 export const makeApprovals = (deps: ApprovalDeps) =>
   Effect.gen(function* () {
@@ -130,19 +136,21 @@ export const makeApprovals = (deps: ApprovalDeps) =>
     const tracker = yield* makeTracker(deps.traffic)
     const settle = settleWith(deps, engine, (threadId, id) => !tracker.resolved(threadId, id))
     let seen = 0
-    const consider = (held: ServerRequest) => {
-      const read = readApproval(held, deps.conversation)
-      if (read === undefined || !tracker.first(read.info.chatId, held.id)) return
+    const consider = (request: ServerRequest) => {
+      const read = readApproval(request, deps.conversation)
+      if (read === undefined || !tracker.first(read.info.chatId, request.id)) return
       seen += 1
       const { info, answer } = read
       deps.conversation.emit(Conversation.ApprovalRequested, info)
       if (answer === undefined || info.kind === "user-input") return
       if (!deps.canAnswer || !engine.hasHandlers()) return
-      return Effect.runPromiseWith(context)(settle(held.id, info, answer))
+      Effect.runForkWith(context)(settle(request.id, info, answer))
     }
-    yield* deps.traffic.gate(consider)
+    yield* deps.traffic.serverRequests((_method, request) => {
+      if (isServerRequest(request)) consider(request)
+    })
     yield* deps.rpc.incoming((args) => {
-      for (const request of deps.serverRequests(args)) void consider(request)
+      for (const request of deps.serverRequests(args)) consider(request)
     })
     const service: Approvals["Service"] = {
       register: deps.canAnswer

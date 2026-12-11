@@ -20,24 +20,11 @@ type Listener = (method: string, payload: unknown) => void
 /** Rewrites request params; may return a Promise. */
 export type Interceptor = (params: unknown) => unknown
 
-/** A request from the server to the page, before the app sees it. */
-interface HeldRequest {
-  readonly id: string | number
-  readonly method: string
-  readonly params?: unknown
-}
-
-/**
- * Decides on a server request before the app: undefined lets it through now; a Promise holds it
- * until it settles: true = answered by the core (the app never sees it), false = given to the app.
- */
-export type Gate = (request: HeldRequest) => Promise<boolean> | undefined
-
 /** App-server traffic of one window: observation of both directions, requests, interception. */
 export interface Traffic {
   /** Server notifications (method, params). */
   readonly notifications: (listener: Listener) => Effect.Effect<void, never, Scope.Scope>
-  /** Requests from the server to the page (approvals, user input). */
+  /** Requests from the server sent to the page as window messages (method, { id, method, params }). */
   readonly serverRequests: (listener: Listener) => Effect.Effect<void, never, Scope.Scope>
   /** Requests the app sends (method, params), as sent by the app. */
   readonly sent: (listener: Listener) => Effect.Effect<void, never, Scope.Scope>
@@ -48,8 +35,6 @@ export interface Traffic {
     method: string,
     interceptor: Interceptor,
   ) => Effect.Effect<Support, never, Scope.Scope>
-  /** Installs the gate of server requests (one per window) until the scope closes. */
-  readonly gate: (gate: Gate) => Effect.Effect<void, never, Scope.Scope>
   /** Answers a server request in the app's place. */
   readonly respond: (
     id: string | number,

@@ -87,23 +87,6 @@ export const screenChecks = (doc: Document, profile: BuildProfile): ReadonlyArra
   ),
 ]
 
-/** Capture listeners on the window run before others there (the approval gate relies on it). */
-const captureRunsFirst = (view: Window) => {
-  const order: Array<string> = []
-  const later = () => {
-    order.push("bubble")
-  }
-  const first = () => {
-    order.push("capture")
-  }
-  view.addEventListener("chatgpt-mod-probe", later)
-  view.addEventListener("chatgpt-mod-probe", first, { capture: true })
-  view.dispatchEvent(new Event("chatgpt-mod-probe"))
-  view.removeEventListener("chatgpt-mod-probe", later)
-  view.removeEventListener("chatgpt-mod-probe", first, { capture: true })
-  return order[0] === "capture"
-}
-
 const seen = (id: string, count: number, what: string, missing: string): Check =>
   count > 0
     ? { id, status: "ok", detail: `${count} ${what}` }
@@ -119,12 +102,6 @@ export const chatChecks = (
   const doc = view.document
   const listed = profile.sidebarProjects(doc).flatMap((project) => project.chatIds)[0]
   return [
-    check(
-      "approvals.gate",
-      captureRunsFirst(view),
-      "window capture listeners run before the app's",
-      "packages/codex-adapter/src/traffic-gate.ts",
-    ),
     check(
       "approvals.answer",
       profile.traffic.sender(view) !== null,

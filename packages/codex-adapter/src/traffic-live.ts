@@ -2,7 +2,7 @@ import { AppServerError } from "@chatgpt-mod/sdk"
 import { Deferred, Effect, Exit, Option } from "effect"
 
 import type { BuildProfile } from "./profiles.ts"
-import { makeGate, makeRespond } from "./traffic-gate.ts"
+import { makeRespond } from "./traffic-respond.ts"
 import {
   type CoreBridge,
   decodeIncoming,
@@ -51,7 +51,7 @@ const onIncoming = (view: Window, hostId: string, channels: Channels) => (event:
     return
   }
   if (message.type === "mcp-request") {
-    channels.serverRequests.notify(message.request.method, message.request.params)
+    channels.serverRequests.notify(message.request.method, message.request)
     return
   }
   const id = String(message.message.id)
@@ -195,7 +195,6 @@ export const makeTraffic = (view: Window, profile: BuildProfile, bridge: CoreBri
       results: channels.results.add,
       request: makeRequest(view, profile, channels.ours),
       intercept: makeIntercept(profile, bridge),
-      gate: makeGate(view, profile.traffic.hostId),
       respond: makeRespond(view, profile),
     } satisfies Traffic
   })
