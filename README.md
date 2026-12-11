@@ -14,6 +14,7 @@ bun run build                                   # dist/ : loader, hôte renderer
 bun run chatgpt-mod install                     # copie patchée dans %LOCALAPPDATA%\chatgpt-mod
 bun run chatgpt-mod launch                      # lance la copie (profil séparé)
 bun run chatgpt-mod stop                        # arrête la copie, jamais l'app officielle
+bun run chatgpt-mod repair-config               # rend ~/.codex/config.toml à l'app officielle (ADR 0024)
 ```
 
 L'app officielle n'est jamais modifiée : la copie tourne à côté, connectée, avec les mêmes données Codex (`~/.codex`). Après une mise à jour Store, `launch` repatche tout seul et contrôle le nouveau build (`doctor`) : le rapport dit ce qui marche encore et quel profil mettre à jour.

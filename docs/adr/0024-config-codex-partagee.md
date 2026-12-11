@@ -1,0 +1,37 @@
+# 0024 — La copie ne laisse jamais ses chemins dans `~/.codex/config.toml`
+
+- Statut : accepté (vérifié en direct sur Codex 26.1201.41126 le 2026-12-11)
+- Date : 2026-12-11
+- Complète : [0002](0002-strategie-de-patch.md), [0005](0005-exception-node-electron-loader.md)
+
+## Contexte
+
+`~/.codex/config.toml` est partagé par l'app officielle, chaque copie patchée et le CLI `codex`. À chaque démarrage, Codex desktop y écrit les chemins de **sa propre** installation :
+
+- `notify = [ "<app>\\resources\\…\\codex-computer-use.exe", "turn-ended" ]`, écrit directement par le main process (`fs.writeFile`) ;
+- `[mcp_servers.node_repl]` (commande, `NODE_REPL_NODE_PATH`, `CODEX_CLI_PATH`, …) et `[mcp_servers.cua_repl]` (`ChatGPT.exe`), envoyés à `codex.exe` par `config/batchWrite` via le process utilitaire `app-server-host` ;
+- `SKY_CUA_NATIVE_PIPE_DIRECTORY`, le canal nommé de computer-use, un UUID tiré à chaque démarrage : propre à chaque instance.
+
+Une copie écrivait donc ses chemins dans le fichier de l'app officielle. Constaté le 2026-12-11 : le `codex.exe` officiel avait lancé deux `node_repl.exe` depuis le dossier d'une copie de test, et le canal pointait vers une copie arrêtée. Supprimer ou mettre à jour la copie cassait alors computer-use et le notify de l'app officielle jusqu'à son redémarrage, et le CLI `codex` jusqu'à la prochaine réécriture.
+
+## Décision
+
+Le fichier partagé pointe **toujours** vers l'install officielle. Deux mécanismes, qui reposent sur une même fonction pure de `@chatgpt-mod/protocol` (`repairSharedConfig`) :
+
+1. **Garde dans la copie** (`packages/loader/src/main/shared-config.ts`) : le loader surveille `CODEX_HOME` (`fs.watch`, plus un contrôle de secours toutes les 30 s). Quand le fichier nomme le dossier de la copie, il remplace ce dossier par le dossier officiel, sous les trois formes TOML (chaîne littérale, chaîne basique aux antislashs doublés, barres obliques), et remet le dernier canal écrit par l'app officielle. Il n'écrit qu'après deux lectures identiques à 100 ms d'écart, et seulement si le fichier n'a pas changé entre-temps (sinon l'événement suivant reprend). Le dossier officiel vient de `CHATGPT_MOD_OFFICIAL_APP` (posé par `launch`), sinon de `install.json` (copie lancée par son raccourci), sinon du dernier dossier `WindowsApps\OpenAI.Codex_…\app` lu dans le fichier.
+2. **Réparation par le patcher** (`apps/patcher/src/shared-config.ts`) : `stop`, `install` et `launch` réparent le fichier, et `repair-config` le fait à la demande. Elle reconnaît les dossiers `app-*` de la racine et tout dossier `…\chatgpt-mod*\app-<version>` ; l'ancien fichier est gardé dans `config.toml.chatgpt-mod.bak`. Le canal officiel est repris quand il se distingue : aucune copie ne tourne et un seul canal `codex-computer-use-*` est ouvert.
+
+Un texte sans chemin de copie n'est jamais réécrit. Le chemin du fichier passe par le service `Layout` du patcher : les tests ne peuvent pas atteindre le vrai `~/.codex`.
+
+## Conséquences
+
+- L'app officielle et le CLI ne dépendent jamais d'une copie : la supprimer, la mettre à jour ou la laisser planter ne casse rien. Mesuré en direct : les deux écritures de la copie au démarrage sont rendues à l'app officielle en 270 ms et 100 ms.
+- Pendant ces quelques centaines de millisecondes, le fichier nomme la copie ; un `codex` qui démarrerait exactement à ce moment lancerait `node_repl` depuis la copie. Fenêtre jugée acceptable face à l'interception des requêtes internes.
+- Dans la copie, `node_repl` lancé depuis la configuration utilise les binaires officiels (même version) et le canal de computer-use de l'app officielle. Computer-use dans la copie dépend donc de l'app officielle ; c'est le prix d'un fichier partagé qui ne nomme qu'une install.
+- Si le Store retire l'ancienne version pendant qu'une copie tourne sans repatch, le fichier peut nommer l'ancien dossier officiel ; l'app officielle le réécrit à son démarrage, comme sans chatgpt-mod.
+
+## Alternatives écartées
+
+- **Intercepter `config/batchWrite` et le notify dans la copie** : aucune écriture parasite, mais la requête traverse un `MessagePort` vers le process utilitaire avec une sérialisation RPC interne, et le notify passe par une fonction minifiée : fragile à chaque build, contraire à l'esprit de la règle d'or appliquée au cœur.
+- **`CODEX_HOME` séparé pour la copie** : plus aucun conflit, mais la copie perd les chats, réglages et plugins de l'utilisateur, ce qui est son intérêt.
+- **Ne rien faire et redémarrer l'app officielle** : elle réécrit ses chemins au démarrage, mais rien ne la protège entre-temps ni le CLI.

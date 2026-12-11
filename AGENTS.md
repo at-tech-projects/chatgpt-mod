@@ -6,6 +6,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 - Ne jamais écrire, renommer ou supprimer quoi que ce soit sous `C:\Program Files\WindowsApps`. L'install Store se lit seulement.
 - Ne jamais arrêter un processus de l'app officielle (ChatGPT.exe sous WindowsApps) : c'est l'app dans laquelle l'utilisateur travaille. Pour la copie patchée, utiliser `bun run chatgpt-mod stop`, qui ne vise que `%LOCALAPPDATA%\chatgpt-mod`.
+- Ne jamais laisser une copie dans `~/.codex/config.toml`, partagé avec l'app officielle (ADR 0024). Un test ou un outil qui touche à `~/.codex` passe par un chemin injecté (`Layout.codexConfigFile`, `CODEX_HOME` d'un dossier temporaire), jamais par le profil réel.
 - Pas de suppression récursive (la politique d'exécution les bloque) ; supprimer des fichiers précis.
 - Commits locaux uniquement : pas de remote, pas de push.
 
@@ -34,7 +35,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 ## Commandes
 
 - `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Le hook pre-push (`bun run hooks:install`) ne le remplace pas.
-- `bun run build`, `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
+- `bun run build`, `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop|repair-config>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
 - Fidélité et régressions ([docs/specs/fidelity.md](docs/specs/fidelity.md)) : `bun run chatgpt-mod doctor` (conformité du cœur et fidélité du kit sur le build installé, rapports dans `<racine>\reports\<version>`), `bun run test:visual` / `bun run visual:update` (suite visuelle opt-in, hors de `check`), `bun run visual:snapshot --port <port>` (refiger le thème Codex). Un changement voulu du rendu du kit s'accompagne de `visual:update` et du commit des références.
 - Nouveau build Codex : `doctor`, corriger le profil indiqué par chaque contrôle `broken`, relancer `doctor` ; les références de fidélité et les composants de Codex retrouvés par l'adaptateur sont dans le profil (`profile-*-ui.ts`).
 - Essai live : `bun run build`, `bun run chatgpt-mod install`, `bun run chatgpt-mod launch --debug-port 9333`, `bun run devtools status --port 9333`, puis `bun run chatgpt-mod stop`. Journal du main process : `%LOCALAPPDATA%\chatgpt-mod\loader\loader.log`.
