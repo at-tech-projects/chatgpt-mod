@@ -46,13 +46,15 @@ const findAll = (text: string, pattern: (sep: string) => string) =>
     [...text.matchAll(new RegExp(pattern(form.source), "giu"))].map((match) => canonical(match[0])),
   )
 
+/** Whether the config names this folder (or something inside it), in any TOML path form. */
+export const mentionsPath = (text: string, dir: string) =>
+  FORMS.some((form) => dirRegExp(dir, form.sep, "iu").test(text))
+
 /** Copy folders referenced by the config: the given ones plus any chatgpt-mod.../app-... one. */
 export const findCopyDirs = (text: string, known: ReadonlyArray<string> = []) => {
   const found = new Map<string, string>()
   for (const dir of [...known.map(canonical), ...findAll(text, copyDirPattern)]) {
-    if (FORMS.some((form) => dirRegExp(dir, form.sep, "iu").test(text))) {
-      found.set(dir.toLowerCase(), dir)
-    }
+    if (mentionsPath(text, dir)) found.set(dir.toLowerCase(), dir)
   }
   return [...found.values()]
 }

@@ -83,6 +83,7 @@ const services = (world: World) =>
     }),
     Layer.succeed(AppProcesses, {
       list: Effect.sync(() => world.processes),
+      listAll: Effect.sync(() => world.processes),
       stop: (ids) =>
         Effect.sync(() => {
           world.stopped.push(...ids)

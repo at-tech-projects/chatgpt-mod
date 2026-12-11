@@ -14,6 +14,8 @@ export class AppProcesses extends Context.Service<
   AppProcesses,
   {
     readonly list: Effect.Effect<ReadonlyArray<AppProcess>, ProcessError>
+    /** Every process with a known executable (helpers such as node_repl.exe included). */
+    readonly listAll: Effect.Effect<ReadonlyArray<AppProcess>, ProcessError>
     readonly stop: (ids: ReadonlyArray<number>) => Effect.Effect<void, ProcessError>
     /** Starts a detached process; extra environment variables are added to the current ones. */
     readonly start: (
@@ -54,6 +56,13 @@ const LIST = [
   "ConvertTo-Json -Compress",
 ].join(" | ")
 
+const LIST_ALL = [
+  "Get-Process",
+  "Where-Object Path",
+  "Select-Object Id, Path",
+  "ConvertTo-Json -Compress",
+].join(" | ")
+
 const powershell = (script: string, env: Readonly<Record<string, string>> = {}) =>
   ChildProcess.make("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
     env,
@@ -70,6 +79,9 @@ export const AppProcessesLive = Layer.effect(
     return {
       list: spawner
         .string(powershell(LIST))
+        .pipe(Effect.mapError(toProcessError), Effect.flatMap(parseProcessOutput)),
+      listAll: spawner
+        .string(powershell(LIST_ALL))
         .pipe(Effect.mapError(toProcessError), Effect.flatMap(parseProcessOutput)),
       stop: (ids) =>
         ids.length === 0

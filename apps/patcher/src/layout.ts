@@ -15,6 +15,9 @@ export class Layout extends Context.Service<
     readonly reportsDir: string
     /** ~/.codex/config.toml (or CODEX_HOME), shared with the official app: see docs/adr/0024. */
     readonly codexConfigFile: string
+    /** %LOCALAPPDATA% and %APPDATA%: where test homes chatgpt-mod-<name> live (prune). */
+    readonly localDataDir: string
+    readonly roamingDataDir: string
     /** %APPDATA%/chatgpt-mod/plugins, read by the loader at every page load. */
     readonly pluginsDir: string
     /** Output of `bun run build` in this repository. */
@@ -50,6 +53,8 @@ export const LayoutLive = Layer.effect(
       manifestFile: path.join(root, "install.json"),
       reportsDir: path.join(root, "reports"),
       codexConfigFile: path.join(codexHome, "config.toml"),
+      localDataDir: localAppData,
+      roamingDataDir: appData,
       pluginsDir,
       distLoaderDir: path.join(dist, "loader"),
       distPluginsDir: path.join(dist, "plugins"),

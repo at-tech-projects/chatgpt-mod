@@ -22,6 +22,7 @@ export {
   findComputerUsePipe,
   findCopyDirs,
   findOfficialAppDir,
+  mentionsPath,
   repairSharedConfig,
 } from "./codex-config.ts"
 export {

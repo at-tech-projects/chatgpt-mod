@@ -6,7 +6,12 @@ import { DoctorError } from "./errors.ts"
 import { install } from "./install.ts"
 import { launch } from "./launch.ts"
 import { Layout } from "./layout.ts"
-import { repairConfigCommand, statusCommand, stopCommand } from "./maintenance-commands.ts"
+import {
+  pruneCommand,
+  repairConfigCommand,
+  statusCommand,
+  stopCommand,
+} from "./maintenance-commands.ts"
 import { readManifest } from "./manifest.ts"
 import { StoreApp } from "./store.ts"
 
@@ -115,5 +120,6 @@ export const cli = Command.make("chatgpt-mod").pipe(
     doctorCommand,
     stopCommand,
     repairConfigCommand,
+    pruneCommand,
   ]),
 )
