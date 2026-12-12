@@ -9,7 +9,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 - Ne jamais laisser une copie dans `~/.codex/config.toml`, partagé avec l'app officielle (ADR 0024). Un test ou un outil qui touche à `~/.codex` passe par un chemin injecté (`Layout.codexConfigFile`, `CODEX_HOME` d'un dossier temporaire), jamais par le profil réel.
 - Nettoyer les copies avec `bun run chatgpt-mod prune` (aperçu) ; `--yes` seulement à la demande de l'utilisateur.
 - Pas de suppression récursive (la politique d'exécution les bloque) ; supprimer des fichiers précis.
-- Commits locaux uniquement : pas de remote, pas de push.
+- Dépôt distant : `github.com/atinseau/chatgpt-mod` (privé). Un agent ne pousse pas et ne force jamais l'historique sans demande explicite de l'utilisateur ; il travaille dans une branche ou un worktree.
 
 ## Règle d'or (ADR 0006)
 
