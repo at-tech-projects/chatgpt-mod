@@ -10,7 +10,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, type Result, Schema } from "effect"
 
-import { coordinationModels, provisionAgent, type Send } from "../coordination-models.ts"
+import { coordinationModels, provisionAgent, type Send } from "./coordination-models.ts"
 import { expectedGuard, sessionFlags } from "./guard-config.ts"
 import { guardableRoot, managedWorktree, unchangedRoot } from "./protection.ts"
 import { Empty, Thread } from "./protocol.ts"

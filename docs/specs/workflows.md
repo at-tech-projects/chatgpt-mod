@@ -10,7 +10,7 @@ Les [sept diagrammes de séquence](orchestrator/sequences.md) détaillent le par
 
 `nextWorkflowTask(states, limit, eligible?)` choisit une paire `{ state, task }` parmi les tâches prêtes. Le choix privilégie les workflows qui ont le moins de tâches affectées, puis le moins de tentatives lancées, puis l’ordre des entrées. Le prédicat facultatif `(state, task) => boolean` filtre les candidats. Les tâches actives de tous les états fournis comptent dans la limite, même sans candidat éligible. La fonction renvoie `undefined` en l’absence de place, de candidat ou de limite entière positive sûre.
 
-Le choix ne réserve rien. Fournissez un état par exécution, inscrivez le départ par écriture conditionnelle, puis recalculez sur les états actualisés. Après un conflit, relisez le journal avant tout nouvel envoi. Voir [les tests du moteur](../../packages/sdk/test/workflow.test.ts) et [le répartiteur du plugin](../../plugins/orchestrator/src/batch/schedule.ts).
+Le choix ne réserve rien. Fournissez un état par exécution, inscrivez le départ par écriture conditionnelle, puis recalculez sur les états actualisés. Après un conflit, relisez le journal avant tout nouvel envoi. Voir [les tests du moteur](../../packages/sdk/test/workflow/workflow.test.ts) et [le répartiteur du plugin](../../plugins/orchestrator/src/batch/schedule.ts).
 
 ## Autoriser les worktrees au lancement d’un ticket
 
@@ -22,7 +22,7 @@ Le service facultatif `Worktrees["Service"].requestAccess` reçoit un `WorktreeA
 
 `WorktreeAccessReply` est une chaîne. `"Cancelled"` indique une annulation, `"NotRepository"` un dossier qui ne convient pas à Git et `"Conflict"` un conflit d’autorisation. `"Unavailable"` couvre aussi les anciens ponts sans ce canal, une lecture impossible, un contexte modifié ou une réponse invalide. Dans ces cas, interrompez le lancement. Un changement de chat peut invalider le résultat local après une confirmation déjà enregistrée.
 
-Pour tester le parcours, utilisez `createCodexSimulator({ allowGuardedSession: true, requestWorktreeAccess: "Available" })`. Sans cette dernière option, la capacité est absente. Le simulateur accepte les cinq réponses, cumule les demandes dans `sim.trees.accessRequests` et accorde uniquement le projet demandé sur `"Available"`. Les [tests du SDK](../../packages/sdk/test/worktrees/worktrees.test.ts) et [du pont](../../packages/codex-adapter/test/worktrees.test.ts) couvrent les changements de contexte et les réponses incompatibles. Ils simulent la décision sans ouvrir de dialogue natif ni écrire sur disque.
+Pour tester le parcours, utilisez `createCodexSimulator({ allowGuardedSession: true, requestWorktreeAccess: "Available" })`. Sans cette dernière option, la capacité est absente. Le simulateur accepte les cinq réponses, cumule les demandes dans `sim.trees.accessRequests` et accorde uniquement le projet demandé sur `"Available"`. Les [tests du SDK](../../packages/sdk/test/worktrees/worktrees.test.ts) et [du pont](../../packages/codex-adapter/test/projects/worktrees.test.ts) couvrent les changements de contexte et les réponses incompatibles. Ils simulent la décision sans ouvrir de dialogue natif ni écrire sur disque.
 
 ## Premier départ
 

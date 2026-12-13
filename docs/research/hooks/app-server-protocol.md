@@ -9,7 +9,7 @@ $codex = "C:\Program Files\WindowsApps\OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0
 & $codex app-server generate-json-schema --out work/appserver-schema        # JSON Schema (332 fichiers)
 ```
 
-Les fichiers générés restent hors dépôt (`work/`). Le SDK n'en reprend qu'un sous-ensemble, écrit en Effect Schema (`packages/sdk/src/app-server.ts` : `Thread`, `Model`, `Project`, `ThreadSettings`, pages ; `packages/codex-adapter/src/protocol.ts` : enveloppes, `Turn`, notifications utilisées). Les champs inconnus sont ignorés au décodage, ce qui tolère les ajouts du moteur.
+Les fichiers générés restent hors dépôt (`work/`). Le SDK n'en reprend qu'un sous-ensemble, écrit en Effect Schema (`packages/sdk/src/chat/app-server.ts` : `Thread`, `Model`, `Project`, `ThreadSettings`, pages ; `packages/codex-adapter/src/traffic/protocol.ts` : enveloppes, `Turn`, notifications utilisées). Les champs inconnus sont ignorés au décodage, ce qui tolère les ajouts du moteur.
 
 ## Enveloppes vues par la page
 

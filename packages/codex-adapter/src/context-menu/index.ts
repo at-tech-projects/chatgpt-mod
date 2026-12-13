@@ -6,7 +6,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { DomWatcher } from "../dom.ts"
+import type { DomWatcher } from "../page/dom.ts"
 import type { BuildProfile, MenuPath } from "../profiles.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
 import { makePngIcons } from "./icons.ts"

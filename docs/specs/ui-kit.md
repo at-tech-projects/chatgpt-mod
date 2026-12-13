@@ -137,7 +137,7 @@ Non vérifié en direct : la sous-arborescence teintée de la sidebar (prérégl
 
 ## Tests
 
-`packages/ui/test` (Testing Library + user-event + Happy DOM) : boutons et infobulles, menus, menu contextuel et select, contrôles, dialogues, champs, affichage (Kbd, icônes, badges, lignes, Paramètres, toasts), contrat des jetons. `packages/codex-adapter/test/theme.test.ts` : le profil couvre tous les jetons et se retire à l'arrêt ; `overlay.test.tsx` : l'hôte de l'overlay n'est plus déplacé quand l'app ajoute des nœuds à `<body>`. `apps/preview/test` : onglets, matrice des boutons, scène de fidélité, raccourci et dégradation `Unsupported`.
+`packages/ui/test` (Testing Library + user-event + Happy DOM) : boutons et infobulles, menus, menu contextuel et select, contrôles, dialogues, champs, affichage (Kbd, icônes, badges, lignes, Paramètres, toasts), contrat des jetons. `packages/codex-adapter/test/theme/theme.test.ts` : le profil couvre tous les jetons et se retire à l'arrêt ; `overlay.test.tsx` : l'hôte de l'overlay n'est plus déplacé quand l'app ajoute des nœuds à `<body>`. `apps/preview/test` : onglets, matrice des boutons, scène de fidélité, raccourci et dégradation `Unsupported`.
 
 ## Points ouverts
 

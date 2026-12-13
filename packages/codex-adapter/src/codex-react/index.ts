@@ -1,7 +1,7 @@
 import { KitHost } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 
-import type { DomWatcher } from "../dom.ts"
+import type { DomWatcher } from "../page/dom.ts"
 import type { BuildProfile } from "../profiles.ts"
 import { appContext, componentAbove } from "./fiber.ts"
 import { codexGlyphs } from "./glyphs.ts"

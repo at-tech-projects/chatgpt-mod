@@ -2,7 +2,7 @@ import type { AppServerError, Support } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 import type { Scope } from "effect"
 
-import { Incoming, OutgoingRequest } from "../protocol.ts"
+import { Incoming, OutgoingRequest } from "./protocol.ts"
 
 /** Renderer side of the chatgpt-mod preload bridge, built by the loader (docs/adr/0010). */
 export interface CoreBridge {

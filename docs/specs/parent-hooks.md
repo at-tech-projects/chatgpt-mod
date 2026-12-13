@@ -64,7 +64,7 @@ Pendant cette tentative, chaque interception locale d’une reprise native de ce
 
 ### Révocation et frontière de confiance
 
-Pour les demandes de travail interceptées, le plugin reçoit une copie des paramètres. Après une transformation asynchrone, l’[adaptateur](../../packages/codex-adapter/src/delegation-policy.ts) vérifie les verrous du chat source et de la destination proposée. Si l’un des deux est réservé, la requête native continue avec ses paramètres d’origine. La réservation d’un [autre chat](../../packages/codex-adapter/test/delegation-policy.test.ts) laisse la transformation s’appliquer.
+Pour les demandes de travail interceptées, le plugin reçoit une copie des paramètres. Après une transformation asynchrone, l’[adaptateur](../../packages/codex-adapter/src/sessions/delegation-policy.ts) vérifie les verrous du chat source et de la destination proposée. Si l’un des deux est réservé, la requête native continue avec ses paramètres d’origine. La réservation d’un [autre chat](../../packages/codex-adapter/test/sessions/delegation-policy.test.ts) laisse la transformation s’appliquer.
 
 Une reprise explicite sous réservation ferme d’emblée la voie de coordination ordinaire du SDK, même si la lecture du reçu ou le contrôle de la racine échoue. Si le stockage privé est configuré et que la lecture échoue, la reprise explicite renvoie `blocked` avant tout rechargement. Rétablir l’accès au stockage puis relire le reçu. Une lecture réussie sans reçu pour ce chat permet la reprise explicite avec les vérifications habituelles.
 

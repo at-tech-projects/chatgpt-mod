@@ -2,10 +2,10 @@ import { Effect, Schema } from "effect"
 
 import type { makeCodexServices } from "../codex-services.ts"
 import type { BuildProfile } from "../profiles.ts"
-import { ThreadFlags } from "../protocol.ts"
-import type { RpcCalls } from "../rpc-port.ts"
-import { makeScenes } from "../scenes.ts"
 import type { Traffic } from "../traffic/channel.ts"
+import { ThreadFlags } from "../traffic/protocol.ts"
+import type { RpcCalls } from "../traffic/rpc-port.ts"
+import { makeScenes } from "./scenes.ts"
 
 /** Traffic the core has decoded since it started: proof that its decoders match the build. */
 export interface Observed {

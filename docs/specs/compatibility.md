@@ -16,7 +16,7 @@ Un résultat vert couvre les contrats et les scénarios ci-dessous. La qualifica
 
 Le SDK et l’adaptateur utilisent les mêmes règles internes pour la prise de Nouveau chat et la preuve de création d’un agent. Les entrées `@chatgpt-mod/sdk` et `@chatgpt-mod/sdk/testing` gardent leurs signatures et les plugins existants n’ont aucune migration à effectuer. Le SDK, ses doubles et ses tests s’appuient sur les capacités génériques de l’hôte. Le [test d’isolation](../../tools/devtools/test/isolation.test.ts) vérifie que les plugins et leurs tests restent indépendants des modules internes et que leur bundle reçoit toujours React, Effect, le SDK et le kit UI depuis l’hôte.
 
-- **Nouveau chat.** Une prise active refuse une seconde prise. Un envoi en attente ne transmet pas une seconde soumission. Le brouillon est effacé après acceptation et conservé en cas de refus. Le profil desktop exact `26.1209.22210` fournit l’interception. Les autres profils laissent Codex traiter son envoi. Le [test de prise côté adaptateur](../../packages/codex-adapter/test/new-chat-claim.test.ts) et les [scénarios du simulateur](../../packages/sdk/test/codex-simulator.test.ts) vérifient ces garanties hors ligne.
+- **Nouveau chat.** Une prise active refuse une seconde prise. Un envoi en attente ne transmet pas une seconde soumission. Le brouillon est effacé après acceptation et conservé en cas de refus. Le profil desktop exact `26.1209.22210` fournit l’interception. Les autres profils laissent Codex traiter son envoi. Le [test de prise côté adaptateur](../../packages/codex-adapter/test/composer/new-chat-claim.test.ts) et les [scénarios du simulateur](../../packages/sdk/test/codex-simulator.test.ts) vérifient ces garanties hors ligne.
 - **Preuve de création d’un agent.** Pour identifier un enfant, le tour doit présenter une requête reconnue suivie d’un seul appel de création terminé, émis par le parent avec un destinataire unique distinct du parent. Une preuve absente ou ambiguë ne désigne aucun enfant. L’appelant reste chargé de la complétude de l’historique, du statut du tour, de la lecture de l’enfant et des droits d’accès. Les tests de [provisionnement SDK](../../packages/sdk/test/agents/agent-provision.test.ts) et de [reprise dans l’adaptateur](../../packages/codex-adapter/test/sessions/guard-recovery.test.ts) protègent cette interprétation. La disponibilité réelle reste celle du [profil et du moteur de session](session-control.md).
 
 ## Point de départ vérifié le 12 décembre 2026
@@ -33,7 +33,7 @@ Le SDK et l’adaptateur utilisent les mêmes règles internes pour la prise de 
 
 Le paquet Store `26.1209.2770.0` contient Desktop `26.1209.22210`. Le [profil exact](../../packages/codex-adapter/src/profiles/26-1209/index.ts) a été exercé sur une copie isolée avec deux chats, un enfant natif, un projet local et un fournisseur de modèle simulé sur la boucle locale. Il coexiste avec le profil `26.1201.*`. Les autres versions utilisent le profil de repli, sans remplacement de la zone agent.
 
-Les rapports de conformité nomment le fichier d’entrée du profil sélectionné. L’accès aux worktrees limité aux sessions du plugin est activé uniquement pour `26.1209.22210` quand la fenêtre annonce `Win32`. Le [test de sélection](../../packages/codex-adapter/test/profile-selection.test.ts) vérifie ce choix avec des plateformes simulées, ainsi que l’existence des chemins de profil signalés.
+Les rapports de conformité nomment le fichier d’entrée du profil sélectionné. L’accès aux worktrees limité aux sessions du plugin est activé uniquement pour `26.1209.22210` quand la fenêtre annonce `Win32`. Le [test de sélection](../../packages/codex-adapter/test/profiles/profile-selection.test.ts) vérifie ce choix avec des plateformes simulées, ainsi que l’existence des chemins de profil signalés.
 
 La campagne du 12 décembre a vérifié la barre de projets, le clic sur un message, le remplacement et la restauration de la zone agent, la navigation et la portée des tours. Le [relevé anonymisé](../../packages/codex-adapter/test/fixtures/witness-26.1209.22210.json) conserve les six comportements du témoin avec la provenance `replayed` pour les tests hors ligne.
 
@@ -81,10 +81,10 @@ Omettre une section non observée. Sans cible identifiée, sans section ou avec 
 Depuis la racine du dépôt, ces tests utilisent Happy DOM, des événements synthétiques et un faux service `AppProbe` avec des répertoires temporaires.
 
 ```powershell
-bun test --parallel packages/codex-adapter/test/qualification.test.tsx apps/patcher/test/qualification.test.ts
+bun test --parallel packages/codex-adapter/test/conformance/qualification.test.tsx apps/patcher/test/qualification.test.ts
 ```
 
-Le [test de l’adaptateur](../../packages/codex-adapter/test/qualification.test.tsx) déplace et duplique l’hôte, neutralise un clic et attribue à B un événement tardif de A. Le [test du patcher](../../apps/patcher/test/qualification.test.ts) ignore un contrôle obligatoire, retire chaque preuve à tour de rôle et confronte les verdicts à des traces contradictoires. Ces mutations ne changent aucune référence PNG.
+Le [test de l’adaptateur](../../packages/codex-adapter/test/conformance/qualification.test.tsx) déplace et duplique l’hôte, neutralise un clic et attribue à B un événement tardif de A. Le [test du patcher](../../apps/patcher/test/qualification.test.ts) ignore un contrôle obligatoire, retire chaque preuve à tour de rôle et confronte les verdicts à des traces contradictoires. Ces mutations ne changent aucune référence PNG.
 
 Le mode strict conserve chaque exécution dans `reports/<version>/run-<id>/`. Le mode informatif garde les chemins historiques sous `reports/<version>/`. Lire les motifs communs dans `qualification.json` (`blockers`), puis les preuves requises et les écarts dans `capabilities[].required` et `capabilities[].issues`. Le fichier `summary.md` rassemble les diagnostics lisibles.
 

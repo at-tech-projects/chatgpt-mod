@@ -3,5 +3,5 @@
  * IPC channels and the app-server traffic). Plugins must not import this package (docs/adr/0006).
  */
 export { type AdapterEnvironment, makeCodexAdapter } from "./plugin.ts"
-export { diagnoseAnchors } from "./slots.ts"
+export { diagnoseAnchors } from "./page/slots.ts"
 export type { CoreBridge } from "./traffic/channel.ts"

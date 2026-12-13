@@ -23,10 +23,15 @@ import {
 import { Effect, Schema } from "effect"
 
 import { makeCodexServices } from "./codex-services.ts"
-import { makeNativeServices } from "./native-services.ts"
-import { installProbes } from "./probes.ts"
+import { installProbes } from "./conformance/probes.ts"
+import {
+  autoApproveOf,
+  CORE_ID,
+  coreSettingsSection,
+  makeSettings,
+} from "./mods-settings/settings.ts"
+import { makeNativeServices } from "./native/native-services.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
-import { autoApproveOf, CORE_ID, coreSettingsSection, makeSettings } from "./settings.ts"
 import { installTheme } from "./theme/index.ts"
 import type { CoreBridge } from "./traffic/channel.ts"
 import { makeUiServices } from "./ui-services.ts"

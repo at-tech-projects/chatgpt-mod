@@ -51,7 +51,7 @@ Avec `nativeComponents: ["button"]`, la preview rendue dans la copie ([capture](
 - déclencheur de menu natif : `ref`, `popovertarget` et `anchor-name` traversent le composant de Codex, le menu s'ouvre sous le bouton avec le focus sur le premier item ;
 - non vérifié : retour du focus au déclencheur après Échap (dans le test synthétique, le raccourci Échap global de Codex donne le focus au composer).
 
-Tests de contrat sans Codex : `packages/codex-adapter/test/codex-ui.test.tsx` simule l'app (arbre React, cache de modules derrière un script module, `Button` en pilule, bibliothèque d'icônes) et vérifie glyphes, forme, bouton natif et repli.
+Tests de contrat sans Codex : `packages/codex-adapter/test/codex-react/codex-ui.test.tsx` simule l'app (arbre React, cache de modules derrière un script module, `Button` en pilule, bibliothèque d'icônes) et vérifie glyphes, forme, bouton natif et repli.
 
 ## Limites
 

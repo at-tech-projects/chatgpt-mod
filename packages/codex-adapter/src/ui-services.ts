@@ -1,13 +1,13 @@
 import type { Notifications, Sidebar, Slots } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { addStyle, type DomWatcher, watchDom } from "./dom.ts"
 import { makeSettingsPage, REPLACED_ATTRIBUTE } from "./mods-settings/mount.ts"
-import { mountToaster, notifications } from "./notifications.ts"
+import { addStyle, type DomWatcher, watchDom } from "./page/dom.ts"
+import { mountToaster, notifications } from "./page/notifications.ts"
+import { HIDDEN_ATTRIBUTE, makeSidebar } from "./page/sidebar.ts"
+import { makeSlots } from "./page/slots.ts"
 import type { BuildProfile } from "./profiles.ts"
-import { HIDDEN_ATTRIBUTE, makeSidebar } from "./sidebar.ts"
-import { makeSlots } from "./slots.ts"
-import { makeSurfaces, type Surfaces } from "./surfaces.ts"
+import { makeSurfaces, type Surfaces } from "./surfaces/surfaces.ts"
 import type { CoreBridge } from "./traffic/channel.ts"
 
 interface UiServices extends Surfaces {

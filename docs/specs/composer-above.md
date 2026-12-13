@@ -31,7 +31,7 @@ Chaque contribution occupe la largeur utile du compositeur. Une contribution vid
 
 ## Vérification
 
-`testCore()` fournit déjà une instance sans props, accessible par `core.anchor(Anchors.Composer.Above.id)`. Le test `bun test ./packages/codex-adapter/test/composer-above.test.tsx` couvre les deux profils, l’insertion, le focus, le brouillon, le retour à `null`, la réinsertion et le nettoyage.
+`testCore()` fournit déjà une instance sans props, accessible par `core.anchor(Anchors.Composer.Above.id)`. Le test `bun test ./packages/codex-adapter/test/composer/composer-above.test.tsx` couvre les deux profils, l’insertion, le focus, le brouillon, le retour à `null`, la réinsertion et le nettoyage.
 
 Dans la copie, préparer un brouillon puis faire apparaître la synthèse. Vérifier la largeur avec Suivi ouvert, la saisie, le défilement et l’envoi. Passer sur un chat ordinaire puis revenir. Le chat ordinaire doit retrouver exactement son espacement habituel, sans synthèse résiduelle. Les tests DOM hors ligne ne mesurent pas la géométrie Chromium.
 
@@ -39,4 +39,4 @@ Dans la copie, préparer un brouillon puis faire apparaître la synthèse. Véri
 
 Sur les profils 26.1201 et 26.1209, `Anchors.Composer.Toolbar` exige une zone de commandes unique dans un compositeur multiligne, sans ancêtre masqué par `hidden` ou `inert`. L’adaptateur retire les contributions quand la saisie devient compacte. La colonne du bouton de pièce jointe peut alors rester à sa largeur native. Utilisez `Anchors.Window.TitleBar` pour une commande disponible dans les deux dispositions. Gardez les brouillons dans un état extérieur à la contribution, qui peut être démontée.
 
-Les [tests de changement de disposition](../../packages/codex-adapter/test/composer-above.test.tsx) vérifient la conservation du focus, du texte et du contenu natif.
+Les [tests de changement de disposition](../../packages/codex-adapter/test/composer/composer-above.test.tsx) vérifient la conservation du focus, du texte et du contenu natif.

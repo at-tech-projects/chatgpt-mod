@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import type { CodexReact } from "../codex-react/modules.ts"
 import { isObject, method, prop } from "../codex-react/reflect.ts"
-import { panelKey, type PanelRegistry } from "../panel-registry.ts"
+import { panelKey, type PanelRegistry } from "../surfaces/panel-registry.ts"
 import { contentIsland, iconIsland } from "./content.tsx"
 import type { Controller, Registry } from "./native.ts"
 import type { Ctx } from "./state.ts"

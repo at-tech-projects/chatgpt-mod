@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { createElement, type CSSProperties, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
-import type { DomWatcher } from "../dom.ts"
+import type { DomWatcher } from "../page/dom.ts"
 import type { BuildProfile } from "../profiles.ts"
 import { SECTION_TITLE } from "./entries.ts"
 import { svgIcon } from "./icons.ts"

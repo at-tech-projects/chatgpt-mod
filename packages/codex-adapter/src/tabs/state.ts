@@ -1,8 +1,8 @@
 import type { Loadable, Support, TabsView, writable } from "@chatgpt-mod/sdk"
 
 import type { CodexUiStatus } from "../codex-react/index.ts"
-import type { PanelRegistry } from "../panel-registry.ts"
 import type { BuildProfile } from "../profiles.ts"
+import type { PanelRegistry } from "../surfaces/panel-registry.ts"
 import { makeTabMemory, pageStorage, type TabMemory } from "./memory.ts"
 import { type ChatScope, type Controller, findController, findRegistry } from "./native.ts"
 import { makePluginTabType, type PluginTabType } from "./plugin-type.ts"

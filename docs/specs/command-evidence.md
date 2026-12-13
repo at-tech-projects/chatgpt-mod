@@ -1,12 +1,12 @@
 # Preuve d’exécution d’une commande
 
 Lors d’un contrôle de révision, l’enfant peut citer la commande qu’il a saisie alors que
-`thread/turns/list` enregistre aussi l’exécutable hôte. L’[adaptateur Codex](../../packages/codex-adapter/src/items.ts)
+`thread/turns/list` enregistre aussi l’exécutable hôte. L’[adaptateur Codex](../../packages/codex-adapter/src/chat/items.ts)
 conserve la chaîne brute et peut attester la saisie à partir du même élément `commandExecution`.
 
 ## Contrat du SDK
 
-La variante `command` de [`ChatItem`](../../packages/sdk/src/conversation.ts) expose les champs suivants.
+La variante `command` de [`ChatItem`](../../packages/sdk/src/chat/conversation.ts) expose les champs suivants.
 
 ```ts
 type CommandItem = {
@@ -68,6 +68,6 @@ commande déclarée. Il vérifie la révision attendue et le code de sortie de c
 Un code zéro exige `completed`. Un code non nul exige `completed` ou `failed` pour déclencher
 une correction automatique. Un rapport sans exécution concordante ne peut valider la tâche.
 
-Les tests couvrent le [format Desktop](../../packages/codex-adapter/test/command-evidence.test.ts),
+Les tests couvrent le [format Desktop](../../packages/codex-adapter/test/sessions/command-evidence.test.ts),
 la [compatibilité du stockage](../../packages/sdk/test/agents/agent-evidence.test.ts) et le
 [rattachement à la tentative](../../plugins/orchestrator/test/batch/command-evidence.test.ts).

@@ -11,9 +11,9 @@ import { IconButton, type IconName, iconNames } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 import { createRoot, type Root } from "react-dom/client"
 
-import type { DomWatcher } from "../dom.ts"
-import { panelKey } from "../panel-registry.ts"
+import type { DomWatcher } from "../page/dom.ts"
 import type { TabsProfile } from "../profiles.ts"
+import { panelKey } from "../surfaces/panel-registry.ts"
 
 type Open = (plugin: string, tab: string, options?: TabOpenOptions) => Effect.Effect<Support>
 
