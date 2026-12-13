@@ -7,8 +7,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { DomWatcher } from "../dom.ts"
-import { panelKey } from "../panel-registry.ts"
+import type { DomWatcher } from "../page/dom.ts"
+import { panelKey } from "../surfaces/panel-registry.ts"
 import { chatScope, findScope } from "./native.ts"
 import { makeNavigation } from "./navigation.tsx"
 import {

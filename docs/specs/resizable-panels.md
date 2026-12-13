@@ -55,5 +55,5 @@ La largeur est enregistrée séparément sous `chatgpt-mod:side-width:<plugin>/<
 Les tests Happy DOM vérifient le type enregistré, la lecture de la poignée, le retour aux onglets natifs, le clavier, le pointeur, les bornes et la conservation du composant. Le double Electron vérifie le passage par le pont, la taille et la notification de la fenêtre principale ainsi que la réouverture d’une fenêtre détachée. Le rendu Chromium, le comportement du cadre Windows et les seuils réels de Codex restent à vérifier dans la copie.
 
 ```powershell
-bun test --parallel ./packages/codex-adapter/test/tabs.test.tsx ./packages/codex-adapter/test/panels.test.tsx ./packages/codex-adapter/test/native-window.test.tsx ./packages/loader/test/electron/window.test.ts ./packages/loader/test/trackers/bridge.test.ts
+bun test --parallel ./packages/codex-adapter/test/tabs/tabs.test.tsx ./packages/codex-adapter/test/surfaces/panels.test.tsx ./packages/codex-adapter/test/native/native-window.test.tsx ./packages/loader/test/electron/window.test.ts ./packages/loader/test/trackers/bridge.test.ts
 ```

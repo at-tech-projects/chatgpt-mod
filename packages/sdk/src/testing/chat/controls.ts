@@ -3,9 +3,13 @@ import { act } from "react"
 
 import type { ApprovalRequest } from "../../approvals/approvals.ts"
 import { makeApprovalEngine } from "../../approvals/engine.ts"
-import { type ChatNavigation, Conversation, type ConversationSnapshot } from "../../conversation.ts"
-import type { Events, EventType } from "../../events.ts"
-import type { Writable } from "../../readable.ts"
+import {
+  type ChatNavigation,
+  Conversation,
+  type ConversationSnapshot,
+} from "../../chat/conversation.ts"
+import type { Events, EventType } from "../../reactivity/events.ts"
+import type { Writable } from "../../reactivity/readable.ts"
 
 type Emit = <A>(event: EventType<A>, payload: A) => void
 

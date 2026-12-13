@@ -33,7 +33,7 @@ export {
   type AppServerResults,
   AppServerSchemas,
   callAppServer,
-} from "./app-server.ts"
+} from "./chat/app-server.ts"
 export * from "./composer/index.ts"
 export {
   ContextMenu,
@@ -48,7 +48,7 @@ export {
   type ResolvedMenuEntry,
   resolveContextMenu,
   useContextMenuItem,
-} from "./context-menu.ts"
+} from "./surfaces/context-menu.ts"
 export {
   type ActiveChatChange,
   type ChatInfo,
@@ -64,7 +64,7 @@ export {
   type TurnStatus,
   useActiveChat,
   useConversation,
-} from "./conversation.ts"
+} from "./chat/conversation.ts"
 export {
   type ChatScoped,
   defineChatEvent,
@@ -78,8 +78,8 @@ export {
   on,
   type TurnOrigin,
   useEvent,
-} from "./events.ts"
-export { type Notice, Notifications, notify, useNotify } from "./notifications.ts"
+} from "./reactivity/events.ts"
+export { type Notice, Notifications, notify, useNotify } from "./surfaces/notifications.ts"
 export {
   definePanel,
   type Panel,
@@ -89,10 +89,16 @@ export {
   registerPanel,
   usePanel,
 } from "./surfaces/panels.ts"
-export { type Loadable, type Readable, useReadable, type Writable, writable } from "./readable.ts"
-export { useService } from "./react-services.tsx"
-export * from "./storage.ts"
-export * from "./trackers.ts"
+export {
+  type Loadable,
+  type Readable,
+  useReadable,
+  type Writable,
+  writable,
+} from "./reactivity/readable.ts"
+export { useService } from "./react/react-services.tsx"
+export * from "./persistence/storage.ts"
+export * from "./persistence/trackers.ts"
 export * from "./workflow/index.ts"
 export { SettingsForm, settingsSection } from "./settings/form.tsx"
 export {
@@ -109,7 +115,7 @@ export {
   Shortcuts,
   useWindowShortcut,
   type WindowShortcut,
-} from "./shortcuts.ts"
+} from "./surfaces/shortcuts.ts"
 export {
   Sidebar,
   type SidebarChat,
@@ -119,7 +125,7 @@ export {
   type SidebarTree,
   useSidebarFilter,
   visibility,
-} from "./sidebar.ts"
+} from "./surfaces/sidebar.ts"
 export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./surfaces/slots.tsx"
 export {
   defineTab,
@@ -135,7 +141,7 @@ export {
   useTabs,
   useTabState,
 } from "./surfaces/tabs.ts"
-export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"
+export { type Chat, type Project, useChats, useProjects, Workspace } from "./chat/workspace.ts"
 export {
   AppWindow,
   controlWindow,

@@ -54,7 +54,7 @@ export const trafficChecks = (
       request === null
         ? `${profile.conformance.request} answered; ${observed.window} message(s) observed`
         : `${profile.conformance.request}: ${request}`,
-      `${profile.source} (traffic) and packages/codex-adapter/src/protocol.ts`,
+      `${profile.source} (traffic) and packages/codex-adapter/src/traffic/protocol.ts`,
     ),
     check(
       "traffic.page-sender",

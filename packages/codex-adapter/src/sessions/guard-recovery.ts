@@ -14,9 +14,9 @@ import {
 import { createdChild } from "@chatgpt-mod/shared"
 import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 
-import { DispatchReceipt, SaveDispatch } from "../coordination-models.ts"
-import { makeStorage } from "../storage.ts"
+import { makeStorage } from "../projects/storage.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
+import { DispatchReceipt, SaveDispatch } from "./coordination-models.ts"
 import { sessionFlags } from "./guard-config.ts"
 import { makeSessions } from "./host.ts"
 import { guardableRoot } from "./protection.ts"

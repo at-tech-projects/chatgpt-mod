@@ -1,10 +1,10 @@
 import { Effect, Schema } from "effect"
 import { useMemo } from "react"
 
-import { useService } from "../react-services.tsx"
+import { defineStore, openStorage, type StorageClient, useStorage } from "../persistence/storage.ts"
+import { useService } from "../react/react-services.tsx"
 import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
 import { Sessions, type SessionTurn, type SessionTurnOptions } from "../sessions/sessions.ts"
-import { defineStore, openStorage, type StorageClient, useStorage } from "../storage.ts"
 import { spawnAgent } from "./agent-provision.ts"
 import { type AgentScope, Id, issue, matchesAgent, readyPair, verifyAgent } from "./agent-scope.ts"
 

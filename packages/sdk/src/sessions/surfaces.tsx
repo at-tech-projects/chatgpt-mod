@@ -3,10 +3,10 @@ import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { Component, type ComponentType, type ReactNode, useCallback } from "react"
 
+import type { ConversationSnapshot } from "../chat/conversation.ts"
 import type { Support } from "../composer/service.ts"
-import type { ConversationSnapshot } from "../conversation.ts"
-import { ServicesProvider, useService } from "../react-services.tsx"
-import { type Readable, useReadable, writable } from "../readable.ts"
+import { ServicesProvider, useService } from "../react/react-services.tsx"
+import { type Readable, useReadable, writable } from "../reactivity/readable.ts"
 
 /** The agent interaction area, including its composer. History stays native. */
 export type SessionSurfaceName = "agent"

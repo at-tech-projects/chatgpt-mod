@@ -1,7 +1,7 @@
 import { PluginContext } from "@chatgpt-mod/runtime"
 import { Context, Effect, Schema } from "effect"
 
-import { ConversationState } from "../conversation.ts"
+import { ConversationState } from "../chat/conversation.ts"
 import { Sessions, type SessionThread } from "../sessions/sessions.ts"
 
 // The SDK is independent of the installed protocol. The loader tests check both contracts.

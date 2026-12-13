@@ -1,7 +1,7 @@
 import { tokenDefault, tokenNames, tokenProperty } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 
-import { addStyle } from "../dom.ts"
+import { addStyle } from "../page/dom.ts"
 import { codex26_1209 } from "../profiles/26-1209/index.ts"
 import { codex26_1201Theme } from "./codex-26.1201.ts"
 import type { ThemeProfile } from "./profile.ts"

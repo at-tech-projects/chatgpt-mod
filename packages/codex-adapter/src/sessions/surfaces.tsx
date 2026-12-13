@@ -7,8 +7,8 @@ import { Effect } from "effect"
 import type { ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 
-import { addStyle, type DomWatcher } from "../dom.ts"
-import { notifications } from "../notifications.ts"
+import { addStyle, type DomWatcher } from "../page/dom.ts"
+import { notifications } from "../page/notifications.ts"
 import type { BuildProfile } from "../profiles.ts"
 
 const MASK = "data-chatgpt-mod-native-surface"

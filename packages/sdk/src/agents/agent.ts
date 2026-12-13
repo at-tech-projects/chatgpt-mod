@@ -1,8 +1,8 @@
 import { Context, Effect, Schema } from "effect"
 import { useCallback } from "react"
 
-import { useService } from "../react-services.tsx"
-import { type Readable, useReadable } from "../readable.ts"
+import { useService } from "../react/react-services.tsx"
+import { type Readable, useReadable } from "../reactivity/readable.ts"
 
 /** Agent settings of a chat, as Codex names them in its pickers. */
 export interface AgentSettingsValue {

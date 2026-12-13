@@ -3,7 +3,6 @@ import { DateTime, Effect, Option, Schema } from "effect"
 import type { CodexUiReport, CodexUiStatus } from "../codex-react/index.ts"
 import { BUTTON_MATRIX } from "../fidelity/samples.tsx"
 import type { BuildProfile } from "../profiles.ts"
-import type { Scenes } from "../scenes.ts"
 import type { TabsHandle } from "../tabs/service.ts"
 import { openMods, Witness, witnessChecks } from "./behavior.ts"
 import {
@@ -19,6 +18,7 @@ import {
   trafficChecks,
 } from "./checks.ts"
 import type { Observed } from "./observe.ts"
+import type { Scenes } from "./scenes.ts"
 
 export interface ConformanceContext {
   readonly doc: Document

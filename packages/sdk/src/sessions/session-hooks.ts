@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 
-import { useService } from "../react-services.tsx"
-import { useScoped } from "../scoped.ts"
+import { useService } from "../react/react-services.tsx"
+import { useScoped } from "../react/scoped.ts"
 import { SessionWorkflow, type WorkflowChange } from "./session-workflow.ts"
 import { type SessionEvent, Sessions } from "./sessions.ts"
 

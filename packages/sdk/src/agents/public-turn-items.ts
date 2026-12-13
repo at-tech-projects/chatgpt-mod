@@ -1,4 +1,4 @@
-import type { ChatItem } from "../conversation.ts"
+import type { ChatItem } from "../chat/conversation.ts"
 import type { SessionTurn } from "../sessions/sessions.ts"
 
 type Message = Extract<ChatItem, { kind: "agent-message" }>

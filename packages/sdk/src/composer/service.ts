@@ -2,9 +2,9 @@ import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { useCallback } from "react"
 
-import { useService } from "../react-services.tsx"
-import { type Readable, useReadable } from "../readable.ts"
-import { useScoped } from "../scoped.ts"
+import { useService } from "../react/react-services.tsx"
+import { useScoped } from "../react/scoped.ts"
+import { type Readable, useReadable } from "../reactivity/readable.ts"
 import type { NewChatHandler } from "./new-chat.ts"
 
 export interface Prompt {

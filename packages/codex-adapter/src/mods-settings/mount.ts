@@ -2,11 +2,11 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 
-import { addStyle, type DomWatcher } from "../dom.ts"
+import { addStyle, type DomWatcher } from "../page/dom.ts"
 import type { BuildProfile, SettingsPageProfile } from "../profiles.ts"
-import { CORE_ID } from "../settings.ts"
 import { makeModsDirectory, type ModsDirectory } from "./directory.ts"
 import { ModsPage } from "./page.tsx"
+import { CORE_ID } from "./settings.ts"
 import { modsPageStyle } from "./style.ts"
 
 /** Hides the native content of the Settings panel while the "Mods" page is shown. */

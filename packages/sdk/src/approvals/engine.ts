@@ -1,6 +1,6 @@
 import { Cause, Clock, type Duration, Effect, Option } from "effect"
 
-import { writable } from "../readable.ts"
+import { writable } from "../reactivity/readable.ts"
 import type {
   ApprovalDecision,
   ApprovalHandler,

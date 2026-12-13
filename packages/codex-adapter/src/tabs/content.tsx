@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 
 import type { CodexReact } from "../codex-react/modules.ts"
 import { isObject, prop } from "../codex-react/reflect.ts"
-import type { PanelRegistry } from "../panel-registry.ts"
+import type { PanelRegistry } from "../surfaces/panel-registry.ts"
 
 type Props = Readonly<Record<string, unknown>>
 
