@@ -4,6 +4,7 @@ import type { IconButtonProps } from "@chatgpt-mod/ui"
 import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profiles/26-1201/index.ts"
 import { codex26_1209 } from "./profiles/26-1209/index.ts"
+import type { LocalGuard } from "./sessions/guard-config.ts"
 import type { ThemeProfile } from "./theme/profile.ts"
 
 /** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
@@ -220,13 +221,14 @@ export interface MenuProfile {
 /** What a build lets sessions do, beyond what the shared app-server calls already allow. */
 interface SessionProfile {
   /**
-   * The build scopes a plugin's worktree access to its own sessions in this window. The adapter
-   * asks only for a build selected by an exact version match and answers restrictively otherwise
-   * (no window, another platform, any doubt: false).
+   * The session-local guard this build was verified with on the window's platform. It scopes a
+   * plugin's worktree access to its own sessions in this window. The adapter asks only for a build
+   * selected by an exact version match and answers restrictively otherwise (no window, another
+   * platform, any doubt: null).
    */
-  readonly scopedWorktrees: (
+  readonly localGuard: (
     view: { readonly navigator: { readonly platform: string } } | null,
-  ) => boolean
+  ) => LocalGuard | null
 }
 
 /** Everything the adapter knows about one family of Codex builds. */

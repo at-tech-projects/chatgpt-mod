@@ -374,7 +374,9 @@ test.skipIf(!enabled || Bun.env["OS"] !== "Windows_NT")(
   },
   50000,
 )
-test.skipIf(!enabled || Bun.env["OS"] !== "Windows_NT")(
+// The session-local guard exists for Windows and macOS. Linux has no verified desktop build.
+const guardPlatform = Bun.env["OS"] === "Windows_NT" || navigator.platform === "MacIntel"
+test.skipIf(!enabled || !guardPlatform)(
   "scoped PreToolUse isolates one parent and permits child writes only in the allocated checkout",
   async () => {
     await Effect.runPromise(verifyThreadGuard.pipe(Effect.timeout("55 seconds"), Effect.scoped))

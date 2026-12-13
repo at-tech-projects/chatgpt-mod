@@ -123,3 +123,34 @@ test("only a complete recognized wrapper can provide logical command evidence", 
     expect(read(command, [{ ...action, command: script }])).toEqual({ ...recorded, command })
   }
 })
+
+test("macOS turns attest the input of a login shell wrapper with one exact action", () => {
+  const typed = "/Users/arthur/.bun/bin/bun test"
+  const shell = "/bin/zsh -lc '" + typed + "'"
+  const actions = [{ type: "unknown", command: typed }]
+  expect(read(shell, actions)).toEqual({ ...recorded, command: shell, logicalCommand: typed })
+  for (const login of ["/bin/bash", "/bin/sh", "/opt/homebrew/bin/bash"]) {
+    const command = shell.replace("/bin/zsh", login)
+    expect(read(command, actions)).toEqual({ ...recorded, command, logicalCommand: typed })
+  }
+  for (const command of [
+    typed,
+    "zsh -lc '" + typed + "'",
+    "/bin/../tmp/zsh -lc '" + typed + "'",
+    "/usr/local/bin/fish -lc '" + typed + "'",
+    "/bin/zshx -lc '" + typed + "'",
+    shell.replace("-lc", "-c"),
+    shell.replace("-lc", "-l -c"),
+    shell.replaceAll("'", '"'),
+    shell + " extra",
+    shell + "\n",
+    '/bin/zsh -lc "echo \\"it\'s\\" && ls -a"',
+  ])
+    expect(read(command, actions)).toEqual({ ...recorded, command })
+  // A compound input is parsed into a partial action, which never corroborates the whole input.
+  const compound = "/bin/zsh -lc 'git status && bun test'"
+  expect(read(compound, [{ type: "unknown", command: "bun test" }])).toEqual({
+    ...recorded,
+    command: compound,
+  })
+})

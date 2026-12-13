@@ -199,7 +199,7 @@ export const codex26_1201: BuildProfile = {
   ],
   sidebarProjects,
   sessionSurfaces: { agent: agentSurface },
-  sessions: { scopedWorktrees: () => false },
+  sessions: { localGuard: () => null },
   composer: { editor: '[contenteditable="true"][data-codex-composer]' },
   activeChat: (doc) => {
     const row = doc.querySelector<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')

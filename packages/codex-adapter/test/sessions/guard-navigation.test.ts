@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { guardedSessionFlags } from "../../src/sessions/guard-config.ts"
+import { localGuards } from "../../src/sessions/guard-config.ts"
 import { restoreBeforeNavigation } from "../../src/sessions/guard-recovery.ts"
 
 test("native auto-resume waits only for the matching parent while the guard is being restored", async () => {
@@ -10,7 +10,7 @@ test("native auto-resume waits only for the matching parent while the guard is b
   const calls: string[] = []
   const route = { threadId: "parent" }
   const run = async () => {
-    const guarded = { ...route, ...guardedSessionFlags, excludeTurns: true }
+    const guarded = { ...route, ...localGuards.windows.flags, excludeTurns: true }
     const withChild = {
       ...guarded,
       config: { ...guarded.config, agents: { default_subagent_model: "work" } },
@@ -55,6 +55,7 @@ test("native auto-resume waits only for the matching parent while the guard is b
         finished = run()
         await finished
       }),
+      localGuards.windows,
     ),
   )
   await (

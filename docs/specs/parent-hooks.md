@@ -1,10 +1,10 @@
 # Fil parent et hook officiel PreToolUse
 
-Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome officiel `0.175.0` et sur le CLI `0.177.1` du paquet Store `26.1209.2770.0`.
+Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome officiel `0.175.0` et sur le CLI `0.177.1` du paquet Store `26.1209.2770.0`. Le hook par fil a été porté sur macOS le 13 décembre, voir [l’essai sur macOS](#essai-sur-macos).
 
 ## Contrôle local par conversation
 
-Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact Windows `26.1209.22210`. Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
+Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact `26.1209.22210` quand la fenêtre annonce `Win32` ou `MacIntel`. Chaque plateforme a sa propre garde, choisie par le profil ([ADR 0036](../adr/0036-controle-local-macos.md)). Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
 
 ### Parcours pour un plugin
 
@@ -50,7 +50,7 @@ Sous réservation, un appel public à `protection(id)` ferme la voie ordinaire d
 
 ### Démarrage et reprise
 
-Le serveur reçoit une seule déclaration de hook dans les options du fil. La commande PowerShell fixe lit un JSON sur son entrée standard, sans exécuter son contenu. Parmi les appels locaux du parent que le moteur soumet à `PreToolUse`, le hook accepte uniquement `spawn_agent` avec le seul message prévu. Pour un enfant, le hook exige une identité distincte et un chemin sous le répertoire des copies gérées. Il refuse une nouvelle délégation. La sandbox et la vérification de propriété restent indispensables.
+Le serveur reçoit une seule déclaration de hook dans les options du fil. La commande fixe de la plateforme lit un JSON sur son entrée standard, sans exécuter son contenu. C’est un script PowerShell sous Windows et un script JavaScript for Automation lancé par `osascript` sous macOS. Parmi les appels locaux du parent que le moteur soumet à `PreToolUse`, le hook accepte uniquement `spawn_agent` avec le seul message prévu. Pour un enfant, le hook exige une identité distincte et un chemin sous le répertoire des copies gérées. Il refuse une nouvelle délégation. La sandbox et la vérification de propriété restent indispensables.
 
 La règle active est relue via `hooks/list` avec le seul `threadId`. La commande, son empreinte, sa provenance, son caractère synchrone, son activation et le répertoire doivent correspondre. La configuration initiale demande `read-only` et `never`. Seul un tour d’enfant vérifié reçoit `workspaceWrite` pour sa copie, sans racine supplémentaire déclarée, sans réseau ni extension automatique aux répertoires temporaires. Les restrictions plus fortes de la machine restent applicables.
 
@@ -113,6 +113,23 @@ Le motif spécifique du refus et le succès de la délégation sont nécessaires
 Le parent garde des tours et peut répondre en texte libre. Les deux commandes passent par le même outil. Cet essai ne démontre ni l’interdiction de toutes les écritures, ni la possibilité d’équiper rétroactivement un chat déjà chargé, ni une restriction attachée au fil indépendamment du profil. Il ne couvre pas tous les outils hébergés, RPC, éditeurs ou clients. Il ne prouve pas que l’enfant puisse écrire dans une copie Git tout en gardant le parent en lecture seule.
 
 Le [test à deux clients](../../packages/codex-adapter/test/sessions/live/session-live.test.ts) vérifie séparément la limite d’une réservation locale. Il demande uniquement un message ordinaire, sans écriture sur disque. Voir la [décision de délégation](../adr/0026-delegation.md).
+
+## Essai sur macOS
+
+Essai du 13 décembre 2026 sur Apple Silicon avec Bun 1.4.5, le CLI autonome `0.177.4` et Desktop `26.1209.22210` (CLI intégré `0.177.1`).
+
+Le CLI exécute la commande du hook avec `zsh -c`, sans shell de connexion. La clé du hook déclarée dans les options du fil est `/<session-flags>/config.toml:pre_tool_use:0:0`. Son empreinte a été calculée par le CLI à partir de la [commande](../../packages/codex-adapter/src/sessions/guard-config.ts) puis inscrite dans la garde. Le scénario « scoped PreToolUse » du [test live](../../packages/codex-adapter/test/sessions/live/session-live.test.ts) passe avec des commandes POSIX à la place des commandes PowerShell. L’écriture de l’enfant hors de sa copie y est refusée par le bac à sable macOS (`Operation not permitted`). L’expérience de profil reste réservée à Windows.
+
+Le CLI de la Desktop propose l’outil `exec` du mode code. Le hook y reçoit chaque appel imbriqué sous le nom de l’outil appelé. Un essai jetable avec `features.code_mode = true` a confirmé le refus d’un `exec_command` imbriqué du parent et d’un `spawn_agent` imbriqué avec un autre message.
+
+Dans la copie de développement connectée, Orchestrator a enchaîné la création de la session depuis l’écran Nouveau chat, le consentement natif d’accès au dépôt, la création de chaque enfant par le modèle de coordination, la spécification, sa validation, le développement, les tests et la revue. Chaque agent a travaillé dans un worktree sous `$HOME/.codex/worktrees`, où `HOME` est le dossier privé du profil de développement. Le résultat est un commit local sur la branche du ticket. La copie principale n’a pas changé. Les tests ont d’abord été bloqués faute de saisie attestée, avant l’ajout du [format macOS](command-evidence.md), puis acceptés au second passage.
+
+Pour rejouer les essais macOS, lancer les commandes suivantes depuis la racine du dépôt.
+
+```sh
+bun test packages/codex-adapter/test/sessions/macos-guard.test.ts
+bun run test:session-live -t "scoped PreToolUse|a local reservation never proves"
+```
 
 ## Rejouer sous Windows
 

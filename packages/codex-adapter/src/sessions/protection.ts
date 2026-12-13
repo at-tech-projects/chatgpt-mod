@@ -10,13 +10,17 @@ import type { Thread } from "./protocol.ts"
 import type { toolGuard } from "./tool-guard.ts"
 
 export const managedWorktree = /[\\/]\.codex[\\/]worktrees[\\/][a-f0-9]{32}[\\/][^\\/]+[\\/]?$/iu
+// An absolute local folder on either desktop platform: a drive letter, or one leading slash
+// (never relative, never `\\host` or `//host`). The CLI only reports its own platform's form, and
+// the window's guard checks a requested folder against that platform alone (guard-config.ts).
+export const localFolder = /^(?:[a-z]:[\\/]|\/(?![\\/]))/iu
 export const guardableRoot = (t: SessionThread | typeof Thread.Type) =>
   t.parentThreadId === null &&
   t.id === t.sessionId &&
   !t.ephemeral &&
   t.forkedFromId === null &&
   (t.attachedToThreadId === undefined || t.attachedToThreadId === null) &&
-  /^[a-z]:[\\/]/iu.test(t.cwd) &&
+  localFolder.test(t.cwd) &&
   !managedWorktree.test(t.cwd)
 
 export const unchangedRoot = (before: SessionThread, after: SessionThread) =>

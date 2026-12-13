@@ -1,6 +1,7 @@
 import { fiberOf } from "../../codex-react/fiber.ts"
 import { isObject, prop } from "../../codex-react/reflect.ts"
 import type { AnchorResolver, NewChatProfile } from "../../profiles.ts"
+import { localFolder } from "../../sessions/protection.ts"
 
 /** Codex 26.1209 new-chat screen (inspected on 2026-12-13). Thread composers stay mounted, hidden. */
 const ROOT = '[data-codex-composer-root][data-composer-placement="home"]'
@@ -53,7 +54,8 @@ const projectFolder = (screen: HTMLElement) => {
   const props = propsAbove(picker, 60, (item) => "worktreeEnvironmentWorkspaceRoot" in item)
   if (prop(props, "worktreeEnvironmentHostId") !== "local") return null
   const cwd = text(prop(props, "worktreeEnvironmentWorkspaceRoot"))
-  return cwd !== null && /^[a-z]:[\\/]/iu.test(cwd) ? cwd : null
+  // A local absolute folder on Windows or macOS. The window's guard checks its platform's form.
+  return cwd !== null && localFolder.test(cwd) ? cwd : null
 }
 
 /** The model picker keeps the model it shows in its label candidate. */

@@ -4,11 +4,11 @@ import {
   makeDelegationPolicy,
   SessionError,
   type Sessions,
-  type Worktrees,
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
 import { sessionEvents } from "./events.ts"
+import type { GuardScope } from "./guard-config.ts"
 import { protectSessions } from "./protection.ts"
 import {
   agentQuery,
@@ -229,7 +229,7 @@ const queries = (
 export const makeSessions = (
   server: AppServer["Service"],
   policy?: ReturnType<typeof makeDelegationPolicy>,
-  worktrees?: Worktrees["Service"],
+  scope?: GuardScope,
 ): Sessions["Service"] => {
   const request = requestFor(server)
   const threads = openThreads(request)
@@ -253,8 +253,8 @@ export const makeSessions = (
       ),
       onEvent: sessionEvents(server),
     },
-    worktrees &&
-      toolGuard(server, threads.read, worktrees, (threadId, text, options, policyFlags) =>
+    scope &&
+      toolGuard(server, threads.read, scope, (threadId, text, options, policyFlags) =>
         request("turn/start", Start, { ...options, threadId, text }, Started, (checked) => ({
           ...encodeStart(checked),
           ...policyFlags,

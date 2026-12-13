@@ -42,6 +42,24 @@ Pour obtenir `logicalCommand` égal à `git diff --check HEAD~1 HEAD`, il faut s
 - exactement une entrée de `commandActions`, de type `unknown`, `read`, `listFiles` ou `search`,
   dont le champ `command` non vide reproduit intégralement cet argument, sans espace de bord.
 
+Sous macOS, le CLI `0.177.x` enregistre la commande dans le shell de connexion de l’utilisateur.
+
+```text
+/bin/zsh -lc '/Users/arthur/.bun/bin/bun test'
+```
+
+Pour obtenir `logicalCommand` égal à `/Users/arthur/.bun/bin/bun test`, il faut simultanément
+
+- un chemin absolu dont le dernier segment est `zsh`, `bash` ou `sh`, sans segment `.` ou `..`,
+- l’option exacte `-lc` suivie d’un unique argument entre apostrophes, sans argument
+  supplémentaire, apostrophe interne, caractère de contrôle ou saut de ligne,
+- la même entrée unique de `commandActions` que sous Windows, qui reproduit intégralement l’argument.
+
+Une saisie contenant une apostrophe est enregistrée entre guillemets doubles avec échappements.
+Elle conserve seulement la commande brute. Une saisie composée, par exemple
+`git status && bun test`, reçoit une action partielle et ne fournit pas de saisie attestée.
+Le [test de preuve](../../packages/codex-adapter/test/sessions/command-evidence.test.ts) couvre ces cas.
+
 L’adaptateur vérifie le format du chemin sans ouvrir l’exécutable. Il ne modifie ni la casse,
 ni les espaces, ni les échappements. Les autres formes et les versions dépourvues d’actions
 exploitables conservent uniquement la commande brute. Aucun shell n’est invoqué pour la vérification.

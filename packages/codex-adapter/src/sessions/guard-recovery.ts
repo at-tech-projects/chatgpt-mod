@@ -17,7 +17,7 @@ import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 import { makeStorage } from "../projects/storage.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
 import { DispatchReceipt, SaveDispatch } from "./coordination-models.ts"
-import { sessionFlags } from "./guard-config.ts"
+import { type LocalGuard, sessionFlags } from "./guard-config.ts"
 import { makeSessions } from "./host.ts"
 import { guardableRoot } from "./protection.ts"
 
@@ -195,12 +195,12 @@ const withAgents = Schema.is(
 )
 
 // Recognize the adapter's own request for scheduling only. The server must confirm the hook.
-const guardedResume = (params: unknown, threadId: string) => {
+const guardedResume = (params: unknown, threadId: string, guard: LocalGuard) => {
   const agents = withAgents(params) ? params.config.agents : undefined
   const maxConcurrentThreads = agents?.max_concurrent_threads_per_session
   const options = maxConcurrentThreads === undefined ? undefined : { maxConcurrentThreads }
   return Equal.equals(params, {
-    ...sessionFlags(agents?.default_subagent_model, options),
+    ...sessionFlags(guard, agents?.default_subagent_model, options),
     threadId,
     excludeTurns: true,
   })
@@ -212,6 +212,7 @@ export const restoreBeforeNavigation = (
   server: Pick<AppServer["Service"], "interceptRequests">,
   id: string,
   restore: ReturnType<typeof restoreGuard>,
+  guard: LocalGuard,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -220,7 +221,7 @@ export const restoreBeforeNavigation = (
       const wait = Deferred.await(ready).pipe(Effect.timeoutOption("2 seconds"))
       const same = Schema.is(Schema.Struct({ threadId: Schema.Literal(id) }))
       yield* server.interceptRequests("thread/resume", async (params) => {
-        if (same(params) && !guardedResume(params, id)) await run(wait)
+        if (same(params) && !guardedResume(params, id, guard)) await run(wait)
         return params
       })
       yield* restore.pipe(Effect.ensuring(Deferred.succeed(ready, true)))
@@ -233,14 +234,15 @@ export const recoverGuards = (
 ) =>
   Effect.gen(function* () {
     const sessions = makeSessions(...args)
-    if (!sessions.createGuarded || bridge?.channels.storage === undefined) return sessions
+    const guard = args[2]?.guard
+    if (!sessions.createGuarded || !guard || bridge?.channels.storage === undefined) return sessions
     const storage = yield* openStorage({ projectId: "codex-adapter", chatId: null }).pipe(
       Effect.provideService(Storage, makeStorage(bridge)),
     )
     yield* storage.read(record).pipe(
       Effect.flatMap(({ value }) =>
         value
-          ? restoreBeforeNavigation(args[0], value.id, restoreGuard(sessions, value))
+          ? restoreBeforeNavigation(args[0], value.id, restoreGuard(sessions, value), guard)
           : Effect.void,
       ),
       Effect.catch(() =>
