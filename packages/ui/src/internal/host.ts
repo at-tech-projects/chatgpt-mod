@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import type { IconGlyph } from "../icon.tsx"
+import type { IconGlyph } from "../display/icon.tsx"
 
 /** Props the kit hands to a native button: the kit's own API, children reduced to text. */
 export interface NativeButtonProps {

@@ -79,14 +79,17 @@ test("a plugin waits for injected services and stops when they disappear", async
       yield* host.unload("greeter")
       expect((yield* host.status)[0]).toMatchObject({ id: "consumer", state: "pending" })
       yield* host.load(greeterPlugin(track), { punctuation: "?" })
+      expect((yield* host.status).map((status) => status.state)).toEqual(["active", "active"])
     }),
   )
   expect(greetings).toEqual(["Hello Ada!", "Hello Ada?"])
-  expect(events.slice(0, 4)).toEqual([
+  expect(events.slice(0, 6)).toEqual([
     "start greeter",
     "start consumer",
     "stop consumer",
     "stop greeter",
+    "start greeter",
+    "start consumer",
   ])
 })
 

@@ -18,9 +18,9 @@ export {
   SHARED_MODULES,
   type SharedModule,
 } from "./contract.ts"
-export * from "./storage.ts"
-export * from "./tracker.ts"
-export * from "./worktree.ts"
+export * from "./bridge/storage.ts"
+export * from "./bridge/tracker.ts"
+export * from "./bridge/worktree.ts"
 export {
   HostBoot,
   ModConfig,
@@ -50,4 +50,4 @@ export {
   WindowState,
   WindowStateChanged,
   WindowTarget,
-} from "./native.ts"
+} from "./bridge/native.ts"
