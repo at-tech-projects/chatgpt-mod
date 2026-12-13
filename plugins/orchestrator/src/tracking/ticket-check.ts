@@ -1,7 +1,7 @@
 import type { openTracker, TrackerTicket } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { stale } from "./batch-journal.ts"
+import { stale } from "../batch/store.ts"
 import { explain, type projectPreferences } from "./preferences.ts"
 
 type Client = Effect.Success<ReturnType<typeof openTracker>>

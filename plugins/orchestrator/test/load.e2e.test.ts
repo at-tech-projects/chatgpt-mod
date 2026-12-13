@@ -8,7 +8,7 @@ GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { within, fireEvent } = await import("@testing-library/react")
-const { specialists } = await import("../src/journal.ts")
+const { specialists } = await import("../src/batch/workflow.ts")
 const { open, callAt } = await import("./orchestrator-driver.ts")
 const { click, required } = await import("./fixture.ts")
 

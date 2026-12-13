@@ -7,10 +7,12 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Equal } from "effect"
 
-import { type BatchJournal, explain, type Problem, type Work } from "./batch-journal.ts"
-import type { TicketProgress, TicketAction } from "./board.ts"
-import { feedback, missingReport, outcome } from "./evidence.ts"
-import { type Resources, savedRevision, steer, stop, sync } from "./jobs.ts"
+import { type Resources, savedRevision, steer, stop, sync } from "../agent/jobs.ts"
+import { matchesAssignment, matchesJob, type Target } from "../agent/target.ts"
+import { feedback, missingReport, outcome } from "../progress/reports.ts"
+import type { TicketProgress, TicketAction } from "../tracking/board.ts"
+import type { TicketCheck } from "../tracking/ticket-check.ts"
+import { type BatchJournal, explain, type Problem, type Work } from "./store.ts"
 import {
   type Action,
   active,
@@ -23,8 +25,7 @@ import {
   jobId,
   type Run,
   development,
-} from "./journal.ts"
-import type { TicketCheck } from "./ticket-check.ts"
+} from "./workflow.ts"
 
 export type Context = Resources &
   BatchJournal & {
@@ -51,7 +52,7 @@ export const verify = (context: Context, run: Run) =>
     for (const task of run.flow.tasks) {
       if (task.status !== "succeeded" && task.status !== "waiting") continue
       const job = yield* jobs.reconcile(jobId(run, task))
-      if (job.agentId !== task.assignee || job.agentId === scope.chatId)
+      if (!matchesJob(task, run, job, scope) || job.agentId === scope.chatId)
         return yield* Effect.fail(invalid)
       const turn = yield* evidence.result(job).pipe(Effect.mapError(() => invalid))
       const saved = yield* savedRevision(context, run, task, job.agentId, turn)
@@ -184,14 +185,14 @@ const correctable = (run: Run, missionId?: string) => {
   )
 }
 
-const guide = (context: Context, run: Run, note: string, missionId?: string) =>
+const guide = (context: Context, run: Run, note: string, missionId?: string, target?: Target) =>
   Effect.gen(function* () {
     const task = steeringTarget(run, missionId)
-    if (!task || task.assignee === null)
+    if (!task || task.assignee === null || !target || !matchesAssignment(target, run, task))
       return yield* Effect.fail("Choisissez la mission à guider.")
     yield* verify(context, run)
     yield* context.trees.check(task.assignee, treeKey(run, task.id))
-    return yield* steer(context, run, note, missionId)
+    return yield* steer(context, run, note, task)
   })
 
 export const decide = (
@@ -200,6 +201,7 @@ export const decide = (
   action: Exclude<TicketAction, "start">,
   note: string,
   missionId?: string,
+  target?: Target,
 ) =>
   Effect.gen(function* () {
     const { run } = work
@@ -215,7 +217,7 @@ export const decide = (
       case "resume":
         return yield* resume(context, work)
       case "steer":
-        return yield* guide(context, run, note, missionId)
+        return yield* guide(context, run, note, missionId, target)
       case "correct": {
         const task = correctable(run, missionId)
         if (!task || (missionId !== undefined && !note.trim()))

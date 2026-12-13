@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { TicketProgress, TrackingView } from "../src/board.ts"
+import type { TicketProgress, TrackingView } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react")
@@ -38,9 +38,18 @@ const label = progress.phase
 const waiting: TicketProgress = {
   ...progress,
   state: "waiting",
+  contributions: undefined,
   agent: "Ada",
   detail: "Synthèse",
-  steps: [{ label, attempt: 1, state: "waiting", evidence: "v1 · Synthèse" }],
+  steps: [
+    {
+      label,
+      attempt: 1,
+      state: "waiting",
+      proof: { version: "v1", text: "Synthèse" },
+      evidence: "v1 · Synthèse",
+    },
+  ],
   missions: [scope],
 }
 
@@ -174,7 +183,15 @@ test("the approval window allows a targeted correction until synthesis runs or i
     ...waiting,
     phase: "Développement",
     state: "ready",
-    steps: [{ label, state: "done", attempt: 1, evidence: "v1 · Synthèse" }],
+    steps: [
+      {
+        label,
+        state: "done",
+        attempt: 1,
+        proof: { version: "v1", text: "Synthèse" },
+        evidence: "v1 · Synthèse",
+      },
+    ],
   })
   expect(screen.queryByText("Redemander")).toBeNull()
   expect(button("Preuve v2 · Périmètre")).toBeDefined()

@@ -18,7 +18,7 @@ import {
   restore,
   type Run,
   type SpecialistCount,
-} from "./journal.ts"
+} from "./workflow.ts"
 
 // All sources in this chat share one CAS so two windows cannot both take the last place.
 const Record = Schema.Struct({

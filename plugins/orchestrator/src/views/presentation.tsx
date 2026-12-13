@@ -1,7 +1,12 @@
 import { Button, cssVar, Icon, SegmentedControl } from "@chatgpt-mod/ui"
 import { type CSSProperties, useState } from "react"
 
-import { canDelegate, type TicketProgress, type TicketState, type TrackingView } from "../board.ts"
+import {
+  canDelegate,
+  type TicketProgress,
+  type TicketState,
+  type TrackingView,
+} from "../tracking/board.ts"
 import { executionBlock, type PanelProps } from "./model.ts"
 
 export const muted = cssVar("text-secondary")

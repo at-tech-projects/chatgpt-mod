@@ -7,7 +7,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Equal, Schema } from "effect"
 
-import { SpecialistCount } from "./journal.ts"
+import { SpecialistCount } from "../batch/workflow.ts"
 
 const Preferences = Schema.Struct({
   source: TrackerSource,

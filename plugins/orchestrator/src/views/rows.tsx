@@ -1,9 +1,9 @@
 import { Button, cssVar, IconButton, ListRow } from "@chatgpt-mod/ui"
 import { useId } from "react"
 
-import type { TicketProgress } from "../board.ts"
+import type { TicketProgress } from "../tracking/board.ts"
 import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
-import { contributionBadge, isContributionCount } from "./contributions.tsx"
+import { contributionBadge, contributionDetail, isContributionCount } from "./contributions.tsx"
 import { Edit } from "./editor.tsx"
 import { Markdown } from "./markdown.tsx"
 import {
@@ -11,7 +11,6 @@ import {
   type Item,
   type PanelProps,
   preview,
-  readable,
   stateLabel,
   ticketLabel,
   ticketRef,
@@ -50,8 +49,11 @@ const activityColumns = {
   gridTemplateColumns: "minmax(min(90px,45%),36%) minmax(0,1fr)",
 }
 
+const rowDetail = (progress: TicketProgress) =>
+  contributionDetail(progress) ?? progress.displayDetail ?? progress.detail
+
 const Columns = ({ item }: { readonly item?: Item }) => {
-  const detail = item === undefined ? "" : preview(readable(item.progress.detail))
+  const detail = item === undefined ? "" : preview(rowDetail(item.progress))
   return (
     <span style={{ ...line, gap: "4px 0", minHeight: 26 }}>
       <span style={ticketColumns}>
@@ -146,7 +148,7 @@ const Details = ({ board, view, ticket, progress, onInspect }: RowProps) => {
       {progress.steps.length > 0 && <Steps {...progress} />}
       {onInspect === undefined && (
         <>
-          <Markdown text={readable(progress.detail) || ticket.body} />
+          <Markdown text={rowDetail(progress) || ticket.body} />
           <ErrorMessage error={ticketWarning({ ticket, progress })} />
           <Controls board={board} view={view} ticket={ticket} progress={progress} />
         </>

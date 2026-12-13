@@ -1,10 +1,10 @@
 import { writable, type TrackerTicket } from "@chatgpt-mod/sdk"
 import { render } from "@testing-library/react"
 
-import type { Board, TicketProgress, TicketState, TrackingView } from "../src/board.ts"
-import { Digest } from "../src/root-summary.tsx"
+import type { Board, TicketProgress, TicketState, TrackingView } from "../src/tracking/board.ts"
 import { AgentView } from "../src/views/agent.tsx"
 import { Inspector, Overview, TrackerSettings } from "../src/views/index.tsx"
+import { Digest } from "../src/views/root-summary.tsx"
 
 const stages = ["Spécification", "Développement", "Tests", "Revue"]
 const example = (
@@ -24,14 +24,17 @@ const example = (
   }
   const progress: TicketProgress = {
     id,
+    ticketVersion: ticket.version,
     state,
     phase,
     agent,
-    ...(state === "active" ? { agentId: "worker-" + id } : {}),
+    ...(state === "active" ? { agentId: "worker-" + id, jobId: id } : {}),
     detail,
     history: [detail],
     steps: stages.map((label, i) => ({
       label,
+      agentId: "worker-" + id,
+      jobId: id,
       state: i < stages.indexOf(phase) ? "done" : label === phase ? state : "ready",
       attempt: 1,
       evidence: label === phase ? detail : "",
@@ -111,6 +114,10 @@ export const snapshot = (
         onReturn={noop}
         focus={{
           chatId: "A",
+          source: "sqlite",
+          ticketVersion: "1",
+          projectId: "project-demo",
+          jobId: "142",
           ticketId: "142",
           agentId: "worker-142",
           phase: "Tests",

@@ -3,16 +3,16 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
-import type { Target } from "../src/agent-focus.ts"
-import type { Board, TicketProgress, TrackingView } from "../src/board.ts"
+import type { Target } from "../src/agent/target.ts"
+import type { Board, TicketProgress, TrackingView } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react")
 const { AgentView } = await import("../src/views/agent.tsx")
 const { Inspector, Overview } = await import("../src/views/index.tsx")
 const { contributionBoard, progress, ticket } = await import("./contribution-board.tsx")
-const { advance, restore } = await import("../src/journal.ts")
-const { progress: describe } = await import("../src/batch-progress.ts")
+const { advance, restore } = await import("../src/batch/workflow.ts")
+const { progress: describe } = await import("../src/progress/ticket.ts")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()
@@ -38,6 +38,8 @@ const fixture = () => {
 const focus: Target = {
   chatId: "parent",
   projectId: "project",
+  source: "sqlite",
+  ticketVersion: "1",
   ticketId: ticket.id,
   title: ticket.title,
   agentId: "agent-2",
@@ -128,7 +130,7 @@ test("a specialist is named once and only steering targets its assignment", () =
   expect(screen.getByRole("dialog").textContent).not.toContain(focus.phase)
   click("Confirmer l’arrêt")
   expect(board.act.mock.calls).toEqual([
-    [ticket.id, "steer", "Tester\nau clavier", "design"],
+    [ticket.id, "steer", "Tester\nau clavier", "design", focus],
     [ticket.id, "pause"],
     [ticket.id, "stop"],
   ])
@@ -144,6 +146,52 @@ test("a replacement job with the same agent and passage cannot receive the old p
   expect(screen.queryByRole("dialog")?.textContent).toBeUndefined()
   expect(screen.queryByText(steer)).toBeNull()
   expect(board.act).not.toHaveBeenCalled()
+})
+
+test("steering names the child and refuses a superseded attempt", () => {
+  const { board, patch } = fixture()
+  const assignment = { agentId: "child", jobId: "tests/1" }
+  const step = { ...assignment, label: "Tests", state: "active", attempt: 1, evidence: "" } as const
+  const running: TicketProgress = {
+    ...progress,
+    ...assignment,
+    phase: step.label,
+    agent: "Lin",
+    steps: [step],
+  }
+  patch({ progress: [running] })
+  render(<Inspector board={board} />)
+  click(steer)
+  expect(screen.getByRole("dialog").textContent).toContain("Lin · Tests · passage 1")
+  const enter = () =>
+    fireEvent.change(screen.getByLabelText("Précision"), {
+      target: { value: "Tester le clavier" },
+    })
+  enter()
+  const replacement = { jobId: "replacement/1" }
+  patch({ progress: [{ ...running, ...replacement, steps: [{ ...step, ...replacement }] }] })
+  expect(button("Envoyer").hasAttribute("disabled")).toBe(true)
+  click("Envoyer")
+  expect(board.act).not.toHaveBeenCalled()
+  click("Annuler")
+  click(steer)
+  enter()
+  click("Envoyer")
+  expect(board.act).toHaveBeenCalledWith(
+    ticket.id,
+    "steer",
+    "Tester le clavier",
+    undefined,
+    expect.objectContaining(replacement),
+  )
+  click("Pause")
+  expect(board.act).toHaveBeenCalledWith(ticket.id, "pause")
+  patch({ progress: [{ ...running, state: "paused" }] })
+  click("Reprendre")
+  expect(board.act).toHaveBeenCalledWith(ticket.id, "resume")
+  click("Arrêter")
+  click("Confirmer l’arrêt")
+  expect(board.act).toHaveBeenCalledWith(ticket.id, "stop")
 })
 
 test("changing protected chat invalidates a request even at the same ticket revision", () => {

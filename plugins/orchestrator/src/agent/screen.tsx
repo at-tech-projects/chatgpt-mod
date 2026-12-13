@@ -1,10 +1,11 @@
 import { type Tab, useActiveChat, useReadable, useTab } from "@chatgpt-mod/sdk"
 import { Button } from "@chatgpt-mod/ui"
 
-import { type Target, targetOf, useAgentFeed } from "./agent-focus.ts"
-import type { Board } from "./board.ts"
-import type { Hub } from "./hub.ts"
-import { AgentView } from "./views/agent.tsx"
+import type { Board } from "../tracking/board.ts"
+import type { Hub } from "../tracking/hub.ts"
+import { AgentView } from "../views/agent.tsx"
+import { useAgentFeed } from "./focus.ts"
+import { type Target, targetOf, sameAttempt } from "./target.ts"
 
 const Live = ({
   board,
@@ -19,11 +20,7 @@ const Live = ({
 }) => {
   const view = useReadable(board.view)
   const target = targetOf(view, focus.chatId, focus.ticketId, focus.missionId)
-  const active =
-    visible &&
-    target?.agentId === focus.agentId &&
-    target.jobId === focus.jobId &&
-    target.attempt === focus.attempt
+  const active = visible && sameAttempt(target, focus)
   const live = useAgentFeed(focus, active)
   return <AgentView board={board} focus={focus} live={live} onReturn={back} />
 }
@@ -41,7 +38,15 @@ export function AgentScreen({ hub, agent, inspect }: { hub: Hub; agent: Tab; ins
     return <Button onClick={back}>Retour à l’orchestration</Button>
   return (
     <Live
-      key={JSON.stringify([focus.chatId, focus.jobId, focus.agentId])}
+      key={JSON.stringify([
+        focus.projectId,
+        focus.source,
+        focus.ticketVersion,
+        focus.chatId,
+        focus.jobId,
+        focus.agentId,
+        focus.attempt,
+      ])}
       board={entry.board}
       focus={focus}
       visible={current.isActive}

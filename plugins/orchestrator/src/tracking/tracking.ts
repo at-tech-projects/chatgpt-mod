@@ -13,10 +13,10 @@ import {
 import { Deferred, Effect, type Scope } from "effect"
 
 import { type Board, hasAssignment } from "./board.ts"
+import { edits, stateFor, dataSource, type State, type Prefs } from "./data.ts"
 import { localGuard } from "./local-guard.ts"
+import { monitor } from "./monitor.ts"
 import { projectPreferences } from "./preferences.ts"
-import { edits, stateFor, dataSource, type State, type Prefs } from "./tracking-data.ts"
-import { monitor } from "./tracking-monitor.ts"
 
 type Services =
   | Sessions
@@ -190,13 +190,8 @@ const controls = ({
   insert,
 }: Controls): Board => {
   const { view, patch, run } = state
-  const execute = (
-    ids: readonly string[],
-    action: Parameters<Board["act"]>[1],
-    note?: string,
-    missionId?: string,
-  ) => {
-    run(data.check.pipe(Effect.andThen(monitorState.action(ids, action, note, missionId))))
+  const execute = (...args: Parameters<typeof monitorState.action>) => {
+    run(data.check.pipe(Effect.andThen(monitorState.action(...args))))
   }
   return {
     view,
@@ -216,8 +211,8 @@ const controls = ({
     startBatch: (ids) => {
       execute(ids, "start")
     },
-    act: (id, kind, note, missionId) => {
-      execute([id], kind, note, missionId)
+    act: (id, ...args) => {
+      execute([id], ...args)
     },
     insertSummary: () => {
       run(insert(view.get().summary))

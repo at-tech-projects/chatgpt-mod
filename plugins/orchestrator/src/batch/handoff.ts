@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
-import type { Context } from "./batch-work.ts"
-import { type Run, treeKey } from "./journal.ts"
+import type { Context } from "./decisions.ts"
+import { type Run, treeKey } from "./workflow.ts"
 
 // Only guarded sessions own the entire lifecycle of the worker.
 const release = (context: Context, run: Run, key: string) =>

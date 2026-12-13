@@ -10,7 +10,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { assign, type Resources, stop, steer, sync } from "../src/jobs.ts"
+import { assign, type Resources, stop, steer, sync } from "../src/agent/jobs.ts"
 import {
   Entry,
   restore,
@@ -20,7 +20,7 @@ import {
   eligible,
   type Run,
   type Action,
-} from "../src/journal.ts"
+} from "../src/batch/workflow.ts"
 
 const journal = defineStore("journal", 1, Schema.Array(Entry))
 

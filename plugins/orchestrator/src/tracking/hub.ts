@@ -19,7 +19,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Equal, Schema, Scope } from "effect"
 
-import { agentNavigation } from "./agent-focus.ts"
+import { agentNavigation } from "../agent/focus.ts"
 import { canDelegate, hasAssignment } from "./board.ts"
 import { createBoard, type Follow, type Launch, type Location } from "./tracking.ts"
 

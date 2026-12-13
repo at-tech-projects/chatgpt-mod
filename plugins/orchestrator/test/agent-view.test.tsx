@@ -2,8 +2,9 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { AgentFeed, AgentFocus } from "../src/agent-focus.ts"
-import type { Board, TicketProgress, TrackingView } from "../src/board.ts"
+import type { AgentFeed } from "../src/agent/focus.ts"
+import type { Target } from "../src/agent/target.ts"
+import type { Board, TicketProgress, TrackingView } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
@@ -15,7 +16,11 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-const focus: AgentFocus = {
+const focus: Target = {
+  projectId: "project",
+  jobId: "job",
+  source: "sqlite",
+  ticketVersion: "1",
   chatId: "parent",
   ticketId: "42",
   agentId: "child",
@@ -23,9 +28,18 @@ const focus: AgentFocus = {
   attempt: 2,
   title: "Export PDF",
 }
-const step = { label: focus.phase, attempt: 2, state: "active", evidence: "" } as const
+const step = {
+  agentId: focus.agentId,
+  jobId: focus.jobId,
+  label: focus.phase,
+  attempt: 2,
+  state: "active",
+  evidence: "",
+} as const
 const progress: TicketProgress = {
+  jobId: focus.jobId,
   id: focus.ticketId,
+  ticketVersion: focus.ticketVersion,
   agent: "Ada",
   agentId: focus.agentId,
   phase: focus.phase,
@@ -107,7 +121,7 @@ test("public messages, literal commands, steering and return stay scoped to the 
   fireEvent.click(button(steer))
   fireEvent.change(screen.getByLabelText("Précision"), { target: { value: "Tester le clavier" } })
   fireEvent.click(button("Envoyer"))
-  expect(props.board.act).toHaveBeenCalledWith("42", "steer", "Tester le clavier")
+  expect(props.board.act).toHaveBeenCalledWith("42", "steer", "Tester le clavier", undefined, focus)
   fireEvent.click(button(back))
   expect(props.onReturn).toHaveBeenCalledTimes(1)
 })

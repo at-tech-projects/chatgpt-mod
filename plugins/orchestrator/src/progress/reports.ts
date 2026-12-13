@@ -1,7 +1,14 @@
 import type { SessionTurn, WorkflowTask } from "@chatgpt-mod/sdk"
 import { Result, Schema } from "effect"
 
-import { type Action, development, isMission, labels, type Run, specialists } from "./journal.ts"
+import {
+  type Action,
+  development,
+  isMission,
+  labels,
+  type Run,
+  specialists,
+} from "../batch/workflow.ts"
 
 const text = Schema.NonEmptyString.check(Schema.isTrimmed())
 const artifact = {

@@ -15,8 +15,8 @@ import {
 import { fakeStorage, makeTestSessions, makeTestSessionWorkflow } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { openBatch } from "../src/batch.ts"
-import type { TicketCheck } from "../src/ticket-check.ts"
+import { openBatch } from "../src/batch/batch.ts"
+import type { TicketCheck } from "../src/tracking/ticket-check.ts"
 import { child, page, turn } from "./turns.ts"
 
 export const ticket = (id: string): TrackerTicket => ({

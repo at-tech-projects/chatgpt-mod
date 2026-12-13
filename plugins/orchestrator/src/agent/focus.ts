@@ -10,17 +10,9 @@ import {
 import { Effect, Fiber, Schedule, Schema, Option } from "effect"
 import { useEffect, useState } from "react"
 
-import { agentProgress, canDelegate, type Board, type TrackingView } from "./board.ts"
+import type { Board } from "../tracking/board.ts"
+import { targetOf, sameAttempt, type Target } from "./target.ts"
 
-export type AgentFocus = {
-  readonly chatId: string
-  readonly ticketId: string
-  readonly missionId?: string
-  readonly agentId: string
-  readonly phase: string
-  readonly attempt: number
-  readonly title: string
-}
 export type AgentFeed = {
   readonly status: "loading" | "ready" | "unavailable"
   readonly items: readonly {
@@ -30,40 +22,7 @@ export type AgentFeed = {
     status?: string
   }[]
 }
-export type Target = AgentFocus & { readonly jobId: string; readonly projectId: string }
 export const agentTabId = "agent"
-
-const activeTask = (view: TrackingView, ticketId: string, missionId?: string) => {
-  const progress = view.progress.find((p) => p.id === ticketId)
-  if (progress?.state !== "active" || progress.stopping === true) return
-  return agentProgress(progress, missionId)
-}
-
-export const targetOf = (
-  view: TrackingView,
-  chatId: string,
-  ticketId: string,
-  missionId?: string,
-): Target | undefined => {
-  if (view.protectedSession?.chatId !== chatId || !canDelegate(view.protectedSession)) return
-  const ticket = view.tickets.find((t) => t.id === ticketId)
-  const task = activeTask(view, ticketId, missionId)
-  if (!task || task.agentId === undefined || task.jobId === undefined || task.agentId === chatId)
-    return
-  const step = task.steps.find((s) => s.label === task.phase && s.state === "active")
-  if (!ticket || !step) return
-  return {
-    chatId,
-    projectId: view.projectId,
-    ticketId,
-    agentId: task.agentId,
-    jobId: task.jobId,
-    ...(missionId !== undefined && { missionId }),
-    phase: step.label,
-    attempt: step.attempt,
-    title: ticket.title,
-  }
-}
 
 export const agentNavigation = Effect.gen(function* () {
   const { current } = yield* ConversationState
@@ -71,16 +30,18 @@ export const agentNavigation = Effect.gen(function* () {
   const owner = yield* PluginContext
   const notices = yield* Notifications
   const focus = writable<Target | null>(null)
-  const show = (board: Board, chatId: string, ticketId: string, missionId?: string) =>
-    Effect.gen(function* () {
+  const show = (board: Board, chatId: string, ticketId: string, missionId?: string) => {
+    const target = targetOf(board.view.get(), chatId, ticketId, missionId)
+    return Effect.gen(function* () {
       if (current.get().chatId !== chatId) return
-      const target = targetOf(board.view.get(), chatId, ticketId, missionId)
-      if (!target) return
+      if (!target || !sameAttempt(targetOf(board.view.get(), chatId, ticketId, missionId), target))
+        return
       focus.set(target)
       const result = yield* tabs.open(owner.id, agentTabId, { fullView: true })
       if (result._tag === "Unsupported")
         yield* notices.show({ tone: "warning", title: "Vue de l’agent indisponible" })
     })
+  }
   return { focus, show }
 })
 

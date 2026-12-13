@@ -33,6 +33,8 @@ Une nouvelle révision rend les contrôles de l’ancienne version caducs. Le no
 
 **Le ticket a changé.** Avant un lancement, une décision ou le départ d’un nouvel agent, le suivi relit la version du ticket. Une modification dans une autre fenêtre ou la fermeture du ticket suspend la suite. Actualisez pour lire le nouveau contenu. Un agent déjà lancé peut terminer sa tentative. La pause et l’arrêt restent possibles. Pour repartir avec un autre périmètre, arrêtez l’ancien cycle et préparez un nouveau ticket.
 
+Si l’affectation ciblée a changé, le suivi refuse d’envoyer la précision. Actualisez le suivi avec **Actualiser**, puis vérifiez l’agent et le passage avant de saisir une nouvelle précision.
+
 **Le journal manque de place.** Les rapports et les preuves restent locaux. Tous les projets du plugin partagent le même espace. Le suivi vérifie la place avant de créer un agent et conserve une marge pour les missions en cours. Laissez les missions en cours finir et vérifiez leurs résultats avant de reprendre. Si la limite reste atteinte, gardez une copie du journal et des worktrees. Un simple redémarrage ne libère pas d’espace. Il n’y a pas de suppression automatique des preuves.
 
 **Une place manque.** Vérifiez les autres tickets actifs et la limite dans les paramètres. **Décision requise** demande une intervention sur la spécification.

@@ -1,33 +1,31 @@
 import { useActiveChat, useReadable } from "@chatgpt-mod/sdk"
 import { Button } from "@chatgpt-mod/ui"
 
-import { canDelegate, type Board, type TicketProgress } from "./board.ts"
-import type { Hub } from "./hub.ts"
-import { agentName, itemsFor, preview, readable, stateLabel, ticketLabel } from "./views/model.ts"
-import {
-  between,
-  heading,
-  line,
-  secondary,
-  stack,
-  StepIcon,
-  surface,
-} from "./views/presentation.tsx"
+import { proofBody } from "../progress/proof.ts"
+import { canDelegate, type Board, type TicketProgress } from "../tracking/board.ts"
+import type { Hub } from "../tracking/hub.ts"
+import { contributionDetail } from "./contributions.tsx"
+import { agentName, itemsFor, preview, stateLabel, ticketLabel } from "./model.ts"
+import { between, heading, line, secondary, stack, StepIcon, surface } from "./presentation.tsx"
+
+const finalRecap = ({ steps }: TicketProgress) => {
+  const review = steps.findLast((step) => step.state === "done")
+  const evidence = review?.proof ? proofBody(review.proof) : (review?.evidence ?? "")
+  return evidence || "Toutes les étapes sont validées."
+}
 
 const recap = (item: TicketProgress) => {
-  if (item.state === "done") {
-    const review = item.steps.findLast((s) => s.state === "done")
-    return readable(review?.evidence ?? "") || "Toutes les étapes sont validées."
-  }
+  if (item.state === "done") return finalRecap(item)
   if (item.stopping === true) return "Arrêt demandé, confirmation en attente."
   if (item.state === "active") {
-    if (item.missions !== undefined && item.agentId === undefined) return item.detail
+    if (item.missions !== undefined && item.agentId === undefined)
+      return contributionDetail(item) ?? item.detail
     const done = item.steps.filter((s) => s.state === "done").map((s) => s.label)
     return done.length > 0
       ? "Étapes terminées · " + done.join(", ")
       : "L’agent prépare sa proposition."
   }
-  return readable(item.detail)
+  return item.displayDetail ?? item.detail
 }
 
 const style = {
@@ -79,7 +77,9 @@ export const Digest = ({ board, chatId, open }: Props) => {
               size="xs"
               variant="ghost"
               icon="user"
-              onClick={() => board.openAgent?.(ticket.id)}
+              onClick={() => {
+                if (board.view.get() === view) board.openAgent?.(ticket.id)
+              }}
             >
               Voir l’agent
             </Button>

@@ -1,26 +1,13 @@
 import { Button, cssVar, Dialog, TextArea } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import type { MissionProgress, TicketAction, TicketProgress, TicketState } from "../board.ts"
-import {
-  agentName,
-  executionBlock,
-  type Item,
-  type PanelProps,
-  sourceKey,
-  ticketLabel,
-} from "./model.ts"
+import { targetOf } from "../agent/target.ts"
+import type { MissionProgress, TicketAction } from "../tracking/board.ts"
+import { available, ticketWarning, type ControlsProps } from "./action-options.ts"
+import { agentName, executionBlock, type Item, sourceKey, ticketLabel } from "./model.ts"
 import { ErrorMessage, line, stack } from "./presentation.tsx"
 
-const commands: Record<TicketState, readonly TicketAction[]> = {
-  ready: ["start"],
-  active: ["steer", "pause", "stop"],
-  waiting: ["approve", "correct", "stop"],
-  blocked: ["resume", "correct", "stop"],
-  paused: ["resume", "stop"],
-  done: [],
-  cancelled: [],
-}
+export { ticketWarning } from "./action-options.ts"
 
 const labels = {
   start: "Lancer",
@@ -30,48 +17,6 @@ const labels = {
   approve: "Valider",
   correct: "Demander une correction",
   stop: "Arrêter",
-}
-
-interface ControlsProps extends Item, PanelProps {
-  readonly missionId?: string | undefined
-}
-
-export const ticketWarning = ({ ticket, progress }: Item) => {
-  if (ticket.version === "")
-    return "Ticket indisponible. Le suivi local permet encore de suspendre ou d’arrêter le travail."
-  return progress.ticketVersion !== undefined && progress.ticketVersion !== ticket.version
-    ? "Le ticket a changé depuis le lancement. Ce suivi concerne une version antérieure."
-    : ""
-}
-
-export const hasActiveAgent = (progress: TicketProgress, view: PanelProps["view"]) =>
-  progress.state === "active" &&
-  progress.stopping !== true &&
-  progress.agent !== null &&
-  progress.agentId !== undefined &&
-  progress.agentId !== view.protectedSession?.chatId &&
-  progress.steps.some((step) => step.label === progress.phase && step.state === "active")
-
-const blockedActions = ({ missions, steps, phase }: TicketProgress): readonly TicketAction[] => {
-  if (missions?.some((mission) => mission.state === "blocked") === true) return ["pause", "stop"]
-  const step = steps.find((entry) => entry.label === phase)
-  return step?.state === "blocked" && step.attempt > 0 && step.evidence.trim() !== ""
-    ? commands.blocked
-    : ["resume", "stop"]
-}
-
-const available = ({ progress, view }: ControlsProps): readonly TicketAction[] => {
-  const { state, steps, phase } = progress
-  if (progress.stopping === true) return []
-  if (state === "ready" && steps.length > 0) return ["pause", "stop"]
-  if (state === "blocked") return blockedActions(progress)
-  if (state === "active" && !hasActiveAgent(progress, view)) return ["pause", "stop"]
-  if (
-    state === "waiting" &&
-    !steps.some((step) => step.label === phase && step.state === "waiting")
-  )
-    return ["stop"]
-  return commands[state]
 }
 
 type Prompt = "correct" | "steer" | "stop"
@@ -106,11 +51,17 @@ const signature = ({ view, ticket, progress }: ControlsProps, missionId?: string
     progress.missions?.find((mission) => mission.id === missionId),
   ])
 
+const steeringTarget = ({ view, ticket, missionId }: ControlsProps) => {
+  const parent = view.protectedSession?.chatId
+  return parent === undefined ? undefined : targetOf(view, parent, ticket.id, missionId)
+}
+
 const prepare = (props: ControlsProps, action: Prompt, mission?: MissionProgress) => {
   const missionId = action === "steer" ? props.missionId : mission?.id
   return {
     action,
     missionId,
+    assignment: action === "steer" ? steeringTarget(props) : undefined,
     hint: mission && "La synthèse attendra la nouvelle contribution. Une note est obligatoire.",
     title: mission ? "Redemander une contribution" : labels[action],
     signature: signature(props, missionId),
@@ -149,7 +100,10 @@ const PromptForm = (props: PromptProps) => {
   const confirm = () => {
     if (disabled || board.view.get() !== view) return
     if (stop) board.act(ticket.id, "stop")
-    else if (missionId === undefined) board.act(ticket.id, action, text)
+    else if (action === "steer") {
+      if (request.assignment === undefined) return
+      board.act(ticket.id, action, text, missionId, request.assignment)
+    } else if (missionId === undefined) board.act(ticket.id, action, text)
     else board.act(ticket.id, action, text, missionId)
     close()
   }
@@ -217,7 +171,10 @@ export const useTicketActions = (props: ControlsProps) => {
       )}
     </Dialog>
   )
-  const disabled = (action: TicketAction) => view.busy || actionBlock(props, action) !== ""
+  const disabled = (action: TicketAction) =>
+    view.busy ||
+    actionBlock(props, action) !== "" ||
+    (action === "steer" && steeringTarget(props) === undefined)
   return { run, dialog, disabled }
 }
 

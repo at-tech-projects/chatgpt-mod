@@ -8,10 +8,11 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { stale } from "./batch-journal.ts"
-import { openBatch } from "./batch.ts"
+import { sameAttempt, type Target, targetOf } from "../agent/target.ts"
+import { openBatch } from "../batch/batch.ts"
+import { stale } from "../batch/store.ts"
 import { canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
-import type { dataSource, State } from "./tracking-data.ts"
+import type { dataSource, State } from "./data.ts"
 import type { Location } from "./tracking.ts"
 
 type Batch = Effect.Success<ReturnType<typeof openBatch>>
@@ -125,32 +126,46 @@ const actionAccess = (
     })
 }
 
-const perform = (
-  { view, progress }: State,
-  batch: Batch | undefined,
-  access: ReturnType<typeof actionAccess>,
+type Command = [
   ids: readonly string[],
   kind: TicketAction,
   note?: string,
   missionId?: string,
-) =>
-  Effect.gen(function* () {
+  target?: Target,
+]
+
+const perform = (
+  { view, progress }: State,
+  batch: Batch | undefined,
+  access: ReturnType<typeof actionAccess>,
+  [ids, kind, note, missionId, target]: Command,
+) => {
+  const snapshot = view.get()
+  const tickets = snapshot.tickets.filter((item) => ids.includes(item.id))
+  const [first] = tickets
+  const previous = snapshot.progress.find((item) => item.id === first?.id)
+  const parent = snapshot.protectedSession?.chatId
+  const currentTarget =
+    first && parent !== undefined ? targetOf(snapshot, parent, first.id, missionId) : undefined
+  const wrongAssignment =
+    kind === "steer" && (target === undefined || !sameAttempt(currentTarget, target))
+  const invalidTarget = kind !== "start" && (previous?.revision === undefined || wrongAssignment)
+  return Effect.gen(function* () {
     if (!batch) return yield* Effect.fail("Actualisez le suivi avant de continuer.")
-    const tickets = view.get().tickets.filter((item) => ids.includes(item.id))
-    const [first] = tickets
     if (!first || tickets.length !== ids.length) return yield* Effect.fail("Sélection invalide.")
-    const previous = view.get().progress.find((item) => item.id === first.id)
+    if (invalidTarget) return yield* Effect.fail(stale)
     yield* access(kind, batch, tickets, previous)
     const command =
       kind === "start"
         ? previous
           ? batch.reconcile
           : batch.start(tickets)
-        : batch.act(first, kind, note, previous?.revision, missionId)
+        : batch.act(first, kind, note, previous?.revision, missionId, target)
     const result = yield* Effect.result(command)
     progress(yield* batch.read)
     if (result._tag === "Failure") return yield* Effect.fail(result.failure)
   })
+}
 
 const openResources = (
   state: State,
@@ -210,7 +225,6 @@ export const monitor = (
     yield* batch.reconcile
     progress(yield* batch.read)
   })
-  const action = (ids: readonly string[], kind: TicketAction, note?: string, missionId?: string) =>
-    perform(state, batch, access, ids, kind, note, missionId)
+  const action = (...args: Command) => perform(state, batch, access, args)
   return { connect, reconcile, action, authorize }
 }

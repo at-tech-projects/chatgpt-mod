@@ -1,8 +1,9 @@
 import { useReadable } from "@chatgpt-mod/sdk"
 import { Badge, Button, cssVar, Icon } from "@chatgpt-mod/ui"
 
-import type { AgentFeed, AgentFocus, Target } from "../agent-focus.ts"
-import { agentProgress, type Board, canDelegate, type TrackingView } from "../board.ts"
+import type { AgentFeed } from "../agent/focus.ts"
+import { focusedAttempt, type Target } from "../agent/target.ts"
+import type { Board } from "../tracking/board.ts"
 import { Controls, ticketWarning } from "./actions.tsx"
 import { Markdown } from "./markdown.tsx"
 import { agentName, stateLabel } from "./model.ts"
@@ -11,42 +12,16 @@ import { Timeline } from "./timeline.tsx"
 
 interface AgentProps {
   readonly board: Board
-  readonly focus: AgentFocus & Partial<Pick<Target, "jobId" | "projectId">>
+  readonly focus: Target
   readonly live: AgentFeed
   readonly onReturn: () => void
 }
 
-const matchesAgent = (progress: TrackingView["progress"][number], focus: AgentProps["focus"]) =>
-  progress.state === "active" &&
-  progress.phase === focus.phase &&
-  (focus.jobId === undefined || progress.jobId === focus.jobId) &&
-  progress.agentId !== focus.chatId &&
-  progress.agentId === focus.agentId
-
-const matchesSession = (view: TrackingView, focus: AgentProps["focus"]) =>
-  view.protectedSession?.chatId === focus.chatId &&
-  (focus.projectId === undefined || view.projectId === focus.projectId)
-
-const target = (view: TrackingView, focus: AgentProps["focus"]) => {
-  if (!matchesSession(view, focus) || !canDelegate(view.protectedSession)) return {}
-  const source = view.progress.find((entry) => entry.id === focus.ticketId)
-  if (!source) return {}
-  if (source.stopping === true) return { state: "Arrêt en cours" }
-  const progress = agentProgress(source, focus.missionId)
-  if (!progress || (focus.missionId !== undefined && progress.agentId !== focus.agentId)) return {}
-  const step = progress.steps.find(
-    (entry) => entry.label === focus.phase && entry.attempt === focus.attempt,
-  )
-  if (!step) return {}
-  if (step.state !== "active") return { state: stateLabel[step.state], proof: { progress, step } }
-  const ticket = view.tickets.find((entry) => entry.id === focus.ticketId)
-  if (ticket && matchesAgent(progress, focus))
-    return { state: "En cours", active: { ticket, progress } }
-  return {}
+const attemptState = ({ active, proof, stopping }: ReturnType<typeof focusedAttempt>) => {
+  if (active) return "En cours"
+  if (proof) return stateLabel[proof.step.state]
+  return stopping === true ? "Arrêt en cours" : "Lecture seule"
 }
-
-const showFeed = (active: boolean, proof: boolean, live: AgentFeed) =>
-  active || (proof && live.items.length > 0)
 
 const statuses: Readonly<Record<string, string>> = {
   completed: "Terminée",
@@ -114,7 +89,7 @@ const AgentTitle = ({
 }: {
   name: string | null
   state: string
-  focus: AgentFocus
+  focus: Target
 }) => (
   <div style={{ ...stack, gap: 6 }}>
     <h2 style={{ ...heading, fontSize: cssVar("heading-sm") }}>{focus.title}</h2>
@@ -136,18 +111,13 @@ const AgentTitle = ({
 
 export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
   const view = useReadable(board.view)
-  const { active, proof, state = "Lecture seule" } = target(view, focus)
+  const attemptView = focusedAttempt(view, focus)
+  const { active, proof } = attemptView
+  const { chatId, ticketId, missionId, jobId, agentId, phase, attempt } = focus
+  const key = JSON.stringify([chatId, ticketId, missionId, jobId, agentId, phase, attempt])
   const hasProof = proof !== undefined && proof.step.evidence !== ""
   const name = active ? agentName(active.progress) : null
-  const key = JSON.stringify([
-    focus.chatId,
-    focus.ticketId,
-    focus.missionId,
-    focus.jobId,
-    focus.agentId,
-    focus.phase,
-    focus.attempt,
-  ])
+  const showFeed = active !== undefined || (hasProof && live.items.length > 0)
   return (
     <section key={key} aria-label="Détail de l’agent" style={{ ...pane, scrollPaddingTop: 100 }}>
       <header style={{ position: "sticky", top: 0, zIndex: 1, background: cssVar("surface") }}>
@@ -159,7 +129,7 @@ export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
         </div>
       </header>
       <div style={{ ...column, gap: 16 }}>
-        <AgentTitle name={name} state={state} focus={focus} />
+        <AgentTitle name={name} state={attemptState(attemptView)} focus={focus} />
         {active && (
           <div style={secondary}>
             Utilisez « Préciser à l’agent » pour le guider. La saisie de Codex reste reliée au
@@ -171,9 +141,7 @@ export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
         {hasProof && (
           <Timeline {...proof.progress} phase={focus.phase} detail="" steps={[proof.step]} />
         )}
-        {showFeed(active !== undefined, hasProof, live) && (
-          <Feed {...live} status={hasProof ? "ready" : live.status} />
-        )}
+        {showFeed && <Feed {...live} status={hasProof ? "ready" : live.status} />}
       </div>
     </section>
   )

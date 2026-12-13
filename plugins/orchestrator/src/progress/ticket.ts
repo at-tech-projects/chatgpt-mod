@@ -1,8 +1,6 @@
 import type { WorkflowEvent, WorkflowTask } from "@chatgpt-mod/sdk"
-import type { Schema } from "effect"
 
-import type { Work } from "./batch-journal.ts"
-import { contributionCount, type TicketProgress, type TicketState } from "./board.ts"
+import type { Work } from "../batch/store.ts"
 import {
   isMission,
   active,
@@ -11,7 +9,9 @@ import {
   jobId,
   labels,
   type Run,
-} from "./journal.ts"
+} from "../batch/workflow.ts"
+import { contributionCount, type TicketProgress, type TicketState } from "../tracking/board.ts"
+import { joinParts, proofBody, rawProof, reference, reportFields } from "./proof.ts"
 
 const states: Record<WorkflowTask["status"], TicketState> = {
   pending: "ready",
@@ -24,23 +24,12 @@ const states: Record<WorkflowTask["status"], TicketState> = {
   cancelled: "cancelled",
 }
 
-const evidence = (result: Schema.Json) => {
-  if (result === null || typeof result !== "object") return ""
-  const description =
-    "error" in result ? result["error"] : "evidence" in result ? result["evidence"] : ""
-  const command = "command" in result ? result["command"] : ""
-  const turn = "turnId" in result ? result["turnId"] : ""
-  return [description, command, turn]
-    .filter((part): part is string => typeof part === "string" && part !== "")
-    .join(" · ")
-}
-
 const historyPrefix = (event: WorkflowEvent) => {
   const phase = "taskId" in event ? (labels[event.taskId] ?? event.taskId) : ""
   return "attempt" in event ? phase + " · essai " + String(event.attempt) : phase
 }
 
-const historyLine = (event: WorkflowEvent) => {
+const historyLine = (event: WorkflowEvent, raw: boolean) => {
   const prefix = historyPrefix(event)
   switch (event.type) {
     case "pause":
@@ -50,20 +39,26 @@ const historyLine = (event: WorkflowEvent) => {
     case "cancel":
       return "Arrêt demandé"
     case "start":
-      return prefix + " · " + event.assignee
+      return joinParts(prefix, reference(event.assignee, raw))
     case "stopped":
       return prefix + " · arrêté"
     case "succeed":
-      return [prefix, event.version, evidence(event.result)].join(" · ")
+      return joinParts(
+        prefix,
+        reference(event.version, raw),
+        proofBody(reportFields(event.result), raw),
+      )
     case "fail":
-      return [prefix, "échec", evidence(event.result)].join(" · ")
+      return joinParts(prefix, "échec", proofBody(reportFields(event.result), raw))
     case "prove":
       return [
         prefix,
         event.gate === "approval" ? "approuvée" : "preuve",
-        event.version,
-        event.by,
-      ].join(" · ")
+        reference(event.version, raw),
+        reference(event.by, raw),
+      ]
+        .filter(Boolean)
+        .join(" · ")
     case "correct":
     case "invalidate":
       return [prefix, "correction", event.reason].join(" · ")
@@ -89,29 +84,33 @@ const detail = (run: Run, task: WorkflowTask | undefined) => {
   const limit =
     task.attempt > task.maxCorrections ||
     (target !== undefined && target.attempt > target.maxCorrections)
-  return [limit ? "Limite de corrections atteinte." : "", evidence(task.result)].join(" ").trim()
+  return [limit ? "Limite de corrections atteinte." : "", proofBody(reportFields(task.result))]
+    .join(" ")
+    .trim()
 }
 
-const describeTask = (item: WorkflowTask, state = states[item.status]) => ({
-  label: labels[item.id] ?? item.id,
-  state,
-  attempt: item.attempt,
-  evidence: [
-    item.version,
-    item.id === "dev" && item.status === "succeeded"
-      ? "Commit local vérifié. Rapport de l’agent avant vérification"
-      : "",
-    evidence(item.result),
-  ]
-    .filter(Boolean)
-    .join(" · "),
-})
+const describeTask = (run: Run, item: WorkflowTask, state = states[item.status]) => {
+  const proof = {
+    ...reportFields(item.result),
+    ...(item.version !== null && { version: item.version }),
+    verifiedCommit: item.id === "dev" && item.status === "succeeded",
+  }
+  return {
+    label: labels[item.id] ?? item.id,
+    state,
+    attempt: item.attempt,
+    proof,
+    jobId: jobId(run, item),
+    evidence: rawProof(proof),
+    ...(item.assignee !== null && { agentId: item.assignee }),
+  }
+}
 
 const missionRows = (run: Run) =>
   run.flow.tasks
     .filter((item) => isMission(item.id))
     .map((item) =>
-      Object.assign(describeTask(item), {
+      Object.assign(describeTask(run, item), {
         id: item.id,
         ...(item.assignee !== null && { agentId: item.assignee, jobId: jobId(run, item) }),
       }),
@@ -128,14 +127,26 @@ const phaseOf = (task?: WorkflowTask) => {
   return isMission(task.id) ? "Spécification" : (labels[task.id] ?? task.id)
 }
 
+const preparingCount = (
+  preparing: boolean,
+  state: TicketState,
+  run: Run,
+  missions: ReturnType<typeof missionRows>,
+) =>
+  preparing && state === "active" && run.flow.status !== "cancelling"
+    ? contributionCount(missions)
+    : undefined
+
 export const progress = (work: Work): TicketProgress => {
   const { id, run, problem } = work
   const task = currentTask(run)
   const missions = missionRows(run)
   const preparing = task !== undefined && isMission(task.id)
   const state = stateOf(work, task)
+  const contributions = preparingCount(preparing, state, run, missions)
   return {
     id,
+    ...(contributions && { contributions }),
     revision: run.revision,
     ticketVersion: work.version,
     originalTitle: run.objective.split("\n", 1)[0] ?? "",
@@ -145,13 +156,11 @@ export const progress = (work: Work): TicketProgress => {
     agent: preparing ? null : (task?.assignee ?? null),
     ...(missions.length > 0 && { missions }),
     ...assignmentOf(run),
-    detail:
-      preparing && state === "active" && run.flow.status !== "cancelling"
-        ? contributionCount(missions) + " contributions"
-        : problem || detail(run, task),
-    history: run.flow.events.map(historyLine),
+    detail: problem || detail(run, task),
+    history: run.flow.events.map((event) => historyLine(event, true)),
+    visibleHistory: run.flow.events.map((event) => historyLine(event, false)),
     steps: run.flow.tasks
       .filter((item) => !isMission(item.id))
-      .map((item) => describeTask(item, item.id === "spec" && preparing ? state : undefined)),
+      .map((item) => describeTask(run, item, item.id === "spec" && preparing ? state : undefined)),
   }
 }

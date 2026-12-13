@@ -14,7 +14,6 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { outcome, prompt, requestedPaths } from "./evidence.ts"
 import {
   type Action,
   eligible,
@@ -22,7 +21,9 @@ import {
   requiresReadOnly,
   type Run,
   steeringTarget,
-} from "./journal.ts"
+} from "../batch/workflow.ts"
+import { outcome, prompt, requestedPaths } from "../progress/reports.ts"
+import { matchesJob } from "./target.ts"
 
 const unknown = "Tour non confirmé. Vérifiez l’enfant puis actualisez. Aucun renvoi automatique."
 
@@ -40,16 +41,29 @@ export type Resources = {
   readonly beforeSend?: (run: Run) => Effect.Effect<void, string>
 }
 
-export const steer = (resources: Resources, run: Run, text: string, missionId?: string) =>
+const liveJob = (
+  job: AgentJob | undefined,
+  task: WorkflowTask,
+  run: Run,
+  scope: AgentScope,
+): job is AgentJob =>
+  job !== undefined &&
+  matchesJob(task, run, job, scope) &&
+  job.agentId !== scope.chatId &&
+  job.turnId !== null &&
+  job.status === "inProgress"
+
+export const steer = (resources: Resources, run: Run, text: string, task = steeringTarget(run)) =>
   Effect.gen(function* () {
-    const task = steeringTarget(run, missionId)
     if (run.flow.status !== "running" || task?.status !== "running" || !text.trim())
       return yield* Effect.fail(unknown)
     const id = jobId(run, task)
     const job = yield* resources.jobs.reconcile(id)
-    if (job.agentId !== task.assignee || job.agentId === resources.scope.chatId)
-      return yield* Effect.fail(unknown)
+    if (!liveJob(job, task, run, resources.scope)) return yield* Effect.fail(unknown)
     if (resources.beforeSend) yield* resources.beforeSend(run)
+    const latest = yield* resources.jobs.read(id)
+    if (!liveJob(latest, task, run, resources.scope) || latest.turnId !== job.turnId)
+      return yield* Effect.fail(unknown)
     yield* resources.jobs.steer(id, text.trim())
   })
 
@@ -94,12 +108,6 @@ export const savedRevision = (
     if (receipt.base !== preview.base || !exact(receipt.paths)) return yield* Effect.fail(mismatch)
     return receipt.revision
   })
-
-const matchesJob = (task: WorkflowTask, run: Run, job: AgentJob, scope: AgentScope) =>
-  job.id === jobId(run, task) &&
-  job.agentId === task.assignee &&
-  job.parentId === scope.chatId &&
-  (!requiresReadOnly(task) || job.readOnly === true)
 
 const awaitingCommit = (resources: Resources, run: Run, task: WorkflowTask, turn: SessionTurn) =>
   resources.guarded === true &&

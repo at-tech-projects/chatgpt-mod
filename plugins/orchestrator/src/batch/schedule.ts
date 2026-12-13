@@ -1,12 +1,12 @@
 import { assignedTasks, nextWorkflowTask, type WorkflowTask } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { Work } from "./batch-journal.ts"
-import { progress } from "./batch-progress.ts"
-import { isolated, verify, type Context } from "./batch-work.ts"
+import { assign } from "../agent/jobs.ts"
+import { progress } from "../progress/ticket.ts"
+import { isolated, verify, type Context } from "./decisions.ts"
 import { handoff } from "./handoff.ts"
-import { assign } from "./jobs.ts"
-import { isMission, jobId, treeKey, type Run } from "./journal.ts"
+import type { Work } from "./store.ts"
+import { isMission, jobId, treeKey, type Run } from "./workflow.ts"
 
 // A 24 KiB result can appear in both the workflow and the evidence log. This is headroom, not a reservation.
 const checkSpace = ({ usage, all }: Context) =>

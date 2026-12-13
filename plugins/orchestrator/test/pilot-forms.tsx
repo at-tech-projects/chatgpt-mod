@@ -3,7 +3,7 @@ import { Button, Select, TextArea } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 import { useState } from "react"
 
-import { correctionTarget, eligible, labels, refused, type Run } from "../src/journal.ts"
+import { correctionTarget, eligible, labels, refused, type Run } from "../src/batch/workflow.ts"
 import { type Controller, explain } from "./pilot-controller.ts"
 
 export const row = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 } as const

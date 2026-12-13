@@ -26,7 +26,7 @@ Avant la validation, **Redemander** vous permet de préciser ce qui manque à un
 
 ## Suivre et recadrer un agent
 
-Sur un ticket en cours, choisissez **Voir l’agent** si le bouton est disponible. La vue plein écran affiche le titre, l’étape, le numéro de passage, les messages de l’agent et les commandes observées. Les commandes sont en lecture seule. Si la protection est révoquée ou si l’agent est remplacé, les informations en direct et le formulaire de recadrage disparaissent.
+Sur un ticket en cours, choisissez **Voir l’agent** si le bouton est disponible. La vue plein écran affiche le titre, l’étape, le numéro de passage, les messages de l’agent et les commandes observées. Les commandes sont en lecture seule. Si la protection est révoquée ou si l’agent est remplacé, les informations en direct et le formulaire de recadrage disparaissent. Une précision en cours d’envoi ne suit pas l’agent remplaçant. Revenez au suivi, choisissez **Actualiser**, puis vérifiez l’agent et le passage avant de saisir une nouvelle précision.
 
 La saisie habituelle de Codex s’adresse toujours au parent. Pour recadrer le sous-agent, choisissez **Préciser à l’agent**. Vérifiez le destinataire et le passage, écrivez votre complément, puis choisissez **Envoyer**. Une note composée uniquement d’espaces est refusée. Si la cible change, l’envoi est bloqué ou la fenêtre se ferme. Rouvrez l’agent depuis sa mission pour vérifier le nouveau passage.
 
@@ -48,7 +48,7 @@ Si la fiche signale une **version antérieure**, choisissez **Actualiser**. Tant
 
 Le panneau met en forme les titres, le gras, les listes simples et le code Markdown. Le HTML, les images et les liens restent du texte.
 
-Ouvrez **Détails techniques** pour copier l’identifiant du ticket ou consulter les preuves brutes avec les références de tour et de commit disponibles. Dépliez **Historique brut** pour retrouver les références des tentatives précédentes. Un identifiant cité dans le texte d’un rapport peut rester visible dans la fiche.
+Ouvrez **Détails techniques** pour copier l’identifiant du ticket ou consulter les preuves brutes avec les références de tour et de commit disponibles. Dépliez **Historique brut** pour retrouver les références des tentatives précédentes. La preuve conserve le texte du rapport, y compris un SHA cité par l’agent, un préfixe comme « v2 » ou le séparateur « · ». Le bouton indique la version de la spécification ou de la contribution. Le résumé peut abréger le texte. Le compteur de contributions indique combien de missions ont abouti, indépendamment du contenu des rapports.
 
 ## Parcourir l’historique au clavier
 

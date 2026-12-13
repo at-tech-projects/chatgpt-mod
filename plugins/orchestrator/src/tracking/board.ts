@@ -1,5 +1,8 @@
 import type { TrackerTicket, TrackerSource, SessionProtection, Readable } from "@chatgpt-mod/sdk"
 
+import type { Target } from "../agent/target.ts"
+import type { Proof } from "../progress/proof.ts"
+
 export type TicketState =
   | "ready"
   | "active"
@@ -14,17 +17,21 @@ export interface MissionProgress {
   readonly label: string
   readonly attempt: number
   readonly state: TicketState
+  readonly proof?: Proof
   readonly evidence: string
   readonly agentId?: string
   readonly jobId?: string
 }
 
-export const contributionCount = (missions: readonly MissionProgress[]) =>
-  String(missions.filter((mission) => mission.state === "done").length) +
-  "/" +
-  String(missions.length)
+export const contributionCount = (missions: readonly MissionProgress[]) => ({
+  received: missions.filter((mission) => mission.state === "done").length,
+  total: missions.length,
+})
 
 export interface TicketProgress {
+  readonly contributions?: ReturnType<typeof contributionCount> | undefined
+  readonly visibleHistory?: readonly string[]
+  readonly displayDetail?: string
   readonly stopping?: boolean
   readonly ticketVersion?: string
   readonly originalTitle?: string
@@ -41,6 +48,9 @@ export interface TicketProgress {
     label: string
     state: TicketState
     attempt: number
+    readonly proof?: Proof
+    agentId?: string
+    jobId?: string
     evidence: string
   }[]
   readonly history: readonly string[]
@@ -79,7 +89,13 @@ export interface Board {
     readonly create: (maxConcurrentThreads?: number) => void
     readonly resume: () => void
   }
-  readonly act: (id: string, action: TicketAction, note?: string, missionId?: string) => void
+  readonly act: (
+    id: string,
+    action: TicketAction,
+    note?: string,
+    missionId?: string,
+    target?: Target,
+  ) => void
   readonly startBatch: (ids: readonly string[]) => void
   readonly insertSummary: () => void
 }

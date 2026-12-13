@@ -12,12 +12,14 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema, type Scope, Semaphore } from "effect"
 
-import { type Problem, type Work, explain, loadBatch, sourceKey, stale } from "./batch-journal.ts"
-import { progress } from "./batch-progress.ts"
-import { schedule } from "./batch-schedule.ts"
-import { type Context as BatchContext, checkedCommit, decide, reconcile } from "./batch-work.ts"
-import { canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
-import { SpecialistCount, currentTask, treeKey } from "./journal.ts"
+import { matchesWork, type Target } from "../agent/target.ts"
+import { opaqueReference } from "../progress/proof.ts"
+import { progress } from "../progress/ticket.ts"
+import { canDelegate, type TicketAction, type TicketProgress } from "../tracking/board.ts"
+import { type Context as BatchContext, checkedCommit, decide, reconcile } from "./decisions.ts"
+import { schedule } from "./schedule.ts"
+import { type Problem, type Work, explain, loadBatch, sourceKey, stale } from "./store.ts"
+import { SpecialistCount, currentTask, treeKey } from "./workflow.ts"
 
 type Services = Sessions | Storage | PluginContext | SessionWorkflow | Scope.Scope
 type Command = Effect.Effect<void, string>
@@ -30,6 +32,7 @@ interface Batch {
     note?: string,
     expectedRevision?: number,
     missionId?: string,
+    target?: Target,
   ) => Command
   readonly reconcile: Command
 }
@@ -57,15 +60,19 @@ type Operation = (context: BatchContext) => Effect.Effect<void, Problem>
 const describe = (trees: AgentWorktrees, item: Work) => {
   const row = progress(item)
   if (row.state !== "ready") return Effect.succeed(row)
-  return trees
-    .owner(treeKey(item.run, currentTask(item.run)?.id ?? ""))
-    .pipe(
-      Effect.map((agent) =>
-        agent === undefined
-          ? row
-          : { ...row, detail: "En attente de la libération du worktree de l’agent " + agent + "." },
-      ),
-    )
+  return trees.owner(treeKey(item.run, currentTask(item.run)?.id ?? "")).pipe(
+    Effect.map((agent) =>
+      agent === undefined
+        ? row
+        : {
+            ...row,
+            ...(opaqueReference.test(agent) && {
+              displayDetail: "En attente de la libération du worktree de l’agent précédent.",
+            }),
+            detail: "En attente de la libération du worktree de l’agent " + agent + ".",
+          },
+    ),
+  )
 }
 
 const bind = (
@@ -90,7 +97,7 @@ const bind = (
         yield* context.add(tickets)
       }),
     )
-  const act: Batch["act"] = (ticket, action, note = "", expectedRevision, missionId) => {
+  const act: Batch["act"] = (ticket, action, note = "", expectedRevision, missionId, target) => {
     if (action === "start") return start([ticket])
     return execute(
       (context) =>
@@ -98,12 +105,14 @@ const bind = (
           const work = context.current().find((item) => item.id === ticket.id)
           if (!work || work.run.revision !== (expectedRevision ?? seen.get(ticket.id)))
             return yield* Effect.fail(stale)
+          if (target && !matchesWork(target, context.scope, work, missionId))
+            return yield* Effect.fail(stale)
           if (action !== "stop" && action !== "pause") {
             if (work.version !== ticket.version || ticket.state !== "open")
               return yield* Effect.fail(stale)
             if (context.assertTickets) yield* context.assertTickets([work])
           }
-          yield* decide(context, work, action, note, missionId)
+          yield* decide(context, work, action, note, missionId, target)
         }),
       action === "resume" ? ticket.id : undefined,
     )

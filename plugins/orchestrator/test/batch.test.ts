@@ -140,7 +140,30 @@ test("ten tickets share three slots under strict delegation, including a paused 
           "child-2",
           "child-3",
         ])
-        yield* batch.act(two, "steer", "Cible")
+        const worker = first.find((item) => item.id === two.id)
+        if (worker?.jobId === undefined || worker.agentId === undefined)
+          throw new Error("Missing worker assignment")
+        const target = {
+          jobId: worker.jobId,
+          projectId: f.options.project,
+          source: "sqlite",
+          ticketVersion: two.version,
+          chatId: "A",
+          ticketId: two.id,
+          agentId: worker.agentId,
+          phase: worker.phase,
+          attempt: 1,
+          title: two.title,
+        }
+        yield* Effect.flip(batch.act(two, "steer", "Sans affectation"))
+        yield* Effect.flip(
+          batch.act(two, "steer", "Ancienne affectation", undefined, undefined, {
+            ...target,
+            jobId: "superseded/spec/1",
+          }),
+        )
+        expect(f.actions).toEqual([])
+        yield* batch.act(two, "steer", "Cible", undefined, undefined, target)
         yield* batch.act(one, "pause")
         yield* batch.act(two, "stop")
         yield* batch.reconcile
