@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 
-import { PluginId } from "./schemas.ts"
+import { PluginId } from "../schemas.ts"
 
 /** Maximum on-disk size of one plugin's snapshot, including keys and JSON escaping. */
 export const STORAGE_QUOTA_BYTES = 4_194_304

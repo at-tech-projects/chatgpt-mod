@@ -1,12 +1,8 @@
 import { Schema } from "effect"
 
-import { PluginId } from "./schemas.ts"
+import { PluginId } from "../schemas.ts"
+import { OpaqueId } from "./opaque-id.ts"
 
-const Id = Schema.String.check(
-  Schema.isBetweenLength(1, 512),
-  Schema.isTrimmed(),
-  Schema.isPattern(/^[^\p{Cc}]+$/u),
-)
 const Repo = Schema.String.check(
   Schema.isMaxLength(140),
   Schema.isPattern(
@@ -32,7 +28,12 @@ const Content = {
     Schema.makeFilter((s) => !s.includes("\0")),
   ),
 }
-const Ticket = { id: Id, ...Content, state: Schema.Literals(["open", "closed"]), version: Id }
+const Ticket = {
+  id: OpaqueId,
+  ...Content,
+  state: Schema.Literals(["open", "closed"]),
+  version: OpaqueId,
+}
 
 export const TrackerTicket = Schema.Struct({
   ...Ticket,
@@ -47,13 +48,13 @@ export type TrackerTicket = typeof TrackerTicket.Type
 
 const Target = {
   plugin: PluginId.check(Schema.isMaxLength(120)),
-  projectId: Id,
+  projectId: OpaqueId,
   source: TrackerSource,
 }
 
 export const TrackerRequest = Schema.Union([
-  Schema.TaggedStruct("List", { ...Target, cursor: Schema.NullOr(Id) }),
-  Schema.TaggedStruct("Create", { ...Target, ...Content, requestId: Id }),
+  Schema.TaggedStruct("List", { ...Target, cursor: Schema.NullOr(OpaqueId) }),
+  Schema.TaggedStruct("Create", { ...Target, ...Content, requestId: OpaqueId }),
   Schema.TaggedStruct("Update", { ...Target, ...Ticket }),
 ])
 export type TrackerRequest = typeof TrackerRequest.Type
@@ -61,7 +62,7 @@ export type TrackerRequest = typeof TrackerRequest.Type
 export const TrackerReply = Schema.Union([
   Schema.TaggedStruct("Page", {
     tickets: Schema.Array(TrackerTicket).check(Schema.isMaxLength(100)),
-    nextCursor: Schema.NullOr(Id),
+    nextCursor: Schema.NullOr(OpaqueId),
   }),
   Schema.TaggedStruct("Saved", { ticket: TrackerTicket }),
   Schema.TaggedStruct("Error", {

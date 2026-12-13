@@ -4,7 +4,7 @@ import { TrackerReply, TrackerRequest, TrackerSource, TrackerTicket } from "@cha
 import { Option, Schema } from "effect"
 
 const source = { kind: "github", repo: "a-b/project.docs" } as const
-const target = { plugin: "demo", projectId: "C:\\Projects\\Example", source }
+const target = { plugin: "demo", projectId: "C:\\Projects\\Example Project", source }
 const content = { title: "Fix login", body: "First line\nSecond line" }
 const create = { ...target, _tag: "Create", ...content, requestId: "r1" } satisfies TrackerRequest
 const ticket = { id: "1", ...content, state: "open", version: "v1" } satisfies TrackerTicket
@@ -19,7 +19,10 @@ test("the tracker contract requires bounded explicit targets, cursors and revisi
   for (const bad of [
     { ...list, plugin: "../demo" },
     { ...list, plugin: "a".repeat(121) },
+    { ...list, projectId: "" },
     { ...list, projectId: " " },
+    { ...list, projectId: "p " },
+    { ...list, projectId: "p\nq" },
     { ...list, cursor: "c".repeat(513) },
     { ...list, cursor: undefined },
     { ...list, source: { ...source, extra: true } },

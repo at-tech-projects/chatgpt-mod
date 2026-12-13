@@ -1,27 +1,22 @@
 import { Schema } from "effect"
 
-import { PluginId } from "./schemas.ts"
-
-const Id = Schema.String.check(
-  Schema.isBetweenLength(1, 512),
-  Schema.isTrimmed(),
-  Schema.isPattern(/^[^\p{Cc}]+$/u),
-)
+import { PluginId } from "../schemas.ts"
+import { OpaqueId } from "./opaque-id.ts"
 
 const target = {
   plugin: PluginId.check(Schema.isMaxLength(120)),
-  projectId: Id,
-  chatId: Id,
-  agentId: Id,
-  key: Id,
+  projectId: OpaqueId,
+  chatId: OpaqueId,
+  agentId: OpaqueId,
+  key: OpaqueId,
 }
 
 // The page may propose its current directory only for the native consent dialog.
 // The Git operations below continue to accept opaque identifiers only.
 export const WorktreeAccessRequest = Schema.Struct({
   plugin: target.plugin,
-  projectId: Id,
-  chatId: Id,
+  projectId: OpaqueId,
+  chatId: OpaqueId,
   cwd: Schema.String.check(
     Schema.isBetweenLength(1, 32_767),
     Schema.isTrimmed(),
@@ -41,12 +36,12 @@ export type WorktreeAccessReply = typeof WorktreeAccessReply.Type
 
 const Revision = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u))
 const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
-const turn = { ...target, turnId: Id }
+const turn = { ...target, turnId: OpaqueId }
 const Commit = Schema.Struct({
-  turnId: Id,
+  turnId: OpaqueId,
   base: Revision,
   fingerprint: Fingerprint,
-  paths: Schema.Array(Id).check(Schema.isBetweenLength(1, 32)),
+  paths: Schema.Array(OpaqueId).check(Schema.isBetweenLength(1, 32)),
   revision: Schema.NullOr(Revision),
 })
 
@@ -69,8 +64,8 @@ export const WorktreeReply = Schema.Union([
       Schema.isTrimmed(),
       Schema.isPattern(/^[^\p{Cc}]+$/u),
     ),
-    branch: Id,
-    head: Id,
+    branch: OpaqueId,
+    head: OpaqueId,
     commit: Schema.optionalKey(Schema.NullOr(Commit)),
   }),
   Schema.TaggedStruct("Released", {}),

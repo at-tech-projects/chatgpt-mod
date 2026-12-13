@@ -9,7 +9,13 @@ import {
 } from "@chatgpt-mod/protocol"
 import { Option, Schema } from "effect"
 
-const target = { plugin: "demo", projectId: "p", chatId: "c", agentId: "a", key: "ticket-1" }
+const target = {
+  plugin: "demo",
+  projectId: "project id",
+  chatId: "c",
+  agentId: "a",
+  key: "ticket-1",
+}
 const acquire = { ...target, _tag: "Acquire" } satisfies WorktreeRequest
 const strict = { onExcessProperty: "error" } as const
 
@@ -21,7 +27,7 @@ test("worktree commands have bounded identities and accept no renderer-supplied 
     expect(Option.isNone(decode({ ...target, _tag, root: "C:/other" }))).toBe(true)
   }
   for (const name of ["projectId", "chatId", "agentId", "key"]) {
-    for (const invalid of ["", " ", "line\nfeed", "x".repeat(513)]) {
+    for (const invalid of ["", " ", "p ", "line\nfeed", "x".repeat(513)]) {
       expect(Option.isNone(decode({ ...acquire, [name]: invalid }))).toBe(true)
     }
   }
