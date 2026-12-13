@@ -19,9 +19,9 @@ Un plugin qui embarquerait React DOM ajouterait environ 190 Ko minifiés, et sur
 
 ## Décision
 
-- Un seul React par page, celui de l'hôte. L'adaptateur crée une racine (`createRoot`) par composant monté ; les plugins n'importent jamais `react-dom` (lint).
+- Tous les composants de plugins d’une page utilisent la même instance de React, fournie par l’hôte. L'adaptateur crée une racine (`createRoot`) par composant monté ; les plugins n'importent jamais `react-dom` (lint).
 - `@chatgpt-mod/ui` est un module partagé : une seule feuille de styles, un seul magasin de toasts, une seule version du kit par page.
-- Le React interne de Codex n'est pas utilisé : il n'est pas exposé, sa version suit le build, et s'y brancher demanderait de patcher le bundle de Codex.
+- Lors de cette décision, le React interne semblait inaccessible. L’[ADR 0016](0016-composants-codex-reutilises.md) décrit comment l’adaptateur l’a ensuite retrouvé pour rendre des composants natifs isolés.
 
 ## Conséquences
 

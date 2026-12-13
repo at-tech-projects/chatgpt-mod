@@ -4,7 +4,7 @@ import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem, Path, type Scope } from "effect"
 
 import { generate, writeSite } from "../src/build.ts"
-import { search } from "../src/content/search.ts"
+import { parseIndex, search } from "../src/content/search.ts"
 
 const run = <E>(program: Effect.Effect<void, E, BunServices.BunServices | Scope.Scope>) =>
   Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)))
@@ -134,8 +134,20 @@ test("rejects path traversal in catalog data and duplicate routes", () =>
 test("local search handles accents and prioritizes headings over code mentions", () => {
   const results = search(
     [
-      { title: "Présentation", text: "délégation: openSession", section: "SDK", href: "/a/" },
-      { title: "Délégation", text: "openSession", section: "SDK", href: "/b/#delegation" },
+      {
+        title: "Présentation",
+        text: "délégation: openSession",
+        section: "SDK",
+        audience: "SDK",
+        href: "/a/",
+      },
+      {
+        title: "Délégation",
+        text: "openSession",
+        section: "SDK",
+        audience: "SDK",
+        href: "/b/#delegation",
+      },
     ],
     "DELEGATION opensession",
   )
@@ -236,5 +248,73 @@ test("keeps flat routes and Markdown exports for spec subfolders", () =>
       expect(isolated.message).toContain("Invalid link in plugins/demo/docs/index.md")
       yield* write("docs/specs/group-v1.md", "# Doublon")
       expect((yield* Effect.flip(build("# Guide"))).message).toContain("duplicate route")
+    }),
+  ))
+
+test("keeps the SDK self-contained while preserving engineering bookmarks and the full export", () =>
+  run(
+    Effect.gen(function* () {
+      const { write, build } = yield* fixture
+      yield* write("docs/engineering/demo/index.md", "# Démo interne\n\nChoix de maintenance")
+      yield* write("docs/engineering/demo/v1/index.md", "# Historique\n\n[Détail](../index.md)")
+      yield* write("docs/specs/documentation.md", "# Publier un guide")
+      const files = yield* build("# Guide\n\nParcours utilisateur")
+      const sdk = files.get("/llms-sdk.txt")
+      expect(sdk).toContain("1.0.4")
+      expect(sdk).toContain("Source [/docs/sdk/nested/tools.md]")
+      expect(sdk).toContain("# plugin-api")
+      for (const label of [
+        "Choix de maintenance",
+        "Parcours utilisateur",
+        "# Décision",
+        "Projets",
+        "Publier un guide",
+      ]) {
+        expect(sdk).not.toContain(label)
+        expect(files.get("/llms-full.txt")).toContain(label)
+      }
+      expect(files.get("/llms.txt")).toContain("[SDK seul](/llms-sdk.txt)")
+      expect(files.get("/sdk/plugin-api/")).not.toContain("Démo interne")
+      expect(files.get("/architecture/")).toContain("Démo interne")
+      expect(files.get("/plugins/")).not.toContain("Démo interne")
+      expect(files.get("/sdk/demo-v1/")).toContain('href="/architecture/engineering/demo/v1/"')
+      expect(files.get("/docs/specs/demo.md")).toContain("/docs/engineering/demo/index.md")
+      expect(files.get("/search.json")).not.toContain("/sdk/demo/")
+      expect(files.get("/llms.txt")).not.toContain("/docs/specs/demo.md")
+      yield* write("docs/specs/extra.md", "# Lecture\n\nVoir DÉMO.")
+      expect((yield* Effect.flip(build("# Guide"))).message).toContain("docs/specs/extra.md")
+      yield* write(
+        "docs/specs/extra.md",
+        "# Lire le code\n\n[Code](../../plugins/demo/src/index.ts)",
+      )
+      expect((yield* Effect.flip(build("# Guide"))).message).toContain("Plugin reference")
+      yield* write("docs/specs/extra.md", "# Lire les données")
+      yield* write("docs/sdk/bad.md", "# Voir demo")
+      expect((yield* Effect.flip(build("# Guide"))).message).toContain("docs/sdk/bad.md")
+    }),
+  ))
+
+test("searches qualified calls, separate table cells and all three audiences", () =>
+  run(
+    Effect.gen(function* () {
+      const { write, build } = yield* fixture
+      yield* write(
+        "docs/specs/sessions.md",
+        "# Sessions\n\n## Démarrer\n\n| Appel | But |\n| --- | --- |\n| `createGuarded()` | L’accès local |",
+      )
+      yield* write("docs/adr/0001.md", "# Accès local historique")
+      const files = yield* build("# Accès local\n\nOuvrir le menu")
+      const index = parseIndex(JSON.parse(String(files.get("/search.json"))))
+      const matches = search(index, "Sessions.createGuarded()")
+      expect(matches.map((entry) => entry.href)).toEqual(["/sdk/sessions/#demarrer"])
+      expect(matches[0]?.text).toContain("createGuarded() L’accès local")
+      expect(new Set(search(index, "ACCES local").map((entry) => entry.audience))).toEqual(
+        new Set(["SDK", "Architecture", "Plugins"]),
+      )
+      expect(search(index, "l'acces", "SDK")).toEqual(matches)
+      expect(search(index, "acces", "Plugins").map((entry) => entry.href)).toEqual([
+        "/plugins/demo/",
+      ])
+      expect(search(index, "introuvable")).toEqual([])
     }),
   ))

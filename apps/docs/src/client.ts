@@ -1,4 +1,4 @@
-import { type Entry, search } from "./content/search.ts"
+import { type Entry, excerpt, parseIndex, search } from "./content/search.ts"
 
 const doc = document.documentElement
 const system = globalThis.matchMedia("(prefers-color-scheme: dark)")
@@ -13,21 +13,9 @@ try {
   setTheme(system.matches)
 }
 
-const isEntry = (entry: unknown): entry is Entry =>
-  typeof entry === "object" &&
-  entry !== null &&
-  "href" in entry &&
-  typeof entry.href === "string" &&
-  /^\/[^/\\]/u.test(entry.href) &&
-  "title" in entry &&
-  typeof entry.title === "string" &&
-  "section" in entry &&
-  typeof entry.section === "string" &&
-  "text" in entry &&
-  typeof entry.text === "string"
-
-const results = (list: HTMLElement, items: readonly Entry[]) => {
+const results = (list: HTMLElement, items: readonly Entry[], query: string) => {
   list.replaceChildren()
+  list.scrollTop = 0
   if (items.length === 0)
     list.textContent = "Aucun résultat. Essayez un nom de service ou de composant."
   for (const item of items) {
@@ -37,18 +25,41 @@ const results = (list: HTMLElement, items: readonly Entry[]) => {
     const label = document.createElement("small")
     label.textContent = item.section
     link.append(label)
+    const preview = document.createElement("span")
+    preview.textContent = excerpt(item, query)
+    if (preview.textContent) link.append(preview)
     list.append(link)
   }
 }
 
-const arrows = (e: KeyboardEvent, list: HTMLElement) => {
+const navigateResults = (e: KeyboardEvent, list: HTMLElement, modal: HTMLDialogElement) => {
+  // A populated search input would otherwise consume Escape just to clear the query.
+  if (e.key === "Escape") {
+    e.preventDefault()
+    modal.close()
+    return
+  }
   const links = [...list.querySelectorAll("a")]
   const current = links.findIndex((a) => a === document.activeElement)
-  if (e.key === "Enter" && current === -1) links[0]?.click()
+  if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+    e.preventDefault()
+    links[0]?.click()
+  }
+  if (links.length === 0) return
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
   e.preventDefault()
   const next = e.key === "ArrowDown" ? current + 1 : (current <= 0 ? links.length : current) - 1
   links[next % links.length]?.focus()
+}
+
+const setupScopes = (modal: HTMLDialogElement, select: (value: string) => void) => {
+  const scopes = modal.querySelectorAll<HTMLButtonElement>(".scopes button")
+  for (const button of scopes) {
+    button.addEventListener("click", () => {
+      for (const option of scopes) option.setAttribute("aria-pressed", String(option === button))
+      select(button.value)
+    })
+  }
 }
 
 const setupSearch = () => {
@@ -57,9 +68,15 @@ const setupSearch = () => {
   const list = document.querySelector<HTMLElement>("#results")
   if (!modal || !input || !list) return
   let entries: Entry[] | undefined
+  let audience = ""
   const filter = () => {
-    if (entries !== undefined) results(list, search(entries, input.value))
+    if (entries !== undefined) results(list, search(entries, input.value, audience), input.value)
   }
+  setupScopes(modal, (value) => {
+    audience = value
+    filter()
+    input.focus()
+  })
   const open = () => {
     modal.showModal()
     input.select()
@@ -68,7 +85,7 @@ const setupSearch = () => {
     void fetch("/search.json")
       .then((response) => response.json())
       .then((data: unknown) => {
-        entries = Array.isArray(data) ? data.filter(isEntry) : []
+        entries = parseIndex(data)
         filter()
         return entries
       })
@@ -81,7 +98,7 @@ const setupSearch = () => {
     modal.close()
   })
   modal.addEventListener("keydown", (event) => {
-    arrows(event, list)
+    navigateResults(event, list, modal)
   })
   document.querySelector("#open")?.addEventListener("click", open)
   document.addEventListener("keydown", (event) => {
@@ -194,6 +211,8 @@ document.addEventListener("DOMContentLoaded", () => {
     button.addEventListener("click", () => {
       expandDiagram(button)
     })
+  const shortcut = document.querySelector("#open kbd")
+  if (shortcut && navigator.platform.startsWith("Mac")) shortcut.textContent = "⌘ K"
   setupSearch()
   menu()
   outline()

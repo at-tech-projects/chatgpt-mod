@@ -1,6 +1,6 @@
 # chatgpt-mod — conventions
 
-Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`). Lire `docs/adr` avant de modifier une frontière, et `docs/specs` avant de toucher au patcher ou à l'API plugin.
+Framework de mods pour Codex Desktop. Windows utilise le paquet Store `OpenAI.Codex`. macOS propose une copie expérimentale avec profil de développement privé. Lire `docs/adr` avant de modifier une frontière et les références de `docs/specs` avant de toucher au patcher ou à l’API publique.
 
 ## Règles de sécurité (non négociables)
 
@@ -10,6 +10,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 - Nettoyer les copies avec `bun run chatgpt-mod prune` (aperçu) ; `--yes` seulement à la demande de l'utilisateur.
 - Pas de suppression récursive (la politique d'exécution les bloque) ; supprimer des fichiers précis.
 - Dépôt distant : `github.com/at-tech-projects/chatgpt-mod` (public). Un agent ne pousse pas et ne force jamais l'historique sans demande explicite de l'utilisateur ; il travaille dans une branche ou un worktree.
+- Sur macOS, laisser le bundle officiel en lecture seule et ne jamais arrêter son processus. Utiliser uniquement `stop` pour la copie. Les essais du lanceur utilisent `--dev` avec trousseau privé et données de test. Ne pas présenter le trousseau de session à la copie ni le réinitialiser.
 
 ## Règle d'or (ADR 0006)
 
@@ -20,6 +21,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 ## Documentation obligatoire
 
+- Garder les références du SDK autonomes. Décrire les capacités, les signatures, les limites par plateforme et les exemples génériques sans nommer un plugin du dépôt ni reprendre ses règles métier. Les guides de `plugins/<id>/docs/` expliquent les usages et les données. N’y exposer un détail technique que s’il aide à décider, agir ou récupérer. Les choix internes et les scénarios d’ingénierie propres à un plugin vont sous `docs/engineering/<id>/`.
 - Toute modification, suppression ou addition dans `packages/sdk/src/` ou `packages/sdk/package.json` s’accompagne dans la même livraison d’une mise à jour des références techniques sous `docs/specs/` ou `docs/sdk/`. Décrire les signatures, les prérequis, les cas d’erreur, les limites par build et la migration si nécessaire. Pour un changement interne, préciser la garantie observable et le test qui la protège. Un ADR documente une décision d’architecture en complément.
 - Un plugin officiel occupe `plugins/<id>/` et maintient son guide dans `plugins/<id>/docs/index.md`, avec ses pages complémentaires à côté. Toute évolution visible du plugin doit être décrite dans son guide. Écrire pour les personnes qui utilisent le plugin, avec parcours, décisions, effets sur les données, limites et récupération. Les exemples de `plugins/examples/` restent des exemples de développement.
 - Le portail découvre automatiquement les manifestes des plugins officiels et leurs guides. Garder une seule source par page. Aucun import de code du plugin pour construire la documentation, ni copie du guide dans le site, ni liste manuelle à maintenir. Même catalogue pour la navigation, la recherche et les pages destinées aux agents.
@@ -44,9 +46,10 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 ## Commandes
 
-- `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Les hooks de pré-commit et de pré-push (`bun run hooks:install`) complètent cette vérification.
-- `bun run build`, `bun run codex-mod add <plugin_name>` (registre local signé), `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop|repair-config|prune>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
-- Fidélité et régressions ([docs/specs/fidelity.md](docs/specs/fidelity.md)) : `bun run chatgpt-mod doctor` (conformité du cœur et fidélité du kit sur le build installé, rapports dans `<racine>\reports\<version>`), `bun run test:visual` / `bun run visual:update` (suite visuelle opt-in, hors de `check`), `bun run visual:snapshot --port <port>` (refiger le thème Codex). Un changement voulu du rendu du kit s'accompagne de `visual:update` et du commit des références.
-- Nouveau build Codex : lancer `doctor`, corriger le profil indiqué par chaque contrôle `broken`, puis relancer `doctor`. Les références de fidélité et les composants retrouvés par l'adaptateur vivent dans `src/profiles/<build>/ui.ts`, les correspondances et surcharges du thème dans `src/profiles/<build>/theme.ts`. Un profil dérivé hérite des champs qu'il ne remplace pas. Pour une version inconnue, `selectProfile` renvoie le profil 26.1201 avec `exact: false`, sans les surcharges de 26.1209.
-- Pour les sessions, `bun run test:session-live` lance le serveur du CLI Codex avec un profil jetable et un modèle simulé sur la boucle locale. `bun run test:session-store` utilise une copie temporaire vérifiée du CLI livré avec le Store. Voir [le contrôle des sessions](docs/specs/session-control.md) et [l’ADR 0025](docs/adr/0025-sessions-et-workflows.md).
-- Essai live : `bun run build`, `bun run chatgpt-mod install`, `bun run chatgpt-mod launch --debug-port 9333`, `bun run devtools status --port 9333`, puis `bun run chatgpt-mod stop`. Journal du main process : `%LOCALAPPDATA%\chatgpt-mod\loader\loader.log`.
+- `bun run build` compile le chargeur et les bundles et crée le registre local signé. `bun run codex-mod add <plugin_name>` installe un bundle de confiance. Le mode de développement des deux plateformes lit `dist/plugins`.
+- `bun run check` inclut la documentation, le format, les types, le lint, les deux analyses Knip et les tests. Les hooks de pré-commit et de pré-push (`bun run hooks:install`) complètent cette vérification.
+- **Windows.** `detect`, `install`, `status`, `launch` et `stop` gèrent la copie. `launch --dev` et `stop --dev` utilisent la configuration de développement. `doctor` mesure la conformité et la fidélité. Examiner les écarts avec les [règles de qualification](docs/specs/compatibility.md). `repair-config` et `worktrees` sont spécifiques à Windows.
+- **macOS.** Après `install`, choisir `launch --dev --automation` pour un essai jetable ou `dev-keychain` puis `launch --dev` pour un profil persistant. `status` et les journaux renseignent sur le démarrage. Utiliser `stop` sans drapeau. Le [contrat du patcher](docs/specs/patcher.md) précise les différences de nettoyage et les chemins des journaux.
+- **Développement.** `bun run dev -- --port 9333` et `bun run devtools status --port 9333` ciblent une copie de développement lancée avec `--debug-port 9333`. Éviter toute interaction avec une fenêtre officielle.
+- **Nouveau build.** Sous Windows, lancer `doctor`, corriger le profil de chaque contrôle `broken`, puis relancer `doctor`. Vérifier le profil sélectionné, sa fixture et ses limites avant de déclarer une capacité disponible. Les profils résident dans `packages/codex-adapter/src/profiles/<famille>/`. Une version inconnue reçoit le profil de repli `26.1201` avec `exact: false` et sans les surcharges de `26.1209`. Le [contrôle de fidélité](docs/specs/fidelity.md) distingue mesures en fenêtre et captures hors ligne. Un changement voulu du rendu du kit s’accompagne d’une revue des écarts, de `visual:update` sur la plateforme concernée et du commit des références avec le changement.
+- **Contrôles optionnels sur installation réelle.** `test:live` lit la distribution de la plateforme et exerce le patch en mémoire. `test:session-live` utilise le serveur du CLI, un profil jetable et un modèle simulé en boucle locale. `test:session-store` nécessite Windows et utilise une copie temporaire vérifiée du CLI Store. Voir [le contrôle des sessions](docs/specs/session-control.md) et l’[ADR 0025](docs/adr/0025-sessions-et-workflows.md).

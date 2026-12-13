@@ -8,7 +8,7 @@
 
 Des plugins veulent lire et piloter la fenêtre (réduire, agrandir, plein écran, premier plan, focus, taille et position), y compris les fenêtres de panneaux qu'ils ouvrent, ajouter des boutons dans la barre de titre et des raccourcis valables dans toute la fenêtre. La page n'a pas accès à `BrowserWindow`. L'app traite ses propres commandes clavier dans le main (`before-input-event`), avant la page.
 
-Constat sur la barre de titre (26.1201) : l'ancre existante `Anchors.Window.TitleBar` se résout dans l'**en-tête de l'écran** affiché (`header[data-app-shell-titlebar]`, barre du chat), dont l'hôte est bien en `no-drag`. La vraie barre de la fenêtre est la **bande du haut** (36 px, région `drag`) qui porte la navigation et la barre de menus de l'application ; les boutons système y sont dessinés en surimpression sur une marge droite réservée (137 px).
+Constat sur la barre de titre (Windows, 26.1201) : l'ancre existante `Anchors.Window.TitleBar` se résout dans l'**en-tête de l'écran** affiché (`header[data-app-shell-titlebar]`, barre du chat), dont l'hôte est bien en `no-drag`. La vraie barre de la fenêtre est la **bande du haut** (36 px, région `drag`) qui porte la navigation et la barre de menus de l'application ; les boutons système y sont dessinés en surimpression sur une marge droite réservée (137 px).
 
 ## Décision
 
@@ -16,7 +16,7 @@ Constat sur la barre de titre (26.1201) : l'ancre existante `Anchors.Window.Titl
 
 **SDK** : `useWindowState(panel?)` (`Loadable<WindowState | null>`, `null` quand la fenêtre de panneau n'est pas ouverte), `useWindowControls(panel?)` et `controlWindow(action, panel?)`, service `AppWindow`. Un plugin ne vise que ses propres panneaux (la clé est construite avec son id). Raccourcis : `addShortcut({ keys: "Mod+Shift+K", description, onPress })` ou `useWindowShortcut(keys, onPress)`, service `Shortcuts`. Nouvelle ancre `Anchors.Window.CaptionBar` : fin de la bande du haut, juste avant les boutons système, hôte `no-drag` dans une région `drag`.
 
-**Raccourcis** : le cœur traduit `keys` en accord (`code` pour les lettres et les chiffres, indépendant de la disposition ; `Mod` = Ctrl sous Windows) et envoie la liste de la page au main. Le loader observe `before-input-event` dès la création du webContents, donc **avant** les commandes de l'app : une touche reconnue est retenue et livrée au plugin. Deux plugins ne peuvent pas prendre le même accord (`Unsupported`). La liste est vidée à chaque navigation de la page. Sans preload (ou avec un loader plus ancien), un écouteur en capture de la page prend le relais.
+**Raccourcis** : le cœur traduit `keys` en accord (`code` pour les lettres et les chiffres, indépendant de la disposition ; `Mod` = Ctrl sous Windows et Commande sous macOS) et envoie la liste de la page au main. Le loader observe `before-input-event` dès la création du webContents, donc **avant** les commandes de l'app : une touche reconnue est retenue et livrée au plugin. Deux plugins ne peuvent pas prendre le même accord (`Unsupported`). La liste est vidée à chaque navigation de la page. Sans preload (ou avec un loader plus ancien), un écouteur en capture de la page prend le relais.
 
 ## Conséquences
 

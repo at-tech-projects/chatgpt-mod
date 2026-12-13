@@ -1,5 +1,7 @@
 # Onglets et navigation de Codex 26.1201 — recherche
 
+Les captures et les structures ci-dessous proviennent du build Windows étudié. Le [test du service d’onglets](../../../packages/codex-adapter/test/tabs/tabs.test.tsx) exerce le comportement sur fixture. Il ne reproduit ni le gestionnaire de fenêtres macOS ni une migration des dispositions réelles.
+
 Build étudié : app 26.1201.41126 (paquet Store 26.1201.5006.0). Sources : extraction en lecture seule de `webview.asar` (`work/extracted/26.1201.41126/webview/webview/assets/async/710843.*.js`, modules `ZU27`, `EpL9`, `YnF4`, `dPKx`, `TZUK`), catalogues de messages (`assets/locales/fr-FR.keys.*`), observation en direct dans la copie isolée (`CHATGPT_MOD_HOME=%LOCALAPPDATA%\chatgpt-mod-tabs`, port 9353) le 11 décembre 2026. Les noms minifiés cités servent à retrouver le code ; le cœur ne les utilise pas (il reconnaît les objets par leur forme, voir [ADR 0022](../../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md)).
 
 ## Ce qu'est un onglet dans Codex

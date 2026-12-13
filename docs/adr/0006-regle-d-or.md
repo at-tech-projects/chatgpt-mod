@@ -9,7 +9,7 @@ Codex est une app React aux classes Tailwind générées, sans API d'extension. 
 
 ## Décision
 
-Un plugin n'utilise que l'API publique : `@chatgpt-mod/sdk` (definePlugin, ancres, contrats de services, hooks React) et `@chatgpt-mod/ui` (composants React). Aucun sélecteur CSS, classe, data-attribute, `querySelector`, `MutationObserver`, nom de canal IPC ni détail réseau dans un plugin. Le seul moyen d'ajouter du front est de monter un **composant React** sur une **ancre** nommée et typée (`Anchors.Sidebar.ProjectsHeader`, `Anchors.Composer.Toolbar`, `Anchors.Message.Actions`, `Anchors.Settings.Section`, `Anchors.Window.TitleBar`, `Anchors.App.Overlay`…). Les données et comportements passent par des services typés (`Sidebar.addFilter`, `Settings`, et ceux que l'agent « hooks » ajoutera).
+Un plugin n'utilise que l'API publique : `@chatgpt-mod/sdk` (definePlugin, ancres, contrats de services, hooks React) et `@chatgpt-mod/ui` (composants React). Aucun sélecteur CSS, classe, data-attribute, `querySelector`, `MutationObserver`, nom de canal IPC ni détail réseau dans un plugin. Le seul moyen d'ajouter du front est de monter un **composant React** sur une **ancre** nommée et typée (`Anchors.Sidebar.ProjectsHeader`, `Anchors.Composer.Toolbar`, `Anchors.Message.Actions`, `Anchors.Settings.Section`, `Anchors.Window.TitleBar`, `Anchors.App.Overlay`…). Les données et comportements passent par des services typés (`Sidebar.addFilter`, `Settings` et les [événements de conversation](0012-evenements-et-niveaux-d-api.md)).
 
 Découpage retenu :
 
@@ -27,7 +27,7 @@ Ce découpage en paquets plutôt qu'en module interne du runtime permet au lint 
 - **Dégradation propre** : une ancre que le profil ne connaît pas renvoie `{ _tag: "Unsupported", reason }` et un avertissement ; le plugin reste actif. Pour une version inconnue de Codex, `selectProfile` sélectionne le profil historique 26.1201 avec `exact: false`. Un composant de plugin qui plante est isolé par une error boundary et n'affecte ni l'app ni les autres plugins.
 - Une ancre peut exister dans le SDK sans être encore prise en charge : c'est le cas de toutes sauf `sidebar.projects-header` et `app.overlay` au 2026-12-10.
 - Coût : toute nouvelle capacité commence dans le cœur (SDK + adaptateur + fixture) avant qu'un plugin puisse s'en servir.
-- Le filtrage de la sidebar illustre la règle : `plugins/project-filter` tient en une cinquantaine de lignes déclaratives ; la lecture du DOM, l'observation des re-rendus et le masquage vivent dans l'adaptateur.
+- L’exemple historique `project-filter` déléguait à l’adaptateur la lecture du DOM, l’observation des nouveaux rendus et le masquage. Les [exemples actuels](../../plugins/examples) illustrent les usages des services et des ancres.
 
 ## Alternatives écartées
 

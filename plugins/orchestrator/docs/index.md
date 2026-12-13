@@ -1,46 +1,30 @@
-# Piloter un ticket avec Orchestrator
+# Piloter un premier ticket avec Orchestrator
 
-Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. Vous décidez du périmètre de chaque ticket. Un agent propose une spécification, puis d’autres agents prennent en charge le développement, les tests et la revue. Chaque résultat reste rattaché à sa tentative.
+Orchestrator vous aide à confier un changement à des agents dans la copie de Codex avec ChatGPT Mod. Vous décrivez le résultat attendu et vous validez la spécification. Un agent développe ensuite le changement, un autre le teste et un dernier le relit. Le code reste sur une branche locale de votre dépôt. Vous décidez de la suite.
 
-**Disponibilité actuelle.** Votre chat habituel garde ses droits. Vous pouvez y préparer les tickets. Sur la version compatible de Codex pour Windows ou macOS, vous pouvez créer une conversation dédiée avec un contrôle local expérimental, dès l’écran Nouveau chat. Ce mode limite les outils du parent et réserve les écritures dans les copies de travail aux enfants. Il ne garantit pas une protection complète depuis tous les clients Codex.
+## Lancer le travail depuis Nouveau chat
 
-[Voir le parcours en cinq schémas](parcours.md) pour comprendre quand les agents démarrent, où ils écrivent et ce qui reste après la revue.
+Prenons un exemple. Vous voulez que chaque conversation retrouve son brouillon quand vous revenez dessus.
 
-## Faire un premier essai
+1. Ouvrez **Paramètres › Mods › Orchestrator**. Vérifiez le **Projet** et la **Source**. Pour cet essai, gardez **SQLite local** et le cadrage **Simple**. Si vous modifiez les réglages, cliquez sur **Enregistrer**. Avec **GitHub Issues**, la création du ticket publie une issue dans le dépôt choisi.
+2. Dans **Nouveau chat**, sélectionnez le projet local à la racine d’un dépôt Git qui contient déjà un commit. Activez **Orchestrator** au-dessus du champ de saisie. Le contrôle local est expérimental sur Codex **26.1209.22210**, sous Windows et macOS. Sur Mac, utilisez le [profil de développement adapté](projet.md).
+3. Écrivez « Retrouver mon brouillon » sur la première ligne, puis « Quand je reviens au chat A, je retrouve son texte non envoyé. Le chat B conserve son propre brouillon. » Envoyez le message. La première ligne non vide donne le titre, abrégé au-delà de 80 caractères. Le texte entier sert de description. Incluez les critères dans le texte, car les pièces jointes ne font pas partie du ticket.
+4. Codex ouvre une conversation dédiée et son panneau **Suivi**. Vérifiez **Contrôle local actif**. Orchestrator crée le ticket, puis tente de le lancer. Si une fenêtre demande l’accès au dépôt, vérifiez le dossier. **Autoriser** permet de poursuivre. **Annuler** conserve le ticket déjà créé et vous pourrez choisir **Lancer** plus tard.
+5. Quand **Décision requise** apparaît, lisez la **Preuve** de l’étape **Spécification**. Si le cas du chat B manque, choisissez **Demander une correction**, précisez le critère oublié et cliquez sur **Envoyer**. Quand la proposition couvre les deux cas, choisissez **Valider**. Le développement peut commencer dès qu’une place et la branche sont libres.
 
-1. Lancez la copie moddée de Codex. Orchestrator est inclus par défaut. Si vous utilisez une ancienne installation sans le plugin, ajoutez-le avec `codex-mod add orchestrator` depuis le registre local puis relancez la copie.
-2. Ouvrez **Paramètres › Mods › Orchestrator** et vérifiez le **Projet**. Pour un essai local, gardez **SQLite local** comme **Source** et réglez **Tâches simultanées** sur 1. Cliquez sur **Enregistrer**. Sans réglage, le projet utilise **SQLite local** et trois tâches simultanées.
-3. Ouvrez l’écran **Nouveau chat** et choisissez le projet. Dans la ligne au-dessus du champ, à droite du projet, activez **Orchestrator**.
-4. Décrivez le travail puis envoyez. La première ligne devient le titre du ticket, le message entier sa description. Par exemple, écrivez « Retrouver mon brouillon » puis, à la ligne, « Quand je passe du chat A au chat B puis reviens au chat A, je retrouve le texte non envoyé. Le chat B conserve son propre brouillon. »
-5. Orchestrator crée une session encadrée qui porte ce titre et l’ouvre avec **Suivi** à côté. Vérifiez la mention **Contrôle local actif**. Le switch disparaît avec l’écran Nouveau chat. Le ticket est créé dans la source du projet puis lancé. Si le projet n’a pas encore [accès au dépôt Git](projet.md), vérifiez le dossier affiché dans la fenêtre de confirmation. Autorisez l’accès uniquement si vous reconnaissez le dépôt. Vous pouvez aussi annuler et garder le ticket pour plus tard.
-6. Dans **Spécification**, dépliez **Preuve**. Si la proposition oublie le cas du chat B, utilisez **Demander une correction**. Cliquez sur **Valider** lorsque les deux cas sont couverts.
+**Si le premier envoi ne se passe pas comme prévu**, repérez jusqu’où vous êtes arrivé. Si la session est refusée, le texte reste dans le champ. Vérifiez le projet et la version de Codex avant de réessayer. Si Codex affiche **Session créée.** sans changer de chat, ouvrez la nouvelle conversation dans la barre latérale. Si le suivi manque, ouvrez **Orchestrator** dans cette conversation et vérifiez si le ticket existe avant de le recréer, en particulier sur GitHub.
 
-### Ce que fait le switch
+## Préparer plusieurs tickets avant de lancer les agents
 
-Le switch n’existe que sur l’écran Nouveau chat, avant le premier message. Il est désactivé à chaque ouverture de cet écran. Il reste grisé sans projet local ou sur une autre version de Codex que la version compatible. Le contrôle local s’applique à la création d’une conversation : un chat déjà commencé ne peut pas basculer dans ce mode.
+L’option de **Nouveau chat** est désactivée au départ et disparaît après le premier envoi accepté. Pour préparer des tickets dans un chat déjà ouvert, ou choisir la capacité de la future session, partez de ce chat.
 
-Seul le texte du message est utilisé. Les pièces jointes restent dans le champ et la mise en forme est perdue. Si la session ne peut pas être créée, rien n’est envoyé, votre message reste dans le champ et une notification en donne la raison. Avec **GitHub** comme source, l’envoi crée une issue dans le dépôt. La session reçoit la capacité par défaut de Codex. Pour en choisir une autre, passez par un chat existant.
+1. Dans la barre de titre du chat du projet, ouvrez **Orchestrator**, puis **Ajouter › Nouveau ticket**. Donnez un titre, décrivez un résultat vérifiable et créez le ticket. Vous pouvez en préparer plusieurs sans lancer d’agent. Votre chat garde ses permissions.
+2. Lorsque le chat est au repos, dépliez **Session distincte avec contrôle local**. Choisissez la [capacité de la nouvelle session](projet.md) puis **Créer la session encadrée**. Dans cette nouvelle conversation, vérifiez **Contrôle local actif**. Vous y retrouvez les tickets de la même source du projet.
+3. Sélectionnez un ticket et cliquez sur **Lancer**. Pour plusieurs tickets, utilisez **Ajouter › Préparer un lot**, cochez les tickets et confirmez le nombre indiqué sur le bouton de lancement. Chacun aura sa propre décision de spécification.
 
-## Préparer les tickets dans un chat existant
+## Continuer
 
-Votre chat habituel garde ses droits. Pour y préparer plusieurs tickets avant de les lancer :
-
-1. Ouvrez un chat du projet et cliquez sur **Orchestrator**. Le panneau **Suivi** s’ouvre à côté du chat. **Ouvrir le suivi** donne une vue plus large.
-2. Cliquez sur **Ajouter** puis **Nouveau ticket**. Donnez un titre et décrivez le résultat attendu.
-3. Dans le chat d’origine au repos, dépliez **Session distincte avec contrôle local**. Lisez les limites, choisissez la capacité, puis cliquez sur **Créer la session encadrée**. Vous y retrouvez les tickets du projet. Si l’option manque ou que le contrôle échoue, le suivi reste disponible et le lancement est bloqué.
-4. Dans la nouvelle session, sélectionnez le ticket et cliquez sur **Lancer**.
-
-## Suivre plusieurs sujets
-
-Dans **Ajouter**, choisissez **Préparer un lot** et cochez les tickets voulus. Pour en faire avancer deux ensemble, réglez **Tâches simultanées** sur 2 ou plus. Chaque ticket a sa propre branche et demande sa propre validation. Dans les [paramètres du projet](projet.md), vous pouvez confier le cadrage de chaque nouveau ticket à **2, 3 ou 4 spécialistes**. Ils partagent les places disponibles avec les autres tickets. Un agent rassemble ensuite leurs contributions en une seule spécification à valider. Le développement, les tests et la revue restent successifs sur chaque ticket.
-
-Pour deux tickets avec quatre spécialistes chacun, prévoyez seize créations d’agents avant les corrections. À la création de la session encadrée, une [capacité de 24](projet.md) laisse une marge pour les reprises. Vous pouvez garder deux tâches simultanées pour le projet.
-
-Le [guide du suivi](interface.md) explique comment déplier une ligne, redimensionner le panneau, ouvrir un agent en plein écran et lui envoyer un complément sans l’écrire dans le chat principal.
-
-## Que se passe-t-il après ma validation sur un moteur compatible ?
-
-La validation autorise le passage au développement. Le prochain agent attend une place disponible et la libération de la branche du ticket. Les tests et la revue portent ensuite sur le même commit. Le suivi s’arrête à la revue locale. La création d’une pull request, la fusion et la mise en production restent à votre charge.
-
-- [Préparer le projet et choisir la source des tickets](projet.md)
-- [Suivre les agents, comprendre les preuves et débloquer une étape](suivi.md)
+- [Voir le parcours en cinq schémas](parcours.md) pour comprendre où travaillent les agents et où retrouver le code.
+- [Configurer le projet](projet.md) pour choisir la source, le nombre de spécialistes et les places disponibles.
+- [Lire un ticket dans Suivi](interface.md) pour retrouver une preuve ou adresser une précision à un agent.
+- [Débloquer un ticket](suivi.md) si une autorisation manque, si une preuve est incomplète ou si un dossier de travail est conservé.

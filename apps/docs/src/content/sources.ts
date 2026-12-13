@@ -44,7 +44,7 @@ export interface Source {
   readonly text: string
   readonly section: "SDK" | "Plugins" | "Architecture"
   readonly plugin?: string
-  readonly pluginId?: string
+  readonly previousSpec?: string
   readonly guide?: string
   readonly label?: string
 }
@@ -58,12 +58,19 @@ const route = (base: string, file: string) => {
 // changing their address, so specs/a/b.md publishes as specs/a-b.md and specs/a/index.md as specs/a.md.
 const flatten = (file: string) => file.replace(/\/index\.md$/iu, ".md").replaceAll("/", "-")
 
+const classification = (group: string, file: string): Pick<Source, "section" | "previousSpec"> => {
+  if (group === "engineering") return { section: "Architecture", previousSpec: flatten(file) }
+  if (group === "adr" || (group === "specs" && file === "documentation.md"))
+    return { section: "Architecture" }
+  return { section: "SDK" }
+}
+
 const references = (root: string, group: string, prefix: string, flat = false) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const dir = path.join(root, "docs", group)
-    if (group === "sdk" && !(yield* fs.exists(dir))) return []
+    if ((group === "sdk" || group === "engineering") && !(yield* fs.exists(dir))) return []
     const docs: Source[] = []
     const queue = [""]
     for (const folder of queue) {
@@ -80,12 +87,32 @@ const references = (root: string, group: string, prefix: string, flat = false) =
           path: `docs/${group}/${file}`,
           published: `docs/${group}/${published}`,
           route: route(prefix, published),
-          section: group === "adr" ? "Architecture" : "SDK",
+          ...classification(group, file),
           text: yield* fs.readFileString(target),
         })
       }
     }
     return docs
+  })
+
+const checkIndependence = (sources: readonly Source[], guides: typeof catalog.Type) =>
+  Effect.gen(function* () {
+    // Workspace directories can differ from public plugin identifiers.
+    const names = guides.flatMap(({ id, title, path }) => [id, title, path.slice(0, -5)])
+    if (names.length > 0) {
+      const pattern = new RegExp(
+        `(?<![\\p{L}\\p{N}])(?:${names.map((name) => RegExp.escape(name)).join("|")})(?![\\p{L}\\p{N}])`,
+        "iu",
+      )
+      for (const page of sources) {
+        if (page.section !== "SDK") continue
+        const match = pattern.exec(page.text)
+        if (match !== null)
+          return yield* new SiteError({
+            message: `Plugin reference in SDK page ${page.path}: ${match[0]}`,
+          })
+      }
+    }
   })
 
 export const loadSources = (root: string, json: string) =>
@@ -99,15 +126,17 @@ export const loadSources = (root: string, json: string) =>
     const sources: Source[] = [
       ...(yield* references(root, "specs", "/sdk/", true)),
       ...(yield* references(root, "sdk", "/sdk/reference/")),
-      ...(yield* references(root, "adr", "/architecture/")),
       {
         path: "docs/roadmap.md",
         published: "docs/roadmap.md",
         route: "/roadmap/",
-        section: "SDK",
+        section: "Architecture",
         text: yield* fs.readFileString(path.join(root, "docs/roadmap.md")),
       },
+      ...(yield* references(root, "engineering", "/architecture/engineering/")),
+      ...(yield* references(root, "adr", "/architecture/")),
     ]
+    yield* checkIndependence(sources, guides)
     for (const item of guides) {
       if (!item.pages.some((page) => page.path === "index.md"))
         return yield* new SiteError({ message: `Invalid guide: ${item.id}` })
@@ -118,7 +147,6 @@ export const loadSources = (root: string, json: string) =>
           route: route(`/plugins/${item.id}/`, page.path),
           section: "Plugins",
           plugin: item.title,
-          pluginId: item.id,
           guide: item.path,
           label: page.title,
           text: page.text,

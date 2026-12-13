@@ -42,22 +42,22 @@ Pour obtenir `logicalCommand` égal à `git diff --check HEAD~1 HEAD`, il faut s
 - exactement une entrée de `commandActions`, de type `unknown`, `read`, `listFiles` ou `search`,
   dont le champ `command` non vide reproduit intégralement cet argument, sans espace de bord.
 
-Sous macOS, le CLI `0.177.x` enregistre la commande dans le shell de connexion de l’utilisateur.
+Sous macOS, voici une forme observée avec le CLI `0.177.x`.
 
 ```text
-/bin/zsh -lc '/Users/arthur/.bun/bin/bun test'
+/bin/zsh -lc '/Users/alex/.bun/bin/bun test'
 ```
 
-Pour obtenir `logicalCommand` égal à `/Users/arthur/.bun/bin/bun test`, il faut simultanément
+Pour obtenir `logicalCommand` égal à `/Users/alex/.bun/bin/bun test`, il faut simultanément
 
-- un chemin absolu dont le dernier segment est `zsh`, `bash` ou `sh`, sans segment `.` ou `..`,
+- un chemin absolu dont le dernier segment est `zsh`, `bash` ou `sh`, dont les dossiers commencent par une lettre ASCII, un chiffre, `_` ou `-` et n’ajoutent à ces caractères que le point,
 - l’option exacte `-lc` suivie d’un unique argument entre apostrophes, sans argument
   supplémentaire, apostrophe interne, caractère de contrôle ou saut de ligne,
 - la même entrée unique de `commandActions` que sous Windows, qui reproduit intégralement l’argument.
 
 Une saisie contenant une apostrophe est enregistrée entre guillemets doubles avec échappements.
-Elle conserve seulement la commande brute. Une saisie composée, par exemple
-`git status && bun test`, reçoit une action partielle et ne fournit pas de saisie attestée.
+Elle conserve seulement la commande brute. Si une saisie composée comme
+`git status && bun test` produit une action partielle, la saisie ne peut pas être attestée.
 Le [test de preuve](../../packages/codex-adapter/test/sessions/command-evidence.test.ts) couvre ces cas.
 
 L’adaptateur vérifie le format du chemin sans ouvrir l’exécutable. Il ne modifie ni la casse,
@@ -78,14 +78,18 @@ de la preuve enregistrée, sa disparition ou sa modification à la relecture ent
 `AgentJobError` avec le motif `Unconfirmed`. Après retrait confirmé de l’enfant, seule
 la preuve enregistrée est restituée. Aucune migration ni déduction rétroactive n’est nécessaire.
 
-## Décision d’Orchestrator
+## Vérifier la dernière exécution
 
-[Orchestrator](../../plugins/orchestrator/src/progress/reports.ts) retient dans le tour de la tentative
-courante la dernière exécution dont `command` ou `logicalCommand` est exactement égal à la
-commande déclarée. Il vérifie la révision attendue et le code de sortie de cette même exécution.
-Un code zéro exige `completed`. Un code non nul exige `completed` ou `failed` pour déclencher
-une correction automatique. Un rapport sans exécution concordante ne peut valider la tâche.
+`lastPublicTurnCommand(turn, command)` renvoie la dernière commande du tour dont la chaîne brute ou la saisie attestée correspond exactement, ou `undefined`. La fonction ne vérifie ni l’origine du tour, ni son état, ni la réussite de la commande. Partez du reçu d’attribution et d’un tour complet. Comparez le statut et le code de sortie **sur le même élément**. Vérifiez séparément la révision de la copie avant de valider un résultat.
 
-Les tests couvrent le [format Desktop](../../packages/codex-adapter/test/sessions/command-evidence.test.ts),
-la [compatibilité du stockage](../../packages/sdk/test/agents/agent-evidence.test.ts) et le
-[rattachement à la tentative](../../plugins/orchestrator/test/batch/command-evidence.test.ts).
+```ts
+import { lastPublicTurnCommand, type SessionTurn } from "@chatgpt-mod/sdk"
+
+export function succeeded(turn: SessionTurn, expected: string) {
+  if (turn.status !== "completed" || turn.itemsView !== "full" || !expected.trim()) return false
+  const item = lastPublicTurnCommand(turn, expected)
+  return item?.status === "completed" && item.exitCode === 0
+}
+```
+
+Voir les [projections publiques](../../packages/sdk/src/agents/public-turn-items.ts) et les [tests de conservation](../../packages/sdk/test/agents/agent-evidence.test.ts).

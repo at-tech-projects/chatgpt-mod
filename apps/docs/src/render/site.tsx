@@ -7,37 +7,44 @@ import { SiteError } from "../content/sources.ts"
 import { Article } from "./article.tsx"
 import { Logo } from "./graphics.tsx"
 import { Collection, Home } from "./home.tsx"
-import { Layout } from "./layout.tsx"
+import { Layout, readingOrder } from "./layout.tsx"
 
 export type Files = Map<string, string | Uint8Array>
 
-const agentIndex = (pages: readonly Page[], version: string) => {
+const agentIndex = (pages: readonly Page[], version: string, sdkOnly = false) => {
   const info = [
     "# chatgpt-mod",
-    `> SDK ${version} pour les plugins de Codex. Utiliser uniquement @chatgpt-mod/sdk, @chatgpt-mod/ui, React et Effect. Monter les composants sur les ancres publiques. Aucun accès direct au DOM de Codex ou au protocole interne.`,
-    "Tester avec un simulateur sans IA. Sur les versions officielles, la délégation stricte reste bloquée sans garantie de protection du parent.",
-    "[Documentation complète](/llms-full.txt)",
-  ].join("\n\n")
-  const groups = [
-    ["Développer et tester un plugin", "SDK"],
-    ["Utiliser les plugins officiels", "Plugins"],
-    ["Comprendre les décisions techniques", "Architecture"],
+    `> SDK ${version} pour Codex Desktop. Les chemins commençant par / sont relatifs à la racine du portail.`,
+    "Pour développer, commencer par l’API, puis choisir une capacité et son test. Importer uniquement @chatgpt-mod/sdk, @chatgpt-mod/ui, React et Effect. Réserver @chatgpt-mod/sdk/testing aux tests. Utiliser les ancres publiques et les services typés.",
+    "Windows et macOS ont des modes de lancement distincts. Vérifier la disponibilité sur le profil exact. Une simulation ou un contrôle local ne prouve pas la protection stricte du parent.",
   ]
-  const sections = groups.map(([title, section]) => {
+  if (!sdkOnly)
+    info.push(
+      "[SDK seul](/llms-sdk.txt) · [Toutes les rubriques](/llms-full.txt) · [Recherche par section au format JSON](/search.json)",
+    )
+  const groups = [
+    ["Développer et tester", "SDK"],
+    ["Utiliser les plugins officiels", "Plugins"],
+    ["Maintenir le projet et consulter l’historique", "Architecture"],
+  ] as const
+  for (const [title, section] of groups) {
     const links = pages
       .filter((page) => page.section === section)
-      .map(
-        (page) =>
-          `- [${page.title.replaceAll(/[\r\n[\]]/gu, " ")}](${encodeURI("/" + page.published)})`,
-      )
-    return `## ${title ?? ""}\n\n${links.join("\n")}`
-  })
-  return [info, ...sections].join("\n\n") + "\n"
+      .map((page) => {
+        const label =
+          page.plugin === undefined || page.title.includes(page.plugin)
+            ? page.title
+            : `${page.plugin} · ${page.title}`
+        return `- [${label.replaceAll(/[\r\n[\]]/gu, " ")}](${encodeURI("/" + page.published)})`
+      })
+    if (links.length > 0) info.push(`## ${title}\n\n${links.join("\n")}`)
+  }
+  return info.join("\n\n") + "\n"
 }
 
 const html = (view: React.ReactNode) => "<!doctype html>" + renderToStaticMarkup(view)
 
-export const renderSite = (pages: readonly Page[], version: string) => {
+const landingPages = (pages: readonly Page[], version: string) => {
   const files: Files = new Map([
     [
       "/",
@@ -59,9 +66,22 @@ export const renderSite = (pages: readonly Page[], version: string) => {
       ),
     )
   }
+  return files
+}
+
+export const renderSite = (documents: readonly Page[], version: string) => {
+  const pages = documents.toSorted((a, b) => readingOrder(a) - readingOrder(b))
+  const files = landingPages(pages, version)
   const publishedByRoute = new Map(pages.map((page) => [page.route, "/" + page.published]))
   const index = agentIndex(pages, version)
   const full = [index]
+  const sdk = [
+    agentIndex(
+      pages.filter((page) => page.section === "SDK"),
+      version,
+      true,
+    ),
+  ]
   for (const page of pages) {
     files.set(
       page.route,
@@ -79,8 +99,12 @@ export const renderSite = (pages: readonly Page[], version: string) => {
     )
     const exported = markdownExports(page, publishedByRoute)
     files.set("/" + page.published, exported.standalone)
-    full.push(exported.full)
+    const chapter = `Source [/${page.published}](${encodeURI("/" + page.published)}) · ${page.section}\n\n${exported.full}`
+    full.push(chapter)
+    if (page.section === "SDK") sdk.push(chapter)
   }
+  addLegacyRoutes(files, pages)
+  files.set("/llms-sdk.txt", sdk.join("\n\n---\n\n"))
   files.set("/favicon.svg", renderToStaticMarkup(<Logo />))
   files.set("/llms.txt", index)
   files.set("/llms-full.txt", full.join("\n\n---\n\n"))
@@ -134,3 +158,29 @@ export const checkSite = (files: Files, documents: readonly Page[]) =>
       }
     }
   })
+
+const addLegacyRoutes = (files: Files, pages: readonly Page[]) => {
+  // Keep old bookmarks out of the index and serve each article only at its new URL.
+  for (const { previousSpec, route, published } of pages) {
+    if (previousSpec === undefined) continue
+    const old = "/sdk/" + previousSpec.slice(0, -3) + "/"
+    const raw = "/docs/specs/" + previousSpec
+    if (files.has(old) || files.has(raw)) throw new Error(`Duplicate legacy route: ${old}`)
+    files.set(
+      old,
+      html(
+        <html lang="fr">
+          <head>
+            <meta charSet="utf-8" />
+            <title>Page déplacée</title>
+            <meta httpEquiv="refresh" content={`0; url=${encodeURI(route)}`} />
+          </head>
+          <body>
+            <a href={route}>Consulter la page dans Architecture</a>
+          </body>
+        </html>,
+      ),
+    )
+    files.set(raw, `[Cette page a déménagé](/${encodeURI(published)})\n`)
+  }
+}

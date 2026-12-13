@@ -1,53 +1,36 @@
-# Registre local de plugins
+# Installer un plugin du registre local
 
-`codex-mod add <plugin_name>` installe un plugin compilé par un dépôt de confiance. Depuis ce dépôt, la commande équivalente est `bun run codex-mod add <plugin_name>`. Le script et le binaire utilisent [la même entrée Bun](../../apps/patcher/src/main.ts). Le [patcher](patcher.md) conserve la commande `chatgpt-mod`.
+Depuis le dépôt compilé, `bun run codex-mod add <plugin_name>` installe un bundle local de confiance sous Windows ou macOS. Remplacer `<plugin_name>` par l’identifiant exact d’une entrée de `dist/registry.json`. La commande ne télécharge rien et n’exécute pas le JavaScript du bundle. Après `bun install` et `bun run build`, `bun link --ignore-scripts` rend aussi la CLI accessible depuis un autre dossier si le résultat de `bun pm bin -g` est dans le `PATH`. Ce lien utilise la CLI du dépôt et son dernier build local.
 
-Pour rendre le binaire accessible depuis un autre dossier, lancer `bun link --ignore-scripts` à la racine du dépôt après `bun install` et `bun run build`. Le dossier indiqué par `bun pm bin -g` doit être dans le `PATH`. Le lien pointe vers ce dépôt. La version utilisée dépend du dernier build local.
+## Interpréter le résultat
 
-## Essai Windows sur un profil jetable
+La CLI écrit l’avertissement d’accès à la page partagée sur la sortie d’erreur. Le résultat JSON contient `id`, `version`, `status`, `required`, `enabled` et `effective`. `installed` signifie que le dossier a été publié. Un deuxième ajout des mêmes fichiers renvoie `unchanged`. Une désactivation existante reste en vigueur. Une configuration illisible ou invalide fait échouer l’ajout.
 
-Dans une nouvelle session PowerShell à la racine d’une copie de développement de confiance avec ses dépendances déjà installées, exécuter les commandes suivantes. Fermer la session après l’essai. Le build actualise le registre de cette copie.
+| Mode de lancement              | Dossier lu par le chargeur                          | Effet d’un ajout                                                                                                                          |
+| ------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows, `launch`              | Par défaut `%APPDATA%\chatgpt-mod\plugins`          | Au prochain chargement de page si le plugin est activé. Les démonstrations demandent aussi `--examples`.                                  |
+| Windows ou Mac, `launch --dev` | `dist/plugins` du build                             | L’ajout dans le dossier installé ne change pas le répertoire chargé en développement. Reconstruire les bundles puis recharger la fenêtre. |
+| macOS, dossier installé        | `~/Library/Application Support/chatgpt-mod/plugins` | `add` peut y publier. Le [lanceur Mac](patcher.md#essai-sur-macos) refuse actuellement le lancement normal.                               |
 
-```powershell
-$testRoot = [System.IO.Directory]::CreateTempSubdirectory("registry-test-").FullName
-$env:APPDATA = Join-Path $testRoot "roaming"
-$env:LOCALAPPDATA = Join-Path $testRoot "local"
-$env:CHATGPT_MOD_HOME = Join-Path $testRoot "home"
-$env:CHATGPT_MOD_PLUGINS = Join-Path $testRoot "plugins"
-$env:CHATGPT_MOD_CONFIG = Join-Path $testRoot "config.json"
-$env:CODEX_HOME = Join-Path $testRoot "codex"
-$env:CHATGPT_MOD_DIST = $null
-bun run build
-if ($LASTEXITCODE) { throw "Échec du build" }
-bun run codex-mod add orchestrator
-bun run codex-mod add orchestrator
-```
-
-Le premier ajout renvoie `installed`, puis le second `unchanged`. La sortie JSON précise l’identifiant, la version, les droits supplémentaires requis, l’état d’activation et le moment de prise en compte. Le chargeur relit les plugins au prochain chargement de page, hors mode `--dev`. Aucune commande ci-dessus ne démarre Codex.
+`enabled` décrit le réglage lu lors de l’ajout. Il ne vérifie ni la présence du plugin dans la fenêtre ni le profil de développement qui sera utilisé ultérieurement.
 
 ## Origine et intégrité
 
-- [Le build](../../tools/devtools/src/build/registry.ts) indexe les workspaces qu’il vient de compiler. Un dossier résiduel sous `dist/plugins` ne suffit jamais. Le catalogue `dist/registry.json` contient l’éditeur `chatgpt-mod/local`, les identifiants révoqués et les versions avec protocole, droits requis et empreintes SHA-256 de `plugin.json` et `renderer.js`.
-- Chaque build crée une paire Ed25519 éphémère. La clé privée reste en mémoire et la signature détachée des octets exacts du catalogue va dans `dist/registry.sig`. La CLI lit la clé publique brute dans `apps/patcher/dist/registry.pub`, indépendamment du dossier choisi par `CHATGPT_MOD_DIST`. Un build de test avec sortie explicite conserve sa clé dans cette sortie et ne modifie pas celle de la CLI.
-- La confiance porte sur les sources, les dépendances, le build local et l’installation de la CLI. Recompiler remplace la clé publique et invalide les catalogues précédents. Une personne pouvant modifier la CLI ou sa clé peut changer cette confiance. Il n’y a ni téléchargement, ni certification d’un éditeur externe, ni évaluation du JavaScript pendant l’ajout.
-- [La résolution](../../apps/patcher/src/registry/catalog.ts) valide le nom exact avec le schéma public `PluginId` et exclut les noms de périphériques Windows avant de lire le registre. Elle vérifie la signature, le schéma, l’éditeur et les révocations. Elle refuse les doublons de version et sélectionne la plus récente version stable compatible, par ordre numérique `majeur.mineur.correctif`. Le build conserve une seule version physique par identifiant. Le manifeste v1 doit correspondre à la version retenue, au protocole et au nom demandé.
+1. Le [build](../../tools/devtools/src/build/registry.ts) indexe les workspaces découverts et compilés. Un dossier résiduel dans `dist/plugins` ne suffit pas pour entrer au catalogue. Chaque entrée indique l’identifiant, la version, le protocole, les droits requis, le booléen `bundled` et les SHA-256 de `plugin.json` et `renderer.js`.
+2. Le build signe les octets de `dist/registry.json` avec une paire Ed25519 éphémère. La clé privée reste en mémoire. La CLI lit `dist/registry.sig` et la clé publique de confiance dans `apps/patcher/dist/registry.pub`. Rediriger `CHATGPT_MOD_DIST` sous Windows ne change pas la clé de confiance. Recompiler avec une nouvelle clé invalide les catalogues signés par la précédente.
+3. La [résolution](../../apps/patcher/src/registry/catalog.ts) vérifie le nom demandé avant l’accès au registre. Elle refuse les noms de périphériques Windows réservés, un registre incomplet ou mal signé, un éditeur différent de `chatgpt-mod/local`, une entrée révoquée et les doublons de version d’un identifiant. Elle choisit la version numérique `majeur.mineur.correctif` la plus élevée compatible avec le protocole et sans droit supplémentaire.
+4. Les deux fichiers doivent correspondre aux empreintes signées. Le manifeste doit respecter le schéma v1, sans propriété supplémentaire, avec l’identifiant, le protocole et la version retenus. Le build conserve une seule paire de fichiers physiques par identifiant.
 
-## Plugins livrés avec le patcher
+## Livraison, activation et reprise
 
-Le booléen signé `bundled` contrôle les fichiers livrés. Le build inclut les exemples de `plugins/examples/*`, les applications de `apps/*` et les plugins directs de `plugins/*` dont le manifeste de workspace déclare `chatgptMod.bundled` à `true`, comme Orchestrator. Les autres plugins directs restent disponibles via `add`.
+Pour les workspaces qui déclarent une entrée `chatgptMod`, la [règle de distribution](../../tools/devtools/src/plugins/distribution.ts) livre par défaut les exemples et les entrées d’application. Un workspace direct de `plugins/*` doit déclarer `chatgptMod.bundled: true` pour être livré automatiquement. La sélection des démonstrations au chargement est indépendante de `bundled`. `--examples` vaut pour le lancement en cours et respecte la désactivation dans les réglages.
 
-Le chargement est distinct de la livraison. Le build intègre au loader les identifiants des workspaces de `plugins/examples` et de la galerie `apps/preview`. Le loader écarte ces manifestes avant de lire leur JavaScript, même sur une installation existante. `launch --examples` active les démonstrations pour ce lancement, y compris avec `--dev`. Une désactivation explicite reste prioritaire. Le choix passe par `CHATGPT_MOD_EXAMPLES` et ne modifie aucun fichier de configuration. Le format du manifeste installé v1 reste inchangé. Après une mise à jour, reconstruire et réinstaller le loader.
+Avec un registre signé, `install` vérifie les bundles par défaut avant de modifier la copie. Les versions incompatibles, les entrées révoquées et les dossiers hors catalogue sont écartés. Un dossier déjà occupé ou un identifiant déjà installé est préservé, même lors d’une réinstallation forcée sous Windows. Le champ `plugins` du manifeste Windows et `seeded` du résultat Mac indiquent uniquement les ajouts de cette installation.
 
-[L’installation du patcher](../../apps/patcher/src/distributions/windows/copy/install.ts) vérifie le catalogue et les bundles par défaut avant de modifier la copie. Elle ignore les entrées révoquées, les versions incompatibles et les dossiers absents du catalogue. Même avec `--force`, une destination occupée ou un identifiant déjà installé reste intact. Le champ `plugins` de `install.json` énumère les plugins effectivement ajoutés pendant cette installation.
+**Ancien build.** Sous Windows, `install` accepte aussi un build de confiance où le catalogue et sa signature sont tous deux absents. Il examine alors les dossiers contenant `renderer.js` et, si présent, leur manifeste. Ce mode historique ne distingue pas un dossier résiduel d’un bundle voulu. `install` sur Mac et `add` sur les deux plateformes exigent un registre signé.
 
-Un ancien build de confiance sans `registry.json` ni `registry.sig` conserve le parcours historique pour les dossiers contenant `renderer.js`, avec ou sans manifeste v1. Sans index, on ne peut pas distinguer un ancien dossier valide d’un plugin encore livré. Un registre partiel ou invalide bloque l’installation. La commande `add` exige toujours un registre signé. Le mode de développement `--dev` lit directement `dist/plugins`, y compris les dossiers résiduels.
+**Conflit.** [La publication](../../apps/patcher/src/registry/index.ts) prépare les deux fichiers dans un dossier temporaire voisin de la racine des plugins, relit leur contenu, revérifie la destination puis renomme le dossier. Un autre dossier déclarant le même identifiant ou des fichiers différents à destination bloquent `add`. Une interruption peut laisser un dossier temporaire hors de la découverte du chargeur. La commande ne met pas à jour une installation divergente et n’écrit pas les réglages.
 
-## Activation et publication
+La confiance repose sur les sources, les dépendances, le build et la clé de la CLI. Une révocation empêche un nouvel ajout sans désinstaller ni surveiller du code déjà publié. Une signature ne démontre ni le confinement du code chargé dans la page ni la [compatibilité de la fenêtre](compatibility.md).
 
-Le [contrat v1](plugin-platform.md) réserve la page partagée aux plugins locaux de confiance. La CLI annonce cet accès avant publication. Aucune capacité supplémentaire n’est qualifiée ici. Un droit requis supplémentaire ou une extension inconnue du manifeste bloque l’ajout. La validation du registre ne qualifie pas un [build de Codex](compatibility.md).
-
-[L’installation](../../apps/patcher/src/registry/index.ts) lit la configuration de Mods sans l’écrire. Une entrée absente suit le défaut du chargeur, une désactivation reste en vigueur et une configuration invalide bloque l’ajout. Les dossiers existants sont contrôlés par nom et par identifiant du manifeste. Seuls les deux fichiers vérifiés sont préparés dans un dossier temporaire voisin de `plugins`, relus puis publiés par renommage. Une interruption avant le renommage peut laisser un dossier temporaire hors de la découverte du chargeur. Aucune installation existante ni donnée métier n’est remplacée.
-
-Les [tests du registre](../../apps/patcher/test/registry.test.ts) et [du patcher](../../apps/patcher/test/windows/install.test.ts) utilisent un faux Store et des profils jetables. Pour vérifier le chargement hors ligne, fournir au chargeur `injectInto` une page synthétique qui enregistre les scripts sans les évaluer. Après les deux scripts du cœur, attendre exactement une occurrence du bundle ajouté. Avec `enabled: false`, vérifier son absence et le maintien des autres plugins.
-
-Le registre protège l’ajout. Il ne surveille pas les fichiers après publication. La révocation bloque les ajouts futurs sans désinstaller un plugin déjà présent. La mise à jour et la restauration d’une version avec ses données restent à définir avant d’autoriser le remplacement. La distribution de code tiers reste fermée tant que l’isolation n’est pas démontrée.
+Les [tests du registre](../../apps/patcher/test/registry.test.ts) utilisent des catalogues et des profils temporaires pour vérifier la signature, les empreintes, la sélection de version, les conflits et la conservation des réglages. Les [tests du chargeur](../../packages/loader/test/inject.test.ts) couvrent séparément la sélection et l’injection.

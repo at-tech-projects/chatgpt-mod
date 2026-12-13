@@ -1,119 +1,59 @@
-# Spec — fidélité au design de Codex et détection des régressions
+# Mesurer la fidélité visuelle à Codex
 
-Décisions : [0015 conformité et fidélité par build](../adr/0015-conformite-et-fidelite-par-build.md), [0016 composants de Codex réutilisés](../adr/0016-composants-codex-reutilises.md), [0017 régression visuelle](../adr/0017-regression-visuelle-du-kit.md). Recherche et rapports réels : [docs/research/fidelity](../research/fidelity/README.md).
+Le kit React utilise des jetons de thème alimentés par l’adaptateur. Dans une fenêtre compatible, le cœur peut aussi fournir les glyphes et la forme de bouton de Codex. La [régression visuelle](#régression-visuelle) détecte un changement de rendu dans le dépôt. La mesure de fidélité compare, sur un build desktop identifié, les styles du kit à ceux d’éléments visibles de Codex. Ces deux mesures répondent à des questions différentes.
 
-## La réponse courte
+| Question                                                                | Contrôle              | Où et quand                                                                                      |
+| ----------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| Le cœur retrouve-t-il les éléments et services attendus ?               | Sonde de conformité   | Windows, `doctor` explicite ou diagnostic automatique après installation d’une nouvelle version. |
+| De combien les échantillons diffèrent-ils de Codex ?                    | Sonde de fidélité     | Windows, `doctor` explicite avec fidélité. Comparaison en clair et en sombre.                    |
+| Une modification du dépôt change-t-elle les pixels d’une scène connue ? | `bun run test:visual` | Windows et macOS, dans Chromium avec le thème figé de la plateforme. Hors de `bun run check`.    |
 
-Les captures vérifient le kit sur un thème figé. Les contrôles automatiques d’un nouveau build exécutent la conformité seule. La [proposition de qualification des mises à jour](compatibility.md) détaille les angles morts et les futurs scénarios d’injection.
+La CLI macOS ne fournit pas `doctor`. Une capture réussie sur Mac ne vaut pas observation de tous les contrôles dans l’application. Voir la [qualification par capacité](compatibility.md) et les [mesures historiques avec version et date](../research/fidelity/README.md).
 
-Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 322 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
+## Conformité de l’adaptateur
 
-| Question                                        | Outil                               | Où ça tourne                       | Quand                                                              |
-| ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------ |
-| Le cœur marche-t-il encore sur ce build Codex ? | conformité (`doctor`)               | copie live                         | à l’installation d’un nouveau build par le patcher ou à la demande |
-| De combien le kit s'écarte-t-il de Codex ?      | fidélité mesurée (`doctor`)         | copie live, thèmes sombre et clair | à la demande avec `doctor` complet                                 |
-| Avons-nous changé le rendu du kit ?             | régression visuelle (`test:visual`) | Chromium headless, sans Codex      | à la demande, hors de `check`                                      |
-| Le comportement et les contrats tiennent-ils ?  | `bun run check`                     | Bun, Happy DOM                     | toujours                                                           |
+Sous Windows, `bun run codex-mod doctor` démarre la copie sur le port 9339 par défaut, mesure puis ferme la copie. `--skip-fidelity` limite le contrôle à la conformité. `--attach --port N` observe une copie déjà lancée et la laisse ouverte. `--dev` choisit le profil de développement pour un lancement. Les sondes naviguent dans la fenêtre. Pour la qualification stricte, préparer une copie de test isolée puis suivre la [procédure du témoin](compatibility.md).
 
-## Commandes
+Les rapports informatifs se trouvent par défaut sous `%LOCALAPPDATA%\chatgpt-mod\reports\<version desktop>`. Lire `summary.md` pour repérer un écart, `conformance.json` pour les diagnostics, `fidelity.json` pour les mesures de l’exécution avec fidélité et `qualification.json` pour le verdict détaillé. Le mode strict écrit dans un nouveau sous-dossier `run-*`. Le mode informatif réutilise le dossier par version. Une exécution sans fidélité peut donc y laisser un ancien `fidelity.json`. Vérifier sa date avant de l’interpréter.
 
-```powershell
-bun run chatgpt-mod doctor                     # lance la copie (port 9339), conformité + fidélité, arrête la copie
-bun run chatgpt-mod doctor --skip-fidelity     # conformité seule
-bun run chatgpt-mod doctor --attach --port 9343 # copie déjà lancée avec --debug-port, laissée ouverte
-bun run chatgpt-mod doctor --dev --port 9343   # loader et plugins de dist/ (développement)
-bun run test:visual                            # galerie et scénarios hors ligne des plugins
-bun run visual:update                          # réécrit les références (changement voulu)
-bun run visual:snapshot --port 9343            # refige le thème Codex depuis une copie lancée
-```
-
-Dans la console de la copie : `await __chatgptMod.probe("conformance")`, `await __chatgptMod.probe("fidelity")`, `__chatgptMod.diagnostics().codexUi`.
-
-`install` et `launch` exécutent `doctor` (sans la fidélité) quand ils installent une nouvelle version Store ; `--skip-doctor` l'évite. Un échec est journalisé et n'empêche pas le lancement.
-
-## Conformité de l'adaptateur
-
-Rapport : `%LOCALAPPDATA%\chatgpt-mod\reports\<version de l'app>\conformance.json` et `summary.md` (avec `diagnostics()`). Chaque contrôle a un statut et, s'il n'est pas `ok`, le fichier et la clé à mettre à jour :
-
-```text
-Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped
-broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/src/profiles/26-1201/index.ts (anchors["composer.toolbar"])
-```
-
-| Contrôle                                                            | Vérifie                                                                                                                                                                      | Échec                                      |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `build.profile`                                                     | un profil correspond exactement à la version                                                                                                                                 | dégradé                                    |
-| `theme.variables`                                                   | toutes les variables Codex du profil de thème sont définies                                                                                                                  | cassé                                      |
-| `traffic.app-server`                                                | `model/list` (lecture seule) envoyé et sa réponse décodée                                                                                                                    | cassé                                      |
-| `traffic.page-sender`, `bridge.preload`                             | envoi page → main, pont preload                                                                                                                                              | cassé                                      |
-| `rpc.message-port`                                                  | appels Cap'n Web décodés, dont `sendRequest`                                                                                                                                 | cassé                                      |
-| `anchor.*` (accueil)                                                | barre de titre, en-tête des projets, composer, overlay                                                                                                                       | cassé                                      |
-| `anchor.sidebar.project-row`, `sidebar.projects`, `composer.editor` | lignes de projet, lecture des projets, éditeur                                                                                                                               | dégradé ou cassé                           |
-| `router`, `settings.*`, `anchor.settings.section`                   | routeur de l'app, navigation et panneau des Paramètres, page « Mods »                                                                                                        | cassé                                      |
-| `menu.react`                                                        | le menu d'une ligne de chat, ouvert par la sonde, reçoit la section « Mods » aux classes de l'app ([0020](../adr/0020-menus-contextuels-natifs.md))                          | cassé ou dégradé                           |
-| `menu.page`, `menu.main`                                            | interception des menus natifs de la page ; crochet du main sur `Menu.prototype.popup` (avec compteurs)                                                                       | dégradé                                    |
-| `window.state`, `shortcuts.main`                                    | état de la fenêtre lu par le pont ; `before-input-event` observé ([0021](../adr/0021-controles-de-fenetre-et-raccourcis.md))                                                 | dégradé                                    |
-| `anchor.window.caption-bar`, `window.caption-bar.region`            | bande du haut de la fenêtre : région `drag`, hôte du cœur `no-drag`                                                                                                          | cassé ou dégradé                           |
-| `react.runtime`, `react.button`, `react.tooltip`, `react.icons`     | React de l'app, composants et glyphes ([0016](../adr/0016-composants-codex-reutilises.md))                                                                                   | dégradé                                    |
-| `tabs.controller`, `tabs.scope`, `navigation.destinations`          | contrôleur d'onglets, scope du chat, rail de navigation ([0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md))                                                    | cassé                                      |
-| `tabs.registry`, `tabs.layout`                                      | registre des types d'onglets, disposition (affichage complet)                                                                                                                | dégradé                                    |
-| `approvals.answer`, `approvals.requests`                            | envoi des réponses page → main ; demandes d'approbation décodées dans la session ([0018](../adr/0018-reponses-des-plugins-aux-approbations.md))                              | cassé ; ignoré si aucune demande           |
-| `chat.active`, `chat.listed`, `chat.origin`                         | aucun chat affiché à l'accueil ; chats de la barre latérale reconnus ; drapeaux de `thread/started` décodés ([0019](../adr/0019-chat-courant-et-filtrage-des-evenements.md)) | cassé, dégradé ; ignoré si aucun chat créé |
-| `anchor.message.actions`                                            | non vérifié : demande un chat ouvert                                                                                                                                         | ignoré                                     |
+La [sonde de conformité](../../packages/codex-adapter/src/conformance/run.ts) contrôle notamment le profil sélectionné, les variables de thème, le pont, les échanges avec le serveur, les ancres visibles, les composants retrouvés, les réglages et les onglets. Un contrôle `skipped` indique une observation manquante. Par exemple, mesurer une action sur un message demande un chat identifié. `degraded` signale une capacité dégradée et `broken` une panne. Les états et traces exigés pour chaque capacité figurent dans les [règles du verdict](../../apps/patcher/src/qualification/qualify.ts). Un résultat informatif positif peut coexister avec une qualification stricte bloquée.
 
 ## Fidélité mesurée
 
-Rapport : `fidelity.json` (toutes les valeurs) et `summary.md` (les écarts). Paires et propriétés comparées :
+La [sonde de fidélité](../../packages/codex-adapter/src/fidelity/run.ts) prépare les scènes d’accueil, de menu, d’infobulle et de réglages dans les deux thèmes. Elle rend les [échantillons du kit](../../packages/codex-adapter/src/fidelity/samples.tsx) et lit leurs styles calculés face aux éléments de référence du profil. La matrice de boutons couvre des combinaisons de variantes, de tailles et de formes. Les autres références peuvent inclure ligne de projet, menu, infobulle, ligne de réglage, interrupteur, liste et recherche. Les parties et propriétés à examiner dépendent de la référence.
 
-| Paire                                                  | Référence Codex                                      | Propriétés                                                              |
-| ------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| `button.<couleur>.<variante>.<taille>[.icon][.pill-x]` | matrice rendue par le `Button` de Codex (43 boutons) | hauteur, paddings, rayon, police, graisse, couleur, fond peint, bordure |
-| `sidebar.project-row`                                  | ligne de projet de la barre latérale                 | hauteur, rayon, police, couleur                                         |
-| `menu`                                                 | menu à popover natif ouvert par son invocateur       | surface (min-width, padding, rayon, fond, flou, ombre) et item          |
-| `tooltip`                                              | `Tooltip` de Codex forcé ouvert                      | surface                                                                 |
-| `settings.row`                                         | ligne de Paramètres avec interrupteur                | paddings, libellé, description                                          |
-| `switch`, `select`, `search`                           | contrôles de Paramètres › Général et recherche       | piste, déclencheur, champ                                               |
+| État de la paire | Interprétation                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `match`          | Toutes les parties mesurées concordent dans les tolérances.                          |
+| `drift`          | Au moins une propriété mesurée diffère. Le rapport indique les valeurs Codex et kit. |
+| `incomplete`     | Au moins une partie attendue manque.                                                 |
+| `no-reference`   | La sonde n’a pas obtenu l’élément Codex de référence pour cette scène.               |
 
-Tolérances : 0,5 px ; 3/255 par canal de couleur (couleurs converties en sRGB par le navigateur) ; couches d'ombre transparentes ignorées. Les sélecteurs des références sont dans le profil (`FIDELITY_26_1201`), les échantillons du kit dans `packages/codex-adapter/src/fidelity/samples.tsx`.
-
-**Ajouter une paire** : un échantillon dans `SAMPLES` (composition du kit, sans rien de Codex), une entrée dans `references` du profil (scène, sélecteur de l'élément Codex, parties et jeu de propriétés), puis `doctor --attach` sur une copie lancée.
+La [comparaison des propriétés](../../packages/codex-adapter/src/fidelity/measure.ts) tolère un écart de 0,5 px sur les longueurs simples et de 3/255 par canal de couleur. Elle normalise aussi les couleurs des propriétés composées et certains calques d’ombre transparents. Seules les propriétés énumérées sont comparées. Une forme de glyphe, un état de focus ou une différence de disposition hors de la scène peuvent échapper à la mesure. Pour étendre la couverture, ajouter un échantillon et déclarer la scène, la cible et les parties dans le profil concerné. Le [test de fidélité du profil](../../packages/codex-adapter/test/profiles/26-1209/fidelity.test.tsx) vérifie notamment le choix de la référence d’interrupteur.
 
 ## Régression visuelle
 
-`tools/visual` : la galerie de la preview, sept onglets × deux thèmes + menu, liste et infobulle ouverts (17 scénarios), rendue avec le thème Codex figé dans un Chromium headless (Edge, sinon Chrome, sinon `CHATGPT_MOD_BROWSER`). Références : `tools/visual/references/*.png` ; en cas d'écart, `tools/visual/.output/<scénario>.actual.png` et `.diff.png` (pixels changés en rouge, [exemple](../assets/fidelity/visual-diff-example.png)). Seuils : 24/255 par canal, 0,1 % des pixels.
+`bun run test:visual` compare les références versionnées aux captures d’un navigateur headless. La [liste des scénarios](../../tools/visual/src/scenarios/scenarios.ts) est construite à partir des onglets de la galerie, de trois états ouverts et des entrées `*.visual.ts` découvertes dans le dépôt. Les scénarios de galerie suivent la hauteur de leur contenu. Les autres gardent une fenêtre de 960 × 800, à l’échelle 1. Le filtre `--only <texte>` sélectionne les noms contenant le texte. Une sélection vide, une scène vide ou un délai expiré font échouer la commande.
 
-Pour ajouter un état de la galerie, déclarer un scénario dans `tools/visual/src/scenarios/scenarios.ts` (onglet, thème, script d’action). La hauteur de la galerie suit le contenu.
+Le [comparateur PNG](../../tools/visual/src/capture/compare.ts) marque un pixel si un canal RGBA diffère de plus de 24/255. La capture échoue au-delà de 0,1 % des pixels ou si les dimensions diffèrent. Examiner le fichier `*.actual.png` et, si la taille permet la comparaison, `*.diff.png`. Une référence absente donne aussi lieu à un échec. Pour un changement voulu, vérifier le rendu puis mettre à jour uniquement les scénarios concernés avec `bun run visual:update --only <texte>`. `bun run visual:snapshot --port N` actualise le thème depuis une copie lancée sur ce port et doit être traité comme un changement de référence.
 
 ### Références macOS
 
-Le même kit fonctionne sur les deux plateformes. La pile de polices choisit la police système disponible et les raccourcis `mod` s’affichent avec ⌘ sur Mac. Avec le même thème Windows figé, les 37 scénarios ont dépassé le seuil sur le Mac testé. Les boutons sombres différaient de 5,857 % et la galerie d’icônes mesurait 744 px de haut contre 727. Le navigateur, le système et le rendu des polices peuvent tous contribuer à cet écart.
+Tous les chemins de ce tableau sont relatifs à `tools/visual/`. La [sélection par plateforme](../../tools/visual/src/platform.ts) conserve deux jeux distincts.
 
-Sur macOS, `visual:snapshot` écrit `tools/visual/fixtures/codex-theme-macos.json`, `visual:update` écrit dans `tools/visual/references/macos/` et `test:visual` place les écarts dans `tools/visual/.output/macos/`. Les chemins Windows restent inchangés. Le thème Mac provient de la fenêtre de connexion du build `26.1209.22210`. Le thème Windows provient du build `26.1201.41126`. Cette différence de version interdit d’attribuer tous les écarts de variables au système.
+| Plateforme | Thème figé et version desktop                      | Références          | Écarts           |
+| ---------- | -------------------------------------------------- | ------------------- | ---------------- |
+| Windows    | `fixtures/codex-theme.json`, `26.1201.41126`       | `references/`       | `.output/`       |
+| macOS      | `fixtures/codex-theme-macos.json`, `26.1209.22210` | `references/macos/` | `.output/macos/` |
 
-Pour reproduire les captures sur Apple Silicon, installer une fois le navigateur de référence depuis la racine du dépôt. Le navigateur peut aussi être sélectionné par `CHATGPT_MOD_BROWSER`. En son absence, le lanceur cherche le binaire ci-dessous, puis Chrome, Edge ou Chromium dans `/Applications`.
+`CHATGPT_MOD_BROWSER` a priorité sur les chemins détectés. Sur Apple Silicon, le [lanceur](../../tools/visual/src/capture/browser.ts) cherche ensuite le Chromium de référence, puis Chrome, Edge ou Chromium dans `/Applications`. Pour installer le navigateur de référence depuis la racine du dépôt :
 
 ```sh
 npx @puppeteer/browsers install chrome-headless-shell@159.0.8154.59 --path tools/visual/.output/browser
-bun run test:visual
 ```
 
-Les 37 captures incluent les scénarios hors ligne d’Orchestrator. Elles couvrent le contenu web à l’échelle 1. Les contrôles de fenêtre natifs, un écran Retina à l’échelle réelle et les actions après connexion demandent un essai complémentaire.
+Les deux thèmes proviennent de versions différentes. Une différence entre captures Windows et Mac peut aussi venir du navigateur et des polices. Les contrôles natifs, la densité réelle d’un écran et les interactions après connexion nécessitent des observations distinctes.
 
-### Scénarios hors ligne des plugins
+### Ajouter un scénario hors ligne
 
-Pour chaque plugin officiel (`plugins/*/`) ou exemple (`plugins/examples/*/`), le runner découvre les fichiers `<nom>.visual.ts` dans `test/visual/` et directement dans `test/`. Déplacer un scénario entre ces deux dossiers conserve son nom et celui de ses références. Chaque fichier est une entrée navigateur autonome, compilée en développement pour `React.act` et `testCore`. Utiliser des données synthétiques, sans réseau ni import de `bun:test`. Le scénario monte son interface dans le corps de la page et attend ses interactions avec `await` au niveau du module.
-
-Le navigateur applique le thème figé avant le module et conserve une fenêtre de **960 × 800**. La page signale `__visualReady` après la fin du module, le chargement des polices et deux trames. Une attente expirée, une page vide ou un filtre sans correspondance font échouer la commande.
-
-Chaque entrée produit les références `plugin-<dossier>-<nom>-light.png` et `plugin-<dossier>-<nom>-dark.png`, où `<dossier>` est le nom du dossier du plugin. Pour cibler ces deux captures, passer `--only plugin-<dossier>-<nom>` à `bun run test:visual` ou, pour une évolution volontaire, à `bun run visual:update`. Le filtre cherche une sous-chaîne.
-
-## Ce que fait chaque mécanisme quand Codex change
-
-| Changement de Codex                   | Conformité               | Fidélité                       | Visuel                  |
-| ------------------------------------- | ------------------------ | ------------------------------ | ----------------------- |
-| attribut ou structure DOM d'une ancre | `broken anchor.*`        | —                              | —                       |
-| variable CSS renommée                 | `broken theme.variables` | couleurs ou tailles en écart   | —                       |
-| nouveau design d'un composant         | —                        | écarts sur la paire            | —                       |
-| API du `Button` ou module d'icônes    | `degraded react.*`       | matrice sans référence         | —                       |
-| nouveau thème par défaut              | —                        | écarts de couleur              | après `visual:snapshot` |
-| changement du kit (le nôtre)          | —                        | écart si on s'éloigne de Codex | captures en écart       |
+Déclarer une entrée navigateur `test/<nom>.visual.ts` ou `test/visual/<nom>.visual.ts` dans un workspace de `plugins/*` ou `plugins/examples/*`. Utiliser des données synthétiques, des interactions attendues au niveau du module et aucun import de `bun:test`. Le runner applique le thème avant l’entrée, attend les polices et deux trames, puis capture après vérification du contenu. Chaque entrée produit `plugin-<dossier>-<nom>-light.png` et `plugin-<dossier>-<nom>-dark.png`. Les [tests de découverte](../../tools/visual/test/scenarios.test.ts) vérifient les chemins, le filtrage et les collisions.

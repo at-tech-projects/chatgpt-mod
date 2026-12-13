@@ -1,133 +1,131 @@
 # Du premier ticket à la revue en cinq schémas
 
-Prenons le ticket **142 · Retrouver mon brouillon**. Vous voulez confier le travail à plusieurs agents, suivre leurs décisions et retrouver le code quand ils ont terminé. Sur le portail, cliquez sur un schéma pour l’agrandir. Échap vous ramène au guide.
+Suivons deux tickets d’exemple, **#142 Retrouver mon brouillon** et **#143 Rechercher un projet**. Chaque schéma répond à une question que vous pouvez vous poser dans le suivi. Sur le portail, **Agrandir** ouvre le schéma et **Échap** le referme.
 
 ## 1. Où sont mon ticket et mon chat ?
 
-Choisissez la [source des tickets](projet.md) du projet. SQLite enregistre les tickets sur cet ordinateur. Vous pouvez aussi choisir des fichiers Markdown ou GitHub Issues. Avec GitHub, la création du ticket est visible sur le dépôt distant.
+Depuis un chat existant, vous pouvez enregistrer un ticket puis décider plus tard de le lancer. La liste appartient à la source du projet. L’historique des tentatives appartient à la conversation qui les a lancées. Dans cet exemple, vous créez une issue GitHub depuis le chat d’origine.
 
 ```mermaid
 sequenceDiagram
     actor U as Vous
-    participant A as Chat habituel
-    participant P as Projet
-    participant B as Chat encadré
-    U->>A: Ouvrir le suivi
-    U->>A: Ajouter le ticket 142
-    A->>P: Enregistrer le ticket
-    U->>A: Créer la session encadrée
-    A->>B: Ouvrir un autre chat
-    B->>P: Retrouver les tickets du projet
-    P-->>B: Ticket 142
-    B-->>U: Afficher le suivi de ce chat
+    participant C as Chat d’origine
+    participant G as GitHub Issues
+    participant S as Session encadrée
+    U->>C: Ajouter un nouveau ticket
+    C->>G: Créer l’issue dans le dépôt choisi
+    G-->>C: Issue 142 créée
+    U->>C: Créer la session encadrée
+    C->>S: Ouvrir le suivi du nouveau chat
+    S->>G: Charger les tickets du projet
+    G-->>S: Issue 142 disponible
+    S-->>U: Afficher le ticket à sélectionner
 ```
 
-Votre chat habituel reste disponible. Chaque chat garde son propre historique de travail. À ce stade, le projet n’a encore aucune copie de travail créée pour ce ticket. Si **Contrôle local actif** manque, vous pouvez préparer les tickets mais le lancement reste bloqué. Le [contrôle local](projet.md) est expérimental.
+Aucun agent ne démarre quand vous sélectionnez le ticket. Avec **Nouveau chat**, l’ordre change. L’envoi ouvre d’abord la session encadrée, puis crée le ticket et demande son lancement. Ce second parcours est décrit dans [le premier essai](index.md).
 
 ## 2. Quand apparaît le premier worktree ?
 
-Un **worktree** est un dossier de travail distinct relié au même dépôt Git. Une **branche** conserve les commits. L’un peut disparaître alors que l’autre reste disponible.
+Un _worktree_ est un dossier où un agent travaille sur une branche Git sans utiliser votre dossier de départ. Le ticket peut exister sans ce dossier. Celui-ci devient nécessaire au lancement de la première mission.
 
 ```mermaid
 sequenceDiagram
     actor U as Vous
-    participant P as Orchestrator
+    participant S as Suivi
     participant A as Agent
-    participant G as Dépôt Git
-    U->>P: Lancer le ticket 142
-    opt Premier accès au dépôt
-        P-->>U: Afficher le chemin du projet
-        U->>P: Autoriser ce dépôt
+    participant G as Dépôt local
+    U->>S: Lancer le ticket
+    opt Accès au dépôt manquant
+        S-->>U: Afficher le chemin à confirmer
+        U->>S: Autoriser ce dépôt
     end
-    P->>A: Créer un agent au repos
-    P->>G: Demander une copie pour cet agent
-    G-->>P: Dossier et branche vérifiés
-    P->>A: Affecter le dossier
-    A-->>P: Confirmer le dossier
-    P->>A: Transmettre la mission
+    S->>A: Créer un agent au repos
+    S->>G: Préparer sa copie de travail
+    G-->>S: Dossier de la branche
+    S->>S: Vérifier le dossier attribué et la session
+    S->>A: Envoyer la mission
 ```
 
-Vérifiez le chemin avant de confirmer. **Annuler** vous laisse le ticket, sans démarrer d’agent. Le choix **Autoriser** est mémorisé pour ce projet. Si le dossier de l’agent ne peut pas être confirmé, le ticket reste en attente. Le chat principal garde le dossier initial.
+Le schéma montre un lancement autorisé. Si vous choisissez **Annuler**, le ticket reste disponible et aucun agent ne démarre. Si l’agent est déjà créé mais que son dossier ou le contrôle local ne peut plus être confirmé, la mission ne lui est pas envoyée.
 
 ## 3. Comment partager les agents entre deux tickets ?
 
-Vous lancez aussi le **143 · Rechercher un projet**. Avec trois places, les deux tickets se partagent trois missions simultanées. Ici deux spécialistes étudient le 142. Ils lisent la même version dans des dossiers séparés. Leurs rapports alimentent la synthèse.
+Réglez **Spécialistes du cadrage** sur **4** et **Tâches simultanées** sur **2**, puis lancez les deux tickets en lot. Chaque contribution occupe une place. Un ticket peut avancer pendant que l’autre attend une réponse.
 
 ```mermaid
 sequenceDiagram
     actor U as Vous
     participant S as Suivi
-    participant A as Ticket 142
-    participant B as Ticket 143
-    U->>S: Lancer le lot
-    par Deux spécialistes du 142
-        S->>A: Étudier le besoin et les risques
-        A-->>S: Deux rapports
-    and Un agent du 143
-        S->>B: Préparer la spécification
-        B-->>S: Proposition du 143
+    participant A as Agents du 142
+    participant B as Agents du 143
+    U->>S: Lancer 2 tickets
+    par Première mission du 142
+        S->>A: Analyser le périmètre du 142
+    and Première mission du 143
+        S->>B: Analyser le périmètre du 143
     end
-    S->>A: Confier la synthèse à un autre agent
-    A-->>U: Spécification du 142
-    U->>S: Valider le 142
-    S->>A: Démarrer le développement
-    S-->>U: Le 143 attend sa propre décision
+    B-->>S: Première contribution du 143
+    S->>B: Confier la mission suivante sur une place libre
+    A-->>S: Première contribution du 142
+    S->>S: Répartir les autres missions selon les places
+    S->>A: Après les quatre contributions du 142, demander sa synthèse
+    A-->>U: Spécification du 142 à valider
 ```
 
-Valider un ticket laisse les autres décisions en attente. Pour guider un agent en cours de travail, ouvrez [son onglet](interface.md) et choisissez **Préciser à l’agent**. Votre message cible cet agent. Le champ de saisie principal reste associé au chat encadré.
+L’ordre des réponses est donné à titre d’exemple. Chaque synthèse utilise uniquement les contributions de son ticket. Vous pouvez valider la spécification du 142 pendant que le 143 poursuit son cadrage. Le développement du 143 attend sa propre validation.
 
 ## 4. Où va le code quand un agent termine ?
 
-Après le développement, le ticket 142 a un commit vérifié. L’agent de tests récupère ce commit dans un autre dossier. Avant de retirer une copie, Orchestrator conserve le résultat et vérifie que le travail est en sécurité.
+Après validation de la spécification, le développeur travaille sur la branche du ticket. Le suivi doit confirmer un nouveau commit avant de confier cette version à un testeur. Le dossier du développeur et la branche ont des durées de vie différentes.
 
 ```mermaid
 sequenceDiagram
-    participant D as Développement
+    participant D as Développeur
     participant S as Suivi
-    participant G as Dépôt Git
-    participant T as Tests
-    D-->>S: Rendre le résultat et le commit
-    S->>G: Vérifier la copie
-    alt Dossier propre et agent archivé
-        S->>G: Retirer le dossier de développement
-        G-->>S: Branche libre, commit conservé
-        S->>T: Créer un nouvel agent
-        S->>G: Reprendre la branche du ticket
-        G-->>S: Nouveau dossier au même commit
-        S->>T: Vérifier le dossier puis confier les tests
-    else Changement local, verrou ou doute
-        S->>S: Garder le dossier et attendre
+    participant G as Dépôt local
+    participant T as Testeur
+    D-->>S: Rendre le bilan du développement
+    S->>G: Vérifier le nouveau commit
+    alt Résultat conservé et copie prête à être libérée
+        S->>S: Vérifier la fin du tour et archiver la conversation
+        S->>G: Retirer la copie propre et conserver la branche
+        G-->>S: Branche libre
+        S->>T: Créer un nouvel agent sur une place libre
+        S->>G: Préparer sa copie sur la même branche
+        S->>T: Confier les tests sur le commit vérifié
+    else Fichiers à sauvegarder ou état incertain
+        S->>S: Garder la copie et suspendre le passage de relais
     end
 ```
 
-La suppression effective d’un agent déclenche aussi une vérification de sa copie. Fermer un onglet ou mettre le ticket en pause ne suffit pas. Si la branche reste occupée, [consultez la cause](suivi.md) avant de toucher au dossier. Un fichier ignoré par Git peut suffire à empêcher le retrait.
-
-Avec quatre spécialistes, comptez **huit agents sur cinq branches** pour un ticket sans correction. Les quatre spécialistes ont leur propre branche. La synthèse, le développement, les tests et la revue se passent la cinquième. Chaque agent reçoit son dossier à son tour, dans la limite des places disponibles.
+Avec quatre spécialistes, un ticket sans correction utilise huit agents. Les quatre spécialistes lisent la même version dans des copies séparées. La synthèse, le développement, les tests et la revue se succèdent sur la branche du ticket. Fermer l’onglet de l’agent ne libère pas sa copie. Si elle est conservée, [vérifiez ce qu’elle contient](suivi.md) avant d’intervenir.
 
 ## 5. Comment reprendre après un échec ou un long échange ?
 
-Les tests et la revue portent sur la même version. Une correction qui change le code impose de tester la nouvelle version. Consultez **Preuve** pour voir quel résultat a conduit à la décision.
+Un test qui échoue sur le bon commit donne un constat à corriger. Si le rapport ne permet pas de vérifier la commande, la question est différente. Il faut d’abord établir ce qui s’est passé sur cette version.
 
 ```mermaid
 sequenceDiagram
     actor U as Vous
     participant S as Suivi
-    participant A as Agents
-    S->>A: Tester le commit du 142
-    alt Échec confirmé
-        A-->>S: Expliquer le problème
-        S->>A: Corriger puis retester le nouveau commit
-    else Résultat incertain
-        S-->>U: Vérifier la preuve avant de reprendre
-    else Tests réussis
+    participant A as Agents du ticket
+    S->>A: Tester le commit du développement
+    alt Échec des tests confirmé et correction disponible
+        A-->>S: Commande en échec sur le commit attendu
+        S->>A: Corriger le code puis tester le nouveau commit
+    else Rapport incomplet
+        S-->>U: Afficher le blocage et le rapport
+        U->>S: Reprendre pour refaire le contrôle
+        S->>A: Retester le même commit si la reprise est possible
+    else Tests réussis et vérifiés
         S->>A: Faire relire le même commit
-        A-->>S: Revue favorable
-        S-->>U: Ticket terminé localement
+        A-->>S: Revue favorable sur ce commit
+        S-->>U: Travail terminé localement
     end
 ```
 
-Une revue défavorable confirmée renvoie aussi le ticket au développement. Les corrections sont limitées à trois par tâche. Le suivi s’arrête à la revue locale. La publication, la fusion et la mise en production restent à votre charge.
+Une revue défavorable confirmée peut aussi renvoyer le ticket au développement. Chaque tâche admet trois corrections au maximum. Un envoi dont la réception reste incertaine ne déclenche pas de deuxième envoi automatique. Le suivi s’arrête à la revue locale. Vous gardez la main sur la publication, la fusion et la mise en production.
 
-**Si la conversation devient longue**, le suivi prépare un point de reprise à partir de 75 % du contexte connu, quand le parent est au repos. Il vérifie la sauvegarde avant de demander le compactage. Le journal conserve les preuves. Les échanges complets des agents restent dans leurs conversations. Retrouvez le suivi depuis le chat qui a lancé le ticket.
+Dans un long échange, le suivi peut enregistrer un point de reprise quand le chat encadré est au repos et que l’usage connu atteint 75 % de son contexte. Il vérifie la sauvegarde avant de demander à Codex de raccourcir la conversation. Les preuves restent consultables dans le suivi.
 
-[Retour au premier essai](index.md) · [Comprendre une attente](suivi.md)
+[Revenir au premier ticket](index.md) · [Lire les preuves et débloquer une étape](suivi.md)

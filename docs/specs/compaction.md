@@ -1,47 +1,36 @@
-# Compactage automatique et reprise des résultats
+# Compactage automatique d’une conversation
 
-Le compactage réduit le contexte d’une conversation. Pour retrouver le travail d’un enfant, Orchestrator utilise le journal du projet, le reçu d’attribution et les preuves du tour enfant. Le résumé du parent peut être incomplet ou absent.
+`watchAutoCompaction` observe la dernière mesure de contexte d’un chat. Quand elle atteint le seuil choisi et que le chat est au repos, le SDK appelle la sauvegarde fournie, revérifie le chat, puis demande le compactage. Une confirmation peut aussi arriver spontanément, sans demande ni sauvegarde locale.
 
-## Contrat du SDK
+## Installer l’observateur
 
-`yield* watchAutoCompaction({ chatId, threshold, rearmBelow, guard, save, resume, onError })` installe un observateur dans le scope courant. Il faut fournir [Sessions](sessions.md) et les services utilisés par les callbacks. L’installation renvoie un Effect de résultat `void`. Les appels existants restent valides.
+Importer `watchAutoCompaction` depuis `@chatgpt-mod/sdk`. Dans le scope qui suit la conversation, exécuter `yield* watchAutoCompaction({ chatId, threshold, rearmBelow, guard, save, resume, onError })`. Fournir [Sessions](sessions.md), le scope et les services nécessaires aux callbacks. L’installation se termine avec `void`. Garder le scope ouvert pendant toute la période d’observation.
 
-- `chatId` est une chaîne non vide sans espaces en bordure. Le chat affiché ne change jamais la cible.
-- Les seuils sont des fractions finies avec `0 < rearmBelow <= threshold <= 1`. Par défaut, `rearmBelow` vaut `threshold`. Une configuration invalide échoue avec `SessionError` de motif `invalid` avant tout abonnement.
-- `guard(thread, stage)` est facultatif. Il reçoit un `SessionThread` relu au repos et l’étape `"save"` ou `"compact"`. Son Effect renvoie un booléen. Un refus reporte la tentative. Une erreur empêche l’envoi.
-- `save(turnId)` renvoie un Effect de résultat `void` pour le tour qui a fourni la mesure. Le plugin doit échouer si la sauvegarde durable reste incertaine. Le SDK ne peut pas vérifier son stockage.
-- `resume(turnId)` renvoie un Effect de résultat `void` pour le tour **confirmé**, éventuellement différent du tour mesuré. Ce callback doit pouvoir rapprocher les données durables même après un compactage natif sans sauvegarde préalable.
-- `onError(error)` est facultatif. Son Effect sans erreur reçoit les erreurs typées de session et des callbacks. Par défaut, le SDK journalise un avertissement générique. Une reprise en échec ne sera pas rejouée sur une notification en double.
+| Paramètre                  | Contrat                                                                                                                                                                                                           |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatId`                   | Identifiant non vide, sans espaces en bordure. Il reste la cible même si la conversation affichée change.                                                                                                         |
+| `threshold`, `rearmBelow?` | Fractions finies avec `0 < rearmBelow <= threshold <= 1`. Par défaut, le seuil de réarmement vaut `threshold`. Une cible ou des seuils invalides donnent `SessionError` de motif `invalid` avant tout abonnement. |
+| `guard?(thread, stage)`    | Effect booléen appelé après chaque lecture au repos. Le premier appel reçoit `"save"`, le second `"compact"`. Renvoyer `false` pour abandonner cette tentative si les conditions ont changé.                      |
+| `save(turnId)`             | Effect de résultat `void` pour le **tour mesuré**. Terminer après la sauvegarde. Faire échouer l’Effect si elle reste incertaine. Le SDK ne vérifie ni son support ni son contenu.                                |
+| `resume(turnId)`           | Effect de résultat `void` pour le **tour de compactage confirmé**. Cet identifiant peut différer du tour mesuré. Prévoir le cas où aucune sauvegarde correspondante n’existe.                                     |
+| `onError?(error)`          | Effect sans erreur qui reçoit les erreurs typées de session ou des callbacks. Par défaut, le SDK écrit un avertissement générique. Un doublon de confirmation ne relance pas une reprise en échec.                |
 
-## Déclenchement et concurrence
+## De la mesure à la confirmation
 
-Seule la dernière mesure `last.totalTokens / modelContextWindow` compte. Le cumul de la conversation est ignoré. Une mesure exige un tour identifié, un nombre entier sûr de jetons positif ou nul et une fenêtre entière sûre strictement positive. Une mesure inexploitable annule la candidature courante sans réarmer le seuil.
+1. Pour le chat suivi, le rapport est `last.totalTokens / modelContextWindow`. Le cumul `total` n’intervient pas. Le tour doit être identifié, le nombre de jetons entier sûr et positif ou nul, la fenêtre entière sûre et strictement positive. Une mesure inexploitable pour le tour suivi efface sa candidature sans réarmer. Une mesure pour un autre tour que le tour actif est ignorée.
+2. Le seuil haut est inclusif. Un tour actif ou un statut occupé, y compris une approbation en attente, suspend le départ. La fin d’un ancien tour ne libère pas le tour courant. Après `closed`, `archived` ou `deleted`, il faut une réouverture (`started` ou `unarchived`) et une nouvelle mesure. Un `reverted` écarte aussi la candidature courante.
+3. Avant et après `save`, le SDK appelle `sessions.read(chatId, { includeTurns: true })`. Les deux lectures doivent retrouver le chat demandé, le même `sessionId` non vide, le statut `idle` et aucun tour `inProgress`. Une invalidation pendant la lecture, la sauvegarde ou le dernier `guard` peut donc empêcher l’envoi même après une sauvegarde réussie.
+4. Le SDK marque la demande en attente **avant** d’appeler `sessions.compact(chatId)`. L’accusé de réception, une erreur ou une réponse perdue ne permettent pas de conclure. Un début natif de `contextCompaction` identifié bloque également les nouvelles demandes jusqu’à la fin de ce tour. Sans début identifié, une nouvelle confirmation valide pour ce chat lève l’attente de la demande locale.
+5. L’adaptateur traduit la fin de l’élément `contextCompaction` ou la notification `thread/compacted` en `compacted` et déduplique par chat et tour. Chaque observateur présent peut alors appeler `resume` une fois pour ce tour. Pour une nouvelle demande automatique, il faut une mesure **strictement inférieure** à `rearmBelow` puis une mesure atteignant `threshold`.
 
-1. À partir du seuil inclus, attendre la fin du tour observé et la levée de tout statut occupé, notamment une demande d’approbation. Après fermeture, archivage ou suppression, attendre une réouverture et une nouvelle mesure.
-2. Relire le chat exact avec `includeTurns: true` avant la sauvegarde puis avant l’envoi. Les deux lectures doivent retrouver le même `sessionId`, un statut `idle` et aucun tour `inProgress`. Un changement de tour, une baisse sous le seuil ou un compactage natif pendant les vérifications invalide la tentative.
-3. Demander `Sessions.compact(chatId)`. L’accusé de réception, un délai dépassé ou une réponse perdue ne prouvent pas la fin. La demande reste bloquée jusqu’à confirmation. Un début natif identifié attend sa propre fin.
-4. L’adaptateur convertit la fin de `contextCompaction` ou `thread/compacted` en `compacted`. Chaque abonnement présent reprend une fois par tour confirmé. Attendre ensuite une mesure **strictement sous** `rearmBelow`, puis une nouvelle hausse.
+## Concurrence et reprise
 
-Les observateurs d’une même instance de `Sessions` partagent par chat la réservation, les demandes en attente et la mémoire des confirmations et du réarmement. Une seule sauvegarde à la fois peut conduire à un envoi. Chaque plugin reste responsable de sa politique. Fermer le scope interrompt le travail local et libère une préparation non envoyée. Une demande déjà partie reste incertaine.
+Les abonnements du même chat partagent leur réservation, les demandes en attente, les confirmations déjà vues et le minimum observé depuis la confirmation, dans la même instance de `Sessions`. Une seule préparation peut mener à l’envoi à la fois. Les sauvegardes de plusieurs abonnés ne constituent donc pas une barrière collective. Fermer un scope interrompt son travail et libère une préparation non envoyée. Une nouvelle souscription au même service conserve l’attente et le réarmement sans rejouer les confirmations passées.
 
-Ces garanties s’arrêtent à l’instance de service. Deux fenêtres indépendantes ou un nouvel hôte ne partagent pas ce verrou. L’appel de départ ne fournit aucun identifiant de tour à corréler. Sans notification de début, seule une nouvelle confirmation du même chat permet de lever l’attente. Les lectures, le contrôle des droits et l’envoi ne forment pas une opération atomique. La disponibilité des mesures, de la commande et des confirmations dépend de l’adaptateur et du build.
+Une nouvelle instance du service ne récupère pas cette mémoire. Les fenêtres indépendantes n’ont aucun verrou commun ici. Pour reprendre après redémarrage, relire les données dont dépend la reprise dans leur [portée de stockage](storage.md). Le SDK ne peut garantir ni la livraison d’une notification manquée ni une opération atomique entre la dernière vérification et la demande.
 
-## Orchestrator
+## Windows, macOS et vérification locale
 
-Le seuil est de 75 % et le réarmement exige moins de 55 %. Le plugin vérifie deux fois le projet, la racine, la stabilité du suivi et le niveau de contrôle du chat réservé (`protected` ou `guarded`). Une vue occupée, en erreur ou modifiée pendant la sauvegarde bloque l’envoi. Le [contrôle local](parent-hooks.md) conserve ses limites.
+La [politique du SDK](../../packages/sdk/src/sessions/compaction.ts) est commune aux deux systèmes. Le build doit exposer la mesure avec une fenêtre connue, la commande de compactage et au moins un format de confirmation pour réaliser le cycle complet. Sans mesure exploitable, aucun départ automatique. Sans confirmation après envoi, aucun nouvel envoi pour ce chat dans cette instance.
 
-Le document `context-checkpoint` v1 est propre au plugin, au projet et au chat. Il contient le tour, la synthèse, les phases, états et affectations des tickets et les tentatives des missions. La révision du ticket et son `jobId` sont facultatifs pour relire les anciens documents. Après écriture conditionnelle, le plugin relit et compare révision et contenu. Conflit, quota dépassé, document absent ou divergent interrompent la tentative. Voir le [stockage](storage.md) pour les limites de persistance et de confidentialité.
-
-### Retrouver la réponse d’un enfant
-
-À la confirmation, le suivi demande une synchronisation. Il rapproche le journal `batch` des reçus et des tours encore accessibles. Il ne restaure jamais une ancienne synthèse par-dessus un résultat plus récent. Si une notification manque, rouvrir le suivi du même projet et du même parent puis actualiser. La reprise reste soumise aux contrôles de la session et des worktrees.
-
-- Pour une attribution connue, `openAgentJobs(scope)` expose `read(jobId)` et `reconcile(jobId)`. Vérifier le parent, l’enfant et le tour de la tentative. Une notification résumée peut nécessiter la relecture du tour complet de cet enfant.
-- Pour un travail terminé, ouvrir `const evidence = yield* openAgentEvidence(scope)` puis appeler `yield* evidence.result(job)`. Le SDK conserve les messages publics et les commandes avec leur statut et code de sortie. Les consignes, le raisonnement et la sortie des commandes sont exclus. Jusqu’au retrait confirmé de l’enfant, le SDK confronte la copie à son historique lors des relectures.
-- Après capture et retrait confirmé, la preuve enregistrée reste exploitable si l’enfant disparaît. Sans capture préalable ou sans confirmation du retrait, un historique inaccessible peut bloquer la validation. Le compactage du parent ne garantit ni la conservation de l’historique enfant ni sa récupération intégrale.
-
-Le compactage ne publie aucun résultat dans le parent. L’insertion de la synthèse dans le brouillon reste explicite. La réconciliation peut poursuivre les travaux déjà autorisés selon les règles du [workflow](orchestrator/sequences.md).
-
-## Vérification sans moteur
-
-Les [tests SDK](../../packages/sdk/test/sessions/compaction-safety.test.ts) couvrent les sauvegardes concurrentes, l’annulation, les seuils, les notifications tardives et la réouverture. Les [tests du plugin](../../plugins/orchestrator/test/batch/compaction.test.ts) simulent un faux reçu, une perte de contrôle et une réponse enfant manquée puis retrouvée après compactage et redémarrage. Les [tests des preuves](../../packages/sdk/test/agents/agent-evidence.test.ts) vérifient la reprise hors historique. Ces tests utilisent des doubles en mémoire.
+Pour reproduire le cycle sans moteur, utiliser `makeTestSessions` avec une lecture au repos et un `compact` qui compte les appels. Avec des seuils de 0,75 et 0,55 et une fenêtre de 100, émettre 75 jetons et attendre la première demande. Confirmer le tour, puis émettre 55 et 90 jetons. Une seule demande doit être partie. Émettre ensuite 54 puis 90 et attendre le traitement de la file. Une deuxième demande doit partir. Les [tests de seuil et de confirmation](../../packages/sdk/test/sessions/compaction.test.ts), les [tests de concurrence et de fermeture](../../packages/sdk/test/sessions/compaction-safety.test.ts) et les [notifications simulées de l’adaptateur](../../packages/codex-adapter/test/sessions/compaction.test.ts) vérifient ces garanties sans lancer l’application.

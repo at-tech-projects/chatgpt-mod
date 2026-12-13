@@ -1,6 +1,6 @@
 # Design system de Codex 26.1201 — recherche
 
-Cartographie du design system du renderer Codex (app 26.1201.41126, MSIX 26.1201.5006.0), faite le 2026-12-10 pour construire `@chatgpt-mod/ui`. Elle sert de référence pour [le thème du profil 26.1201](../../../packages/codex-adapter/src/profiles/26-1201/theme.ts) et pour les mesures des nouveaux builds.
+Cartographie du design system du renderer Codex (app 26.1201.41126, MSIX 26.1201.5006.0), faite le 2026-12-10 pour construire `@chatgpt-mod/ui`. Elle sert de référence pour [le thème du profil 26.1201](../../../packages/codex-adapter/src/profiles/26-1201/theme.ts) et comme point de comparaison pour les nouveaux builds. Les mesures et les captures ci-dessous proviennent de Windows. Les [références macOS](../../specs/fidelity.md#références-macos) suivent leur propre protocole visuel.
 
 - [tokens.md](tokens.md) : les 322 jetons du kit, la variable Codex associée et leurs valeurs mesurées en clair et en sombre.
 - [components.md](components.md) : catalogue des composants Codex, variantes, états, jetons et équivalent dans le kit.

@@ -17,12 +17,12 @@ Le cœur porte deux **sondes** exécutées dans la page réelle, à la demande, 
 
 Les sélecteurs des références, les routes, la requête de contrôle et les ancres attendues vivent dans le profil du build (`packages/codex-adapter/src/profiles/26-1201/ui.ts`) ; les échantillons du kit vivent dans l'adaptateur et ne connaissent pas Codex. Les tests des plugins n'y touchent pas.
 
-**`chatgpt-mod doctor`** (patcher) lance la copie avec un port de débogage (9339 par défaut), attend que l'app soit rendue, collecte `diagnostics()` et les deux rapports, écrit `<racine>/reports/<version de l'app>/{conformance.json, fidelity.json, summary.md}` et arrête la copie. `--attach` contrôle une copie déjà lancée sans l'arrêter. Le code de sortie est non nul si un contrôle est `broken`. `install` et `launch` le lancent après l'installation d'une nouvelle version Store (`--skip-doctor` pour s'en passer) ; un échec ne bloque jamais le lancement. Le patcher parle à la page par un service `AppProbe` (CDP en vrai, faux en test) et le client CDP partagé `packages/cdp`.
+**`chatgpt-mod doctor`** (distribution Windows du patcher) lance la copie avec un port de débogage (9339 par défaut), attend que l'app soit rendue, collecte `diagnostics()` et les deux rapports, écrit `<racine>/reports/<version de l'app>/{conformance.json, fidelity.json, summary.md}` et arrête la copie. `--attach` contrôle une copie déjà lancée sans l'arrêter. Le code de sortie est non nul si un contrôle est `broken`. `install` et `launch` le lancent après l'installation d'une nouvelle version Store (`--skip-doctor` pour s'en passer) ; un échec ne bloque jamais le lancement. Le patcher parle à la page par un service `AppProbe` (CDP en vrai, faux en test) et le client CDP partagé `packages/cdp`.
 
 ## Conséquences
 
 - Une mise à jour Store produit, au premier lancement, un rapport qui dit ce qui est cassé et quel profil modifier, avant que l'utilisateur ne le découvre.
-- La fidélité devient un chiffre par build et par thème (26.1201 : 92 mesures identiques sur 100, détail dans [la recherche](../research/fidelity/README.md)) ; un écart du kit se corrige à la source (jeton, défaut, CSS) et se revérifie avec la même commande.
+- La fidélité devient un chiffre par build et par thème (26.1201 : 92 mesures identiques sur 100 lors d’une étape intermédiaire, puis 94 sur 100 dans le [rapport archivé](../research/fidelity/reports/26.1201.41126/summary.md), détail dans [la recherche](../research/fidelity/README.md)) ; un écart du kit se corrige à la source (jeton, défaut, CSS) et se revérifie avec la même commande.
 - Les sondes pilotent l'interface de la copie (navigation, thème temporaire, ouverture d'un menu, rendu caché d'échantillons) : on les lance sur la copie isolée, pas pendant qu'on y travaille. Elles n'écrivent dans aucun chat.
 - `doctor` arrête la copie qu'il a lancée, jamais l'app officielle (même ciblage que `stop`).
 

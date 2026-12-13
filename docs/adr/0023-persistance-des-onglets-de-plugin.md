@@ -16,7 +16,7 @@ Un onglet de plugin doit retrouver son état et se rouvrir après un redémarrag
 
 ## Conséquences
 
-- L'app officielle ne voit jamais d'onglet de plugin, même après des essais dans la copie.
+- Les nouveaux onglets de plugin ne sont plus ajoutés aux dispositions partagées. Les anciennes entrées peuvent encore être visibles dans l’application officielle.
 - Les dispositions écrites avant cette décision (pendant la mise au point, brouillons de l'accueil) restent dans `.codex-global-state.sqlite` jusqu'à ce que Codex les réécrive ; le cœur les reprend proprement.
 - L'ordre et la sélection des onglets de plugin ne sont pas restaurés à l'identique : ils se rouvrent en fin de barre, sans prendre le focus.
 - L'état d'un onglet est par plugin et non par chat ; un plugin qui veut un état par chat l'indexe lui-même (`useConversation().chatId`).
