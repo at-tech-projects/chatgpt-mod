@@ -2,6 +2,7 @@ import { type Composer, type PromptTransform, type Support, writable } from "@ch
 import { Effect, Scope } from "effect"
 
 import type { DomWatcher } from "./dom.ts"
+import { makeNewChatClaim } from "./new-chat-claim.ts"
 import type { BuildProfile, PromptCall } from "./profiles.ts"
 import type { RpcCalls } from "./rpc-port.ts"
 
@@ -52,6 +53,12 @@ const typeText = (doc: Document, text: string) =>
   // oxlint-disable-next-line typescript/no-deprecated
   typeof doc.execCommand === "function" && doc.execCommand("insertText", false, text)
 
+/** Writes into one editor as the user would, falling back to a DOM edit the editor re-reads. */
+const write = (doc: Document, editor: HTMLElement, text: string, mode: "replace" | "insert") => {
+  select(doc, editor, mode)
+  if (!typeText(doc, text)) editDom(doc, editor, text, mode)
+}
+
 /** Applies transforms one after the other; a failing one is skipped and logged. */
 const runTransforms = (
   transforms: ReadonlyArray<PromptTransform>,
@@ -99,8 +106,7 @@ const makeDraft = (doc: Document, profile: BuildProfile, watcher: DomWatcher) =>
       Effect.sync(() => {
         const element = editor()
         if (element === null) return false
-        select(doc, element, mode)
-        if (!typeText(doc, text)) editDom(doc, element, text, mode)
+        write(doc, element, text, mode)
         refresh()
         return true
       })
@@ -152,21 +158,33 @@ const makeTransforms = (profile: BuildProfile, rpc: RpcCalls) =>
 /**
  * Composer of the Codex window: the draft is read from the editor and written with the page's
  * editing commands; prompt transforms rewrite the text of the RPC calls that carry a prompt to
- * the main process, before they leave the page.
+ * the main process, before they leave the page. Only an exact build lets a plugin hold the send
+ * of the new-chat screen.
  */
 export const makeComposer = (
   doc: Document,
   profile: BuildProfile,
   rpc: RpcCalls,
   watcher: DomWatcher,
+  exact: boolean,
 ) =>
   Effect.gen(function* () {
     const { draft, edit } = yield* makeDraft(doc, profile, watcher)
     const transformPrompts = yield* makeTransforms(profile, rpc)
+    const screen = exact ? profile.newChat : undefined
+    const claimNewChat =
+      screen === undefined
+        ? () =>
+            Effect.succeed<Support>({
+              _tag: "Unsupported",
+              reason: `no known new-chat screen on Codex ${profile.name}`,
+            })
+        : makeNewChatClaim(doc, screen, watcher, { read: readDraft, write })
     return {
       draft,
       setDraft: (text) => edit(text, "replace"),
       insert: (text) => edit(text, "insert"),
       transformPrompts,
+      claimNewChat,
     } satisfies Composer["Service"]
   })

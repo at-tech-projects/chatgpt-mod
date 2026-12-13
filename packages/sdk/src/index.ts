@@ -22,7 +22,7 @@ export {
   type ModelInfo,
   useAgentSettings,
 } from "./agent.ts"
-export { type Anchor, Anchors, type MessageActionProps } from "./anchors.ts"
+export { type Anchor, Anchors, type MessageActionProps, type NewChatSetupProps } from "./anchors.ts"
 export { type ApprovalEngineOptions, makeApprovalEngine } from "./approval-engine.ts"
 export {
   Approval,
@@ -48,11 +48,14 @@ export {
 } from "./app-server.ts"
 export {
   Composer,
+  type NewChatHandler,
+  type NewChatSubmission,
   type Prompt,
   type PromptTransform,
   type Support,
   transformPrompt,
   useComposer,
+  useNewChatClaim,
   usePromptTransform,
 } from "./composer.ts"
 export {
@@ -170,7 +173,7 @@ export {
   type WindowBounds,
   type WindowState,
 } from "./window.ts"
-export { GuardedSessionOptions, type SessionProtection } from "./guard-options.ts"
+export { GuardedSessionOptions, GuardedTarget, type SessionProtection } from "./guard-options.ts"
 export { withSessionProtection } from "./session-protection.ts"
 export * from "./compaction.ts"
 export * from "./worktrees.ts"

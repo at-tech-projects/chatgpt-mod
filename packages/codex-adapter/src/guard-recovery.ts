@@ -3,6 +3,7 @@ import {
   GuardedSessionOptions,
   type AppServer,
   openStorage,
+  SessionError,
   type SessionProtection,
   type Sessions,
   type SessionThread,
@@ -123,6 +124,8 @@ export const restoreGuard = (sessions: Service, saved: typeof Parent.Type) =>
   })
 
 const storageWarning = () => Effect.logWarning("Guarded parent recovery unavailable.")
+const unconfirmed = () =>
+  new SessionError({ reason: "unavailable", message: "Session encadrée non confirmée." })
 
 const parentReceipt = (parent: SessionThread, options?: GuardedSessionOptions) => ({
   id: parent.id,
@@ -162,11 +165,23 @@ const remember =
     })
 
 export const withGuardRecovery = (sessions: Service, storage: StorageClient): Service => {
-  const { createGuarded, resumeGuarded } = sessions
+  const { createGuarded, createGuardedAt, resumeGuarded } = sessions
   if (!createGuarded) return sessions
   return {
     ...sessions,
     createGuarded: remember(sessions, storage, createGuarded, false),
+    // Same receipt as from a source chat. Without a source to keep, a refusal is a failure.
+    ...(createGuardedAt && {
+      createGuardedAt: (target, options) =>
+        remember(
+          sessions,
+          storage,
+          (_, settings) => createGuardedAt(target, settings),
+          false,
+        )("", options).pipe(
+          Effect.filterOrFail((proof) => proof.status === "guarded", unconfirmed),
+        ),
+    }),
     ...(resumeGuarded && { resumeGuarded: remember(sessions, storage, resumeGuarded, true) }),
     requestAgent: (id) =>
       sessions.requestAgent(id).pipe(

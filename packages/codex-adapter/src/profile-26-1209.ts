@@ -1,4 +1,5 @@
 import { codex26_1201 } from "./profile-26-1201.ts"
+import { newChat26_1209, newChatSetup } from "./profile-26-1209-new-chat.ts"
 import type { BuildProfile } from "./profiles.ts"
 
 const VERSION = "26.1209.22210"
@@ -132,7 +133,23 @@ export const codex26_1209: BuildProfile = {
   name: VERSION,
   source: "packages/codex-adapter/src/profile-26-1209.ts",
   matches: (appVersion) => appVersion === VERSION,
-  anchors: { ...codex26_1201.anchors, "composer.above": composerAbove },
+  anchors: {
+    ...codex26_1201.anchors,
+    "composer.above": composerAbove,
+    "new-chat.setup": newChatSetup,
+  },
+  hostStyles: {
+    ...codex26_1201.hostStyles,
+    "new-chat.setup": "display:inline-flex;align-items:center;flex:none",
+  },
+  newChat: newChat26_1209,
+  conformance: {
+    ...codex26_1201.conformance,
+    home: [...codex26_1201.conformance.home, "new-chat.setup"],
+    contextual: Object.fromEntries(
+      Object.entries(codex26_1201.conformance.contextual).filter(([id]) => id !== "new-chat.setup"),
+    ),
+  },
   fidelity: {
     ...codex26_1201.fidelity,
     menuTrigger:
@@ -190,6 +207,7 @@ export const codex26_1209: BuildProfile = {
     "data-composer-placement",
     "data-codex-composer-reference-drop-target",
     "data-composer-input",
+    "data-clear-selector-available",
     "role",
   ],
 }

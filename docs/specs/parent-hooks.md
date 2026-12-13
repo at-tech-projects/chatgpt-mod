@@ -9,6 +9,9 @@ Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`
 ### Parcours pour un plugin
 
 1. Depuis un chat racine local au repos, en dehors des copies gérées, expliquer le périmètre et recueillir l’action explicite de l’utilisateur. Vérifier la présence de `sessions.createGuarded`. Appeler `yield* sessions.createGuarded(sourceId)`. Attendre `status === "guarded"` et un **nouvel** identifiant. Enregistrer seulement cet identifiant dans le stockage associé au projet et au chat source. Ne pas relancer une création dont la réponse a été perdue.
+
+   Depuis l’écran Nouveau chat, le plugin peut aussi appeler `sessions.createGuardedAt({ cwd, model })` avec le dossier et le modèle reçus de `Composer.claimNewChat`. Aucun chat source n’existe : le résultat est un nouvel identifiant `guarded` ou un échec. Ouvrir ensuite la destination avec `ChatNavigation.open({ from: null, to })`.
+
 2. Ouvrir la destination avec `ChatNavigation`. Vérifier la filiation et le projet, demander `sessions.protection(id)`, réserver le parent via `sessions.requireDelegation(id)` et relire la protection dans la même portée Effect. Un changement de chat, un refus ou une réponse périmée ne donne aucune autorisation.
 3. Utiliser les reçus de création et de travail séparément. La vraie demande d’enfant passe par un tour de coordination fixe. Codex décide de l’appel natif. Une interruption transitoire sans fin confirmée provoque une relecture du même tour sans répéter la demande.
 4. Redemander la protection avant chaque effet. Le serveur Git doit confirmer le dépôt autorisé, la branche, le propriétaire et la copie. Le SDK relit l’affectation puis vérifie la même cible au départ du tour. Ne pas envoyer de travail si une de ces opérations échoue.

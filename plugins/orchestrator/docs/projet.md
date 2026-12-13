@@ -31,7 +31,7 @@ Le projet conserve ce choix si vous changez de source ou de limite de tâches. I
 
 Le contrôle de la session et l’accès au dépôt sont indépendants.
 
-1. **Une session dédiée.** Sur la version Windows compatible, ouvrez **Orchestrator** depuis le chat d’origine, au repos à la racine du dépôt. Choisissez **Session distincte avec contrôle local** puis **Créer la session encadrée**. Le nouveau chat démarre en lecture seule. Le contrôle strict reste indisponible sur les versions officielles testées.
+1. **Une session dédiée.** Sur la version Windows compatible, activez **Orchestrator** sur l’écran Nouveau chat du projet : votre premier message crée la session et son premier ticket. Vous pouvez aussi ouvrir **Orchestrator** depuis un chat d’origine, au repos à la racine du dépôt. Choisissez **Session distincte avec contrôle local** puis **Créer la session encadrée**. Le nouveau chat démarre en lecture seule. Le contrôle strict reste indisponible sur les versions officielles testées.
 2. **Un dépôt Git autorisé.** Vérifiez que le dépôt contient un premier commit. Dans la session encadrée, cliquez sur **Lancer** pour un ticket ou un lot. Si le projet n’a pas encore accès au dépôt, une fenêtre vous demande de confirmer le chemin. Vérifiez-le avant d’accepter. Le lancement continue sans autre clic si la session et les tickets sont toujours valides.
 
 Le mod mémorise l’accès pour ce projet. Le gestionnaire peut créer et retirer des copies de travail Git, appelées _worktrees_, et enregistrer un commit local sur une branche de ticket à la demande de l’agent. Les permissions de Codex restent en vigueur. Retirer l’accès conserve les branches et les copies existantes.

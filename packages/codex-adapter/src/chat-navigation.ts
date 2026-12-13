@@ -21,8 +21,11 @@ const navigate = (
 ) =>
   Effect.gen(function* () {
     const source = router.path()
-    const scope = findScope(doc, profile.tabs)
-    if (!scope || !profile.react.routes.isSource(source, from, scope.id)) return unavailable
+    // The new-chat screen has no chat scope: only its own route identifies it.
+    if (
+      from === null ? source !== profile.react.routes.home : !isSource(doc, profile, source, from)
+    )
+      return unavailable
     const read = () =>
       router.path() === path && findScope(doc, profile.tabs)?.id === to ? to : null
     yield* Effect.tryPromise(() => router.navigate(path))
@@ -41,6 +44,11 @@ const navigate = (
       yield* Effect.sleep("50 millis")
     }
   })
+
+const isSource = (doc: Document, profile: BuildProfile, path: string, chatId: string) => {
+  const scope = findScope(doc, profile.tabs)
+  return scope !== undefined && profile.react.routes.isSource(path, chatId, scope.id)
+}
 
 /** The renderer owns routing. No app-server operation, synthetic click or fallback to home. */
 export const makeChatNavigation = (
