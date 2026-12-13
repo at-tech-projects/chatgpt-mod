@@ -5,8 +5,8 @@ import { join } from "node:path"
 
 import { Effect, Exit } from "effect"
 
-import { withSetting, writeSetting } from "../src/main/persistence/config-store.ts"
-import { readBridge, windowPanelOf } from "../src/renderer/bridge.ts"
+import { withSetting, writeSetting } from "../../src/main/persistence/config-store.ts"
+import { readBridge, windowPanelOf } from "../../src/renderer/bridge.ts"
 
 const roots: Array<string> = []
 afterEach(async () => {

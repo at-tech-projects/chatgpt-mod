@@ -1,7 +1,7 @@
 import type { WindowAction, WindowState, WindowTarget } from "@chatgpt-mod/protocol"
 import { BrowserWindow, type Rectangle, type WebContents } from "electron"
 
-import { openWindow, type WindowRequest } from "./electron.ts"
+import { openWindow, type WindowRequest } from "./bridge.ts"
 
 /**
  * Windows a page can drive (docs/adr/0021): its own, and the plugin panel windows the core

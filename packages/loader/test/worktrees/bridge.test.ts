@@ -11,10 +11,10 @@ import {
 import { WorktreeReply as SdkReply, WorktreeRequest as SdkRequest } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { git, runGit } from "../src/main/worktrees/git.ts"
-import { readBridge } from "../src/renderer/bridge.ts"
-import { ask, fixture, openWindow, top } from "./bridge-worktree-fixture.ts"
-import { fixture as checkout } from "./worktree-fixture.ts"
+import { git, runGit } from "../../src/main/worktrees/git.ts"
+import { readBridge } from "../../src/renderer/bridge.ts"
+import { ask, fixture, openWindow, top } from "./bridge-fixture.ts"
+import { fixture as checkout } from "./fixture.ts"
 
 const acquire = {
   _tag: "Acquire",

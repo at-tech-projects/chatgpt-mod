@@ -15,16 +15,10 @@ import {
 import { Effect, Schema } from "effect"
 import { BrowserWindow, type WebContents } from "electron"
 
-import { installMenuHooks, menuHooked, menuStats, prepareMenu } from "./electron-menu.ts"
-import { installShortcutHooks, setShortcuts, shortcutsObserved } from "./electron-shortcuts.ts"
-import {
-  applyAction,
-  openPanelWindow,
-  stateOf,
-  targetWindow,
-  watchWindow,
-} from "./electron-window.ts"
-import { type BridgeRunner, broadcast, handleBridge } from "./electron.ts"
+import { type BridgeRunner, broadcast, handleBridge } from "./bridge.ts"
+import { installMenuHooks, menuHooked, menuStats, prepareMenu } from "./menu.ts"
+import { installShortcutHooks, setShortcuts, shortcutsObserved } from "./shortcuts.ts"
+import { applyAction, openPanelWindow, stateOf, targetWindow, watchWindow } from "./window.ts"
 
 const decode = <A>(schema: Schema.ConstraintDecoder<A>) => Schema.decodeUnknownEffect(schema)
 

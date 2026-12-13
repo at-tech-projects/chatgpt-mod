@@ -4,7 +4,7 @@ import { link, mkdir, readFile, readdir, rmdir, symlink, unlink, writeFile } fro
 import { join, sep } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
-import { create, list, page, saved, target, temporaryTracker } from "./tracker-fixture.ts"
+import { create, list, page, saved, target, temporaryTracker } from "./fixture.ts"
 
 const conflict = { _tag: "Error", code: "Conflict" } as const
 const unavailable = { _tag: "Error", code: "Unavailable" } as const

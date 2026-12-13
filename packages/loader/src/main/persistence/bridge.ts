@@ -1,7 +1,7 @@
 import { BridgeChannels, SettingsWrite } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { type BridgeRunner, broadcast, handleBridge } from "../electron.ts"
+import { type BridgeRunner, broadcast, handleBridge } from "../electron/bridge.ts"
 import { writeSetting } from "./config-store.ts"
 import { makeStorageHandler } from "./storage.ts"
 

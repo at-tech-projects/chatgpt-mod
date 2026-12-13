@@ -2,7 +2,7 @@ import { ModConfig, type WorktreeAccessRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 import type { WebContents } from "electron"
 
-import { hasPagePlugin } from "../electron.ts"
+import { hasPagePlugin } from "../electron/bridge.ts"
 import { localPath } from "../persistence/local-path.ts"
 import { readStorageConfig, readStorageFile } from "../persistence/storage-files.ts"
 

@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises"
 import { basename, dirname, join, sep } from "node:path"
 
-import { check, fixture, preflight, ready, release, request } from "./worktree-fixture.ts"
+import { check, fixture, preflight, ready, release, request } from "./fixture.ts"
 
 const conflict = { _tag: "Error", code: "Conflict" } as const
 const dirty = { _tag: "Error", code: "Dirty" } as const

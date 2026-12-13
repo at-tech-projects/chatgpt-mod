@@ -2,7 +2,7 @@ import { BridgeChannels, WorktreeReply, WorktreeRequest } from "@chatgpt-mod/pro
 import { Effect, Schema, Semaphore } from "effect"
 import type { WebContents } from "electron"
 
-import { type BridgeRunner, handleBridge } from "../electron.ts"
+import { type BridgeRunner, handleBridge } from "../electron/bridge.ts"
 import { authorizeWorktreeRoot } from "../projects/authorization.ts"
 import { handleWorktree } from "./worktree.ts"
 

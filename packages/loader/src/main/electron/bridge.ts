@@ -12,7 +12,7 @@ import {
   type WebContents,
 } from "electron"
 
-import { type AppPage, PageScriptError } from "./inject.ts"
+import { type AppPage, PageScriptError } from "../inject.ts"
 
 const APP_ORIGIN = "app://"
 

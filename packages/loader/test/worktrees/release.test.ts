@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 
-import { fixture, preflight, ready, release, request } from "./worktree-fixture.ts"
+import { fixture, preflight, ready, release, request } from "./fixture.ts"
 
 const released = { _tag: "Released" } as const
 const uncertain = { _tag: "Error", code: "Unconfirmed" } as const

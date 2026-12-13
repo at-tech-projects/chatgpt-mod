@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { HOST_GLOBAL } from "@chatgpt-mod/protocol"
 import { app, BrowserWindow, protocol } from "electron"
 
-import type { start } from "../src/main/index.ts"
+import type { start } from "../../src/main/index.ts"
 
 const isLoader = (value: unknown): value is { start: typeof start } =>
   typeof value === "object" &&

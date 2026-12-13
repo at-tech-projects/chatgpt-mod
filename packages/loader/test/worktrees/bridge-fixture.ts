@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { BridgeChannels, type WorktreeReply, type WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import { type AppPage, injectInto } from "../src/main/inject.ts"
+import { type AppPage, injectInto } from "../../src/main/inject.ts"
 
 type Handler = (event: unknown, payload: unknown) => Promise<unknown>
 const handlers = new Map<string, Handler>()
@@ -30,8 +30,8 @@ await mock.module("electron", () => ({
   nativeImage: {},
   webContents: {},
 }))
-const { installBridge } = await import("../src/main/bridge.ts")
-const { onAppPage } = await import("../src/main/electron.ts")
+const { installBridge } = await import("../../src/main/bridge.ts")
+const { onAppPage } = await import("../../src/main/electron/bridge.ts")
 
 export const top = { url: "app://-/index.html", parent: null }
 export const openWindow = () => {

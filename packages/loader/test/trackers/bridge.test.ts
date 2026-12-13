@@ -15,8 +15,8 @@ import {
 import { openTracker, PluginContext, Trackers } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { type AppPage, injectInto } from "../src/main/inject.ts"
-import { readBridge } from "../src/renderer/bridge.ts"
+import { type AppPage, injectInto } from "../../src/main/inject.ts"
+import { readBridge } from "../../src/renderer/bridge.ts"
 
 type Handler = (event: unknown, payload: unknown) => Promise<unknown>
 const handlers = new Map<string, Handler>()
@@ -33,8 +33,8 @@ await mock.module("electron", () => ({
   nativeImage: {},
   webContents: {},
 }))
-const { installBridge } = await import("../src/main/bridge.ts")
-const { onAppPage } = await import("../src/main/electron.ts")
+const { installBridge } = await import("../../src/main/bridge.ts")
+const { onAppPage } = await import("../../src/main/electron/bridge.ts")
 
 const target = { plugin: "demo", projectId: "project", source: { kind: "sqlite" } } as const
 const list = { ...target, _tag: "List", cursor: null } satisfies TrackerRequest

@@ -59,8 +59,8 @@ await mock.module("electron", () => ({
   nativeImage: {},
   webContents: { getAllWebContents: () => [] },
 }))
-const { installBridge } = await import("../src/main/bridge.ts")
-const { installNativeBridge } = await import("../src/main/native-bridge.ts")
+const { installBridge } = await import("../../src/main/bridge.ts")
+const { installNativeBridge } = await import("../../src/main/electron/native.ts")
 installBridge("unused", Effect.runPromise)
 installNativeBridge(Effect.runPromise)
 

@@ -12,9 +12,9 @@ import {
   homeDir,
   onAppPage,
   registerSessionPreload,
-} from "./electron.ts"
+} from "./electron/bridge.ts"
+import { installNativeBridge } from "./electron/native.ts"
 import { injectInto } from "./inject.ts"
-import { installNativeBridge } from "./native-bridge.ts"
 import { codexHomeOf, guardSharedConfig, officialAppDirOf } from "./persistence/shared-config.ts"
 import { resolveSettings } from "./settings.ts"
 

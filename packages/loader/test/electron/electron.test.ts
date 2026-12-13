@@ -42,7 +42,7 @@ for (const examples of [false, true])
       if (typeof electron !== "string") throw new Error("Install the Electron development binary")
       await using temp = await mkdtempDisposable(join(tmpdir(), "chatgpt-mod-electron-"))
       const root = temp.path
-      const repo = resolve(import.meta.dir, "../../..")
+      const repo = resolve(import.meta.dir, "../../../..")
       const { releases } = readRegistry(await readFile(join(repo, "dist/registry.json"), "utf8"))
       const ids = new Set(releases.map(({ id }) => id))
       expect(ids.size).toBe(releases.length)
@@ -76,7 +76,7 @@ for (const examples of [false, true])
         JSON.stringify({ name: "mod-test", version, main: "main.cjs" }),
       )
       const build = await Bun.build({
-        entrypoints: [fileURLToPath(new URL("./electron-app.ts", import.meta.url))],
+        entrypoints: [fileURLToPath(new URL("./app.ts", import.meta.url))],
         target: "node",
         format: "cjs",
         external: ["electron"],

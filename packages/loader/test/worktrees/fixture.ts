@@ -15,8 +15,8 @@ import { basename, dirname, join, relative, sep } from "node:path"
 import { WorktreeReply, type WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import type { Git } from "../src/main/worktrees/git.ts"
-import { makeWorktreeHandler } from "../src/main/worktrees/worktree.ts"
+import type { Git } from "../../src/main/worktrees/git.ts"
+import { makeWorktreeHandler } from "../../src/main/worktrees/worktree.ts"
 
 const cleanup = async (dir: string): Promise<void> => {
   const entries = await readdir(dir, { withFileTypes: true })

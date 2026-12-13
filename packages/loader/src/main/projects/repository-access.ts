@@ -11,7 +11,7 @@ import {
   confirmWorktreeAccess,
   handleBridge,
   pageIdentity,
-} from "../electron.ts"
+} from "../electron/bridge.ts"
 import { publishConfig } from "../persistence/config-write.ts"
 import { conflict, samePath } from "../worktrees/files.ts"
 import { repository, runGit } from "../worktrees/git.ts"

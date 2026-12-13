@@ -16,8 +16,8 @@ import {
 import { makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Effect, Schema } from "effect"
 
-import { publishStorageFile } from "../src/main/persistence/storage-files.ts"
-import { makeStorageHandler } from "../src/main/persistence/storage.ts"
+import { publishStorageFile } from "../../src/main/persistence/storage-files.ts"
+import { makeStorageHandler } from "../../src/main/persistence/storage.ts"
 
 const profile = async () => {
   const root = await mkdtemp(join(tmpdir(), "chatgpt-mod-storage-"))
