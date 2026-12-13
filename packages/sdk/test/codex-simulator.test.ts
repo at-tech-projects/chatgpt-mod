@@ -7,9 +7,12 @@ GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const {
   definePlugin,
+  lastPublicTurnCommand,
+  lastPublicTurnMessage,
   openAgentJobs,
   openAgentWorktrees,
   PluginContext,
+  publicTurnItems,
   Sessions,
   Storage,
   Worktrees,
@@ -199,6 +202,60 @@ test("an unrelated plugin receives only real host events while loaded, and the n
     expect(sim.server.turns).toHaveLength(2)
   } finally {
     await next.close()
+  }
+})
+
+test("a simulated session exposes ordered public turn items with command output redacted", async () => {
+  const sim = createCodexSimulator()
+  const host = await sim.spawn()
+  const sessions = host.core.sessions.service
+  const command = {
+    kind: "command",
+    id: "first-run",
+    command: "runner -- bun test",
+    logicalCommand: "bun test",
+    status: "completed",
+    exitCode: 0,
+    output: "private command output",
+  } as const
+  const last = { ...command, id: "last-run", status: "failed", exitCode: 1 }
+  const reply = { kind: "agent-message", id: "reply", text: "  Summary  " } as const
+  const { logicalCommand: _, ...plain } = last
+  const plainCommand = { ...plain, id: "plain", command: "pwd" }
+  try {
+    const active = await Effect.runPromise(sessions.startTurn("chat", "private prompt"))
+    expect(lastPublicTurnMessage(active)).toBeUndefined()
+    await host.finish("chat", {
+      items: [
+        command,
+        { kind: "agent-message", id: "note", text: "Working" },
+        { kind: "reasoning", id: "reason", summary: "private reasoning" },
+        last,
+        { kind: "user-message", id: "prompt", text: "private prompt" },
+        reply,
+        plainCommand,
+      ],
+    })
+    const {
+      data: [turn],
+    } = await Effect.runPromise(sessions.listTurns("chat"))
+    if (!turn) throw new Error("Missing simulated turn")
+    expect([...publicTurnItems(turn)]).toStrictEqual([
+      { ...command, output: null },
+      { kind: "agent-message", id: "note", text: "Working" },
+      { ...last, output: null },
+      reply,
+      { ...plainCommand, output: null },
+    ])
+    expect(lastPublicTurnMessage(turn)).toStrictEqual(reply)
+    expect(lastPublicTurnCommand(turn, command.command)).toStrictEqual({ ...last, output: null })
+    expect(lastPublicTurnCommand(turn, command.logicalCommand)).toStrictEqual({
+      ...last,
+      output: null,
+    })
+    expect(lastPublicTurnCommand(turn, "BUN TEST")).toBeUndefined()
+  } finally {
+    await host.close()
   }
 })
 

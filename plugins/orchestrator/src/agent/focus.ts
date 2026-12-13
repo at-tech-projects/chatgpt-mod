@@ -2,6 +2,7 @@ import {
   ConversationState,
   Notifications,
   PluginContext,
+  publicTurnItems,
   Tabs,
   useAgentJobs,
   writable,
@@ -51,22 +52,19 @@ const report = Schema.decodeUnknownOption(
 const message = (raw: string) =>
   Option.match(report(raw), { onSome: (item) => item.evidence, onNone: () => raw })
 
-// Only display the agent's public replies and command lines. Keep internal prompts and tool output out.
-const publicFeed = (turn: SessionTurn): AgentFeed => {
-  const items: AgentFeed["items"][number][] = []
-  for (const item of turn.items) {
-    if (item.kind === "agent-message")
-      items.push({ id: item.id, kind: "message", text: message(item.text) })
-    if (item.kind === "command")
-      items.push({
-        id: item.id,
-        kind: "command",
-        text: item.logicalCommand ?? item.command,
-        status: item.status,
-      })
-  }
-  return { status: "ready", items }
-}
+const publicFeed = (turn: SessionTurn): AgentFeed => ({
+  status: "ready",
+  items: Array.from(publicTurnItems(turn), (item) =>
+    item.kind === "agent-message"
+      ? { id: item.id, kind: "message", text: message(item.text) }
+      : {
+          id: item.id,
+          kind: "command",
+          text: item.logicalCommand ?? item.command,
+          status: item.status,
+        },
+  ),
+})
 
 export const useAgentFeed = (target: Target, active: boolean) => {
   const jobs = useAgentJobs(target)

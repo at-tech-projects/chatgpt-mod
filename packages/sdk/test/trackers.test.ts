@@ -7,6 +7,7 @@ import {
   type TrackerError,
   Trackers,
   TrackerSource,
+  trackerSourceKey,
   TrackerTicket,
 } from "@chatgpt-mod/sdk"
 import { fakeTrackers, testCore } from "@chatgpt-mod/sdk/testing"
@@ -28,6 +29,18 @@ const connect = (
       Effect.provideService(PluginContext, { id, name: "Demo", publish: () => Effect.void }),
     ),
   )
+
+test("tracker source identity is case-insensitive within a GitHub repository", () => {
+  const mixed = { kind: "github", repo: "Demo/Release_One" } as const
+  expect(trackerSourceKey(mixed)).toBe("github/demo/release_one")
+  expect(trackerSourceKey({ ...mixed, repo: "demo/release_one" })).toBe(trackerSourceKey(mixed))
+  expect(trackerSourceKey({ ...mixed, repo: "other/Release_One" })).not.toBe(
+    trackerSourceKey(mixed),
+  )
+  expect(trackerSourceKey({ kind: "sqlite" })).toBe("sqlite")
+  expect(trackerSourceKey({ kind: "markdown" })).toBe("markdown")
+  expect(mixed.repo).toBe("Demo/Release_One")
+})
 
 test("public schemas round-trip a stored preference and an optional GitHub ticket URL", () => {
   const preferences = Schema.fromJsonString(

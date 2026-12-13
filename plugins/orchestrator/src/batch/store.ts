@@ -4,7 +4,7 @@ import {
   type SessionError,
   type StorageClient,
   type StorageError,
-  type TrackerSource,
+  trackerSourceKey,
   TrackerTicket,
   type WorkflowError,
 } from "@chatgpt-mod/sdk"
@@ -39,8 +39,7 @@ export interface Work {
   readonly run: Run
 }
 
-export const sourceKey = (source: TrackerSource) =>
-  source.kind === "github" ? "github/" + source.repo.toLowerCase() : source.kind
+export const sourceKey = trackerSourceKey
 
 export const stale = "Ce ticket a changé. Actualisez avant de continuer."
 
