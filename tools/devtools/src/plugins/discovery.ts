@@ -1,7 +1,8 @@
 import { PluginId } from "@chatgpt-mod/protocol"
 import { Effect, FileSystem, Path, Schema } from "effect"
 
-import { BuildError } from "./bundle.ts"
+import { distribution } from "./distribution.ts"
+import { PluginDiscoveryError } from "./errors.ts"
 
 const PluginPackage = Schema.fromJsonString(
   Schema.Struct({
@@ -27,11 +28,6 @@ export interface PluginWorkspace {
   readonly entryFile: string
 }
 
-const distribution = (group: string, name: string, bundled?: boolean) => ({
-  example: group === "plugins/examples" || (group === "apps" && name === "preview"),
-  bundled: group !== "plugins" || bundled === true,
-})
-
 /** Workspaces whose package.json declares a "chatgptMod" plugin entry. */
 export const pluginWorkspaces = (
   root: string,
@@ -45,7 +41,10 @@ export const pluginWorkspaces = (
       const base = path.join(root, group)
       if (!(yield* fs.exists(base))) continue
       if ((yield* fs.lstat(base)).type !== "Directory")
-        return yield* new BuildError({ target: group, message: `Expected a directory: ${group}` })
+        return yield* new PluginDiscoveryError({
+          target: group,
+          message: `Expected a directory: ${group}`,
+        })
       const entries = (yield* fs.readDirectory(base)).filter(
         (name) => name !== "node_modules" && !(group === "plugins" && name === "examples"),
       )
@@ -55,12 +54,18 @@ export const pluginWorkspaces = (
         const manifest = path.join(dir, "package.json")
         if (!(yield* fs.exists(manifest))) continue
         if ((yield* fs.lstat(manifest)).type !== "File")
-          return yield* new BuildError({ target: name, message: `Unsafe manifest: ${manifest}` })
+          return yield* new PluginDiscoveryError({
+            target: name,
+            message: `Unsafe manifest: ${manifest}`,
+          })
         const pkg = yield* Schema.decodeEffect(PluginPackage)(yield* fs.readFileString(manifest))
         if (pkg.chatgptMod === undefined) continue
         const { id, name: pluginName, entry } = pkg.chatgptMod
         if (found.some((plugin) => plugin.id === id)) {
-          return yield* new BuildError({ target: id, message: `duplicate plugin id: ${id}` })
+          return yield* new PluginDiscoveryError({
+            target: id,
+            message: `duplicate plugin id: ${id}`,
+          })
         }
         found.push({
           dir,

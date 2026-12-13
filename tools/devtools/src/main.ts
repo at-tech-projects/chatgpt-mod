@@ -6,8 +6,8 @@ import { FetchHttpClient } from "effect/http"
 
 import { buildAll } from "./build/build.ts"
 import { dev } from "./dev.ts"
-import { loadPluginGuides } from "./docs.ts"
-import { checkSdkDocs } from "./sdk-docs.ts"
+import { loadPluginGuides } from "./docs/plugin-guides.ts"
+import { checkSdkDocs } from "./docs/sdk-changes.ts"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..", "..", "..")))
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))

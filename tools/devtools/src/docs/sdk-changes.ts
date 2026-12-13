@@ -1,7 +1,7 @@
 import { Effect, Path, Stream } from "effect"
 import { ChildProcess } from "effect/process"
 
-import { DocumentationError } from "./docs.ts"
+import { DocumentationError } from "./errors.ts"
 
 const manifest = "packages/sdk/package.json"
 const paths = ["packages/sdk/src", manifest, "docs/specs", "docs/sdk"]

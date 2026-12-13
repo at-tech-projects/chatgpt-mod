@@ -1,8 +1,8 @@
 import { PLUGIN_MANIFEST_FILE, PLUGIN_RENDERER_FILE, PROTOCOL_VERSION } from "@chatgpt-mod/protocol"
 import { Crypto, Effect, FileSystem, Path } from "effect"
 
+import type { PluginWorkspace } from "../plugins/discovery.ts"
 import { BuildError } from "./bundle.ts"
-import type { PluginWorkspace } from "./workspaces.ts"
 
 const release = (dist: string, plugin: PluginWorkspace) =>
   Effect.gen(function* () {
