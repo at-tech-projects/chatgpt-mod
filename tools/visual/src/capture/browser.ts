@@ -12,7 +12,7 @@ const candidates = (localAppData: string) => [
   ...(navigator.platform === "MacIntel"
     ? [
         import.meta.dir +
-          "/../.output/browser/chrome-headless-shell/mac_arm-159.0.8154.59/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+          "/../../.output/browser/chrome-headless-shell/mac_arm-159.0.8154.59/chrome-headless-shell-mac-arm64/chrome-headless-shell",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",

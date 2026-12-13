@@ -41,7 +41,15 @@ const gallery: ReadonlyArray<Scenario> = [
   },
 ]
 
-const patterns = ["plugins/*/test/*.visual.ts", "plugins/examples/*/test/*.visual.ts"]
+const patterns = [
+  "plugins/*/test/*.visual.ts",
+  "plugins/*/test/visual/*.visual.ts",
+  "plugins/examples/*/test/*.visual.ts",
+  "plugins/examples/*/test/visual/*.visual.ts",
+]
+
+// Sort by the legacy path so moving one entry does not reorder it among its siblings.
+const legacyPath = (file: string) => file.replace(/([/\\]test)[/\\]visual([/\\][^/\\]+)$/u, "$1$2")
 
 /** Only repository test entries, never the plugins installed on the user's machine. */
 export const selectScenarios = (repo: string, only: string | undefined) =>
@@ -52,18 +60,29 @@ export const selectScenarios = (repo: string, only: string | undefined) =>
     const files = yield* Effect.try({
       try: () =>
         patterns
-          .flatMap((pattern) => Array.from(new Bun.Glob(pattern).scanSync({ cwd })))
-          .toSorted(),
+          .flatMap((pattern) =>
+            Array.from(new Bun.Glob(pattern).scanSync({ cwd, onlyFiles: false })),
+          )
+          .map((file) => ({ file, order: legacyPath(file) }))
+          .toSorted((a, b) => {
+            if (a.order === b.order) return 0
+            return a.order < b.order ? -1 : 1
+          }),
       catch: (cause) => new VisualRegression({ message: String(cause) }),
     })
     const scenarios = [...gallery]
     const names = new Set<string>()
-    for (const file of files) {
+    for (const { file, order } of files) {
       const entry = path.join(cwd, file)
+      const { type } = yield* fs.lstat(entry)
+      if (type === "SymbolicLink") {
+        return yield* new VisualRegression({ message: `linked visual entry: ${file}` })
+      }
+      if (type !== "File") continue
       if (path.relative(entry, yield* fs.realPath(entry)) !== "") {
         return yield* new VisualRegression({ message: `linked visual entry: ${file}` })
       }
-      const folder = path.basename(path.dirname(path.dirname(file)))
+      const folder = path.basename(path.dirname(path.dirname(order)))
       const name = `plugin-${folder}-${path.basename(file, ".visual.ts")}`
       if (names.has(name.toLowerCase())) {
         return yield* new VisualRegression({ message: `duplicate visual scenario: ${name}` })

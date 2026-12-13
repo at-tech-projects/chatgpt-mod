@@ -1,12 +1,12 @@
 import { captureScreenshot, type CdpSession, evaluateOn } from "@chatgpt-mod/cdp"
 import { Effect, FileSystem, Path, Schedule, Schema } from "effect"
 
+import { files } from "../platform.ts"
+import { buildPage } from "../scenarios/build.ts"
+import { type Scenario, selectScenarios, VisualRegression } from "../scenarios/scenarios.ts"
+import { ThemeFixture } from "../snapshot.ts"
 import { findBrowser, launchBrowser } from "./browser.ts"
-import { buildPage } from "./build.ts"
 import { comparePngs } from "./compare.ts"
-import { files } from "./platform.ts"
-import { type Scenario, selectScenarios, VisualRegression } from "./scenarios.ts"
-import { ThemeFixture } from "./snapshot.ts"
 
 export interface VisualOptions {
   /** Write the captures as the new references instead of comparing. */

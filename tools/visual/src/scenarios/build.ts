@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect"
 
-import type { ThemeFixture } from "./snapshot.ts"
+import type { ThemeFixture } from "../snapshot.ts"
 
 class PageBuildError extends Schema.TaggedError<
   PageBuildError,
@@ -66,7 +66,7 @@ export const buildPage = (fixture: ThemeFixture, outDir: string, pluginEntry?: s
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const script = yield* bundlePage(
-      pluginEntry ?? path.join(import.meta.dir, "page.tsx"),
+      pluginEntry ?? path.join(import.meta.dir, "../page.tsx"),
       pluginEntry !== undefined,
     )
     const html = [
