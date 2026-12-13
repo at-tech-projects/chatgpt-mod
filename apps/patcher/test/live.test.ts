@@ -7,14 +7,15 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { renderBootstrap, withBootstrap } from "../src/bootstrap.ts"
 import { replaceHeaderHash } from "../src/exe.ts"
 import { sha256Hex } from "../src/hash.ts"
+import { isMacOS } from "../src/macos.ts"
 import { patchMainEntry } from "../src/patch-entry.ts"
 import { StoreApp, StoreAppLive } from "../src/store.ts"
 
 const live = Bun.env["CHATGPT_MOD_LIVE"] === "1"
 const platform = StoreAppLive.pipe(Layer.provideMerge(BunServices.layer))
 
-// Opt-in (bun run test:live): reads the installed Store app, patches in memory, writes nothing.
-test.skipIf(!live)(
+// Opt-in (bun run test:live): read the installed app, patch in memory, write nothing.
+test.skipIf(!live || isMacOS)(
   "the installed Codex build can be patched in memory",
   async () => {
     const result = await Effect.runPromise(

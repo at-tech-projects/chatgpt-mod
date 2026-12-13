@@ -220,7 +220,8 @@ test("a junction substituted for the checkout is rejected before running Git in 
     expect(t.calls.flat()).not.toContain(cwd)
     expect(t.commands("remove")).toHaveLength(0)
   } finally {
-    await rmdir(cwd)
+    if (sep === "\\") await rmdir(cwd)
+    else await unlink(cwd)
   }
 })
 

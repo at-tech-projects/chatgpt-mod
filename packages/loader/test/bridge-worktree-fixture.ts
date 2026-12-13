@@ -1,6 +1,6 @@
 import { mock } from "bun:test"
 import { EventEmitter } from "node:events"
-import { mkdir, mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, realpath, rmdir, unlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -66,7 +66,7 @@ export const openWindow = () => {
 export const fixture = async (
   respond: (request: WorktreeRequest) => Effect.Effect<WorktreeReply>,
 ) => {
-  const pluginsDir = await mkdtemp(join(tmpdir(), "bridge-worktree-"))
+  const pluginsDir = await realpath(await mkdtemp(join(tmpdir(), "bridge-worktree-")))
   const configFile = join(pluginsDir, "config.json")
   const hostFile = join(pluginsDir, "renderer-host.js")
   const plugin = join(pluginsDir, "demo")

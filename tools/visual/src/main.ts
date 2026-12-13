@@ -3,6 +3,7 @@ import { Console, Effect, Layer, Option, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
+import { files } from "./platform.ts"
 import { runVisual } from "./run.ts"
 import { VisualRegression } from "./scenarios.ts"
 import { snapshotTheme } from "./snapshot.ts"
@@ -38,7 +39,7 @@ const snapshot = Command.make(
   (options) =>
     Effect.gen(function* () {
       const path = yield* Path.Path
-      const file = path.join(yield* root, "fixtures", "codex-theme.json")
+      const file = path.join(yield* root, "fixtures", files.theme)
       yield* print(yield* snapshotTheme(options.port, file))
     }),
 ).pipe(Command.withDescription("Freeze the live Codex theme (both themes) into the fixture"))

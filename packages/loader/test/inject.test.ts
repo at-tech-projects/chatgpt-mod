@@ -85,3 +85,17 @@ test("duplicate ids run neither bundle and leave unrelated plugins active", asyn
   await Effect.runPromise(injectInto(page, settings))
   expect(scripts.slice(2)).toEqual(['run("second")'])
 })
+
+test("example selection uses manifest ids and never overrides a disabled plugin", async () => {
+  const settings = await fixture({
+    plugins: { disabled: { enabled: false }, first: { enabled: true } },
+  })
+  const normal = recordingPage()
+  const optedIn = recordingPage()
+  await Effect.runPromise(
+    injectInto(normal.page, { ...settings, excludedPlugins: ["first", "disabled"] }),
+  )
+  await Effect.runPromise(injectInto(optedIn.page, { ...settings, excludedPlugins: [] }))
+  expect(normal.scripts.slice(2)).toEqual(['run("second")'])
+  expect(optedIn.scripts.slice(2)).toEqual(['run("first")', 'run("second")'])
+})

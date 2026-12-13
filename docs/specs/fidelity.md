@@ -84,6 +84,21 @@ Tolérances : 0,5 px ; 3/255 par canal de couleur (couleurs converties en sRGB p
 
 Pour ajouter un état de la galerie, déclarer un scénario dans `tools/visual/src/scenarios.ts` (onglet, thème, script d’action). La hauteur de la galerie suit le contenu.
 
+### Références macOS
+
+Le même kit fonctionne sur les deux plateformes. La pile de polices choisit la police système disponible et les raccourcis `mod` s’affichent avec ⌘ sur Mac. Avec le même thème Windows figé, les 37 scénarios ont dépassé le seuil sur le Mac testé. Les boutons sombres différaient de 5,857 % et la galerie d’icônes mesurait 744 px de haut contre 727. Le navigateur, le système et le rendu des polices peuvent tous contribuer à cet écart.
+
+Sur macOS, `visual:snapshot` écrit `tools/visual/fixtures/codex-theme-macos.json`, `visual:update` écrit dans `tools/visual/references/macos/` et `test:visual` place les écarts dans `tools/visual/.output/macos/`. Les chemins Windows restent inchangés. Le thème Mac provient de la fenêtre de connexion du build `26.1209.22210`. Le thème Windows provient du build `26.1201.41126`. Cette différence de version interdit d’attribuer tous les écarts de variables au système.
+
+Pour reproduire les captures sur Apple Silicon, installer une fois le navigateur de référence depuis la racine du dépôt. Le navigateur peut aussi être sélectionné par `CHATGPT_MOD_BROWSER`. En son absence, le lanceur cherche le binaire ci-dessous, puis Chrome, Edge ou Chromium dans `/Applications`.
+
+```sh
+npx @puppeteer/browsers install chrome-headless-shell@159.0.8154.59 --path tools/visual/.output/browser
+bun run test:visual
+```
+
+Les 37 captures incluent les scénarios hors ligne d’Orchestrator. Elles couvrent le contenu web à l’échelle 1. Les contrôles de fenêtre natifs, un écran Retina à l’échelle réelle et les actions après connexion demandent un essai complémentaire.
+
 ### Scénarios hors ligne des plugins
 
 Le runner découvre les fichiers `plugins/*/test/<nom>.visual.ts` et `plugins/examples/*/test/<nom>.visual.ts` du dépôt. Chaque fichier est une entrée navigateur autonome, compilée en développement pour `React.act` et `testCore`. Utiliser des données synthétiques, sans réseau ni import de `bun:test`. Le scénario monte son interface dans le corps de la page et attend ses interactions avec `await` au niveau du module.

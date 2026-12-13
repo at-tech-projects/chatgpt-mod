@@ -18,16 +18,31 @@ Le [guide d’Orchestrator](plugins/orchestrator/docs/index.md) explique comment
 - [Installation depuis le registre local](docs/specs/registry.md) explique la commande `codex-mod add <plugin_name>`. Le code chargé dans la page doit être de confiance.
 - [Qualification des mises à jour](docs/specs/compatibility.md) distingue les tests disponibles des contrôles à ajouter avant d’activer les plugins sur un nouveau build.
 
-## Démarrage rapide
+## Plugins au lancement
+
+La copie charge Orchestrator et le cœur par défaut. Pour inclure les exemples et la galerie « Design system » pendant une session, ajouter `--examples` à `launch`. Cette option respecte les désactivations des réglages. Après la mise à jour, exécuter `bun run build` et `bun run chatgpt-mod install` pour actualiser le chargeur.
+
+## Essai sur macOS
+
+Sur Apple Silicon avec Bun 1.4.4 et les outils en ligne de commande de Xcode, installer les dépendances avec `bun install`, puis lancer la copie depuis le terminal.
+
+```sh
+bun run build
+bun run chatgpt-mod install
+bun run chatgpt-mod launch --dev --automation
+```
+
+Ce test démarre avec un profil et un trousseau temporaires. `bun run chatgpt-mod launch --dev --automation --examples` ajoute les démonstrations. `bun run chatgpt-mod stop` ferme la copie et nettoie le profil jetable. Le lanceur retire les anciens bundles après un démarrage réussi. `bun run chatgpt-mod prune` affiche les dossiers encore récupérables. Pour conserver un profil de développement entre deux lancements, utiliser `bun run chatgpt-mod dev-keychain` une fois, puis `bun run chatgpt-mod launch --dev`. Le build expérimental demande encore la clé de stockage nommée comme celle de Codex. Le lancement sur le trousseau de session reste bloqué. Voir [le guide macOS](docs/specs/patcher.md#essai-sur-macos) et [l’architecture](docs/adr/0033-portabilite-desktop.md).
+
+## Démarrage rapide sur Windows
 
 Prérequis : Windows, l'app Codex installée depuis le Microsoft Store, Bun 1.4.4.
 
 ```powershell
 bun install
 bun run build                                   # dist/ : loader, hôte renderer, plugins
-bun run codex-mod add orchestrator              # facultatif, depuis le registre local signé
 bun run chatgpt-mod install                     # copie patchée dans %LOCALAPPDATA%\chatgpt-mod
-bun run chatgpt-mod launch                      # lance la copie (profil séparé)
+bun run chatgpt-mod launch                      # ajouter --examples pour les démonstrations
 bun run chatgpt-mod stop                        # arrête la copie, jamais l'app officielle
 bun run chatgpt-mod repair-config               # rend ~/.codex/config.toml à l'app officielle (ADR 0024)
 bun run chatgpt-mod prune [--yes]               # anciennes copies et dossiers de test inutilisés (aperçu sans --yes)
@@ -35,7 +50,7 @@ bun run chatgpt-mod prune [--yes]               # anciennes copies et dossiers d
 
 Pour utiliser `codex-mod add orchestrator` depuis n’importe quel dossier, [lier la CLI locale](docs/specs/registry.md) avec `bun link --ignore-scripts` après le build.
 
-La copie utilise un profil de fenêtre séparé et partage les données Codex par défaut. L’installation Store reste en lecture seule. La garde de configuration corrige les chemins après écriture avec une [limite de concurrence connue](docs/adr/0024-config-codex-partagee.md). Après une mise à jour, `launch` repatche et exécute un diagnostic informatif. Le remplacement de la zone agent est indisponible sur un profil de repli.
+Sur Windows, la copie utilise un profil de fenêtre séparé et partage les données Codex par défaut. Avec `launch --dev`, le dossier Codex, SQLite, les réglages et le profil de fenêtre restent dans le dossier `dev` de la copie. Utiliser `stop --dev` pour terminer cet essai. L’installation Store reste en lecture seule. La garde de configuration corrige les chemins après écriture avec une [limite de concurrence connue](docs/adr/0024-config-codex-partagee.md). Après une mise à jour, `launch` repatche et exécute un diagnostic informatif. Le remplacement de la zone agent est indisponible sur un profil de repli.
 
 ## Fidélité à Codex
 

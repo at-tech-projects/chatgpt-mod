@@ -9,7 +9,6 @@ const release = (dist: string, plugin: PluginWorkspace) =>
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const crypto = yield* Crypto.Crypto
-    const group = path.basename(path.dirname(plugin.dir))
     const digest = (file: string) =>
       fs.readFile(path.join(dist, "plugins", plugin.id, file)).pipe(
         Effect.flatMap((bytes) => crypto.digest("SHA-256", bytes)),
@@ -18,7 +17,7 @@ const release = (dist: string, plugin: PluginWorkspace) =>
     return {
       id: plugin.id,
       version: plugin.version,
-      bundled: group === "examples" || group === "apps",
+      bundled: plugin.bundled,
       protocol: PROTOCOL_VERSION,
       required: [],
       manifest: yield* digest(PLUGIN_MANIFEST_FILE),

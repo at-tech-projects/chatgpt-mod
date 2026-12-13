@@ -43,6 +43,7 @@ test("builds the loader, the renderer host and plugin bundles that share the hos
       const read = (file: string) => fs.readFileString(`${dist}/${file}`)
       return {
         plugins,
+        registry: yield* read("registry.json"),
         loader: yield* read("loader/loader.cjs"),
         host: yield* read("loader/renderer-host.js"),
         preview: yield* read("plugins/design-preview/renderer.js"),
@@ -53,6 +54,9 @@ test("builds the loader, the renderer host and plugin bundles that share the hos
   )
   expect(result.plugins).toContain("example-project-badges")
   expect(result.plugins).toContain("design-preview")
+  expect(result.registry).toMatch(/"id": "orchestrator",\s*"version": "[^"]+",\s*"bundled": true/u)
+  expect(result.loader).toContain("example-project-badges")
+  expect(result.loader).toContain("design-preview")
   for (const bundle of [result.loader, result.host, result.badges]) {
     expect(bundle).not.toContain("import.meta")
   }

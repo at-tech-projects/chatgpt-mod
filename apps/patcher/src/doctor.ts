@@ -6,7 +6,7 @@ import { ensureStopped } from "./install.ts"
 import { Layout } from "./layout.ts"
 import { AppProbe } from "./probe.ts"
 import { qualify } from "./qualification.ts"
-import { currentInstall, startCopy } from "./start.ts"
+import { currentInstall, startCopy, withWindowsProfile } from "./start.ts"
 
 /** Debugging port of the copy started by `doctor` (and by `launch` after a new build). */
 export const DOCTOR_PORT = 9339
@@ -16,6 +16,7 @@ export interface DoctorOptions {
   /** Use a copy already running with this debugging port; leave it running. */
   readonly attach: boolean
   readonly dev: boolean
+  readonly examples?: boolean | undefined
   /** Also measure the kit against the app (docs/specs/fidelity.md). */
   readonly fidelity: boolean
   /** Require complete evidence on an isolated copy prepared by the caller. */
@@ -41,7 +42,11 @@ const ownCopy = (options: DoctorOptions) =>
     Effect.gen(function* () {
       yield* ensureStopped
       const { manifest } = yield* currentInstall
-      yield* startCopy(manifest, { debugPort: Option.some(options.port), dev: options.dev })
+      yield* startCopy(manifest, {
+        debugPort: Option.some(options.port),
+        dev: options.dev,
+        examples: options.examples,
+      })
     }),
     () =>
       stop.pipe(
@@ -152,4 +157,4 @@ export const doctor = (options: DoctorOptions) =>
         ...(strict ? qualification.summary : []),
       ],
     }
-  }).pipe(Effect.scoped)
+  }).pipe(Effect.scoped, withWindowsProfile(options.dev))

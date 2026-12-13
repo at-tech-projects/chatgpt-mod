@@ -31,7 +31,10 @@ export interface World {
 const makeWorld = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-install-" })
+  // macOS TMPDIR traverses /var -> /private/var. Keep link checks strict inside the fixture.
+  const root = yield* fs.realPath(
+    yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-install-" }),
+  )
   for (const version of ["1.0.0.0", "1.1.0.0"]) {
     const app = path.join(root, "WindowsApps", `OpenAI.Codex_${version}`, "app")
     const asar = makeAsar({

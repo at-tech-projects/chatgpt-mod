@@ -34,7 +34,9 @@ Le premier ajout renvoie `installed`, puis le second `unchanged`. La sortie JSON
 
 ## Plugins livrés avec le patcher
 
-Chaque version porte un booléen signé `bundled`, calculé à partir du dossier du workspace. Les exemples de `plugins/examples/*` et les plugins des applications de `apps/*` sont livrés par défaut. Un plugin direct de `plugins/*`, comme Orchestrator, demande un ajout explicite. L’identifiant du plugin ne décide jamais de cette politique.
+Le booléen signé `bundled` contrôle les fichiers livrés. Le build inclut les exemples de `plugins/examples/*`, les applications de `apps/*` et les plugins directs de `plugins/*` dont le manifeste de workspace déclare `chatgptMod.bundled` à `true`, comme Orchestrator. Les autres plugins directs restent disponibles via `add`.
+
+Le chargement est distinct de la livraison. Le build intègre au loader les identifiants des workspaces de `plugins/examples` et de la galerie `apps/preview`. Le loader écarte ces manifestes avant de lire leur JavaScript, même sur une installation existante. `launch --examples` active les démonstrations pour ce lancement, y compris avec `--dev`. Une désactivation explicite reste prioritaire. Le choix passe par `CHATGPT_MOD_EXAMPLES` et ne modifie aucun fichier de configuration. Le format du manifeste installé v1 reste inchangé. Après une mise à jour, reconstruire et réinstaller le loader.
 
 [L’installation du patcher](../../apps/patcher/src/install.ts) vérifie le catalogue et les bundles par défaut avant de modifier la copie. Elle ignore les entrées révoquées, les versions incompatibles et les dossiers absents du catalogue. Même avec `--force`, une destination occupée ou un identifiant déjà installé reste intact. Le champ `plugins` de `install.json` énumère les plugins effectivement ajoutés pendant cette installation.
 

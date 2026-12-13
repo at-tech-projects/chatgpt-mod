@@ -3,6 +3,7 @@ export {
   BRIDGE_PREFIX,
   BridgeChannels,
   CONFIG_ENV,
+  EXAMPLES_ENV,
   HOST_GLOBAL,
   LOADER_ENV,
   LOADER_FILE,

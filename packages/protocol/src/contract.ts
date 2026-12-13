@@ -26,6 +26,8 @@ export type SharedModule = (typeof SHARED_MODULES)[number]
 export const LOADER_ENV = "CHATGPT_MOD_LOADER"
 /** Overrides the plugin directory (default: %APPDATA%/chatgpt-mod/plugins). */
 export const PLUGINS_ENV = "CHATGPT_MOD_PLUGINS"
+/** Opt in to the examples for this launch only. */
+export const EXAMPLES_ENV = "CHATGPT_MOD_EXAMPLES"
 /** Overrides the user configuration file (default: %APPDATA%/chatgpt-mod/config.json). */
 export const CONFIG_ENV = "CHATGPT_MOD_CONFIG"
 /** App folder of the official Store install, given by the patcher to the copy it starts. */

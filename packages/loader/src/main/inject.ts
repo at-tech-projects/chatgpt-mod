@@ -30,7 +30,7 @@ export const injectInto = (page: AppPage, settings: LoaderSettings) =>
   Effect.gen(function* () {
     const host = yield* readText(settings.hostFile)
     const config = yield* readModConfig(settings.configFile)
-    const bundles = yield* discoverPlugins(settings.pluginsDir, config)
+    const bundles = yield* discoverPlugins(settings.pluginsDir, config, settings.excludedPlugins)
     const configs = Object.fromEntries(
       Object.entries(config.plugins).flatMap(([id, entry]) =>
         entry.config === undefined ? [] : [[id, entry.config]],

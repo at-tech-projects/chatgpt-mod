@@ -75,7 +75,10 @@ test("the launched copy is told where the official app lives", async () => {
       const path = yield* Path.Path
       yield* launch({ debugPort: Option.none(), dev: false, doctor: false })
       const official = path.join(world.root, "WindowsApps", "OpenAI.Codex_1.0.0.0", "app")
-      expect(world.started[0]?.env).toEqual({ CHATGPT_MOD_OFFICIAL_APP: official })
+      expect(world.started[0]?.env).toEqual({
+        CHATGPT_MOD_OFFICIAL_APP: official,
+        CHATGPT_MOD_EXAMPLES: "0",
+      })
     }),
   )
 })

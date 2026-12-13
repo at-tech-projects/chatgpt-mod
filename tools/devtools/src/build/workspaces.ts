@@ -7,18 +7,30 @@ const PluginPackage = Schema.fromJsonString(
   Schema.Struct({
     version: Schema.String,
     chatgptMod: Schema.optionalKey(
-      Schema.Struct({ id: PluginId, name: Schema.String, entry: Schema.String }),
+      Schema.Struct({
+        id: PluginId,
+        name: Schema.String,
+        entry: Schema.String,
+        bundled: Schema.optionalKey(Schema.Boolean),
+      }),
     ),
   }),
 )
 
 export interface PluginWorkspace {
   readonly dir: string
+  readonly example: boolean
+  readonly bundled: boolean
   readonly id: string
   readonly name: string
   readonly version: string
   readonly entryFile: string
 }
+
+const distribution = (group: string, name: string, bundled?: boolean) => ({
+  example: group === "plugins/examples" || (group === "apps" && name === "preview"),
+  bundled: group !== "plugins" || bundled === true,
+})
 
 /** Workspaces whose package.json declares a "chatgptMod" plugin entry. */
 export const pluginWorkspaces = (
@@ -52,6 +64,7 @@ export const pluginWorkspaces = (
         }
         found.push({
           dir,
+          ...distribution(group, name, pkg.chatgptMod.bundled),
           id,
           name: pluginName,
           version: pkg.version,

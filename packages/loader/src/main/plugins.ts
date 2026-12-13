@@ -31,11 +31,12 @@ export const readModConfig = (file: string) =>
     }),
   )
 
-const readBundle = (dir: string) =>
+const readBundle = (dir: string, excluded: readonly string[]) =>
   Effect.gen(function* () {
     const manifest = yield* readText(join(dir, PLUGIN_MANIFEST_FILE)).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(PluginManifest))),
     )
+    if (excluded.includes(manifest.id)) return Option.none<PluginBundle>()
     if (manifest.protocol !== PROTOCOL_VERSION) {
       yield* Effect.logWarning(`[chatgpt-mod] ${manifest.id} targets protocol ${manifest.protocol}`)
       return Option.none<PluginBundle>()
@@ -51,10 +52,16 @@ const readBundle = (dir: string) =>
   )
 
 /** Enabled plugin bundles found in `pluginsDir` (one directory per plugin), sorted by directory. */
-export const discoverPlugins = (pluginsDir: string, config: ModConfig) =>
+export const discoverPlugins = (
+  pluginsDir: string,
+  config: ModConfig,
+  excluded: readonly string[] = [],
+) =>
   listDirectories(pluginsDir).pipe(
     Effect.orElseSucceed((): ReadonlyArray<string> => []),
-    Effect.flatMap((names) => Effect.forEach(names, (name) => readBundle(join(pluginsDir, name)))),
+    Effect.flatMap((names) =>
+      Effect.forEach(names, (name) => readBundle(join(pluginsDir, name), excluded)),
+    ),
     Effect.flatMap((found) =>
       Effect.gen(function* () {
         const bundles = found.flatMap((bundle) => (Option.isSome(bundle) ? [bundle.value] : []))

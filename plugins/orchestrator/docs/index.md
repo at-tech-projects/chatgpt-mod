@@ -8,7 +8,7 @@ Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. V
 
 ## Faire un premier essai
 
-1. Installez le plugin avec `codex-mod add orchestrator` depuis le registre local du mod. Relancez la copie moddée de Codex.
+1. Lancez la copie moddée de Codex. Orchestrator est inclus par défaut. Si vous utilisez une ancienne installation sans le plugin, ajoutez-le avec `codex-mod add orchestrator` depuis le registre local puis relancez la copie.
 2. Ouvrez **Paramètres › Mods › Orchestrator** et vérifiez le **Projet**. Pour un essai local, gardez **SQLite local** comme **Source** et réglez **Tâches simultanées** sur 1. Cliquez sur **Enregistrer**. Sans réglage, le projet utilise **SQLite local** et trois tâches simultanées.
 3. Ouvrez l’écran **Nouveau chat** et choisissez le projet. Dans la ligne au-dessus du champ, à droite du projet, activez **Orchestrator**.
 4. Décrivez le travail puis envoyez. La première ligne devient le titre du ticket, le message entier sa description. Par exemple, écrivez « Retrouver mon brouillon » puis, à la ligne, « Quand je passe du chat A au chat B puis reviens au chat A, je retrouve le texte non envoyé. Le chat B conserve son propre brouillon. »

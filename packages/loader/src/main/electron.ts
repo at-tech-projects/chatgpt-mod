@@ -78,7 +78,11 @@ export const appDataDir = () => app.getPath("appData")
 export const appVersion = () => app.getVersion()
 
 /** Folder of the running ChatGPT.exe: the patched copy's app folder. */
-export const appExeDir = () => dirname(app.getPath("exe"))
+export const appExeDir = () => {
+  const bin = dirname(app.getPath("exe"))
+  // On macOS config paths may reference any resource inside the bundle.
+  return bin.endsWith(".app/Contents/MacOS") ? dirname(dirname(bin)) : bin
+}
 
 export const homeDir = () => app.getPath("home")
 

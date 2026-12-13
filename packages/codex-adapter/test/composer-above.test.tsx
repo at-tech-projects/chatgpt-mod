@@ -65,7 +65,8 @@ for (const [appVersion, file, selector] of [
       })
       layout.setAttribute("inert", "")
       await waitFor(() => {
-        expect(document.querySelector(anchor)).toBeNull()
+        // Avoid formatting the entire Happy DOM tree on each waitFor retry.
+        expect(document.querySelector(anchor) === null).toBe(true)
       })
       layout.removeAttribute("inert")
       await waitFor(() => {
