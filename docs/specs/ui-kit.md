@@ -1,6 +1,6 @@
 # Spec — UI kit et preview
 
-Paquets : `packages/ui` (public, `@chatgpt-mod/ui`), `packages/codex-adapter/src/theme` (profils de thème, interne) et `apps/preview` (plugin `design-preview`). Décisions : [ADR 0006](../adr/0006-regle-d-or.md), [0007 thème](../adr/0007-theme-du-kit-ui.md), [0008 composants](../adr/0008-composants-du-kit-ui.md), [0009 React partagé](../adr/0009-react-partage-par-l-hote.md). Recherche : [docs/research/ui-kit](../research/ui-kit/README.md).
+Paquets : `packages/ui` (public, `@chatgpt-mod/ui`), `packages/codex-adapter/src/profiles/<build>/theme.ts` (profils de thème, internes) et `apps/preview` (plugin `design-preview`). Décisions : [ADR 0006](../adr/0006-regle-d-or.md), [0007 thème](../adr/0007-theme-du-kit-ui.md), [0008 composants](../adr/0008-composants-du-kit-ui.md), [0009 React partagé](../adr/0009-react-partage-par-l-hote.md). Recherche : [docs/research/ui-kit](../research/ui-kit/README.md).
 
 ## Principe
 
@@ -101,8 +101,9 @@ Utilisez un `IconButton` avec un libellé précis, `aria-expanded` et `aria-cont
 
 - 322 jetons `--cgm-*` : couleurs (texte, surfaces, bordures, anneau, remplissages, champs, infobulle, menu, interrupteur, case, contrôle segmenté, code), intentions (`<couleur>-<variante>-<partie>` et `<couleur>-text`), typographie, espacement, rayons, `corner-shape`, tailles/gouttières/icônes/rayons de contrôles, métriques de menus, infobulles, popovers et dialogues, ombres et mouvement. Table complète et valeurs : [tokens.md](../research/ui-kit/tokens.md).
 - Défauts dans `@layer cgm-defaults` sur `:root` (clair/sombre par `light-dark()`).
-- Profil `codex-26.1201` (`packages/codex-adapter/src/theme/codex-26.1201.ts`) installé par le plugin cœur au démarrage, retiré à son arrêt. Valeur commençant par `--` : variable Codex avec repli sur le défaut ; sinon expression CSS. Variables Codex absentes : avertissement `[chatgpt-mod] theme …: n Codex variable(s) missing` dans la console.
-- **Nouveau build Codex** : relancer la mesure (méthode dans la recherche), comparer à tokens.md, ajouter un profil `codex-<version>.ts` en tête de `THEMES`.
+- Le [moteur de thème](../../packages/codex-adapter/src/theme) installe au démarrage le thème du profil de build choisi par `selectProfile`, puis le retire à l'arrêt du cœur. Le [thème 26.1201](../../packages/codex-adapter/src/profiles/26-1201/theme.ts) définit les associations de jetons. [Le thème de 26.1209](../../packages/codex-adapter/src/profiles/26-1209/theme.ts) les hérite et ajoute ses surcharges CSS. Une version inconnue reçoit le thème historique, sans ces surcharges.
+- Une valeur qui commence par `--` désigne une variable Codex avec repli sur le défaut du kit. Les autres valeurs sont des expressions CSS. Si des variables manquent, la console affiche `[chatgpt-mod] theme …: n Codex variable(s) missing`. Le nom de thème affiché est `26.1201` pour les associations historiques, y compris quand elles sont héritées par 26.1209.
+- **Nouveau build Codex**. Relancer la mesure, comparer à la [table des jetons](../research/ui-kit/tokens.md) et déclarer les différences dans `src/profiles/<build>/theme.ts`. Le profil de build expose ce thème dans son champ `theme` et s’enregistre dans [`profiles.ts`](../../packages/codex-adapter/src/profiles.ts).
 
 ## Preview (`apps/preview`, plugin `design-preview`)
 

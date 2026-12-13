@@ -5,11 +5,11 @@ import { Effect } from "effect"
 
 GlobalRegistrator.register()
 const { act, cleanup, render } = await import("@testing-library/react")
-const { colorReader } = await import("../../src/fidelity/color.ts")
-const { firstVisible, measurePair } = await import("../../src/fidelity/pair.ts")
-const { SAMPLES } = await import("../../src/fidelity/samples.tsx")
-const { selectProfile } = await import("../../src/profiles.ts")
-const { installTheme } = await import("../../src/theme/index.ts")
+const { colorReader } = await import("../../../src/fidelity/color.ts")
+const { firstVisible, measurePair } = await import("../../../src/fidelity/pair.ts")
+const { SAMPLES } = await import("../../../src/fidelity/samples.tsx")
+const { selectProfile } = await import("../../../src/profiles.ts")
+const { installTheme } = await import("../../../src/theme/index.ts")
 
 afterEach(() => {
   cleanup()
@@ -56,10 +56,12 @@ test.each([
       input: styles(".cgm-input__control").color,
       shadow: styles(".cgm-tooltip").boxShadow,
     })
-    const themed = (build: string) =>
-      Effect.runSync(
-        Effect.scoped(Effect.andThen(installTheme(document, build), Effect.sync(read))),
+    const themed = (build: string) => {
+      const { profile } = selectProfile(build)
+      return Effect.runSync(
+        Effect.scoped(Effect.andThen(installTheme(document, profile.theme), Effect.sync(read))),
       )
+    }
     const original = read()
     expect(original.shadow).toContain("0.5px")
     expect(themed(version)).toEqual({

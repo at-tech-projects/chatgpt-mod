@@ -289,7 +289,7 @@ test("26.1209 gives the plugin a stable native pane without changing the review 
     await act(() => Effect.runPromise(tabs.open("board", "board")))
     const props = tabsOf(scope)[1]?.props
     const paneWidth = kinds.get("chatgpt-mod:tab")?.paneWidth
-    document.body.insertAdjacentHTML("beforeend", await fixture("tab-split-26.1209.html"))
+    document.body.insertAdjacentHTML("beforeend", await fixture("26-1209/tab-split.html"))
     const grip = document.querySelector('[role="separator"]')
     const pane = paneWidth?.(props)
     if (!grip || !pane || !("initialWidth" in pane)) throw new Error("Missing native split")

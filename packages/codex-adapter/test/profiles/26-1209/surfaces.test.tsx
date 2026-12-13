@@ -14,15 +14,15 @@ import {
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect, Exit, Schema, Scope } from "effect"
 
-import { selectProfile } from "../../src/profiles.ts"
+import { selectProfile } from "../../../src/profiles.ts"
 
 GlobalRegistrator.register()
 const { act, fireEvent, waitFor, within } = await import("@testing-library/react")
 const { makeCodexAdapter } = await import("@chatgpt-mod/codex-adapter")
-const { fixture } = await import("../harness.ts")
+const { fixture } = await import("../../harness.ts")
 const version = "26.1209.22210"
 const { profile } = selectProfile(version)
-const page = await fixture("codex-26.1209.22210.html")
+const page = await fixture("26-1209/codex.html")
 
 const element = (selector: string) => {
   const match = document.querySelector<HTMLElement>(selector)

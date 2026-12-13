@@ -1,7 +1,7 @@
 import { reloadPages } from "@chatgpt-mod/cdp"
 import { Effect, FileSystem, Path, Stream } from "effect"
 
-import { buildAll } from "./build/build.ts"
+import { buildAll } from "./build.ts"
 
 const WATCHED = ["packages", "plugins", "apps/preview/src"]
 

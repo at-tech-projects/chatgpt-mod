@@ -1,6 +1,6 @@
 # Orchestrator · Historique du pilote séquentiel
 
-Le [contrat V1](v1.md) et les [séquences](sequences.md) remplacent cette première proposition. Le [pilote séquentiel](../../../plugins/orchestrator/test/pilot/entry.tsx) reste accessible dans les tests de régression. L’installation actuelle garde le compositeur natif.
+Le [contrat V1](v1/index.md) et les [séquences](sequences.md) remplacent cette première proposition. Le [pilote séquentiel](../../../plugins/orchestrator/test/pilot/entry.tsx) reste accessible dans les tests de régression. L’installation actuelle garde le compositeur natif.
 
 ## Parcours historique du pilote local
 

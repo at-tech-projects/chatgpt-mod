@@ -5,7 +5,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
 import { buildAll } from "./build/build.ts"
-import { dev } from "./dev.ts"
+import { dev } from "./build/dev.ts"
 import { loadPluginGuides } from "./docs/plugin-guides.ts"
 import { checkSdkDocs } from "./docs/sdk-changes.ts"
 

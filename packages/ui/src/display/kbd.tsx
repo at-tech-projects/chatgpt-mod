@@ -1,4 +1,4 @@
-import { shortcutKeys } from "../shortcut.ts"
+import { shortcutKeys } from "../controls/shortcut.ts"
 import { UiStyles } from "../styles/index.tsx"
 
 export interface KbdProps {

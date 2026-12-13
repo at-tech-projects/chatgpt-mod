@@ -14,7 +14,7 @@ const { profile } = selectProfile("26.1201.41126")
 let page = ""
 beforeAll(async () => {
   GlobalRegistrator.register()
-  page = await Bun.file(new URL("../fixtures/codex-26.1201.html", import.meta.url)).text()
+  page = await Bun.file(new URL("../fixtures/26-1201/codex.html", import.meta.url)).text()
 })
 beforeEach(() => {
   document.body.innerHTML = page

@@ -11,7 +11,7 @@ const { act, fireEvent, waitFor } = await import("@testing-library/react")
 const { fakeBridge, fixture, startCore } = await import("../harness.ts")
 const { SEARCH_FROM } = await import("../../src/mods-settings/page.tsx")
 
-const settingsPage = await fixture("settings-26.1201.html")
+const settingsPage = await fixture("26-1201/settings.html")
 afterEach(() => {
   document.body.replaceChildren()
   document.head.replaceChildren()

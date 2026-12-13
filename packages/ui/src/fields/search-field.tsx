@@ -1,8 +1,8 @@
 import { useRef } from "react"
 
 import { IconButton } from "../controls/button.tsx"
+import { useShortcut } from "../controls/shortcut.ts"
 import { Icon } from "../display/icon.tsx"
-import { useShortcut } from "../shortcut.ts"
 import { UiStyles } from "../styles/index.tsx"
 
 export interface SearchFieldProps {

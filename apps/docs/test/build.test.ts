@@ -168,7 +168,7 @@ test("keeps flat routes and Markdown exports for spec subfolders", () =>
   run(
     Effect.gen(function* () {
       const { write, build } = yield* fixture
-      const example = '[Étape](v1.md#etape-un "Titre")'
+      const example = '[Étape](v1/index.md#etape-un "Titre")'
       const group = [
         "# Groupe",
         example,
@@ -179,20 +179,22 @@ test("keeps flat routes and Markdown exports for spec subfolders", () =>
         "    " + example,
         "[Code](../../../packages/sdk/package.json)",
       ].join("\n\n")
-      const version = "# Version\n\n## Étape un\n\n[Ancre](#etape-un) · [Hooks](../hooks.md)"
-      const decision = "# Décision\n\n[Version](../specs/group/v1.md#etape-un)"
+      const version =
+        "# Version\n\n## Étape un\n\n[Ancre](#etape-un) · [Groupe](../index.md) · [Hooks](../../hooks.md)"
+      const decision = "# Décision\n\n[Version](../specs/group/v1/index.md#etape-un)"
       const code =
         "https://github.com/at-tech-projects/chatgpt-mod/blob/HEAD/packages/sdk/package.json"
       const research =
         "https://github.com/at-tech-projects/chatgpt-mod/blob/HEAD/docs/research/notes.md"
-      const hooks = "# hooks\n\n[Groupe](group/index.md) · [Notes](../research/notes.md#detail)"
-      const exportedHooks = `# hooks\n\n[Groupe](/docs/specs/group.md) · [Notes](${research}#detail)`
+      const hooks =
+        "# hooks\n\n[Groupe](group/index.md) · [Version](group/v1/) · [Notes](../research/notes.md#detail)"
+      const exportedHooks = `# hooks\n\n[Groupe](/docs/specs/group.md) · [Version](/docs/specs/group-v1.md) · [Notes](${research}#detail)`
       const exportedGroup = group
-        .replace(example, example.replace("v1.md", "/docs/specs/group-v1.md"))
+        .replace(example, example.replace("v1/index.md", "/docs/specs/group-v1.md"))
         .replace("../other/index.md", "/docs/specs/other.md")
         .replace("../../../packages/sdk/package.json", code)
       yield* write("docs/specs/group/index.md", group)
-      yield* write("docs/specs/group/v1.md", version)
+      yield* write("docs/specs/group/v1/index.md", version)
       yield* write("docs/specs/other/index.md", "# Autre\n\n## Annexe")
       yield* write("docs/research/notes.md", "# Notes\n\n## Détail")
       yield* write("docs/specs/hooks.md", hooks)
@@ -201,9 +203,17 @@ test("keeps flat routes and Markdown exports for spec subfolders", () =>
       expect(files.get("/sdk/group/")).toContain('href="/sdk/group-v1/#etape-un"')
       expect(files.get("/sdk/group-v1/")).toContain('id="etape-un"')
       expect(files.get("/sdk/hooks/")).toContain('href="/sdk/group/"')
+      expect(files.get("/sdk/hooks/")).toContain('href="/sdk/group-v1/"')
+      expect(files.get("/sdk/group-v1/")).toContain('href="/sdk/group/"')
+      expect(files.get("/sdk/group-v1/")).toContain('href="/sdk/hooks/"')
       expect(files.has("/sdk/group/v1/")).toBe(false)
-      const exportedVersion = version.replace("../hooks.md", "/docs/specs/hooks.md")
-      const exportedDecision = decision.replace("../specs/group/v1.md", "/docs/specs/group-v1.md")
+      const exportedVersion = version
+        .replace("../index.md", "/docs/specs/group.md")
+        .replace("../../hooks.md", "/docs/specs/hooks.md")
+      const exportedDecision = decision.replace(
+        "../specs/group/v1/index.md",
+        "/docs/specs/group-v1.md",
+      )
       expect(files.get("/docs/specs/group-v1.md")).toBe(exportedVersion)
       expect(files.get("/docs/specs/group.md")).toBe(exportedGroup)
       expect(files.get("/docs/specs/hooks.md")).toBe(exportedHooks)
@@ -215,12 +225,13 @@ test("keeps flat routes and Markdown exports for spec subfolders", () =>
       )
       expect(full).toContain(exportedHooks)
       expect(full).toContain(exportedDecision)
+      expect(files.has("/docs/specs/group/v1/index.md")).toBe(false)
       expect(files.has("/docs/specs/group/v1.md")).toBe(false)
       expect(files.get("/sdk/group-v1/")).toContain('href="/docs/specs/group-v1.md"')
       expect(files.get("/llms.txt")).toContain("(/docs/specs/group-v1.md)")
       expect(files.get("/search.json")).toContain('"/sdk/group-v1/#etape-un"')
       const isolated = yield* Effect.flip(
-        build("# Guide\n\n[Version](../../../docs/specs/group/v1.md#etape-un)"),
+        build("# Guide\n\n[Version](../../../docs/specs/group/v1/index.md#etape-un)"),
       )
       expect(isolated.message).toContain("Invalid link in plugins/demo/docs/index.md")
       yield* write("docs/specs/group-v1.md", "# Doublon")

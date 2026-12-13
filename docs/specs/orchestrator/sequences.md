@@ -1,6 +1,6 @@
 # Orchestrator · Cycle de vie des tickets, agents et worktrees
 
-[Contrat V1](v1.md) · [Délégation](../../adr/0026-delegation.md) · [API du framework](../plugin-api.md)
+[Contrat V1](v1/index.md) · [Délégation](../../adr/0026-delegation.md) · [API du framework](../plugin-api.md)
 
 Pour comprendre **qui travaille où**, commencez par le diagramme 4 et son exemple. Le diagramme 7 détaille le nettoyage. La branche appartient au parcours du ticket ou de la spécialité. Le dossier appartient à un seul agent à la fois.
 

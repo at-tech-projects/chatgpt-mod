@@ -19,7 +19,7 @@ export const agentComposer = (doc: Document) => {
   return editor.closest("[data-composer-body]")?.parentElement === layout ? layout : null
 }
 
-/** Only the local, single-composer scene in codex-26.1201.html has independent thread evidence. */
+/** Only the local, single-composer scene in test/fixtures/26-1201/codex.html has independent thread evidence. */
 export const agentSurface = (doc: Document, chatId: string) => {
   const rows = doc.querySelectorAll<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')
   if (rows.length !== 1 || rows[0]?.dataset["appActionSidebarThreadId"] !== `local:${chatId}`) {

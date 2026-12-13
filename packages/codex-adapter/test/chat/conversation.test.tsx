@@ -10,7 +10,7 @@ import { fixture, receive, startCore } from "../harness.ts"
 let codex = ""
 beforeAll(async () => {
   GlobalRegistrator.register()
-  codex = await fixture("codex-26.1201.html")
+  codex = await fixture("26-1201/codex.html")
 })
 afterEach(() => {
   document.body.replaceChildren()

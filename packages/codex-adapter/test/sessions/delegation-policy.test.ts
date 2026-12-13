@@ -188,7 +188,7 @@ const rpcTurn = async (call: unknown) => {
 }
 
 test("plugins share the host lock across Sessions, AppServer and SessionWorkflow until unload", async () => {
-  document.body.innerHTML = await fixture("codex-26.1201.html")
+  document.body.innerHTML = await fixture("26-1201/codex.html")
   const sent = transport()
   const { bridge, interceptors } = fakeBridge()
   const replacement = {

@@ -11,14 +11,14 @@
 
 1. **Le kit ne lit que ses propres variables**, `--cgm-<nom>` : 322 jetons sémantiques définis dans `packages/ui/src/theme` (couleurs de texte, surfaces, bordures, remplissages, contrôles, 8 couleurs d'intention × 4 variantes, typographie, tailles de contrôles, rayons, ombres, mouvement). Les composants y accèdent par `var(--cgm-…)` ; un test de contrat vérifie que la feuille du kit ne référence aucun jeton inconnu.
 2. **Valeurs par défaut** : chaque jeton a une valeur claire/sombre (`light-dark()`) mesurée sur Codex 26.1201, déclarée dans `@layer cgm-defaults`. Le kit s'affiche donc correctement sans profil (tests, hôte inconnu).
-3. **Profil de thème par build dans l'adaptateur** : `packages/codex-adapter/src/theme` associe chaque jeton à une variable ou une expression Codex (`--cgm-text → --color-text`, `--cgm-primary-soft-bg → --color-background-accent-soft-alpha`…) et installe une feuille hors couche, `:where(:root, [data-theme], [data-chatgpt-mod-anchor]) { --cgm-x: var(--codex-y, <défaut du kit>) }`. Elle gagne sur les défauts, et une variable Codex disparue retombe sur le défaut du kit ; l'adaptateur journalise les variables absentes. Le profil est choisi d'après `app.getVersion()`, le plus récent sert de repli.
+3. **Profil de thème par build dans l'adaptateur**. Les associations de jetons aux variables ou expressions Codex (par exemple `--cgm-text → --color-text`) vivent dans [le profil 26.1201](../../packages/codex-adapter/src/profiles/26-1201/theme.ts). [Le profil 26.1209](../../packages/codex-adapter/src/profiles/26-1209/theme.ts) hérite de ces associations et ajoute ses surcharges CSS. `selectProfile` choisit le profil d'après la version de l'application. Une version inconnue reçoit le profil historique 26.1201, sans les surcharges de 26.1209. Le moteur générique dans [`src/theme`](../../packages/codex-adapter/src/theme) installe la feuille du profil sélectionné hors couche. Chaque variable Codex absente laisse place au défaut du kit et l'adaptateur signale les variables manquantes.
 4. **Résolution au bon endroit** : déclarer la correspondance aussi sur `[data-theme]` et sur les hôtes d'ancres fait résoudre les variables Codex dans le contexte où le plugin est monté (la barre latérale surcharge `--color-text` quand le fond d'écran teinte la sidebar).
-5. **Nouvelle arête** `codex-adapter → ui` (`.oxlintrc.json`, `package.json`) : le profil importe la liste des jetons et leurs défauts, et un test vérifie qu'il les couvre tous.
+5. **Nouvelle arête** `codex-adapter → ui` (`.oxlintrc.json`, `package.json`). Le moteur importe la liste des jetons et leurs défauts. Un test vérifie la couverture du profil.
 
 ## Conséquences
 
 - Thème clair/sombre, accent, préréglages d'apparence et échelle de police sont suivis sans code : ce sont les variables Codex qui changent.
-- Une nouvelle version de Codex se traite dans un seul fichier de profil ; `docs/research/ui-kit/tokens.md` donne la table à revérifier.
+- Pour un nouveau build, les correspondances et les surcharges propres au thème se déclarent dans `src/profiles/<build>/theme.ts`. La [table des jetons](../research/ui-kit/tokens.md) sert de référence pour les mesures.
 - Ajouter un jeton au kit demande de l'ajouter au profil (le test de l'adaptateur échoue sinon).
 - Les valeurs par défaut reflètent le préréglage mesuré ; elles ne servent qu'en l'absence de profil ou de variable.
 
