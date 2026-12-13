@@ -20,7 +20,7 @@ afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
-const nativeContent = () => document.querySelector("#native-content")
+const nativeContent = () => document.querySelector<HTMLElement>("#native-content")
 const selectedNativeEntry = () => document.querySelector('[aria-label="Compte"]')
 
 const names = ["Zèbre", "Alpha", "Éclair", "Bravo", "Delta", "Écho", "Foxtrot", "Golf"]
@@ -91,12 +91,12 @@ test("a long list of mods is sorted, searchable without accents, and closing the
     })
     expect(document.querySelector("#chatgpt-mod-setting-value-5")).not.toBeNull()
     expect(sections()).toEqual(["codex-adapter", "mod-5"])
-    expect(nativeContent()?.hasAttribute("data-chatgpt-mod-replaced")).toBe(true)
+    expect(nativeContent()?.dataset["chatgptModReplaced"] !== undefined).toBe(true)
     expect(selectedNativeEntry()?.hasAttribute("aria-current")).toBe(false)
   } finally {
     await close()
   }
-  expect(nativeContent()?.hasAttribute("data-chatgpt-mod-replaced")).toBe(false)
+  expect(nativeContent()?.dataset["chatgptModReplaced"] !== undefined).toBe(false)
   expect(selectedNativeEntry()?.getAttribute("aria-current")).toBe("page")
   expect(document.querySelector("[data-chatgpt-mod-settings-page]")).toBeNull()
 })
@@ -145,7 +145,7 @@ test("the Mods page lists plugins and mounts a plugin's settings only on its pag
     expect(pageTitle()).toBe("Mods")
     // One mod: no search field until the list gets long.
     expect(document.querySelector('input[type="search"]')).toBeNull()
-    expect(nativeContent()?.hasAttribute("data-chatgpt-mod-replaced")).toBe(true)
+    expect(nativeContent()?.dataset["chatgptModReplaced"] !== undefined).toBe(true)
     expect(selectedNativeEntry()?.hasAttribute("aria-current")).toBe(false)
     act(() => {
       modRow("with-settings")?.click()
@@ -193,7 +193,7 @@ test("the Mods page lists plugins and mounts a plugin's settings only on its pag
     await waitFor(() => {
       expect(document.querySelector("[data-chatgpt-mod-settings-page]")).toBeNull()
     })
-    expect(nativeContent()?.hasAttribute("data-chatgpt-mod-replaced")).toBe(false)
+    expect(nativeContent()?.dataset["chatgptModReplaced"] !== undefined).toBe(false)
     expect(selectedNativeEntry()?.getAttribute("aria-current")).toBe("page")
   } finally {
     await close()

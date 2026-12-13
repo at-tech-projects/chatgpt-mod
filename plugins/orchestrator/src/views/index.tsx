@@ -6,7 +6,6 @@ import type { BoardProps } from "./model.ts"
 export { Inspector } from "./tracking/inspector.tsx"
 export { NewChatSwitch } from "./settings/new-chat.tsx"
 export { Overview } from "./tracking/overview.tsx"
-export { TrackerSettings } from "./settings/tracker.tsx"
 
 export const Summary = ({ board, onOpen }: BoardProps & { readonly onOpen: () => void }) => {
   const { progress } = useReadable(board.view)

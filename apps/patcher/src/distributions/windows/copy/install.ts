@@ -8,8 +8,8 @@ import { assertOutsideOfficial } from "../guard.ts"
 import { type InstallManifest, writeManifest } from "../manifest.ts"
 import { AppProcesses, processesUnder } from "../processes.ts"
 import { repairCodexConfigQuietly } from "../shared-config.ts"
-// oxlint-disable-next-line import/max-dependencies -- the install orchestrates every step and the destination guard is one more
 import { StoreApp } from "../store.ts"
+// oxlint-disable-next-line import/max-dependencies -- the install orchestrates every step and the destination guard is one more
 import { patchApp } from "./patch-app.ts"
 
 /** Refuses to touch the patched copy while one of its processes is running. */
