@@ -111,7 +111,7 @@ export const makeCodexServices = (
       conversation,
       chatNavigation,
       approvals,
-      composer: yield* makeComposer(doc, profile, rpc, watcher),
+      composer: yield* makeComposer(doc, profile, rpc, watcher, core.exact),
       workspace,
       agent: yield* makeAgentSettings(traffic, conversation),
       rpc,

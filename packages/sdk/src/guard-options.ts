@@ -15,6 +15,23 @@ export const parseGuardOptions = Schema.decodeUnknownEffect(
   { onExcessProperty: "error" },
 )
 
+/** Where a dedicated chat starts when no source conversation exists (new-chat screen). */
+export const GuardedTarget = Schema.Struct({
+  /** Absolute folder of the project, the one Codex would give a local chat. */
+  cwd: Schema.NonEmptyString,
+  /** Model chosen on the screen, null for the Codex default. */
+  model: Schema.NullOr(Schema.NonEmptyString),
+  /** Title of the chat in the sidebar. */
+  name: Schema.optionalKey(
+    Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(120)),
+  ),
+})
+export type GuardedTarget = typeof GuardedTarget.Type
+
+export const parseGuardTarget = Schema.decodeUnknownEffect(GuardedTarget, {
+  onExcessProperty: "error",
+})
+
 export const Result = Schema.Struct({
   status: Schema.Literals(["protected", "guarded", "blocked"]),
   chatId: Id,
@@ -36,6 +53,11 @@ export type GuardOperation = (
   options?: GuardedSessionOptions,
 ) => Action<SessionProtection>
 
+export type GuardTargetOperation = (
+  target: GuardedTarget,
+  options?: GuardedSessionOptions,
+) => Action<SessionProtection>
+
 export interface SessionGuardOperations {
   /** Recheck the assurance level. Only protected denotes an all-client guarantee. */
   readonly protection: (chatId: string) => Action<SessionProtection>
@@ -43,6 +65,11 @@ export interface SessionGuardOperations {
   readonly createProtected: (chatId: string) => Action<SessionProtection>
   /** Explicit opt-in. The dedicated chat has a local tool guard, not all-client protection. */
   readonly createGuarded?: GuardOperation
+  /**
+   * Explicit opt-in without a source chat (new-chat screen). Success is always guarded and
+   * names a new chat; any refusal fails, since there is no source to keep.
+   */
+  readonly createGuardedAt?: GuardTargetOperation
   /** Reapply the same guard at cold load, never silently change a loaded conversation. */
   readonly resumeGuarded?: GuardOperation
   /** Only for a reserved guarded parent and a checkout confirmed by the host. */

@@ -51,6 +51,25 @@ export interface PromptCall {
   readonly write: (args: ReadonlyArray<unknown>, text: string) => ReadonlyArray<unknown>
 }
 
+/** The new-chat screen: its composer, what it would start and its two ways to send. */
+export interface NewChatProfile {
+  /** Composer root of the new-chat screen on display, or null (thread composers excluded). */
+  readonly root: (doc: Document) => HTMLElement | null
+  /** Rich editor inside that root. */
+  readonly editor: string
+  /** Folder (local projects only) and model the screen would start a chat with. */
+  readonly target: (root: HTMLElement) => {
+    readonly cwd: string | null
+    readonly model: string | null
+  }
+  /** Event emitter the editor's keyboard shortcuts send through, or null. */
+  readonly submitEmitter: (root: HTMLElement) => object | null
+  /** Name of the emitter event that sends the draft. */
+  readonly submitEvent: string
+  /** The send button of that root (not the voice, dictation or model buttons). */
+  readonly isSendButton: (button: Element, root: HTMLElement) => boolean
+}
+
 interface RpcProfile {
   readonly prompts: ReadonlyArray<PromptCall>
   /** Call carrying app-server requests: args = [method, params, options]. */
@@ -220,6 +239,8 @@ export interface BuildProfile {
   /** Attributes whose changes must refresh anchors and state (besides added/removed nodes). */
   readonly watchedAttributes: ReadonlyArray<string>
   readonly composer: { readonly editor: string }
+  /** Builds whose new-chat screen is known: plugins can hold its send (Composer.claimNewChat). */
+  readonly newChat?: NewChatProfile
   /** Exclusive targets must prove their identity independently of the active chat signal. */
   readonly sessionSurfaces: Readonly<
     Partial<Record<SessionSurfaceName, (doc: Document, chatId: string) => HTMLElement | null>>

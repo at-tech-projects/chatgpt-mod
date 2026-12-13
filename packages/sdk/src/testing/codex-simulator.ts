@@ -23,6 +23,25 @@ interface SimulatorOptions {
 }
 
 type Server = ReturnType<typeof simulatedSessions>
+type Stores = { storage: ReturnType<typeof fakeStorage>; trackers: ReturnType<typeof fakeTrackers> }
+
+/** A test core on the simulator. The new-chat screen shows the simulated project as selected. */
+const simulatedCore = (
+  server: Server,
+  worktrees: ReturnType<typeof simulatedWorktrees>["service"],
+  stores: Stores,
+  projectId: string,
+  chatId: string,
+) => {
+  const cwd = server.thread(chatId).cwd
+  const instances = { "new-chat.setup": [{ cwd }] }
+  const core = testCore({ ...stores, worktrees, sessions: server.service, instances })
+  core.workspace.projects.set({
+    status: "ready",
+    value: [{ id: projectId, name: projectId, roots: [cwd] }],
+  })
+  return core
+}
 
 const controls = (core: ReturnType<typeof testCore>, server: Server) => {
   const emit = async (event: SessionEvent) => {
@@ -73,11 +92,7 @@ export const createCodexSimulator = (options: SimulatorOptions = {}) => {
   const storage = options.storage ?? fakeStorage()
   const trackers = options.trackers ?? fakeTrackers()
   const spawn = async (...plugins: readonly Plugin[]) => {
-    const core = testCore({ storage, trackers, worktrees: trees.service, sessions: server.service })
-    core.workspace.projects.set({
-      status: "ready",
-      value: [{ id: projectId, name: projectId, roots: [server.thread(chatId).cwd] }],
-    })
+    const core = simulatedCore(server, trees.service, { storage, trackers }, projectId, chatId)
     const host = await core.start(...plugins)
     core.showChat(chatId)
     return {

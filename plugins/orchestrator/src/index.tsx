@@ -33,7 +33,7 @@ import { AgentScreen } from "./agent-screen.tsx"
 import { createHub, type Hub, inspectorId } from "./hub.ts"
 import { Preferences } from "./project-settings.tsx"
 import { RootSummary } from "./root-summary.tsx"
-import { Inspector, Overview, Summary } from "./views/index.tsx"
+import { Inspector, NewChatSwitch, Overview, Summary } from "./views/index.tsx"
 
 interface Navigation {
   hub: Hub
@@ -190,6 +190,9 @@ export const plugin = definePlugin({
       yield* registerTab(agent)
       yield* mount(Anchors.Composer.Above, Root)
       yield* mount(Anchors.Window.TitleBar, Header)
+      yield* mount(Anchors.NewChat.Setup, ({ cwd }) => (
+        <NewChatSwitch hub={hub} inspector={inspectorId} cwd={cwd} />
+      ))
       yield* mount(Anchors.Settings.Section, () => <Preferences hub={hub} />)
     }),
 })

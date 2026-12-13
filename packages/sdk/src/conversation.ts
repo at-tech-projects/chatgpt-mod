@@ -122,9 +122,12 @@ export class ConversationState extends Context.Service<
 export class ChatNavigation extends Context.Service<
   ChatNavigation,
   {
-    /** Supported only once the destination is on screen. Refuses a stale source. */
+    /**
+     * Supported only once the destination is on screen. Refuses a stale source. `from: null`
+     * leaves the new-chat screen, and only while no chat is on screen.
+     */
     readonly open: (target: {
-      readonly from: string
+      readonly from: string | null
       readonly to: string
     }) => Effect.Effect<Support>
   }

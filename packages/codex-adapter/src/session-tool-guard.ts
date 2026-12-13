@@ -1,5 +1,6 @@
 import {
   type AppServer,
+  type GuardedTarget,
   type GuardedSessionOptions,
   SessionError,
   type Sessions,
@@ -88,6 +89,13 @@ const matchesOpen = (source: SessionThread, thread: typeof Thread.Type, resume: 
 const matchesParent = (parent: SessionThread, source: SessionThread) =>
   canOpen(parent, false) && parent.cwd === source.cwd
 
+const COORDINATION = "Coordination des agents"
+
+const nameParent = (server: AppServer["Service"], threadId: string, name: string) =>
+  server
+    .request("thread/name/set", { threadId, name })
+    .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Empty)))
+
 const openParent =
   (server: AppServer["Service"], read: Service["read"], resume: boolean) =>
   (id: string, settings?: GuardedSessionOptions) =>
@@ -113,15 +121,47 @@ const openParent =
       const parent = yield* read(thread.id)
       if (!matchesParent(parent, source) || !(yield* installed(server, parent))) return blocked(id)
       if (!resume) {
-        const result = yield* server.request("thread/name/set", {
-          threadId: parent.id,
-          name: "Coordination des agents",
-        })
-        yield* Schema.decodeUnknownEffect(Empty)(result)
+        yield* nameParent(server, parent.id, COORDINATION)
         if (!(yield* recheck(server, read, parent))) return blocked(id)
       }
       return guarded(parent.id, choice)
     }).pipe(Effect.mapError(failed))
+
+// Windows folders compare without case or separator style; the server may normalize either.
+const sameFolder = (left: string, right: string) =>
+  left.replaceAll("/", "\\").toLowerCase() === right.replaceAll("/", "\\").toLowerCase()
+
+const refused = (message = "Contrôle local non confirmé.") =>
+  Effect.fail(new SessionError({ reason: "unavailable", message }))
+
+/** The same dedicated parent as openParent, started in a project folder without a source chat. */
+const openTarget =
+  (server: AppServer["Service"], read: Service["read"]) =>
+  (target: GuardedTarget, settings?: GuardedSessionOptions) =>
+    Effect.gen(function* () {
+      if (!/^[a-z]:[\\/]/iu.test(target.cwd) || managedWorktree.test(target.cwd))
+        return yield* refused("Ce dossier ne peut pas accueillir une session encadrée.")
+      const choice = yield* Effect.result(coordinationModels(server, target.model))
+      if (choice._tag === "Failure") return yield* refused(choice.failure.message)
+      const raw = yield* server.request("thread/start", {
+        ...sessionFlags(choice.success.child, settings),
+        cwd: target.cwd,
+        model: target.model,
+      })
+      const { thread } = yield* opened(raw)
+      if (!guardableRoot(thread) || !sameFolder(thread.cwd, target.cwd) || thread.turns.length > 0)
+        return yield* refused()
+      const parent = yield* read(thread.id)
+      if (
+        !canOpen(parent, false) ||
+        parent.cwd !== thread.cwd ||
+        !(yield* installed(server, parent))
+      )
+        return yield* refused()
+      yield* nameParent(server, parent.id, target.name ?? COORDINATION)
+      if (!(yield* recheck(server, read, parent))) return yield* refused()
+      return guarded(parent.id, choice)
+    }).pipe(Effect.mapError((error) => (error instanceof SessionError ? error : failed())))
 
 const ready = (parent: SessionThread, agent: SessionThread, cwd: string) =>
   canOpen(parent, false) &&
@@ -209,6 +249,7 @@ export const toolGuard = (
     operations: {
       protection,
       createGuarded: openParent(server, read, false),
+      createGuardedAt: openTarget(server, read),
       resumeGuarded: openParent(server, read, true),
       startWorktreeTurn: start(false),
       startReadOnlyWorktreeTurn: start(true),

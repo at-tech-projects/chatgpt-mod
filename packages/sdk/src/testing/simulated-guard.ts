@@ -94,6 +94,20 @@ const guarded = (state: State): Partial<Sessions["Service"]> => {
         state.protectedIds.add(parent.id)
         return proof(parent.id)
       }),
+    // Only the folder of a known root chat stands for a project of the simulator.
+    createGuardedAt: (target, options) =>
+      Effect.suspend(() => {
+        const known = [...state.threads.values()].some(
+          (item) => item.parentThreadId === null && item.cwd === target.cwd,
+        )
+        if (!known) return unavailable("Unknown project folder")
+        const parent = state.create(null)
+        state.threads.set(parent.id, { ...parent, name: target.name ?? null })
+        if (options)
+          state.capacities.set(parent.id, { limit: options.maxConcurrentThreads, used: 0 })
+        state.protectedIds.add(parent.id)
+        return Effect.succeed(proof(parent.id))
+      }),
     requestAgent: provision(state),
     archive: archive(state),
     resumeGuarded: (id, options) =>

@@ -4,6 +4,7 @@ import { Button } from "@chatgpt-mod/ui"
 import type { BoardProps } from "./model.ts"
 
 export { Inspector } from "./inspector.tsx"
+export { NewChatSwitch } from "./new-chat.tsx"
 export { Overview } from "./overview.tsx"
 export { TrackerSettings } from "./settings.tsx"
 

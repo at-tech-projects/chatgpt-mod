@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { createElement } from "react"
+import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
 import {
@@ -13,6 +13,8 @@ import {
   type ConversationSnapshot,
   type Loadable,
   type ModelInfo,
+  type NewChatHandler,
+  type NewChatSubmission,
   type Notice,
   type Notifications,
   type Panels,
@@ -20,13 +22,58 @@ import {
   type PromptTransform,
   type RegisteredPanel,
   type Tabs,
+  type Writable,
   writable,
 } from "../index.ts"
 
-/** Composer double: the draft is plain state; `submit` runs the registered prompt transforms. */
+const SIMULATED_FOLDER = "/virtual/project"
+
+/** The new-chat screen of the composer double: one holder at a time, as in the core. */
+const fakeNewChat = (draft: Writable<string>) => {
+  let holder: NewChatHandler | null = null
+  const claimNewChat: Composer["Service"]["claimNewChat"] = (handler) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        if (holder !== null) return false
+        holder = handler
+        return true
+      }),
+      (taken) =>
+        Effect.sync(() => {
+          if (taken && holder === handler) holder = null
+        }),
+    ).pipe(
+      Effect.map((taken) =>
+        taken
+          ? ({ _tag: "Supported" } as const)
+          : ({ _tag: "Unsupported", reason: "Another plugin holds the new chat" } as const),
+      ),
+    )
+  /**
+   * Sends the draft from the new-chat screen: "codex" when no plugin holds it (Codex would start
+   * its own chat), otherwise whether the holder took it. A taken message clears the draft.
+   */
+  const sendNewChat = async (target?: Omit<NewChatSubmission, "text">) => {
+    const current = holder
+    if (current === null) return "codex" as const
+    const submission = { cwd: SIMULATED_FOLDER, model: null, ...target, text: draft.get() }
+    const taken = await Effect.runPromise(
+      current(submission).pipe(Effect.orElseSucceed(() => false)),
+    )
+    if (taken) draft.set("")
+    return taken
+  }
+  return { claimNewChat, sendNewChat }
+}
+
+/**
+ * Composer double: the draft is plain state; `submit` runs the registered prompt transforms and
+ * `sendNewChat` sends from the new-chat screen as the core does.
+ */
 export const fakeComposer = () => {
   const draft = writable("")
   const transforms: Array<PromptTransform> = []
+  const { claimNewChat, sendNewChat } = fakeNewChat(draft)
   const service: Composer["Service"] = {
     draft,
     setDraft: (text) =>
@@ -44,6 +91,7 @@ export const fakeComposer = () => {
         Effect.sync(() => transforms.push(transform)),
         () => Effect.sync(() => transforms.splice(transforms.indexOf(transform), 1)),
       ).pipe(Effect.as({ _tag: "Supported" } as const)),
+    claimNewChat,
   }
   /** The text that would be sent for `text`, after every transform. */
   const submit = (text: string, chatId: string | null = null) =>
@@ -57,8 +105,30 @@ export const fakeComposer = () => {
         },
       ),
     )
-  return { service, draft, submit }
+  return { service, draft, submit, sendNewChat }
 }
+
+/**
+ * Composer controls: the draft, `submit(text)` for the prompt after transforms, and
+ * `sendNewChat` to send the draft from the new-chat screen (inside act()).
+ */
+export const composerControls = ({
+  draft,
+  submit,
+  sendNewChat,
+}: ReturnType<typeof fakeComposer>) => ({
+  draft,
+  submit,
+  sendNewChat: async (
+    ...args: Parameters<typeof sendNewChat>
+  ): Promise<Awaited<ReturnType<typeof sendNewChat>>> => {
+    let sent: Awaited<ReturnType<typeof sendNewChat>> = "codex"
+    await act(async () => {
+      sent = await sendNewChat(...args)
+    })
+    return sent
+  },
+})
 
 export const fakeConversation = () =>
   writable<ConversationSnapshot>({ chatId: null, running: false, lastTurn: null, items: [] })

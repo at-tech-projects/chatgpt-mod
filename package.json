@@ -34,7 +34,7 @@
     "test": "bun test --parallel",
     "test:live": "CHATGPT_MOD_LIVE=1 bun test apps/patcher/test/live.test.ts",
     "test:session-live": "CHATGPT_MOD_SESSION_LIVE=1 bun test packages/codex-adapter/test/session-live.test.ts",
-    "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts plugins/orchestrator/test/orchestrator.e2e.test.ts plugins/orchestrator/test/recovery.e2e.test.ts plugins/orchestrator/test/parallel.e2e.test.ts plugins/orchestrator/test/load.e2e.test.ts plugins/orchestrator/test/worktree-access.e2e.test.ts",
+    "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts plugins/orchestrator/test/orchestrator.e2e.test.ts plugins/orchestrator/test/recovery.e2e.test.ts plugins/orchestrator/test/parallel.e2e.test.ts plugins/orchestrator/test/load.e2e.test.ts plugins/orchestrator/test/worktree-access.e2e.test.ts plugins/orchestrator/test/new-chat.e2e.test.ts",
     "test:session-store": "bun test apps/patcher/test/live.test.ts",
     "test:visual": "bun run tools/visual/src/main.ts check",
     "visual:update": "bun run tools/visual/src/main.ts update",

@@ -100,6 +100,7 @@ export const CONFORMANCE_26_1201: ConformanceProfile = {
   contextual: {
     "composer.above": "needs a thread composer (not opened by the probe)",
     "message.actions": "needs an open chat (not opened by the probe)",
+    "new-chat.setup": "26.1209 only: the new-chat screen of this build is not mapped",
   },
   request: "model/list",
 }

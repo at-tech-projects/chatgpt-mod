@@ -42,6 +42,7 @@ import {
   elementPanels,
   fakeAgentSettings,
   fakeAppServer,
+  composerControls,
   fakeComposer,
   fakeNotifications,
   fakeWorkspace,
@@ -251,8 +252,8 @@ export const testCore = (options: TestCoreOptions = {}) => {
     /** State of the chat on screen, settable by the test (wrap changes in act). */
     conversation: state.conversation,
     ...chatControls(state.conversation, state.approvals, emit),
-    /** Draft of the composer, and `submit(text)` to get the prompt after transforms. */
-    composer: { draft: state.composer.draft, submit: state.composer.submit },
+    /** Draft of the composer, prompts after transforms, sends from the new-chat screen. */
+    composer: composerControls(state.composer),
     workspace: state.workspace,
     ...state.controls,
     /** Agent settings: `current` and `models` are settable, `updates` records requests. */

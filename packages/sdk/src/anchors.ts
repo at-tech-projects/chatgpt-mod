@@ -17,6 +17,11 @@ export interface MessageActionProps {
   readonly role: "user" | "assistant"
 }
 
+export interface NewChatSetupProps {
+  /** Folder of the project chosen for the new chat, null outside a local project. */
+  readonly cwd: string | null
+}
+
 /**
  * Anchors known to the SDK. Support depends on the Codex build: mounting on an anchor the
  * adapter cannot resolve returns { _tag: "Unsupported" } and logs a diagnostic. Anchors with
@@ -44,6 +49,13 @@ export const Anchors = {
     Above: anchor("composer.above"),
     /** Next to the composer's leading buttons (attachments, permissions). */
     Toolbar: anchor("composer.toolbar"),
+  },
+  NewChat: {
+    /**
+     * Settings row of the new-chat screen (where the chat runs, its project), after the project.
+     * Only on screen before the first message: it disappears once the chat starts.
+     */
+    Setup: anchor<NewChatSetupProps>("new-chat.setup"),
   },
   Message: {
     /** End of the action bar under each message (copy, rate…). */

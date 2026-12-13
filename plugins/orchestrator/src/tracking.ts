@@ -10,7 +10,7 @@ import {
   type TrackerError,
   type Trackers,
 } from "@chatgpt-mod/sdk"
-import { Effect, type Scope } from "effect"
+import { Deferred, Effect, type Scope } from "effect"
 
 import { type Board, hasAssignment } from "./board.ts"
 import { localGuard } from "./local-guard.ts"
@@ -100,8 +100,36 @@ export const createBoard = (
       sync: () => {
         state.run(data.check.pipe(Effect.andThen(monitorState.reconcile)), true)
       },
+      startFirst: firstTicket(state, data, monitorState),
     }
   })
+
+/**
+ * First ticket of a session started from the new-chat screen, created then launched as the user
+ * would. Waits for the board's own loading: a busy board drops a new command.
+ */
+const firstTicket =
+  (state: State, data: ReturnType<typeof dataSource>, monitorState: ReturnType<typeof monitor>) =>
+  (title: string, body: string) =>
+    Effect.gen(function* () {
+      const done = yield* Deferred.make<boolean>()
+      while (state.view.get().busy) yield* Effect.sleep("50 millis")
+      state.run(
+        data.check.pipe(
+          Effect.flatMap((client) =>
+            client.create({ title, body, requestId: crypto.randomUUID() }),
+          ),
+          Effect.tap((ticket) =>
+            Effect.sync(() => {
+              data.saved(ticket)
+            }),
+          ),
+          Effect.flatMap((ticket) => monitorState.action([ticket.id], "start")),
+          Effect.ensuring(Deferred.succeed(done, true)),
+        ),
+      )
+      yield* Deferred.await(done)
+    })
 
 const requestProtection = (
   { chatId }: Location,

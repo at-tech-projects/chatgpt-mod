@@ -9,6 +9,7 @@ import {
   type SessionProtection,
   type WorktreeTurn,
 } from "./guard-options.ts"
+import { checkTarget } from "./guard-target.ts"
 import { SessionError, type Sessions } from "./sessions.ts"
 
 type Service = Sessions["Service"]
@@ -218,7 +219,7 @@ export const withSessionProtection = (
   const reservations = new Map<string, Reservation>()
   const { check, revoke } = checks(service, reservations)
   const inspect = check("protection", false)
-  const { startWorktreeTurn: write, startReadOnlyWorktreeTurn: read } = service
+  const { startWorktreeTurn: write, startReadOnlyWorktreeTurn: read, createGuardedAt } = service
   const { worktree, provision } = reservedActions(
     service,
     reservations,
@@ -241,6 +242,9 @@ export const withSessionProtection = (
     protection: check("protection"),
     createProtected: check("createProtected"),
     ...(service.createGuarded && { createGuarded: check("createGuarded") }),
+    ...(createGuardedAt && {
+      createGuardedAt: checkTarget(createGuardedAt, (id) => reservations.has(id)),
+    }),
     ...(service.resumeGuarded && { resumeGuarded: check("resumeGuarded") }),
     ...(write && { startWorktreeTurn: worktree(write, false) }),
     ...(read && { startReadOnlyWorktreeTurn: worktree(read, true) }),
