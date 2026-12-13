@@ -2,12 +2,12 @@ import { BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import type { Scope } from "effect"
 
-import { WindowsLayoutLive } from "../src/distributions/windows/layout.ts"
-import { type AppProcess, AppProcesses } from "../src/distributions/windows/processes.ts"
-import { LivePipes } from "../src/distributions/windows/shared-config.ts"
-import { StoreApp } from "../src/distributions/windows/store.ts"
-import type { Layout } from "../src/layout.ts"
-import { AppProbe } from "../src/qualification/probe.ts"
+import { WindowsLayoutLive } from "../../src/distributions/windows/layout.ts"
+import { type AppProcess, AppProcesses } from "../../src/distributions/windows/processes.ts"
+import { LivePipes } from "../../src/distributions/windows/shared-config.ts"
+import { StoreApp } from "../../src/distributions/windows/store.ts"
+import type { Layout } from "../../src/layout.ts"
+import { AppProbe } from "../../src/qualification/probe.ts"
 import { makeAsar, makeExe } from "./fixtures.ts"
 
 export interface World {

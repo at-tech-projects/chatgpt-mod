@@ -1,8 +1,8 @@
 import { Effect, FileSystem, Path } from "effect"
 
-import { withBootstrap } from "../../archive/bootstrap.ts"
-import { replaceHeaderHash } from "../../archive/exe.ts"
-import { patchMainEntry } from "../../archive/patch-entry.ts"
+import { withBootstrap } from "../../../archive/bootstrap.ts"
+import { replaceHeaderHash } from "../../../archive/exe.ts"
+import { patchMainEntry } from "../../../archive/patch-entry.ts"
 
 /**
  * Reads the pristine app.asar and ChatGPT.exe from `sourceDir` (the Store install, never

@@ -5,11 +5,11 @@ import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import { Command } from "effect/cli"
 
 import { cli } from "../src/distributions/windows/cli.ts"
-import { install } from "../src/distributions/windows/install.ts"
+import { install } from "../src/distributions/windows/copy/install.ts"
 import { Layout } from "../src/layout.ts"
 import { RegistryTrustDir } from "../src/registry/catalog.ts"
 import { addPlugin } from "../src/registry/index.ts"
-import { scenario } from "./world.ts"
+import { scenario } from "./support/world.ts"
 
 const meta = { id: "demo", name: "Demo", version: "1.10.0", protocol: PROTOCOL_VERSION }
 const source = 'throw new Error("the installer must never evaluate this")'

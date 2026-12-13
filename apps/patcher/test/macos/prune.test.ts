@@ -3,14 +3,14 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem } from "effect"
 
-import { macInventory, removeInventory } from "../src/distributions/macos/files.ts"
-import { bundleName } from "../src/distributions/macos/layout.ts"
+import { macInventory, removeInventory } from "../../src/distributions/macos/files.ts"
+import { bundleName } from "../../src/distributions/macos/layout.ts"
 import {
   olderBundles,
   pruneSummary,
   retiredBundleReport,
-} from "../src/distributions/macos/prune.ts"
-import { isMacOS } from "../src/distributions/macos/source.ts"
+} from "../../src/distributions/macos/prune.ts"
+import { isMacOS } from "../../src/distributions/macos/source.ts"
 
 test("only other full delivery hashes can be retired", () => {
   const root = "/tmp/example"

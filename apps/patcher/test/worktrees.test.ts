@@ -7,7 +7,7 @@ import { Command } from "effect/cli"
 import { cli } from "../src/distributions/windows/cli.ts"
 import { Layout } from "../src/layout.ts"
 import { changeProject, listProjects } from "../src/worktrees/projects.ts"
-import { scenario } from "./world.ts"
+import { scenario } from "./support/world.ts"
 
 const config = (file?: string) =>
   Effect.provide(

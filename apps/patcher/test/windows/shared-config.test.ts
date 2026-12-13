@@ -2,11 +2,11 @@ import { expect, test } from "bun:test"
 
 import { Effect, FileSystem, Option, Path } from "effect"
 
-import { stop } from "../src/distributions/windows/inspect.ts"
-import { install } from "../src/distributions/windows/install.ts"
-import { launch } from "../src/distributions/windows/launch.ts"
-import { repairCodexConfig } from "../src/distributions/windows/shared-config.ts"
-import { scenario } from "./world.ts"
+import { install } from "../../src/distributions/windows/copy/install.ts"
+import { launch } from "../../src/distributions/windows/copy/launch.ts"
+import { stop } from "../../src/distributions/windows/inspect.ts"
+import { repairCodexConfig } from "../../src/distributions/windows/shared-config.ts"
+import { scenario } from "../support/world.ts"
 
 /** What Codex desktop writes at startup: notify helper and node_repl server of its own folder. */
 const config = (app: string, pipe: string) =>

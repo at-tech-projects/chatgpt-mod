@@ -2,14 +2,14 @@ import { expect, test } from "bun:test"
 
 import { Effect, FileSystem, Option } from "effect"
 
-import { parseAsar, readEntry } from "../src/archive/asar.ts"
-import { doctor } from "../src/distributions/windows/doctor.ts"
-import { assertOutsideOfficial, isOfficialPath } from "../src/distributions/windows/guard.ts"
-import { status, stop } from "../src/distributions/windows/inspect.ts"
-import { install } from "../src/distributions/windows/install.ts"
-import { launch } from "../src/distributions/windows/launch.ts"
-import { processesUnder } from "../src/distributions/windows/processes.ts"
-import { read, scenario } from "./world.ts"
+import { parseAsar, readEntry } from "../../src/archive/asar.ts"
+import { doctor } from "../../src/distributions/windows/copy/doctor.ts"
+import { install } from "../../src/distributions/windows/copy/install.ts"
+import { launch } from "../../src/distributions/windows/copy/launch.ts"
+import { assertOutsideOfficial, isOfficialPath } from "../../src/distributions/windows/guard.ts"
+import { status, stop } from "../../src/distributions/windows/inspect.ts"
+import { processesUnder } from "../../src/distributions/windows/processes.ts"
+import { read, scenario } from "../support/world.ts"
 
 const decoder = new TextDecoder()
 

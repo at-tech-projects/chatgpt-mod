@@ -1,10 +1,10 @@
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
+import { withWindowsProfile } from "./copy/start.ts"
 import { status, stop } from "./inspect.ts"
 import { prune } from "./prune.ts"
 import { repairCodexConfig } from "./shared-config.ts"
-import { withWindowsProfile } from "./start.ts"
 import { StoreApp } from "./store.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))

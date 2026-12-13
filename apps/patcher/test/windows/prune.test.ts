@@ -2,9 +2,9 @@ import { expect, test } from "bun:test"
 
 import { Effect, FileSystem, Path } from "effect"
 
-import { install } from "../src/distributions/windows/install.ts"
-import { prune, reasonToKeep } from "../src/distributions/windows/prune.ts"
-import { scenario } from "./world.ts"
+import { install } from "../../src/distributions/windows/copy/install.ts"
+import { prune, reasonToKeep } from "../../src/distributions/windows/prune.ts"
+import { scenario } from "../support/world.ts"
 
 /** A fake %LOCALAPPDATA% / %APPDATA% with every kind of leftover next to the current install. */
 const leftovers = (root: string) =>

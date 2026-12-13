@@ -1,16 +1,16 @@
 import { DateTime, Effect, FileSystem, Path } from "effect"
 
-import { renderBootstrap } from "../../archive/bootstrap.ts"
-import { AppRunningError } from "../../errors.ts"
-import { Layout } from "../../layout.ts"
-import { installationBuild, seedPlugins } from "../../registry/index.ts"
-import { assertOutsideOfficial } from "./guard.ts"
-import { type InstallManifest, writeManifest } from "./manifest.ts"
-import { patchApp } from "./patch-app.ts"
-import { AppProcesses, processesUnder } from "./processes.ts"
-import { repairCodexConfigQuietly } from "./shared-config.ts"
+import { renderBootstrap } from "../../../archive/bootstrap.ts"
+import { AppRunningError } from "../../../errors.ts"
+import { Layout } from "../../../layout.ts"
+import { installationBuild, seedPlugins } from "../../../registry/index.ts"
+import { assertOutsideOfficial } from "../guard.ts"
+import { type InstallManifest, writeManifest } from "../manifest.ts"
+import { AppProcesses, processesUnder } from "../processes.ts"
+import { repairCodexConfigQuietly } from "../shared-config.ts"
 // oxlint-disable-next-line import/max-dependencies -- the install orchestrates every step and the destination guard is one more
-import { StoreApp } from "./store.ts"
+import { StoreApp } from "../store.ts"
+import { patchApp } from "./patch-app.ts"
 
 /** Refuses to touch the patched copy while one of its processes is running. */
 export const ensureStopped = Effect.gen(function* () {

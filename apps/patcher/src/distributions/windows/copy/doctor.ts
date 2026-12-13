@@ -1,10 +1,10 @@
 import { DateTime, Effect, FileSystem, Option, Path, Schema } from "effect"
 
-import { DoctorError } from "../../errors.ts"
-import { Layout } from "../../layout.ts"
-import { AppProbe } from "../../qualification/probe.ts"
-import { qualify } from "../../qualification/qualify.ts"
-import { stop } from "./inspect.ts"
+import { DoctorError } from "../../../errors.ts"
+import { Layout } from "../../../layout.ts"
+import { AppProbe } from "../../../qualification/probe.ts"
+import { qualify } from "../../../qualification/qualify.ts"
+import { stop } from "../inspect.ts"
 import { ensureStopped } from "./install.ts"
 import { currentInstall, startCopy, withWindowsProfile } from "./start.ts"
 

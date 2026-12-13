@@ -7,7 +7,7 @@ import { FileEntry, parseAsar, readEntry } from "../src/archive/asar.ts"
 import { renderBootstrap, withBootstrap } from "../src/archive/bootstrap.ts"
 import { replaceHeaderHash } from "../src/archive/exe.ts"
 import { patchMainEntry } from "../src/archive/patch-entry.ts"
-import { makeAsar, makeExe, sha256 } from "./fixtures.ts"
+import { makeAsar, makeExe, sha256 } from "./support/fixtures.ts"
 
 const decoder = new TextDecoder()
 const encoder = new TextEncoder()

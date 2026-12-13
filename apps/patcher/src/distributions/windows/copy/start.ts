@@ -8,13 +8,13 @@ import {
 } from "@chatgpt-mod/protocol"
 import { Effect, FileSystem, Option, Path } from "effect"
 
-import { checkDirectory, fileType, UnsafePathError } from "../../filesystem/paths.ts"
-import { Layout } from "../../layout.ts"
+import { checkDirectory, fileType, UnsafePathError } from "../../../filesystem/paths.ts"
+import { Layout } from "../../../layout.ts"
+import { type InstallManifest, readManifest } from "../manifest.ts"
+import { AppProcesses } from "../processes.ts"
+import { repairCodexConfigQuietly } from "../shared-config.ts"
+import { StoreApp } from "../store.ts"
 import { install } from "./install.ts"
-import { type InstallManifest, readManifest } from "./manifest.ts"
-import { AppProcesses } from "./processes.ts"
-import { repairCodexConfigQuietly } from "./shared-config.ts"
-import { StoreApp } from "./store.ts"
 
 /**
  * Install manifest for the current Store version, repatching first when the Store updated;

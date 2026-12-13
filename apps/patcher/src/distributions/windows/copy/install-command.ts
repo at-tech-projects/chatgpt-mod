@@ -1,10 +1,10 @@
 import { Console, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { Layout } from "../../layout.ts"
+import { Layout } from "../../../layout.ts"
+import { readManifest } from "../manifest.ts"
 import { DOCTOR_PORT, doctor } from "./doctor.ts"
 import { install } from "./install.ts"
-import { readManifest } from "./manifest.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
 
