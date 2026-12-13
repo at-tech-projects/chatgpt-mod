@@ -20,11 +20,11 @@ const running = (item: SessionThread | undefined, turnId: string) => {
 }
 
 const startTurn =
-  (state: State, readOnly = false): Sessions["Service"]["startTurn"] =>
+  (state: State, readOnly = false, strict = true): Sessions["Service"]["startTurn"] =>
   (id, text) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)
-      if (!item || item.status.type !== "idle" || state.protectedIds.has(id))
+      if (!item || item.status.type !== "idle" || (strict && state.protectedIds.has(id)))
         return unavailable("Turn refused")
       const turn = state.begin("turn-" + String(state.calls.length + 1), text)
       if (readOnly) state.readOnly.add(id)
@@ -38,8 +38,8 @@ const startTurn =
       return Effect.succeed(turn)
     })
 
-const turnHandlers = (state: State): Partial<Sessions["Service"]> => ({
-  startTurn: startTurn(state),
+const turnHandlers = (state: State, strict: boolean): Partial<Sessions["Service"]> => ({
+  startTurn: startTurn(state, false, strict),
   steerTurn: (id, turnId, text) =>
     Effect.suspend(() => {
       const target = state.threads.get(id)
@@ -71,7 +71,7 @@ const turnHandlers = (state: State): Partial<Sessions["Service"]> => ({
 })
 
 const simulate = (state: State, canProtect: boolean): Partial<Sessions["Service"]> => ({
-  ...turnHandlers(state),
+  ...turnHandlers(state, canProtect),
   read: (id) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)

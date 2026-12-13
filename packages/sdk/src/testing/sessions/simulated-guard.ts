@@ -128,7 +128,7 @@ export const worktreeOperations = (
   state: State,
   host: Worktrees["Service"] | undefined,
   canProtect: boolean,
-  start: (state: State, readOnly?: boolean) => Sessions["Service"]["startTurn"],
+  start: (state: State, readOnly?: boolean, strict?: boolean) => Sessions["Service"]["startTurn"],
 ): Partial<Sessions["Service"]> => ({
   bindWorktree: (id, cwd) =>
     Effect.suspend(() => {
@@ -142,6 +142,12 @@ export const worktreeOperations = (
   ...(host &&
     !canProtect && {
       ...guarded(state),
+      startGuardedDiscussion: (id: string, text: string) =>
+        Effect.suspend(() =>
+          state.protectedIds.has(id) && text.trim()
+            ? start(state, false, false)(id, text)
+            : unavailable("Missing guard or message"),
+        ),
       startWorktreeTurn: worktreeTurn(state, host, start(state)),
     }),
 })

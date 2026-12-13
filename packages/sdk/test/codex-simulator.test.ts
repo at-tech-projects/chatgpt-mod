@@ -38,6 +38,39 @@ test("the simulator defaults to an ordinary chat and creates no child or checkou
   expect(document.body.childElementCount).toBe(0)
 })
 
+test.each([true, false])(
+  "opening discussion respects strict mode (%s) and reservation",
+  async (strict) => {
+    const sim = createCodexSimulator({
+      allowProtectedSession: strict,
+      allowGuardedSession: !strict,
+    })
+    const host = await sim.spawn()
+    try {
+      const sessions = host.core.sessions.service
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const create = strict ? sessions.createProtected : sessions.createGuarded
+            if (!create) throw new Error("Missing session mode")
+            const { chatId } = yield* create("chat")
+            const sent = yield* Effect.result(sessions.startTurn(chatId, "Discuss the project"))
+            expect(sent._tag).toBe(strict ? "Failure" : "Success")
+            if (!strict) sim.server.finish(chatId, "Here is the plan")
+            yield* sessions.requireDelegation(chatId)
+            yield* sessions.protection(chatId)
+            yield* Effect.flip(sessions.startTurn(chatId, "Another turn"))
+            expect(sim.server.turns).toHaveLength(strict ? 0 : 1)
+            expect(sim.server.created).toEqual([chatId])
+          }),
+        ),
+      )
+    } finally {
+      await host.close()
+    }
+  },
+)
+
 test("a guarded session refuses excess threads until a cold resume, scoped to this parent", async () => {
   const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
   const host = await sim.spawn()

@@ -159,6 +159,17 @@ const exercise = (sessions: Service, rootId: string, probe: Probe, live: Live) =
 const run = (live: Live, probe: Probe, host: Worktrees["Service"]) =>
   Effect.gen(function* () {
     const sessions = makeSessions(live.server, undefined, scoped(host))
+    if (!sessions.createGuardedAt) throw new Error("Missing guarded target")
+    const root = yield* sessions.createGuardedAt({ cwd: live.cwd, model: "offline" })
+    if (!sessions.startGuardedDiscussion) throw new Error("Missing discussion")
+    const intro = yield* sessions.startGuardedDiscussion(root.chatId, prompts.finish)
+    yield* completed(sessions, root.chatId, intro.id)
+    const history = yield* sessions.listTurns(root.chatId, { itemsView: "full" })
+    expect(history.data).toHaveLength(1)
+    expect(history.data[0]?.items.map((item) => item.kind)).toContain("user-message")
+    expect(history.data[0]?.items.map((item) => item.kind)).toContain("agent-message")
+    expect((yield* sessions.children(root.chatId)).data).toHaveLength(0)
+    expect((yield* sessions.protection(root.chatId)).status).toBe("guarded")
     const other = yield* sessions.create({ cwd: live.cwd })
     if (!sessions.createGuarded) throw new Error("Missing guard")
     const result = yield* sessions.createGuarded(other.id, { maxConcurrentThreads: 7 })

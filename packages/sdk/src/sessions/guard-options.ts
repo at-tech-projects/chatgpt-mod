@@ -70,6 +70,8 @@ export interface SessionGuardOperations {
    * names a new chat; any refusal fails, since there is no source to keep.
    */
   readonly createGuardedAt?: GuardTargetOperation
+  /** User discussion before reservation, on a guarded root with a compatible coordination model. */
+  readonly startGuardedDiscussion?: (id: string, text: string) => Action<SessionTurn>
   /** Reapply the same guard at cold load, never silently change a loaded conversation. */
   readonly resumeGuarded?: GuardOperation
   /** Only for a reserved guarded parent and a checkout confirmed by the host. */

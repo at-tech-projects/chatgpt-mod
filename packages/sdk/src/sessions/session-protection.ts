@@ -9,7 +9,7 @@ import {
   type SessionProtection,
   type WorktreeTurn,
 } from "./guard-options.ts"
-import { checkTarget } from "./guard-target.ts"
+import { checkDiscussion, checkTarget } from "./guard-target.ts"
 import { SessionError, type Sessions } from "./sessions.ts"
 
 type Service = Sessions["Service"]
@@ -210,12 +210,25 @@ const reservedActions = (
   return { worktree, provision }
 }
 
+// Capture the original reservation as well: deferred effects can outlive their scope.
+const reservationGuard =
+  (reservations: Map<string, Reservation>) =>
+  <A>(id: string, send: () => Action<A>, strict: Action<A> = refused) => {
+    const original = reservations.get(id)
+    return Effect.suspend(() => {
+      const current = reservations.get(id)
+      if (original?.level !== undefined && original !== current) return refused
+      return current?.level === undefined ? send() : strict
+    })
+  }
+
 /** A strict reservation also closes the fixed prompt exception in the local delegation policy. */
 export const withSessionProtection = (
   service: Service,
   provisionWithoutParentTurn?: Service["requestAgent"],
   guardedProvision?: Service["requestAgent"],
 ): Service => {
+  const discussion = service.startGuardedDiscussion
   const reservations = new Map<string, Reservation>()
   const { check, revoke } = checks(service, reservations)
   const inspect = check("protection", false)
@@ -227,15 +240,7 @@ export const withSessionProtection = (
     provisionWithoutParentTurn,
     guardedProvision,
   )
-  // Capture the original reservation as well: deferred effects can outlive their scope.
-  const guard = <A>(id: string, send: () => Action<A>, strict: Action<A> = refused) => {
-    const original = reservations.get(id)
-    return Effect.suspend(() => {
-      const current = reservations.get(id)
-      if (original?.level !== undefined && original !== current) return refused
-      return current?.level === undefined ? send() : strict
-    })
-  }
+  const guard = reservationGuard(reservations)
   return {
     ...service,
     ...provisioning(service, reservations, inspect, provisionWithoutParentTurn !== undefined),
@@ -249,6 +254,9 @@ export const withSessionProtection = (
     ...(write && { startWorktreeTurn: worktree(write, false) }),
     ...(read && { startReadOnlyWorktreeTurn: worktree(read, true) }),
     requireDelegation: reserve(service, reservations, revoke),
+    ...(discussion && {
+      startGuardedDiscussion: checkDiscussion(discussion, (id) => reservations.has(id)),
+    }),
     startTurn: (id, text, options) => guard(id, () => service.startTurn(id, text, options)),
     steerTurn: (id, turnId, text) => guard(id, () => service.steerTurn(id, turnId, text)),
     requestAgent: (id) => guard(id, () => service.requestAgent(id), provision(id)),
