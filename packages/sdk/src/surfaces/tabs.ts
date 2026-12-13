@@ -3,11 +3,11 @@ import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { useCallback, useMemo } from "react"
 
-import type { Support } from "./composer/service.ts"
+import type { Support } from "../composer/service.ts"
+import { useService } from "../react-services.tsx"
+import { type Loadable, type Readable, useReadable } from "../readable.ts"
+import { type Setting, useSetting } from "../settings/settings.ts"
 import { type Panel, registerPanel } from "./panels.ts"
-import { useService } from "./react-services.tsx"
-import { type Loadable, type Readable, useReadable } from "./readable.ts"
-import { type Setting, useSetting } from "./settings.ts"
 import type { Owner } from "./slots.tsx"
 
 /**

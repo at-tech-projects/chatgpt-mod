@@ -9,9 +9,9 @@ import {
   Trackers,
   Worktrees,
 } from "../../index.ts"
-import { fakeConversation } from "../fakes.tsx"
-import { fakeStorage } from "../storage.ts"
-import { fakeTrackers } from "../trackers.ts"
+import { fakeConversation } from "../host/surfaces.tsx"
+import { fakeStorage } from "../persistence/storage.ts"
+import { fakeTrackers } from "../persistence/trackers.ts"
 import { makeTestSessionWorkflow } from "./session-workflow.ts"
 import { makeTestSessions } from "./sessions.ts"
 import { fakeSessionSurfaces } from "./surfaces.tsx"

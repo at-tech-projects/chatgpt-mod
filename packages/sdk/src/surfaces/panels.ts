@@ -3,9 +3,9 @@ import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { type ComponentType, useCallback } from "react"
 
-import type { Support } from "./composer/service.ts"
-import { useService } from "./react-services.tsx"
-import { type Readable, useReadable } from "./readable.ts"
+import type { Support } from "../composer/service.ts"
+import { useService } from "../react-services.tsx"
+import { type Readable, useReadable } from "../readable.ts"
 import { type AnchorProps, bindComponent, type Owner } from "./slots.tsx"
 
 /** React content a plugin can show in a side panel, in its own window or in a tab (see tabs.ts). */

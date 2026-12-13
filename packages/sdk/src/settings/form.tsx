@@ -1,9 +1,9 @@
 import { Effect } from "effect"
 import type { ChangeEvent, CSSProperties } from "react"
 
-import { Anchors } from "./anchors.ts"
+import { Anchors } from "../surfaces/anchors.ts"
+import { mount } from "../surfaces/slots.tsx"
 import { type Setting, useSetting } from "./settings.ts"
-import { mount } from "./slots.tsx"
 
 /** Settings of any value type are listed together; each row decodes its own value. */
 type AnySetting = Setting<unknown>

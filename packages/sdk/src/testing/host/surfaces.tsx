@@ -15,7 +15,7 @@ import {
   type RegisteredPanel,
   type Tabs,
   writable,
-} from "../index.ts"
+} from "../../index.ts"
 
 export const fakeConversation = () =>
   writable<ConversationSnapshot>({ chatId: null, running: false, lastTurn: null, items: [] })

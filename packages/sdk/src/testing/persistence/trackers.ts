@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { type TrackerError, Trackers, type TrackerTicket } from "../trackers.ts"
+import { type TrackerError, Trackers, type TrackerTicket } from "../../trackers.ts"
 
 interface Entry {
   readonly requestId: string

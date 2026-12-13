@@ -2,10 +2,10 @@ import { PluginContext } from "@chatgpt-mod/runtime"
 import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 
-import type { Support } from "./composer/service.ts"
-import type { ChatScoped } from "./events.ts"
-import { useService } from "./react-services.tsx"
-import { type Readable, useReadable } from "./readable.ts"
+import type { Support } from "../composer/service.ts"
+import type { ChatScoped } from "../events.ts"
+import { useService } from "../react-services.tsx"
+import { type Readable, useReadable } from "../readable.ts"
 
 interface ApprovalBase extends ChatScoped {
   /** Unique per request in this window. */

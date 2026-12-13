@@ -14,7 +14,7 @@ import {
   type WindowState,
   type Writable,
   writable,
-} from "../index.ts"
+} from "../../index.ts"
 
 const NOT_HERE: Support = { _tag: "Unsupported", reason: "native services disabled in this test" }
 

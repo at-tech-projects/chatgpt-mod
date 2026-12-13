@@ -12,7 +12,7 @@ import {
   type Tabs,
   type TabsView,
   writable,
-} from "../index.ts"
+} from "../../index.ts"
 
 const SUPPORTED: Support = { _tag: "Supported" }
 const UNSUPPORTED: Support = { _tag: "Unsupported", reason: "unsupported in this test" }

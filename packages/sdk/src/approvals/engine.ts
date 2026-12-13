@@ -1,5 +1,6 @@
 import { Cause, Clock, type Duration, Effect, Option } from "effect"
 
+import { writable } from "../readable.ts"
 import type {
   ApprovalDecision,
   ApprovalHandler,
@@ -9,7 +10,6 @@ import type {
   Approvals,
   ApprovalVote,
 } from "./approvals.ts"
-import { writable } from "./readable.ts"
 
 /** Most restrictive wins: cancel > deny > allow once > allow for the session > ask. */
 const RANK: Readonly<Record<ApprovalOutcome, number>> = {

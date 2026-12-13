@@ -2,7 +2,7 @@ import { PluginContext } from "@chatgpt-mod/runtime"
 import { Context, Effect, Exit, Schema } from "effect"
 import { useCallback, useMemo, useSyncExternalStore } from "react"
 
-import { useService } from "./react-services.tsx"
+import { useService } from "../react-services.tsx"
 
 /** How a setting appears in the generated settings section (see settingsSection). */
 export interface SettingUi<A> {

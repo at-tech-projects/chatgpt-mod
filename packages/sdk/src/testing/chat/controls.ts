@@ -1,11 +1,11 @@
 import { Effect } from "effect"
 import { act } from "react"
 
-import { makeApprovalEngine } from "../approval-engine.ts"
-import type { ApprovalRequest } from "../approvals.ts"
-import { type ChatNavigation, Conversation, type ConversationSnapshot } from "../conversation.ts"
-import type { Events, EventType } from "../events.ts"
-import type { Writable } from "../readable.ts"
+import type { ApprovalRequest } from "../../approvals/approvals.ts"
+import { makeApprovalEngine } from "../../approvals/engine.ts"
+import { type ChatNavigation, Conversation, type ConversationSnapshot } from "../../conversation.ts"
+import type { Events, EventType } from "../../events.ts"
+import type { Writable } from "../../readable.ts"
 
 type Emit = <A>(event: EventType<A>, payload: A) => void
 

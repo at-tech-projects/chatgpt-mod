@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { Storage, type StorageError, type StorageScope } from "../storage.ts"
+import { Storage, type StorageError, type StorageScope } from "../../storage.ts"
 
 interface Entry extends StorageScope {
   readonly key: string
