@@ -64,6 +64,16 @@ for (const action of ["create", "update"] as const) {
     expect(next[action]).not.toHaveBeenCalled()
   })
 
+  test(action + " preserves a GitHub draft across repository casing changes", () => {
+    const { board, patch } = fixture(github)
+    render(<Inspector board={board} />)
+    open(action)
+    patch({ source: { ...github, repo: "Atlas/Mobile" } })
+    expect(screen.getByDisplayValue(draft)).toBeDefined()
+    fireEvent.click(button(publish))
+    expect(board[action]).toHaveBeenCalledTimes(1)
+  })
+
   test(
     action + " rejects a stale click before rendering GitHub and a later repository switch",
     () => {

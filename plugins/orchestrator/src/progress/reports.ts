@@ -1,4 +1,9 @@
-import type { SessionTurn, WorkflowTask } from "@chatgpt-mod/sdk"
+import {
+  lastPublicTurnCommand,
+  lastPublicTurnMessage,
+  type SessionTurn,
+  type WorkflowTask,
+} from "@chatgpt-mod/sdk"
 import { Result, Schema } from "effect"
 
 import {
@@ -104,11 +109,8 @@ const inspectTests = (turn: SessionTurn, raw: string, version: string | null | u
   if (Result.isFailure(report)) return "Rapport de tests incomplet."
   const { revision, command, exitCode, evidence } = report.success
   if (revision !== version) return "Tests sur une autre révision."
-  const executed = turn.items.findLast(
-    (item) =>
-      item.kind === "command" && (item.command === command || item.logicalCommand === command),
-  )
-  if (executed?.kind !== "command" || executed.exitCode !== exitCode)
+  const executed = lastPublicTurnCommand(turn, command)
+  if (!executed || executed.exitCode !== exitCode)
     return exitCode === 0 ? "Commande réussie introuvable dans ce tour." : evidence
   if (exitCode === 0 && executed.status !== "completed")
     return "Commande réussie introuvable dans ce tour."
@@ -116,10 +118,7 @@ const inspectTests = (turn: SessionTurn, raw: string, version: string | null | u
   return report.success
 }
 
-const answer = (turn: SessionTurn) => {
-  const message = turn.items.findLast((item) => item.kind === "agent-message")
-  return message?.kind === "agent-message" ? message.text.trim() : ""
-}
+const answer = (turn: SessionTurn) => lastPublicTurnMessage(turn)?.text.trim() ?? ""
 
 const unquote = (raw: string) => raw.replace(/^```(?:json)?\s*/u, "").replace(/\s*```$/u, "")
 export const requestedPaths = (turn: SessionTurn) => {

@@ -1,4 +1,4 @@
-import type { TrackerTicket } from "@chatgpt-mod/sdk"
+import { trackerSourceKey, type TrackerTicket } from "@chatgpt-mod/sdk"
 
 import {
   canDelegate,
@@ -22,7 +22,7 @@ export interface Item {
 }
 
 export const sourceKey = ({ project, source }: TrackingView) =>
-  JSON.stringify([project, source.kind, source.kind === "github" ? source.repo : ""])
+  JSON.stringify([project, trackerSourceKey(source)])
 
 export const itemsFor = ({ tickets, progress }: TrackingView): Item[] => {
   const byId = new Map(progress.map((entry) => [entry.id, entry]))

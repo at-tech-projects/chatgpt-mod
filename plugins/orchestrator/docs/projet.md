@@ -12,7 +12,7 @@ Ouvrez **Paramètres**, puis **Mods** et **Orchestrator** dans la liste. Choisis
 
 Les sources locales se trouvent à côté du fichier de configuration du mod, dans le dossier portant le suffixe `.trackers`. Changer de source affiche une autre liste et conserve les tickets précédents à leur emplacement. Revenez au réglage précédent pour les retrouver. Le journal des agents et les validations restent sur cet ordinateur, dans le suivi de la conversation qui les a lancés.
 
-**GitHub Issues** nécessite une session GitHub CLI déjà connectée. Vérifiez le dépôt et le compte avant de créer ou modifier une issue. Ces actions sont visibles par les personnes ayant accès au dépôt. Si l’enregistrement reste incertain, consultez l’issue sur GitHub puis cliquez sur **Actualiser** avant toute nouvelle tentative.
+**GitHub Issues** nécessite une session GitHub CLI déjà connectée. Vérifiez le dépôt et le compte avant de créer ou modifier une issue. Ces actions sont visibles par les personnes ayant accès au dépôt. Si l’enregistrement reste incertain, consultez l’issue sur GitHub puis cliquez sur **Actualiser** avant toute nouvelle tentative. Corriger les majuscules ou minuscules du nom du dépôt conserve le suivi des tickets et le brouillon ouvert.
 
 ## Choisir le cadrage des nouveaux tickets
 
