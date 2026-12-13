@@ -32,8 +32,8 @@ import { agentTabId } from "./agent/focus.ts"
 import { AgentScreen } from "./agent/screen.tsx"
 import { createHub, type Hub, inspectorId } from "./tracking/hub.ts"
 import { Inspector, NewChatSwitch, Overview, Summary } from "./views/index.tsx"
-import { Preferences } from "./views/project-settings.tsx"
-import { RootSummary } from "./views/root-summary.tsx"
+import { Preferences } from "./views/settings/project-settings.tsx"
+import { RootSummary } from "./views/tracking/root-summary.tsx"
 
 interface Navigation {
   hub: Hub

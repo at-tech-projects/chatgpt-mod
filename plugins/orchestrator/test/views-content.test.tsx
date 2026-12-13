@@ -6,7 +6,7 @@ import type { TicketProgress } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { Timeline } = await import("../src/views/timeline.tsx")
+const { Timeline } = await import("../src/views/tracking/timeline.tsx")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()

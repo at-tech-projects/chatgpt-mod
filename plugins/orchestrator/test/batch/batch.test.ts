@@ -3,8 +3,8 @@ import { expect, test } from "bun:test"
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { fixture, ticket } from "./batch-fixture.ts"
-import { checks, development, review } from "./turns.ts"
+import { checks, development, review } from "../turns.ts"
+import { fixture, ticket } from "./fixture.ts"
 
 const one = ticket("1")
 const two = ticket("2")

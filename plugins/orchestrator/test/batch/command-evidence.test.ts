@@ -3,8 +3,8 @@ import { expect, test } from "bun:test"
 import type { ChatItem } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { fixture, ticket } from "./batch-fixture.ts"
-import { development, review } from "./turns.ts"
+import { development, review } from "../turns.ts"
+import { fixture, ticket } from "./fixture.ts"
 
 const one = ticket("1")
 const revision = "abc1234"

@@ -2,7 +2,7 @@ import { useReadable } from "@chatgpt-mod/sdk"
 import { Button, cssVar, IconButton, TextField } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import type { TicketState } from "../tracking/board.ts"
+import type { TicketState } from "../../tracking/board.ts"
 import {
   type BoardProps,
   countLabel,
@@ -11,7 +11,7 @@ import {
   matches,
   type PanelProps,
   sourceKey,
-} from "./model.ts"
+} from "../model.ts"
 import {
   between,
   heading,
@@ -21,7 +21,7 @@ import {
   pane,
   secondary,
   Status,
-} from "./presentation.tsx"
+} from "../presentation.tsx"
 import { ColumnNames, Row } from "./rows.tsx"
 import { Add } from "./tickets.tsx"
 

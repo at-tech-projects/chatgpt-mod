@@ -1,11 +1,11 @@
 import { Badge, Button, cssVar } from "@chatgpt-mod/ui"
 import { type ReactNode, useId, useState } from "react"
 
-import { proofBody, reference } from "../progress/proof.ts"
-import type { TicketProgress } from "../tracking/board.ts"
-import { Markdown } from "./markdown.tsx"
-import { stateLabel } from "./model.ts"
-import { between, line, muted, secondary, stack, StepIcon } from "./presentation.tsx"
+import { proofBody, reference } from "../../progress/proof.ts"
+import type { TicketProgress } from "../../tracking/board.ts"
+import { Markdown } from "../markdown.tsx"
+import { stateLabel } from "../model.ts"
+import { between, line, muted, secondary, stack, StepIcon } from "../presentation.tsx"
 
 type Step = TicketProgress["steps"][number]
 export const specification = "Spécification"

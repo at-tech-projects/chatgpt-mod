@@ -7,11 +7,11 @@ import {
   contributionCount,
   type MissionProgress,
   type TicketProgress,
-} from "../tracking/board.ts"
+} from "../../tracking/board.ts"
+import { type Item, type PanelProps, stateLabel } from "../model.ts"
+import { between, line, secondary, stack, StepIcon } from "../presentation.tsx"
 import { hasActiveAgent } from "./action-options.ts"
 import { useTicketActions, wrapButton } from "./actions.tsx"
-import { type Item, type PanelProps, stateLabel } from "./model.ts"
-import { between, line, secondary, stack, StepIcon } from "./presentation.tsx"
 import { specification, StepContent, Timeline } from "./timeline.tsx"
 
 export const isContributionCount = ({ contributions }: TicketProgress) =>

@@ -10,8 +10,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { active, currentTask, type Run } from "../src/batch/workflow.ts"
-import { fresh, type openPilot } from "./pilot-jobs.ts"
+import { active, currentTask, type Run } from "../../src/batch/workflow.ts"
+import { fresh, type openPilot } from "./jobs.ts"
 
 type Problem =
   | string

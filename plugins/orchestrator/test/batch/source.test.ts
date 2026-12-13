@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { fixture, ticket } from "./batch-fixture.ts"
+import { fixture, ticket } from "./fixture.ts"
 
 test("the batch reopens existing GitHub work across repository casing changes", async () => {
   const f = fixture()

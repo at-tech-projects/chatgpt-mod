@@ -1,11 +1,11 @@
 import { Button, cssVar, Dialog, TextArea } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { targetOf } from "../agent/target.ts"
-import type { MissionProgress, TicketAction } from "../tracking/board.ts"
+import { targetOf } from "../../agent/target.ts"
+import type { MissionProgress, TicketAction } from "../../tracking/board.ts"
+import { agentName, executionBlock, type Item, sourceKey, ticketLabel } from "../model.ts"
+import { ErrorMessage, line, stack } from "../presentation.tsx"
 import { available, ticketWarning, type ControlsProps } from "./action-options.ts"
-import { agentName, executionBlock, type Item, sourceKey, ticketLabel } from "./model.ts"
-import { ErrorMessage, line, stack } from "./presentation.tsx"
 
 export { ticketWarning } from "./action-options.ts"
 

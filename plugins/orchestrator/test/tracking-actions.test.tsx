@@ -8,7 +8,7 @@ import type { Board, TicketProgress, TrackingView } from "../src/tracking/board.
 
 GlobalRegistrator.register()
 const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react")
-const { AgentView } = await import("../src/views/agent.tsx")
+const { AgentView } = await import("../src/views/tracking/agent.tsx")
 const { Inspector, Overview } = await import("../src/views/index.tsx")
 const { contributionBoard, progress, ticket } = await import("./contribution-board.tsx")
 const { advance, restore } = await import("../src/batch/workflow.ts")

@@ -3,10 +3,10 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Deferred, Effect } from "effect"
 
-import { child } from "./turns.ts"
+import { child } from "../turns.ts"
 
 GlobalRegistrator.register()
-const { fixture } = await import("./fixture.ts")
+const { fixture } = await import("../fixture.ts")
 const { act } = await import("@testing-library/react")
 afterEach(() => {
   document.body.replaceChildren()

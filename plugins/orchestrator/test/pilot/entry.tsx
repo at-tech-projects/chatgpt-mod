@@ -17,9 +17,9 @@ import { Button } from "@chatgpt-mod/ui"
 import { Effect, Schema } from "effect"
 import { useState } from "react"
 
-import { controller, type Controller, explain, type Launch } from "./pilot-controller.ts"
-import { openPilot } from "./pilot-jobs.ts"
-import { Panel } from "./pilot-panel.tsx"
+import { controller, type Controller, explain, type Launch } from "./controller.ts"
+import { openPilot } from "./jobs.ts"
+import { Panel } from "./panel.tsx"
 
 interface SwitchProps {
   readonly open: (id: string) => Effect.Effect<void, Effect.Error<ReturnType<typeof activatePilot>>>

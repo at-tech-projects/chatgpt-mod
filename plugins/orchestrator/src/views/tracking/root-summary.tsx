@@ -1,12 +1,12 @@
 import { useActiveChat, useReadable } from "@chatgpt-mod/sdk"
 import { Button } from "@chatgpt-mod/ui"
 
-import { proofBody } from "../progress/proof.ts"
-import { canDelegate, type Board, type TicketProgress } from "../tracking/board.ts"
-import type { Hub } from "../tracking/hub.ts"
+import { proofBody } from "../../progress/proof.ts"
+import { canDelegate, type Board, type TicketProgress } from "../../tracking/board.ts"
+import type { Hub } from "../../tracking/hub.ts"
+import { agentName, itemsFor, preview, stateLabel, ticketLabel } from "../model.ts"
+import { between, heading, line, secondary, stack, StepIcon, surface } from "../presentation.tsx"
 import { contributionDetail } from "./contributions.tsx"
-import { agentName, itemsFor, preview, stateLabel, ticketLabel } from "./model.ts"
-import { between, heading, line, secondary, stack, StepIcon, surface } from "./presentation.tsx"
 
 const finalRecap = ({ steps }: TicketProgress) => {
   const review = steps.findLast((step) => step.state === "done")

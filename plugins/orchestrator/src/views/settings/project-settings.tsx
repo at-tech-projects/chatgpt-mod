@@ -3,9 +3,9 @@ import { cssVar, Select, SettingsRow } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 import { useState, useEffect } from "react"
 
-import type { Board } from "../tracking/board.ts"
-import type { Hub } from "../tracking/hub.ts"
-import { TrackerSettings } from "./index.tsx"
+import type { Board } from "../../tracking/board.ts"
+import type { Hub } from "../../tracking/hub.ts"
+import { TrackerSettings } from "./tracker.tsx"
 
 const note = { margin: 0, color: cssVar("text-secondary"), fontSize: cssVar("text-sm") }
 

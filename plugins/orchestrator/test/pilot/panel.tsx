@@ -9,9 +9,9 @@ import {
 import { Badge, Button, Card, cssVar } from "@chatgpt-mod/ui"
 import { useEffect } from "react"
 
-import { currentTask, labels, type Run } from "../src/batch/workflow.ts"
-import type { Controller } from "./pilot-controller.ts"
-import { Clarify, type Controls, Decision, Delegate, row } from "./pilot-forms.tsx"
+import { currentTask, labels, type Run } from "../../src/batch/workflow.ts"
+import type { Controller } from "./controller.ts"
+import { Clarify, type Controls, Decision, Delegate, row } from "./forms.tsx"
 
 const states: Record<WorkflowState["status"] | WorkflowTask["status"], string> = {
   pending: "À faire",

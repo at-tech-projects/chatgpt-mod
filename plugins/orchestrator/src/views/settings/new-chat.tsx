@@ -13,8 +13,8 @@ import {
 import { Switch } from "@chatgpt-mod/ui"
 import { useEffect, useMemo, useState } from "react"
 
-import { newChatStart } from "../new-chat-start.ts"
-import type { Hub } from "../tracking/hub.ts"
+import { newChatStart } from "../../new-chat-start.ts"
+import type { Hub } from "../../tracking/hub.ts"
 
 type Props = NewChatSetupProps & { readonly hub: Hub; readonly inspector: string }
 

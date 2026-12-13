@@ -2,8 +2,8 @@ import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { Button, Checkbox, Dialog, IconButton, TextArea, TextField } from "@chatgpt-mod/ui"
 import { useEffect, useRef, useState } from "react"
 
-import { type PanelProps, sourceKey, ticketRef } from "./model.ts"
-import { ErrorMessage, line, stack } from "./presentation.tsx"
+import { type PanelProps, sourceKey, ticketRef } from "../model.ts"
+import { ErrorMessage, line, stack } from "../presentation.tsx"
 
 interface DialogProps extends PanelProps {
   readonly close: () => void

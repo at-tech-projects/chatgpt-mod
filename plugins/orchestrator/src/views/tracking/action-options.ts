@@ -1,5 +1,5 @@
-import type { TicketAction, TicketState, TicketProgress } from "../tracking/board.ts"
-import type { Item, PanelProps } from "./model.ts"
+import type { TicketAction, TicketState, TicketProgress } from "../../tracking/board.ts"
+import type { Item, PanelProps } from "../model.ts"
 const commands: Record<TicketState, readonly TicketAction[]> = {
   ready: ["start"],
   active: ["steer", "pause", "stop"],

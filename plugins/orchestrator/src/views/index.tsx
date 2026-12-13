@@ -3,10 +3,10 @@ import { Button } from "@chatgpt-mod/ui"
 
 import type { BoardProps } from "./model.ts"
 
-export { Inspector } from "./inspector.tsx"
-export { NewChatSwitch } from "./new-chat.tsx"
-export { Overview } from "./overview.tsx"
-export { TrackerSettings } from "./settings.tsx"
+export { Inspector } from "./tracking/inspector.tsx"
+export { NewChatSwitch } from "./settings/new-chat.tsx"
+export { Overview } from "./tracking/overview.tsx"
+export { TrackerSettings } from "./settings/tracker.tsx"
 
 export const Summary = ({ board, onOpen }: BoardProps & { readonly onOpen: () => void }) => {
   const { progress } = useReadable(board.view)

@@ -1,11 +1,8 @@
 import { Button, cssVar, IconButton, ListRow } from "@chatgpt-mod/ui"
 import { useId } from "react"
 
-import type { TicketProgress } from "../tracking/board.ts"
-import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
-import { contributionBadge, contributionDetail, isContributionCount } from "./contributions.tsx"
-import { Edit } from "./editor.tsx"
-import { Markdown } from "./markdown.tsx"
+import type { TicketProgress } from "../../tracking/board.ts"
+import { Markdown } from "../markdown.tsx"
 import {
   agentName,
   type Item,
@@ -14,7 +11,7 @@ import {
   stateLabel,
   ticketLabel,
   ticketRef,
-} from "./model.ts"
+} from "../model.ts"
 import {
   ErrorMessage,
   line,
@@ -24,7 +21,10 @@ import {
   secondary,
   stack,
   truncate,
-} from "./presentation.tsx"
+} from "../presentation.tsx"
+import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
+import { contributionBadge, contributionDetail, isContributionCount } from "./contributions.tsx"
+import { Edit } from "./editor.tsx"
 import { specification } from "./timeline.tsx"
 
 const phaseLabel = (progress: TicketProgress) => {

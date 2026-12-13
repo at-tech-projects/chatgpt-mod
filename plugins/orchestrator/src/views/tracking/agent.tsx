@@ -1,13 +1,13 @@
 import { useReadable } from "@chatgpt-mod/sdk"
 import { Badge, Button, cssVar, Icon } from "@chatgpt-mod/ui"
 
-import type { AgentFeed } from "../agent/focus.ts"
-import { focusedAttempt, type Target } from "../agent/target.ts"
-import type { Board } from "../tracking/board.ts"
+import type { AgentFeed } from "../../agent/focus.ts"
+import { focusedAttempt, type Target } from "../../agent/target.ts"
+import type { Board } from "../../tracking/board.ts"
+import { Markdown } from "../markdown.tsx"
+import { agentName, stateLabel } from "../model.ts"
+import { between, ErrorMessage, heading, line, pane, secondary, stack } from "../presentation.tsx"
 import { Controls, ticketWarning } from "./actions.tsx"
-import { Markdown } from "./markdown.tsx"
-import { agentName, stateLabel } from "./model.ts"
-import { between, ErrorMessage, heading, line, pane, secondary, stack } from "./presentation.tsx"
 import { Timeline } from "./timeline.tsx"
 
 interface AgentProps {

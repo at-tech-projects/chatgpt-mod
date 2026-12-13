@@ -2,10 +2,7 @@ import { useReadable } from "@chatgpt-mod/sdk"
 import { Badge, Button, cssVar, Dialog, Icon, IconButton, ListRow, Tabs } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
-import { AgentButton, contributionBadge, TicketTimeline } from "./contributions.tsx"
-import { Edit } from "./editor.tsx"
-import { Markdown } from "./markdown.tsx"
+import { Markdown } from "../markdown.tsx"
 import {
   agentName,
   type BoardProps,
@@ -15,7 +12,7 @@ import {
   sourceKey,
   stateLabel,
   ticketLabel,
-} from "./model.ts"
+} from "../model.ts"
 import {
   between,
   ErrorMessage,
@@ -29,7 +26,10 @@ import {
   stack,
   Status,
   StepIcon,
-} from "./presentation.tsx"
+} from "../presentation.tsx"
+import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
+import { AgentButton, contributionBadge, TicketTimeline } from "./contributions.tsx"
+import { Edit } from "./editor.tsx"
 import { Add, TicketRow } from "./tickets.tsx"
 
 const TechnicalDetails = ({ ticket, progress }: Item) => {

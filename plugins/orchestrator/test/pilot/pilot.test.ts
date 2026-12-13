@@ -2,11 +2,11 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import { checks, child, development, review, turn } from "./turns.ts"
+import { checks, child, development, review, turn } from "../turns.ts"
 
 // React detects input event support when its DOM renderer is imported.
 GlobalRegistrator.register()
-const { click, emit, fixture, required } = await import("./fixture.ts")
+const { click, emit, fixture, required } = await import("../fixture.ts")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { fakeStorage } = await import("@chatgpt-mod/sdk/testing")
 const { act, within } = await import("@testing-library/react")

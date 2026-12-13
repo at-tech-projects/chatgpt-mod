@@ -11,7 +11,6 @@ import {
 } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { Editor, destination, useTicketDialog } from "./editor.tsx"
 import {
   canStart,
   countLabel,
@@ -22,7 +21,7 @@ import {
   type PanelProps,
   stateLabel,
   ticketLabel,
-} from "./model.ts"
+} from "../model.ts"
 import {
   ErrorMessage,
   line,
@@ -31,7 +30,8 @@ import {
   stack,
   StepIcon,
   truncate,
-} from "./presentation.tsx"
+} from "../presentation.tsx"
+import { Editor, destination, useTicketDialog } from "./editor.tsx"
 
 export const TicketRow = ({ ticket, progress }: Item) => {
   const { state, phase } = progress
