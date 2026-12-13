@@ -2,14 +2,14 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { Board, TrackingView } from "../src/tracking/board.ts"
+import type { Board, TrackingView } from "../../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { act, cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { Inspector, Overview } = await import("../src/views/index.tsx")
-const { Add } = await import("../src/views/tracking/tickets.tsx")
-const { Edit } = await import("../src/views/tracking/editor.tsx")
-const { contributionBoard, ticket } = await import("./contribution-board.tsx")
+const { Inspector, Overview } = await import("../../src/views/index.tsx")
+const { Add } = await import("../../src/views/tracking/tickets.tsx")
+const { Edit } = await import("../../src/views/tracking/editor.tsx")
+const { contributionBoard, ticket } = await import("../contribution-board.tsx")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()

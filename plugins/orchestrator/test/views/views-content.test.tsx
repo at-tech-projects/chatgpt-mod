@@ -2,18 +2,18 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { TicketProgress } from "../src/tracking/board.ts"
+import type { TicketProgress } from "../../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { Timeline } = await import("../src/views/tracking/timeline.tsx")
+const { Timeline } = await import("../../src/views/tracking/timeline.tsx")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()
 })
 
 test("short activity previews omit Markdown headings and keep issue numbers", async () => {
-  const { preview } = await import("../src/views/model.ts")
+  const { preview } = await import("../../src/views/model.ts")
   expect(preview("# Spécification\n\n## Objectif\n- **Vérifier** `a+b`\n#142 validé\nSuite")).toBe(
     "Vérifier a+b #142 validé …",
   )

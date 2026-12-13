@@ -2,15 +2,15 @@ import { afterAll, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import { checks } from "./turns.ts"
+import { checks } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { within, fireEvent } = await import("@testing-library/react")
-const { specialists } = await import("../src/batch/workflow.ts")
-const { open, callAt } = await import("./orchestrator-driver.ts")
-const { click, required } = await import("./fixture.ts")
+const { specialists } = await import("../../src/batch/workflow.ts")
+const { open, callAt } = await import("../orchestrator-driver.ts")
+const { click, required } = await import("../fixture.ts")
 
 afterAll(async () => {
   await GlobalRegistrator.unregister()

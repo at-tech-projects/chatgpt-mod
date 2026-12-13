@@ -3,12 +3,12 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
-import { checks, development, review } from "./turns.ts"
+import { checks, development, review } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator, fakeTrackers } = await import("@chatgpt-mod/sdk/testing")
-const { open, callAt } = await import("./orchestrator-driver.ts")
-const { click, required } = await import("./fixture.ts")
+const { open, callAt } = await import("../orchestrator-driver.ts")
+const { click, required } = await import("../fixture.ts")
 const { Anchors, openTracker, Trackers, PluginContext } = await import("@chatgpt-mod/sdk")
 const { within, fireEvent } = await import("@testing-library/react")
 

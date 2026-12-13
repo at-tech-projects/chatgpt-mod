@@ -7,7 +7,7 @@ import { Effect } from "effect"
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { openTracker, PluginContext, Storage, Trackers } = await import("@chatgpt-mod/sdk")
-const { open } = await import("./orchestrator-driver.ts")
+const { open } = await import("../orchestrator-driver.ts")
 
 afterEach(() => {
   document.body.replaceChildren()

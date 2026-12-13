@@ -1,5 +1,5 @@
-import { fixture } from "./fixture.ts"
-import { checks, child, development } from "./turns.ts"
+import { fixture } from "../fixture.ts"
+import { checks, child, development } from "../turns.ts"
 
 const pilot = fixture()
 pilot.options.agents = ["Atlas", "Vega", "Nova"].map((id) => child(id))

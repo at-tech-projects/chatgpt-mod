@@ -3,12 +3,12 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { Board, TrackingView, TicketProgress } from "../src/tracking/board.ts"
+import type { Board, TrackingView, TicketProgress } from "../../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
 const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react")
-const { Inspector, Overview, Summary } = await import("../src/views/index.tsx")
+const { Inspector, Overview, Summary } = await import("../../src/views/index.tsx")
 afterEach(cleanup)
 afterAll(() => GlobalRegistrator.unregister())
 
@@ -22,7 +22,7 @@ const first: TrackerTicket = {
 const second = { ...first, id: "143", title: "Recherche" }
 
 test("local identifiers have a short label and stay searchable by their full value", async () => {
-  const { ticketNumber, matches, itemsFor } = await import("../src/views/model.ts")
+  const { ticketNumber, matches, itemsFor } = await import("../../src/views/model.ts")
   const id = "208f7d8dc3d580ab68c4253b137d1f36"
   expect(ticketNumber(id)).toBe("#208f7d8d")
   expect(ticketNumber("142")).toBe("#142")

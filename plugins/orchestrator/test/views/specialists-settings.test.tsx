@@ -9,10 +9,10 @@ const { Anchors, defineStore, openStorage, PluginContext, Storage } =
 const { createCodexSimulator, fakeStorage, fakeTrackers, testCore } =
   await import("@chatgpt-mod/sdk/testing")
 const { fireEvent, within } = await import("@testing-library/react")
-const { plugin } = await import("../src/index.tsx")
-const { projectPreferences } = await import("../src/tracking/preferences.ts")
-const { click, required } = await import("./fixture.ts")
-const { callAt, open } = await import("./orchestrator-driver.ts")
+const { plugin } = await import("../../src/index.tsx")
+const { projectPreferences } = await import("../../src/tracking/preferences.ts")
+const { click, required } = await import("../fixture.ts")
+const { callAt, open } = await import("../orchestrator-driver.ts")
 
 afterEach(() => {
   document.body.replaceChildren()

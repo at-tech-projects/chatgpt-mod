@@ -2,14 +2,14 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import { checks, development, review } from "./turns.ts"
+import { checks, development, review } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { fireEvent, within, waitFor } = await import("@testing-library/react")
-const { open, callAt } = await import("./orchestrator-driver.ts")
-const { click, required } = await import("./fixture.ts")
+const { open, callAt } = await import("../orchestrator-driver.ts")
+const { click, required } = await import("../fixture.ts")
 
 afterEach(() => {
   document.body.replaceChildren()

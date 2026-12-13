@@ -5,8 +5,8 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator"
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { fireEvent, within } = await import("@testing-library/react")
-const { open, callAt } = await import("./orchestrator-driver.ts")
-const { click } = await import("./fixture.ts")
+const { open, callAt } = await import("../orchestrator-driver.ts")
+const { click } = await import("../fixture.ts")
 
 afterEach(() => {
   document.body.replaceChildren()

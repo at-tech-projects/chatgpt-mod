@@ -2,12 +2,12 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { Board, TrackingView } from "../src/tracking/board.ts"
+import type { Board, TrackingView } from "../../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
 const { act, cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { TrackerSettings } = await import("../src/views/settings/tracker.tsx")
+const { TrackerSettings } = await import("../../src/views/settings/tracker.tsx")
 afterEach(cleanup)
 afterAll(() => GlobalRegistrator.unregister())
 

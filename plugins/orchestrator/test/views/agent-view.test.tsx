@@ -2,15 +2,15 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { AgentFeed } from "../src/agent/focus.ts"
-import type { Target } from "../src/agent/target.ts"
-import type { Board, TicketProgress, TrackingView } from "../src/tracking/board.ts"
+import type { AgentFeed } from "../../src/agent/focus.ts"
+import type { Target } from "../../src/agent/target.ts"
+import type { Board, TicketProgress, TrackingView } from "../../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
 const { act, cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { AgentView } = await import("../src/views/tracking/agent.tsx")
-const { Inspector } = await import("../src/views/tracking/inspector.tsx")
+const { AgentView } = await import("../../src/views/tracking/agent.tsx")
+const { Inspector } = await import("../../src/views/tracking/inspector.tsx")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()

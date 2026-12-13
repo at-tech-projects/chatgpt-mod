@@ -1,11 +1,11 @@
 import { writable, type TrackerTicket } from "@chatgpt-mod/sdk"
 import { render } from "@testing-library/react"
 
-import type { Board, TicketProgress, TicketState, TrackingView } from "../src/tracking/board.ts"
-import { Inspector, Overview } from "../src/views/index.tsx"
-import { TrackerSettings } from "../src/views/settings/tracker.tsx"
-import { AgentView } from "../src/views/tracking/agent.tsx"
-import { Digest } from "../src/views/tracking/root-summary.tsx"
+import type { Board, TicketProgress, TicketState, TrackingView } from "../../src/tracking/board.ts"
+import { Inspector, Overview } from "../../src/views/index.tsx"
+import { TrackerSettings } from "../../src/views/settings/tracker.tsx"
+import { AgentView } from "../../src/views/tracking/agent.tsx"
+import { Digest } from "../../src/views/tracking/root-summary.tsx"
 
 const stages = ["Spécification", "Développement", "Tests", "Revue"]
 const example = (

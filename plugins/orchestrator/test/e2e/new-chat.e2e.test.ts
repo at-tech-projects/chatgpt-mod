@@ -6,9 +6,9 @@ GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { within, waitFor } = await import("@testing-library/react")
-const { plugin } = await import("../src/index.tsx")
-const { callAt } = await import("./orchestrator-driver.ts")
-const { click, required } = await import("./fixture.ts")
+const { plugin } = await import("../../src/index.tsx")
+const { callAt } = await import("../orchestrator-driver.ts")
+const { click, required } = await import("../fixture.ts")
 
 afterEach(() => {
   document.body.replaceChildren()
