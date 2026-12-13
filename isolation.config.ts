@@ -1,24 +1,46 @@
+/* oxlint-disable import/no-nodejs-modules -- Oxlint runs this configuration in Node. */
+import { realpathSync } from "node:fs"
+import { isAbsolute, relative, resolve, sep } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+/* oxlint-enable import/no-nodejs-modules */
+
 import type { RuleTester } from "oxlint/plugins-dev"
 
 type Rule = Parameters<RuleTester["run"]>[1]
 
 // Use the checked-in config as the root, including when Oxlint runs from a subdirectory.
 const root = new URL(".", import.meta.url)
+const rootPath = fileURLToPath(root)
+const physicalRoot = realpathSync.native(rootPath)
 const normalize = (path: string) => path.replaceAll("\\", "/")
 const owner = (path: string) =>
   /^(?:plugins\/examples|plugins|packages|apps)\/[^/]+\//u.exec(path)?.[0]
 
 const pluginImports = new Set(["@chatgpt-mod/sdk", "@chatgpt-mod/ui", "effect", "react"])
 
+const workspacePath = (input: string) => {
+  const filename = resolve(rootPath, input)
+  const fromRoot = relative(rootPath, filename)
+  if (!isAbsolute(fromRoot) && fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`))
+    return normalize(fromRoot)
+
+  // The config URL and Oxlint may use different names for the same Windows directory (8.3).
+  try {
+    return normalize(relative(physicalRoot, realpathSync.native(filename)))
+  } catch {
+    return normalize(fromRoot)
+  }
+}
+
 const importPolicy = (input: string) => {
-  const filename = normalize(input)
-  const file = new URL(/^[a-z]:\//iu.test(filename) ? "/" + filename : filename, root)
-  const workspace = owner(file.pathname.slice(root.pathname.length))
+  const filename = workspacePath(input)
+  const workspace = owner(filename)
   if (workspace === undefined) return
+  const file = pathToFileURL(resolve(rootPath, filename)).href
   const directory = new URL(workspace, root)
   const pluginSource =
     (workspace.startsWith("plugins/") || workspace === "apps/preview/") &&
-    file.href.startsWith(directory.href + "src/")
+    filename.startsWith(workspace + "src/")
   const shared = ["apps/patcher/", "packages/loader/", "packages/shared/"].includes(workspace)
 
   return (source: string) => {
