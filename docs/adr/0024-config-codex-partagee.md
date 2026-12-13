@@ -23,6 +23,12 @@ Le fichier partagé pointe **toujours** vers l'install officielle. Deux mécanis
 
 Un texte sans chemin de copie n'est jamais réécrit. Le chemin du fichier passe par le service `Layout` du patcher : les tests ne peuvent pas atteindre le vrai `~/.codex`.
 
+## Codex home privé
+
+Une copie de développement sur macOS (`launch --dev`, avec ou sans `--automation`) reçoit son propre `CODEX_HOME` que l’app officielle ne lit jamais. Le patcher le signale par `CHATGPT_MOD_PRIVATE_CODEX_HOME=1`. Le loader ne surveille alors aucun fichier et l’indique une fois dans son journal. Sans cette variable, par exemple avec un ancien patcher ou sous Windows, la garde fonctionne comme avant. Le profil de développement Windows ne pose pas encore la variable et continue de réécrire son fichier privé.
+
+Quand le fichier nomme la copie et que le dossier officiel reste inconnu, la garde n’écrit rien. L’avertissement correspondant n’est émis qu’une fois, puis de nouveau seulement après une réparation réussie. Le [test de la garde](../../packages/loader/test/persistence/shared-config.test.ts) couvre ces deux cas.
+
 ## Conséquences
 
 > **Limite constatée le 12 décembre 2026.** Un processus officiel peut garder en mémoire le chemin d’un auxiliaire de la copie après réparation du fichier. La [qualification proposée](../specs/compatibility.md) exige de vérifier chaque écriture et le chemin effectivement utilisé par le lecteur.

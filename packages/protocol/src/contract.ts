@@ -32,6 +32,12 @@ export const EXAMPLES_ENV = "CHATGPT_MOD_EXAMPLES"
 export const CONFIG_ENV = "CHATGPT_MOD_CONFIG"
 /** App folder of the official Store install, given by the patcher to the copy it starts. */
 export const OFFICIAL_APP_ENV = "CHATGPT_MOD_OFFICIAL_APP"
+/**
+ * "1" when the patcher gives the copy a Codex home that the official app never reads (macOS
+ * development and automation profiles). The loader then has no shared config.toml to guard.
+ * Absent on older patchers: the guard keeps running, as before.
+ */
+export const PRIVATE_CODEX_HOME_ENV = "CHATGPT_MOD_PRIVATE_CODEX_HOME"
 
 export const LOADER_FILE = "loader.cjs"
 export const RENDERER_HOST_FILE = "renderer-host.js"

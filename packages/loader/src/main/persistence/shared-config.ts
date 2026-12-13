@@ -6,6 +6,7 @@ import {
   findCopyDirs,
   findOfficialAppDir,
   OFFICIAL_APP_ENV,
+  PRIVATE_CODEX_HOME_ENV,
   repairSharedConfig,
 } from "@chatgpt-mod/protocol"
 import { Config, type Duration, Effect, Option, Schedule, Schema, Semaphore } from "effect"
@@ -21,12 +22,16 @@ export interface SharedConfigGuardOptions {
   readonly officialAppDir: Effect.Effect<Option.Option<string>>
   /** Interval of the safety-net check (the watcher reacts at once). */
   readonly every?: Duration.Input
+  /** The launcher gave the copy its own Codex home: no file is shared, nothing is watched. */
+  readonly privateHome?: boolean
 }
 
 /** Last values the official app wrote: what a copy's own values are replaced with. */
 interface Official {
   appDir: string | undefined
   pipe: string | undefined
+  /** The unknown-official warning was logged since the last repair: the safety net stays quiet. */
+  warned: boolean
 }
 
 const SETTLE = "100 millis"
@@ -39,6 +44,13 @@ export const codexHomeOf = (home: string) =>
     Config.withDefault(join(home, ".codex")),
     Effect.orElseSucceed(() => join(home, ".codex")),
   )
+
+/** Whether the patcher declared a Codex home that the official app never reads. */
+export const privateCodexHomeOf = Config.String(PRIVATE_CODEX_HOME_ENV).pipe(
+  Config.withDefault(""),
+  Effect.map((value) => value === "1"),
+  Effect.orElseSucceed(() => false),
+)
 
 /**
  * The official app folder: given by the patcher when it starts the copy, otherwise read from the
@@ -74,6 +86,8 @@ const checkOnce = (options: SharedConfigGuardOptions, file: string, official: Of
     }
     const target = Option.getOrUndefined(yield* options.officialAppDir) ?? official.appDir
     if (target === undefined) {
+      if (official.warned) return
+      official.warned = true
       return yield* Effect.logWarning(
         "[chatgpt-mod] config.toml points at this copy but the official app is unknown",
       )
@@ -86,6 +100,7 @@ const checkOnce = (options: SharedConfigGuardOptions, file: string, official: Of
     // Compare and swap: a write that happened meanwhile is checked again on its own event.
     if ((yield* readText(file)) !== text) return
     yield* writeTextAtomic(file, result.text)
+    official.warned = false
     yield* Effect.logInfo("[chatgpt-mod] config.toml given back to the official app", {
       replaced: result.replaced,
       pipeRestored: result.pipeRestored,
@@ -100,8 +115,10 @@ const checkOnce = (options: SharedConfigGuardOptions, file: string, official: Of
  */
 export const guardSharedConfig = (options: SharedConfigGuardOptions) =>
   Effect.gen(function* () {
+    if (options.privateHome === true)
+      return yield* Effect.logInfo("[chatgpt-mod] private Codex home: config.toml is not guarded")
     const file = join(options.codexHome, "config.toml")
-    const official: Official = { appDir: undefined, pipe: undefined }
+    const official: Official = { appDir: undefined, pipe: undefined, warned: false }
     const permit = Semaphore.makeUnsafe(1)
     const check = Semaphore.withPermit(permit)(checkOnce(options, file, official)).pipe(
       Effect.catchCause((cause) =>

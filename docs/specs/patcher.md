@@ -122,7 +122,7 @@ La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effec
 - `stop` ne vise que les processus dont l'exécutable est sous la racine `chatgpt-mod`, et refuse si cette racine contient `WindowsApps`.
 - Seul `prune --yes` supprime des dossiers, récursivement, et seulement ceux de son plan : enfants directs de la racine (`app-*`) ou de `%LOCALAPPDATA%`/`%APPDATA%` nommés `chatgpt-mod-<nom>`, jamais sous `WindowsApps`, jamais la racine courante ni ce qu'elle protège, jamais un dossier en cours d'utilisation ou nommé dans `config.toml`. Sans `install.json`, aucune version n'est candidate.
 - `~/.codex/config.toml` ne nomme jamais une copie ([ADR 0024](../adr/0024-config-codex-partagee.md)) : la garde du loader le rend à l'app officielle pendant que la copie tourne, `stop`/`install`/`launch`/`repair-config` le réparent ensuite. Avec `launch --dev`, `doctor --dev` et `stop --dev`, les contrôles visent le fichier de développement dans `<racine>/dev/.codex`. Le profil Chromium, SQLite et les réglages de développement résident sous `<racine>/dev`. Le compte Windows reste le même. Son chemin vient du service `Layout` (`CODEX_HOME`, sinon `%USERPROFILE%\.codex`), si bien que les tests n'atteignent jamais le vrai fichier.
-- `launch` passe `CHATGPT_MOD_OFFICIAL_APP` (dossier `app` de l'install Store) à la copie.
+- `launch` passe `CHATGPT_MOD_OFFICIAL_APP` (dossier `app` de l'install Store) à la copie. Sur macOS, `launch --dev` passe `CHATGPT_MOD_PRIVATE_CODEX_HOME=1` au lieu du dossier officiel. L’app officielle ne lit jamais le `config.toml` de ce profil, donc le loader ne le surveille pas ([ADR 0024](../adr/0024-config-codex-partagee.md#codex-home-privé)).
 
 ## Erreurs
 
