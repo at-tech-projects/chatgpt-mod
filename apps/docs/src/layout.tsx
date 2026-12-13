@@ -159,7 +159,7 @@ export const Layout = ({ page, title, children, ...frame }: LayoutProps) => (
       <meta name="referrer" content="no-referrer" />
       <meta
         httpEquiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
       />
       <title>{`${title} · chatgpt-mod Docs`}</title>
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

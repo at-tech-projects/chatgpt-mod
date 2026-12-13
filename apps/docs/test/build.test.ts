@@ -139,3 +139,25 @@ test("local search handles accents and prioritizes headings over code mentions",
   )
   expect(results.map((entry) => entry.href)).toEqual(["/b/#delegation", "/a/"])
 })
+
+test("renders local diagrams in SDK and plugin guides without embedding active markup", () =>
+  run(
+    Effect.gen(function* () {
+      const { write, build } = yield* fixture
+      const diagram = "~~~mermaid\nsequenceDiagram\n  A->>B: Remettre le dossier\n~~~"
+      yield* write("docs/specs/sequence.md", "# SDK\n\n" + diagram)
+      const files = yield* build("# Guide\n\n" + diagram + "\n\n~~~ts\nlet a\n~~~")
+      for (const route of ["/sdk/sequence/", "/plugins/demo/"]) {
+        const html = String(files.get(route))
+        const image = html.match(/data:image\/svg\+xml;charset=utf-8,([^"]+)/gu)
+        expect(image).toHaveLength(1)
+        const svg = decodeURIComponent(image?.[0]?.split(",")[1] ?? "")
+        expect(svg).toContain("Remettre le dossier")
+        expect(svg).not.toContain("@import")
+        expect(html).toContain("Source Mermaid")
+        expect(html).not.toContain('<g class="message"')
+      }
+      expect(files.get("/llms-full.txt")).toContain(diagram)
+      expect(files.get("/search.json")).toContain("Remettre le dossier")
+    }),
+  ))

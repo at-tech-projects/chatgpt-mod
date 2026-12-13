@@ -4,6 +4,8 @@ Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. V
 
 **Disponibilité actuelle.** Votre chat habituel garde ses droits. Vous pouvez y préparer les tickets. Sur la version Windows compatible, vous pouvez créer une conversation dédiée avec un contrôle local expérimental, dès l’écran Nouveau chat. Ce mode limite les outils du parent et réserve les écritures dans les copies de travail aux enfants. Il ne garantit pas une protection complète depuis tous les clients Codex.
 
+[Voir le parcours en cinq schémas](parcours.md) pour comprendre quand les agents démarrent, où ils écrivent et ce qui reste après la revue.
+
 ## Faire un premier essai
 
 1. Installez le plugin avec `codex-mod add orchestrator` depuis le registre local du mod. Relancez la copie moddée de Codex.

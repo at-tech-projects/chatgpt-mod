@@ -38,6 +38,8 @@ Le mod mémorise l’accès pour ce projet. Le gestionnaire peut créer et retir
 
 Si le chemin vous surprend, annulez. Aucun agent ne démarre pour cette sélection. Vérifiez la racine du dépôt et le projet de la conversation avant de réessayer. Si une autre confirmation est en cours, terminez-la d’abord. Si l’accès reste indisponible, vérifiez que la version du mod permet cette confirmation et que la session est toujours encadrée.
 
+[Voir la création du premier worktree](parcours.md#2-quand-apparait-le-premier-worktree) et [le passage du code à l’agent suivant](parcours.md#4-ou-va-le-code-quand-un-agent-termine).
+
 ## Ce que couvre le contrôle local
 
 Le parent peut créer un sous-agent avec une consigne fixe. Le travail du ticket part ensuite vers cet enfant dans sa copie autorisée. Un hook PowerShell s’exécute avant les outils locaux concernés. Les autres chats, y compris ceux du même projet, gardent leurs permissions. Le parent peut encore rédiger du texte. Certains outils hébergés et les actions d’autres clients peuvent échapper au contrôle. Si vous avez besoin d’une garantie absolue, restez en suivi seul.

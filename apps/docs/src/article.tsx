@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { Diagram } from "./diagram.tsx"
 import { Icon } from "./graphics.tsx"
 import { markdown, type Page } from "./pages.ts"
 
@@ -61,9 +62,11 @@ const body = (page: Page) => {
           <span>{alt}</span>
         )
       },
-      pre: ({ language, children }) => (
-        <Code language={language ?? ""}>{children.map(codeText).join("")}</Code>
-      ),
+      pre: ({ language, children }) => {
+        const source = children.map(codeText).join("")
+        const code = <Code language={language ?? ""}>{source}</Code>
+        return language === "mermaid" ? <Diagram source={source}>{code}</Diagram> : code
+      },
       table: ({ children }) => (
         <div className="table-scroll" tabIndex={0}>
           <table>{children}</table>

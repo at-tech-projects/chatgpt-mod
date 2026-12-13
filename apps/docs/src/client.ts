@@ -155,7 +155,45 @@ const outline = () => {
   mark()
 }
 
+const expandDiagram = (button: HTMLButtonElement) => {
+  const image = button.querySelector("img")
+  if (!image) return
+  const viewer = document.createElement("dialog")
+  viewer.className = "diagram-viewer"
+  viewer.setAttribute("aria-label", "Diagramme agrandi")
+  const close = document.createElement("button")
+  close.textContent = "Fermer"
+  close.addEventListener("click", () => {
+    viewer.close()
+  })
+  const zoom = document.createElement("button")
+  zoom.textContent = "Agrandir"
+  zoom.addEventListener("click", () => {
+    zoom.textContent = viewer.classList.toggle("zoom") ? "Ajuster à la largeur" : "Agrandir"
+  })
+  const bar = document.createElement("div")
+  bar.append(zoom, close)
+  const scroll = document.createElement("div")
+  scroll.tabIndex = 0
+  scroll.append(image.cloneNode())
+  viewer.append(bar, scroll)
+  viewer.addEventListener(
+    "close",
+    () => {
+      viewer.remove()
+    },
+    { once: true },
+  )
+  document.body.append(viewer)
+  viewer.showModal()
+  if (viewer.clientWidth < 680) zoom.click()
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".mermaid-figure .expand"))
+    button.addEventListener("click", () => {
+      expandDiagram(button)
+    })
   setupSearch()
   menu()
   outline()

@@ -2,6 +2,8 @@
 
 Un plugin décrit des tâches et soumet des événements. Le SDK calcule les tâches disponibles et l’état suivant sans horloge, génération d’identifiants, stockage ni transport. Le même journal rejoué sur la même définition donne le même état. Le plugin choisit ses étapes, ses responsables et ses critères de validation.
 
+Les [sept diagrammes de séquence](orchestrator-sequences.md) détaillent le partage des responsabilités entre Codex, le SDK et le plugin. Accès directs à [l’affectation du worktree](orchestrator-sequences.md#4-du-premier-lancement-au-worktree-de-l-agent), au [traitement de plusieurs tickets](orchestrator-sequences.md#5-faire-avancer-plusieurs-tickets-et-corriger-un-echec) et au [nettoyage](orchestrator-sequences.md#7-restituer-une-copie-ou-detruire-un-enfant).
+
 ## Partager une limite entre plusieurs workflows
 
 `assignedTasks(state)` retourne les tâches en cours d’exécution ou d’arrêt. Une pause conserve les affectations en cours. Les validations en attente ne consomment aucune place.
