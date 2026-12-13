@@ -173,8 +173,8 @@ const GuardActions = ({ board, view }: PanelProps) => {
     <details style={secondary}>
       <summary style={{ cursor: "pointer" }}>Session distincte avec contrôle local</summary>
       <p>
-        Le nouveau chat démarre en lecture seule. Un hook PowerShell local limite les outils du
-        parent à la création d’agents. Les enfants peuvent écrire dans leurs worktrees autorisés.
+        Le nouveau chat démarre en lecture seule. Le contrôle local limite les outils du parent à la
+        création d’agents. Les enfants peuvent écrire dans leurs worktrees autorisés.
       </p>
       <p>
         Le parent peut répondre en texte libre. Les autres clients et les outils hébergés restent

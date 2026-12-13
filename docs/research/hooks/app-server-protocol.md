@@ -1,5 +1,7 @@
 # Protocole app-server (Codex 26.1201, moteur 0.174.0-alpha.17)
 
+Les nombres de fichiers, enveloppes et mentions de stabilité ci-dessous concernent le CLI Windows indiqué dans le titre. Pour distinguer le protocole du moteur, le transport de la fenêtre et les capacités facultatives d’un profil, voir l’[ADR 0025](../../adr/0025-sessions-et-workflows.md) et les [tests de sélection de profil](../../../packages/codex-adapter/test/profiles/profile-selection.test.ts).
+
 Le renderer parle au moteur Codex par le protocole JSON-RPC « app-server » (relayé par le main process, voir [README.md](README.md)). Le schéma se génère depuis le binaire du paquet, en lecture seule :
 
 ```powershell

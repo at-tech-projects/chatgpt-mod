@@ -5,13 +5,13 @@
 
 ## Contexte
 
-chatgpt-mod modifie l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`). Le code tourne à quatre endroits : un outil en ligne de commande sur Bun (patcher, build, outils de dev), le main process Electron de l'app (loader), le renderer de l'app (hôte de plugins, adaptateur, plugins) et les tests. Plusieurs agents vont travailler en parallèle : il faut des frontières de paquets nettes et vérifiées par les outils.
+Le projet visait initialement l’application desktop Codex du Store Windows. La [copie de développement macOS](0033-portabilite-desktop.md) utilise désormais le même cœur. Le code tourne à quatre endroits : un outil en ligne de commande sur Bun (patcher, build, outils de dev), le main process Electron de l'app (loader), le renderer de l'app (hôte de plugins, adaptateur, plugins) et les tests. Plusieurs agents vont travailler en parallèle : il faut des frontières de paquets nettes et vérifiées par les outils.
 
 ## Décision
 
 Monorepo Bun (workspaces, `linker = "isolated"`, versions exactes, `bun.lock` commité) basé sur le starter du skill bun-typescript-stack : Bun 1.4.4, TypeScript 7.0.2 avec @effect/tsgo, Effect 4.0.6, Oxlint type-aware, Oxfmt, Knip en deux passes, Lefthook, `bun:test`. React 19 pour l'UI, testé avec Testing Library et Happy DOM.
 
-Chaque workspace expose une entrée publique via `exports` et déclare ses dépendances directes. Dans `.oxlintrc.json`, les règles `no-restricted-imports` imposent le graphe acyclique et interdisent les imports profonds (`@chatgpt-mod/x/src/...`). La règle [d’isolation](0034-partage-et-isolation.md) vérifie que les chemins relatifs restent dans leur workspace sous `apps/`, `packages/` et `plugins/`.
+Les bibliothèques exposent leurs entrées par `exports`. Les exécutables et les bundles du loader ont aussi des manifestes de workspace, sans entrée importable. Le tableau indique les dépendances internes et inclut les exemples sous `plugins/examples/*`. Dans `.oxlintrc.json`, les règles `no-restricted-imports` imposent le graphe acyclique et interdisent les imports profonds (`@chatgpt-mod/x/src/...`). La règle [d’isolation](0034-partage-et-isolation.md) vérifie que les chemins relatifs restent dans leur workspace sous `apps/`, `packages/` et `plugins/`.
 
 | Workspace                | Rôle                                                               | Peut importer                                     |
 | ------------------------ | ------------------------------------------------------------------ | ------------------------------------------------- |
@@ -30,8 +30,11 @@ Chaque workspace expose une entrée publique via `exports` et déclare ses dépe
 | `tools/devtools`         | Build Bun.build et commandes CDP de dev                            | protocol, cdp                                     |
 | `tools/visual`           | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)              |
 
+Une flèche pleine va du consommateur vers sa dépendance de production. La flèche pointillée désigne une dépendance de test. Le portail lit le catalogue généré sans importer les plugins.
+
 ```mermaid
 graph TD
+  docs[apps/docs]
   patcher[apps/patcher] --> protocol
   patcher --> shared[packages/shared]
   loader --> shared
@@ -46,6 +49,7 @@ graph TD
   loader --> sdk
   loader --> ui
   loader --> adapter[packages/codex-adapter]
+  adapter -. tests .-> runtime
   adapter --> sdk
   adapter --> shared
   adapter --> ui
@@ -63,7 +67,7 @@ Un seul `tsconfig.json` à la racine couvre tous les workspaces (lib DOM + types
 
 - Ajouter une arête au graphe demande de modifier `.oxlintrc.json` et de l'expliquer dans un ADR court.
 - Knip analyse chaque workspace ; `sdk` et `ui` sont déclarés « API publique » (leurs exports d'entrée n'ont pas besoin de consommateur interne, les plugins externes en sont les clients).
-- `bun run check` exécute en parallèle format, typecheck, lint, Knip (tout le code, puis production stricte) et tests.
+- `bun run check` exécute en parallèle docs:check, format, typecheck, lint, Knip (tout le code, puis production stricte) et tests.
 - Le dossier `dist/` produit par `bun run build` n'est pas versionné.
 
 ## Alternatives écartées

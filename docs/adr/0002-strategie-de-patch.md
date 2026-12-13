@@ -3,6 +3,8 @@
 - Statut : accepté (testé en direct le 2026-12-10 sur Codex 26.1201.5006.0 / app 26.1201.41126)
 - Date : 2026-12-10
 
+Cette décision décrit le paquet Store Windows testé en décembre 2026. Les étapes de signature, les chemins et le partage de profil diffèrent pour la [distribution macOS expérimentale](0033-portabilite-desktop.md).
+
 ## Contexte
 
 L'app est un paquet MSIX signé installé dans `C:\Program Files\WindowsApps\OpenAI.Codex_<version>_x64__2p2nqsd0c76g0`, en lecture seule. Elle tourne sur « owl », un fork Chromium d'OpenAI qui expose l'API Electron. Les fuses Electron (dans `chrome.dll`) valent `010011001` : RunAsNode, NODE_OPTIONS et `--inspect` sont désactivés, EmbeddedAsarIntegrityValidation et OnlyLoadAppFromAsar sont actifs. L'intégrité de `app.asar` est vérifiée à partir d'un hash de l'en-tête ASAR stocké en clair dans `ChatGPT.exe` (ressource `INTEGRITY/ELECTRONASAR`), plus un hash par fichier et par bloc de 4 Mio dans l'en-tête.
@@ -25,8 +27,8 @@ Le protocole CDP (`--remote-debugging-port`) reste un outil de développement (`
 
 ## Conséquences
 
-- L'app officielle n'est jamais modifiée ni arrêtée ; la copie peut tourner en même temps. Elle démarre connectée et partage `~/.codex` (mêmes chats, mêmes projets) ; son profil Chromium est séparé.
-- Une copie fait environ 1,7 Go (2 873 fichiers) par version ; la copie a pris environ 3 s sur la machine de test. Les anciennes versions restent sur le disque : le patcher n'effectue aucune suppression récursive (une commande `prune` est un point ouvert).
+- L'app officielle n'est jamais modifiée ni arrêtée ; la copie peut tourner en même temps. Lors de l’essai Windows en mode normal, elle a retrouvé la session et partagé `~/.codex` (mêmes chats, mêmes projets) ; son profil Chromium est séparé.
+- Une copie fait environ 1,7 Go (2 873 fichiers) par version ; la copie a pris environ 3 s sur la machine de test. Les anciennes versions restent sur le disque : le patcher n'effectue aucune suppression récursive (le nettoyage manuel, encore à l’étude lors de la décision, est désormais couvert par les [tests Windows de `prune`](../../apps/patcher/test/windows/prune.test.ts)).
 - La copie n'est pas signée et n'en a pas besoin aujourd'hui. Si une version future déplace le hash dans une ressource signée ou le stocke plusieurs fois, `ExeHashError` le signale au lieu de produire une copie cassée.
 - Les mises à jour Store ne s'appliquent pas à la copie : `launch` les rattrape au lancement suivant.
 

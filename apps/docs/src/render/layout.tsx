@@ -14,6 +14,16 @@ const Tabs = ({ section }: { section: Page["section"] }) => (
   </nav>
 )
 
+const SearchScopes = () => (
+  <div className="scopes" role="group" aria-label="Filtrer par rubrique">
+    {["Toutes", ...Object.keys(tabs)].map((name, i) => (
+      <button key={name} type="button" aria-pressed={i === 0} value={i === 0 ? "" : name}>
+        {name}
+      </button>
+    ))}
+  </div>
+)
+
 const Header = ({ section }: { section: Page["section"] }) => (
   <header>
     <a href="#contenu" className="skip">
@@ -58,19 +68,39 @@ const Header = ({ section }: { section: Page["section"] }) => (
           </button>
         </form>
       </div>
+      <SearchScopes />
       <div id="results" aria-live="polite" />
     </dialog>
   </header>
 )
 
-const highlights = ["plugin-api", "plugin-platform", "testing-plugins", "ui-kit", "registry"]
-const bucket = (p: Page, plugins: readonly string[]) => {
+const topics = new Map([
+  ["Prise en main", ["plugin-api", "plugin-platform", "testing-plugins", "reference/composition"]],
+  ["Interface", ["hooks", "ui-kit", "composer-above", "resizable-panels", "session-surfaces"]],
+  [
+    "Sessions et agents",
+    ["sessions", "session-control", "parent-hooks", "coordination-models", "compaction"],
+  ],
+  ["Données et tâches", ["storage", "trackers", "workflows", "command-evidence"]],
+  [
+    "Copies de travail",
+    ["readonly-worktrees", "worktree-commits", "agent-retirement", "worktree-release"],
+  ],
+  ["Installation et compatibilité", ["registry", "patcher", "compatibility", "fidelity"]],
+])
+const order = [...topics.values()].flat()
+export const readingOrder = (page: Page) => {
+  const position = order.findIndex((key) => page.route === `/sdk/${key}/`)
+  return position < 0 ? order.length : position
+}
+export const bucket = (p: Page) => {
   if (p.plugin !== undefined) return p.plugin
-  if (p.section === "Architecture") return "Décisions techniques"
-  if (highlights.some((key) => p.route === `/sdk/${key}/`)) return "Prise en main"
-  if (/\/(?:roadmap|documentation|compatibility|fidelity|patcher)\//u.test(p.route)) return "Projet"
-  if (plugins.some((id) => p.route === `/sdk/${id}/` || p.route.startsWith(`/sdk/${id}-`)))
-    return "Études de cas"
+  if (p.path.startsWith("docs/engineering/")) return "Études techniques"
+  if (p.section === "Architecture")
+    return p.path.startsWith("docs/adr/") ? "Décisions techniques" : "Projet"
+  for (const [topic, keys] of topics) {
+    if (keys.some((key) => p.route === `/sdk/${key}/`)) return topic
+  }
   return "Référence"
 }
 
@@ -81,15 +111,11 @@ interface Frame {
 }
 
 const Rail = ({ section, route, pages }: Frame) => {
-  const plugins = [...new Set(pages.flatMap((p) => p.pluginId ?? []))]
   const groups = Map.groupBy(
     pages.filter((p) => p.section === section),
-    (p) => bucket(p, plugins),
+    bucket,
   )
-  const names =
-    section === "SDK"
-      ? ["Prise en main", "Référence", "Études de cas", "Projet"]
-      : [...groups.keys()]
+  const names = section === "SDK" ? [...topics.keys(), "Référence"] : [...groups.keys()]
   const home = tabs[section]
   return (
     <aside id="rail">
@@ -135,6 +161,12 @@ const Toc = ({ page }: { page: Page }) => {
             </a>
           ))}
         </nav>
+      )}
+      {page.section === "SDK" && (
+        <a href="/llms-sdk.txt">
+          <Icon name="book" />
+          SDK pour les agents
+        </a>
       )}
       <a href="/llms.txt">
         <Icon name="file" />

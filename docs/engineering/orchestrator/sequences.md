@@ -1,16 +1,14 @@
 # Orchestrator · Cycle de vie des tickets, agents et worktrees
 
-[Contrat V1](v1/index.md) · [Délégation](../../adr/0026-delegation.md) · [API du framework](../plugin-api.md)
+[Contrat V1](v1/index.md) · [Délégation](../../adr/0026-delegation.md) · [API du framework](../../specs/plugin-api.md)
 
 Pour comprendre **qui travaille où**, commencez par le diagramme 4 et son exemple. Le diagramme 7 détaille le nettoyage. La branche appartient au parcours du ticket ou de la spécialité. Le dossier appartient à un seul agent à la fois.
 
-Le [guide du plugin en cinq schémas](../../../plugins/orchestrator/docs/parcours.md) présente ces parcours depuis l’interface. Cette page détaille les contrats techniques.
-
-Ces sept diagrammes regroupent les six parcours de la présentation interactive et les séquences du dépôt. Vérifiés le 13 décembre 2026 pour la V1 locale avec contrôle expérimental. Les flèches représentent des responsabilités, certains échanges traversent plusieurs services du SDK.
+Ces séquences décrivent la V1. Les flèches regroupent parfois plusieurs appels. Les [conditions du profil Desktop](v1/index.md) distinguent Windows et macOS. Les [recettes historiques](corrections.md) précisent où chaque parcours a été observé. Aucun schéma ne suppose un parent strict sur le moteur officiel.
 
 ## 1. Ouvrir le suivi dans Codex
 
-Le bouton se trouve dans la barre de titre. Une conversation ordinaire suffit pour préparer les tickets. L’ouverture du suivi ne crée ni sous-agent ni worktree.
+Le bouton se trouve dans la barre de titre. Une conversation ordinaire suffit pour préparer les tickets. Dans un chat ordinaire sans exécution, ouvrir le suivi ne crée ni enfant ni worktree. Sur un parent déjà actif, le suivi peut rapprocher un travail antérieur.
 
 ```mermaid
 sequenceDiagram
@@ -23,18 +21,19 @@ sequenceDiagram
     P->>F: Enregistrer les vues React et les onglets
     F->>C: Monter le bouton dans Window.TitleBar
     U->>C: Ouvrir Orchestrator dans le chat A
+    P->>F: Ouvrir l’inspecteur, panneau si onglet indisponible
     P->>F: Identifier le chat actif et le projet
     F-->>P: Identité et dossier confirmés
     P->>F: Charger préférences, tickets et journal
-    P-->>C: Afficher le suivi à côté du chat
-    opt Parent encadré avec une tentative
+    P-->>C: Afficher le suivi si une surface est disponible
+    opt Parent autorisé avec ticket suivi
         P-->>C: Résumé dans Composer.Above
         U->>P: Voir un agent ou lui envoyer une précision
         P->>F: Cibler cet enfant et sa tentative
     end
 ```
 
-Le fil et la zone de saisie restent ceux de Codex. L’onglet Agent affiche le détail en grand. **Préciser à l’agent** cible le tour enfant. La saisie native reste reliée au parent. Voir [les ancres](../composer-above.md) et [l’entrée du plugin](../../../plugins/orchestrator/src/index.tsx).
+Le fil et la zone de saisie restent ceux de Codex. L’onglet Agent affiche le détail en grand. **Préciser à l’agent** cible le tour enfant. La saisie native reste reliée au parent. Voir [les ancres](../../specs/composer-above.md) et le [test du chat ordinaire](../../../plugins/orchestrator/test/e2e/orchestrator.e2e.test.ts). Voir aussi [l’entrée du plugin](../../../plugins/orchestrator/src/index.tsx).
 
 ## 2. Choisir la source des tickets
 
@@ -62,15 +61,17 @@ sequenceDiagram
         end
     end
     P->>F: Relire les tickets avant toute affectation
-    F->>S: byIds et contrôle des versions
-    S-->>P: Poursuivre ou suspendre le départ concerné
+    F->>S: byIds pour les tickets visés
+    S-->>F: Tickets retrouvés
+    F-->>P: Versions et états lus
+    P->>P: Comparer à la sélection et revérifier les préférences
 ```
 
-SQLite est le choix initial. GitHub utilise les droits de la session locale de `gh` et écrit sur le dépôt distant. Un ticket modifié, fermé ou introuvable bloque la suite. Un agent déjà au travail peut finir sa tentative. Voir [le guide du projet](../../../plugins/orchestrator/docs/projet.md) et [les vérifications](../../../plugins/orchestrator/src/tracking/ticket-check.ts).
+SQLite est le choix initial. GitHub utilise les droits de la session locale de `gh` et écrit sur le dépôt distant. Un ticket modifié, fermé ou introuvable bloque la suite. Un agent déjà au travail peut finir sa tentative. Voir [le test de fermeture hors de la première page](../../../plugins/orchestrator/test/e2e/parallel.e2e.test.ts) et [les vérifications](../../../plugins/orchestrator/src/tracking/ticket-check.ts).
 
 ## 3. Créer le parent et choisir sa capacité
 
-A est le chat initial. B est la conversation dédiée à la coordination. Créer B conserve le dossier du projet et ne réserve aucune branche Git.
+Le chat initial A existe seulement dans le premier parcours. B est la conversation dédiée à la coordination. Créer B conserve le dossier du projet et ne réserve aucune branche Git.
 
 ```mermaid
 sequenceDiagram
@@ -78,24 +79,30 @@ sequenceDiagram
     participant P as Orchestrator
     participant F as Framework
     participant C as Serveur Codex
-    P->>F: Vérifier la protection du chat A
-    F-->>P: Chat ordinaire, suivi seul
-    U->>P: Créer ou retrouver le parent dédié B
-    P->>F: createGuarded ou resumeGuarded
-    F->>C: Démarrer ou reprendre avec le contrôle local
-    F->>C: Vérifier la racine, les droits et PreToolUse
-    alt Session encadrée confirmée
-        F-->>P: B distinct de A, statut guarded
-        P->>F: Ouvrir B et réserver la délégation
-        F->>C: Revérifier la protection
-        P-->>U: Lancement disponible après vérification
-    else Identité, politique ou réservation incertaine
-        F-->>P: Exécution bloquée
-        P-->>U: Conserver le suivi et le brouillon
+    alt Depuis un chat A existant
+        U->>P: Créer ou retrouver le parent dédié B
+        P->>F: createGuarded ou vérifier le parent enregistré
+        opt B enregistré et déchargé
+            P->>F: resumeGuarded
+        end
+    else Nouveau chat, réglage actif
+        U->>P: Envoyer le premier objectif
+        P->>F: createGuardedAt avec dossier et modèle
+    end
+    F->>C: Vérifier la session et sa garde locale
+    alt Parent dédié confirmé
+        F-->>P: Identité de B
+        P->>F: Ouvrir le suivi de B et vérifier sa protection
+        P->>F: Réserver la délégation puis relire la protection
+        opt Premier objectif depuis Nouveau chat
+            P->>F: Créer le ticket puis demander son lancement
+        end
+    else Création refusée
+        F-->>P: Aucun lancement
     end
 ```
 
-Le [contrôle local](../parent-hooks.md) reste expérimental. Un chat ordinaire garde ses permissions. La protection stricte `protected` dépend d’un moteur qui l’atteste et reste indisponible sur les versions officielles testées. La capacité de B peut garder le réglage de Codex ou prendre 12, 24 ou 48. Le plafond de tâches simultanées du projet est indépendant.
+Le [contrôle local](../../specs/parent-hooks.md) reste expérimental. Un chat ordinaire garde ses permissions. La protection stricte `protected` dépend d’un moteur qui l’atteste et reste indisponible sur les versions officielles testées. Depuis un chat existant, la création propose la capacité de Codex ou 12, 24 ou 48. Nouveau chat transmet le dossier, le modèle et le titre sans capacité personnalisée. Un refus avant création conserve le brouillon. Une erreur ultérieure peut laisser B créé sans tour de travail. Voir le [gestionnaire](../../../plugins/orchestrator/src/tracking/new-chat-start.ts), la [réservation](../../../plugins/orchestrator/src/tracking/hub.ts) et le [scénario Nouveau chat](../../../plugins/orchestrator/test/e2e/new-chat.e2e.test.ts). Le plafond de tâches simultanées du projet est indépendant.
 
 ## 4. Du premier lancement au worktree de l’agent
 
@@ -125,7 +132,7 @@ sequenceDiagram
     P->>F: Choisir une tâche et vérifier sa clé
     F->>C: Demander un enfant direct de B
     C-->>F: Enfant E au repos
-    F->>F: Vérifier filiation, ticket et réservation
+    P->>F: Relire le ticket et la protection
     break Ticket modifié ou protection perdue
         F-->>P: Aucun travail transmis à E
     end
@@ -140,9 +147,11 @@ sequenceDiagram
     break Mauvaise session ou dossier incertain
         F-->>P: Suspendre sans envoyer le ticket
     end
-    F->>C: Démarrer le travail dans la copie de E
+    P->>F: Journaliser le départ et l’identité de E
+    P->>F: Revérifier la protection et la copie
+    F->>C: Envoyer la tâche à E
     C-->>P: Résultat du tour via le SDK
-    P->>F: Enregistrer la tentative
+    P->>F: Vérifier le verdict et journaliser la transition
     opt Restitution autorisée et copie propre
         F->>C: Archiver E après contrôle des preuves
         F->>G: Retirer cette copie sans forcer
@@ -150,7 +159,7 @@ sequenceDiagram
     end
 ```
 
-**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Voir [la demande d’accès](../../adr/0030-acces-depot.md), [l’ordonnanceur](../../../plugins/orchestrator/src/batch/schedule.ts) et [l’affectation du dossier](../../../packages/sdk/src/worktrees/agent-worktrees.ts).
+**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Dans le dossier personnel utilisé par le mod, le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Le [test de lot](../../../plugins/orchestrator/test/batch/batch.test.ts) modifie le ticket pendant la création de l’enfant et vérifie que la tâche ne lui parvient pas. Voir [la demande d’accès](../../adr/0030-acces-depot.md), [l’ordonnanceur](../../../plugins/orchestrator/src/batch/schedule.ts) et [l’affectation du dossier](../../../packages/sdk/src/worktrees/agent-worktrees.ts).
 
 ### États enregistrés par le gestionnaire Git
 
@@ -173,7 +182,7 @@ sequenceDiagram
 
 Dans cet exemple, les quatre spécialistes lisent le même commit de départ sur quatre branches indépendantes. Les quatre autres agents passent chacun à leur tour sur la cinquième branche. Ils retrouvent le travail validé de leur prédécesseur par Git, et sa conclusion par le journal.
 
-Ce parcours complet crée huit enfants et huit copies successives ou parallèles. Il utilise cinq branches de travail. Avec trois places, seuls trois spécialistes travaillent en même temps. Le [test Desktop](corrections.md) a exercé cette configuration. Il n’existe pas de fusion implicite des branches de cadrage. La synthèse lit leurs rapports.
+Ce parcours complet crée huit enfants et huit copies successives ou parallèles. Il utilise cinq branches de travail. Avec trois places, seuls trois spécialistes travaillent en même temps. La [recette historique Windows](corrections.md) a exercé cette configuration. Il n’existe pas de fusion implicite des branches de cadrage. La synthèse lit leurs rapports.
 
 ## 5. Faire avancer plusieurs tickets et corriger un échec
 
@@ -212,7 +221,7 @@ sequenceDiagram
     end
 ```
 
-Le cadrage peut être simple ou mobiliser deux à quatre spécialistes. Les corrections sont bornées à trois par tâche. Les agents d’un même ticket se succèdent pour le développement, les tests et la revue. La branche ne fusionne pas automatiquement. Voir [le cadrage parallèle](parallel-stages.md), [les commits locaux](../worktree-commits.md) et [les règles de validation](../../../plugins/orchestrator/src/batch/decisions.ts).
+Le [test du cycle avec correction](../../../plugins/orchestrator/test/e2e/orchestrator.e2e.test.ts) exerce le retour au développement. Le [test de preuve partielle](../../../plugins/orchestrator/test/e2e/recovery.e2e.test.ts) exige de nouveaux tests sur le même commit avant la revue. Le cadrage peut être simple ou mobiliser deux à quatre spécialistes. Les corrections sont bornées à trois par tâche. Les agents d’un même ticket se succèdent pour le développement, les tests et la revue. La branche ne fusionne pas automatiquement. Voir [le cadrage parallèle](parallel-stages.md), [les commits locaux](../../specs/worktree-commits.md) et [les règles de validation](../../../plugins/orchestrator/src/batch/decisions.ts).
 
 ## 6. Sauvegarder et compacter la conversation
 
@@ -243,7 +252,7 @@ sequenceDiagram
     P-->>C: Actualiser le suivi de B
 ```
 
-Le seuil se réarme sous 55 %. Le plugin n’envoie pas spontanément les transcriptions au parent. La synthèse peut être insérée volontairement dans le brouillon. Voir [la surveillance du SDK](../../../packages/sdk/src/sessions/compaction.ts) et [le point de reprise](../../../plugins/orchestrator/src/tracking/hub.ts).
+Une réponse à la demande ne prouve pas la fin. Le [test du point de reprise](../../../plugins/orchestrator/test/batch/compaction.test.ts) intercale une perte de protection après l’écriture. La demande ne part pas. Après confirmation, le seuil se réarme sous 55 %. Le plugin n’envoie pas spontanément les transcriptions au parent. La synthèse peut être insérée volontairement dans le brouillon. Voir [la surveillance du SDK](../../../packages/sdk/src/sessions/compaction.ts) et [le point de reprise](../../../plugins/orchestrator/src/tracking/hub.ts).
 
 ## 7. Restituer une copie ou détruire un enfant
 
@@ -278,19 +287,19 @@ sequenceDiagram
             alt Retrait confirmé
                 G-->>F: Released
                 F->>F: Retirer l’association à l’enfant
-                F-->>P: Réexaminer les étapes prêtes
+                F-->>P: Relais possible si les autres contrôles passent
             else Réponse incertaine
                 F-->>P: Garder le suivi de la copie
             end
-        else Fichiers présents, verrou ou doute
+        else Copie modifiée, fichiers non suivis ou ignorés, verrou ou doute
             F-->>P: Conserver la copie et signaler la cause
         end
     end
 ```
 
-`finish` concerne les tours confirmés, y compris les échecs et interruptions identifiés. Si la vérification initiale ou l’archivage échoue, le retrait ne démarre pas. Une suppression externe ne permet de relire que les preuves déjà enregistrées. `thread/closed` peut être un déchargement. Voir [la restitution](../agent-retirement.md), [les contrôles Git](../worktree-release.md) et [le passage de relais du plugin](../../../plugins/orchestrator/src/batch/schedule.ts).
+`finish` concerne les tours confirmés, y compris les échecs et interruptions identifiés. Si la vérification initiale ou l’archivage échoue, le retrait ne démarre pas. Une suppression externe ne permet de relire que les preuves déjà enregistrées. `thread/closed` peut être un déchargement. Voir [la restitution](../../specs/agent-retirement.md), [les contrôles Git](../../specs/worktree-release.md) et [le passage de relais du plugin](../../../plugins/orchestrator/src/batch/schedule.ts).
 
-**Après une interruption.** Le SDK relit les nettoyages en attente. Un reçu Git `removing` déclenche une vérification de la désinscription, sans second retrait aveugle. Sous Windows, un dossier vide vérifié peut subsister si la branche est libre et le commit intact. Un dossier contenant des fichiers suivis, non suivis ou ignorés reste conservé. Un événement de destruction manqué ne se déduit jamais de l’inactivité.
+**Après une interruption.** Le SDK relit les nettoyages en attente. Un reçu Git `removing` déclenche une vérification de la désinscription, sans second retrait aveugle. Sous Windows, un dossier vide vérifié peut subsister si la branche est libre et le commit intact. Avant retrait, des modifications suivies ou des fichiers non suivis ou ignorés imposent de conserver la copie. Après désinscription, tout contenu résiduel empêche de confirmer le dossier comme vide. Les [tests du gestionnaire Git](../../../packages/loader/test/worktrees/release.test.ts) couvrent un dossier remplacé et un fichier apparu pendant la vérification. Un événement de destruction manqué ne se déduit jamais de l’inactivité.
 
 ## Outils et responsabilités
 

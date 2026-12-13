@@ -55,26 +55,41 @@ const describe = (source: Source): Page => {
         links.set(src, "")
         return label
       },
+      th: (content) => `${content} `,
+      td: (content) => `${content} `,
+      tr: (content) => `${content}\n`,
+      listItem: (content) => `${content}\n`,
       paragraph: (content) => `${content}\n`,
     },
     markdown,
   )
-  const sections = [...headings.values()]
+  const { title, index } = indexSections(source, [...headings.values()], text)
+  return { ...source, title, headings, links, index }
+}
+
+const indexSections = (source: Source, sections: Heading[], text: string) => {
   const title =
-    source.label ??
     sections.find((h) => h.level === 1)?.text.replace(/^Spec — /u, "") ??
+    source.label ??
     source.path
   const parts = text.split("\u0000")
   const section = source.plugin ?? source.section
   const index = sections.map((h, i) => ({
+    audience: source.section,
     title: h.level === 1 ? title : h.text,
     section: h.level === 1 ? section : `${section} / ${title}`,
     href: source.route + (h.level === 1 ? "" : `#${h.id}`),
     text: parts[i + 1] ?? "",
   }))
   if (!sections.some((h) => h.level === 1))
-    index.unshift({ title, section, href: source.route, text: parts[0] ?? "" })
-  return { ...source, title, headings, links, index }
+    index.unshift({
+      audience: source.section,
+      title,
+      section,
+      href: source.route,
+      text: parts[0] ?? "",
+    })
+  return { title, index }
 }
 
 const raster = /\.(?:png|jpe?g|gif|webp|avif)$/iu
@@ -106,11 +121,15 @@ const resolveFile = (root: string, file: string, page: Page, assets: Set<string>
       assets.add(file)
       return `/${file}`
     }
-    if (page.guide !== undefined || /^docs\/(?:sdk|specs|adr)\/.*\.md$/iu.test(file))
+    if (page.guide !== undefined || /^docs\/(?:sdk|specs|adr|engineering)\/.*\.md$/iu.test(file))
       return yield* invalid(page, file)
     const mode = (yield* fs.stat(target)).type === "Directory" ? "tree" : "blob"
     return `${repository}/${mode}/HEAD/${encodeURI(file)}`
   })
+
+const crossesBoundary = (page: Page, target: Page) =>
+  page.section === "SDK" &&
+  (target.guide !== undefined || target.path.startsWith("docs/engineering/"))
 
 const resolveLink = (
   root: string,
@@ -139,6 +158,7 @@ const resolveLink = (
       return yield* invalid(page, href)
     const target = pages.get(file) ?? pages.get(`${file.replace(/\/$/u, "")}/index.md`)
     if (target === undefined) return yield* resolveFile(root, file, page, assets)
+    if (crossesBoundary(page, target)) return yield* invalid(page, href)
     if (hash === "") return target.route
     const heading = [...target.headings.values()].find((h) => h.id === hash || h.id === slug(hash))
     if (heading === undefined) return yield* invalid(page, href)

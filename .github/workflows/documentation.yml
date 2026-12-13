@@ -37,6 +37,6 @@ jobs:
       - run: docker compose -f docker/compose.yaml up --build --wait --wait-timeout 90
       - name: Check documentation routes
         run: |
-          for route in sdk/documentation/ architecture/ plugins/ search.json llms.txt llms-full.txt; do
+          for route in sdk/documentation/ sdk/reference/composition/ architecture/ plugins/ search.json llms.txt llms-sdk.txt llms-full.txt; do
             docker compose -f docker/compose.yaml exec -T docs wget -q --spider "http://127.0.0.1:8080/$route"
           done

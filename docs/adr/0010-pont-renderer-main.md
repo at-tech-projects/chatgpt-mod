@@ -17,9 +17,9 @@ Il ne fait rien hors des pages `app://` de premier niveau. Sur ces pages :
 1. il expose `__chatgptModBridge` au monde principal : `invoke(channel, payload)` et `on(channel, listener)` limités aux canaux `chatgpt-mod:*`, et `intercept(channel, fn)` ;
 2. il enveloppe `ipcRenderer.createAcknowledgedSender` (propre à owl) et `ipcRenderer.invoke` : quand le monde principal a enregistré un intercepteur pour un canal, le message passe par lui avant l'envoi (délai maximal 3 s, puis envoi de l'original ; une erreur envoie aussi l'original).
 
-Côté main, `handleBridge` refuse tout appel qui ne vient pas du cadre principal d'une page `app://` et décode chaque charge utile avec un schéma de `packages/protocol` (`SettingsWrite`, `WindowOpen`). Canaux : `chatgpt-mod:settings-write` (invoke), `chatgpt-mod:settings-changed` (diffusion), `chatgpt-mod:window-open` (invoke).
+Côté main, `handleBridge` refuse tout appel qui ne vient pas du cadre principal d'une page `app://` et décode chaque charge utile avec un schéma de `packages/protocol` (`SettingsWrite`, `WindowOpen`). Canaux initiaux : `chatgpt-mod:settings-write` (invoke), `chatgpt-mod:settings-changed` (diffusion), `chatgpt-mod:window-open` (invoke).
 
-Le preload est un adaptateur étroit sans Effect (2 Ko, évalué pour chaque cadre) ; seuls ses deux `setTimeout` portent une exception de lint commentée. Le paquet `protocol` est marqué `sideEffects: false` pour que le preload n'embarque que deux constantes. Le renderer lit le pont avec `readBridge` (forme vérifiée) et le passe à l'adaptateur ; sans pont, le cœur se dégrade (réglages en `localStorage`, pas d'interception IPC, pas de fenêtre).
+Le [preload](../../packages/loader/src/preload/index.ts) reste sans Effect. Le poids relevé initialement était de 2 Ko. Il gère désormais aussi `interceptReply` pour les [menus](0020-menus-contextuels-natifs.md) et annonce les canaux facultatifs du suivi de tickets et des worktrees. Le renderer lit le pont avec `readBridge` (forme vérifiée) et le passe à l'adaptateur ; sans pont, le cœur se dégrade (réglages en `localStorage`, pas d'interception IPC, pas de fenêtre).
 
 ## Conséquences
 

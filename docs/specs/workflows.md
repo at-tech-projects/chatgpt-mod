@@ -1,28 +1,6 @@
 # Workflows du SDK
 
-Un plugin décrit des tâches et soumet des événements. Le SDK calcule les tâches disponibles et l’état suivant sans horloge, génération d’identifiants, stockage ni transport. Le même journal rejoué sur la même définition donne le même état. Le plugin choisit ses étapes, ses responsables et ses critères de validation.
-
-Les [sept diagrammes de séquence](orchestrator/sequences.md) détaillent le partage des responsabilités entre Codex, le SDK et le plugin. Accès directs à [l’affectation du worktree](orchestrator/sequences.md#4-du-premier-lancement-au-worktree-de-l-agent), au [traitement de plusieurs tickets](orchestrator/sequences.md#5-faire-avancer-plusieurs-tickets-et-corriger-un-echec) et au [nettoyage](orchestrator/sequences.md#7-restituer-une-copie-ou-detruire-un-enfant).
-
-## Partager une limite entre plusieurs workflows
-
-`assignedTasks(state)` retourne les tâches en cours d’exécution ou d’arrêt. Une pause conserve les affectations en cours. Les validations en attente ne consomment aucune place.
-
-`nextWorkflowTask(states, limit, eligible?)` choisit une paire `{ state, task }` parmi les tâches prêtes. Le choix privilégie les workflows qui ont le moins de tâches affectées, puis le moins de tentatives lancées, puis l’ordre des entrées. Le prédicat facultatif `(state, task) => boolean` filtre les candidats. Les tâches actives de tous les états fournis comptent dans la limite, même sans candidat éligible. La fonction renvoie `undefined` en l’absence de place, de candidat ou de limite entière positive sûre.
-
-Le choix ne réserve rien. Fournissez un état par exécution, inscrivez le départ par écriture conditionnelle, puis recalculez sur les états actualisés. Après un conflit, relisez le journal avant tout nouvel envoi. Voir [les tests du moteur](../../packages/sdk/test/workflow/workflow.test.ts) et [le répartiteur du plugin](../../plugins/orchestrator/src/batch/schedule.ts).
-
-## Autoriser les worktrees au lancement d’un ticket
-
-Au clic sur **Lancer**, vérifiez la sélection et la protection du chat parent. Appelez ensuite `yield* worktreesAvailable(projectId, chatId)`. Cette sonde ne demande aucune confirmation et ne modifie aucun droit. Si elle renvoie `false`, appelez une seule fois `yield* requestWorktreeAccess(projectId, chatId)` pour ce clic. Seul `"Available"` permet de poursuivre. Après révocation, ne redemandez jamais l’accès lors d’une reprise ou d’une relance automatique.
-
-`requestWorktreeAccess(projectId: string, chatId: string)` renvoie un `Effect.Effect<WorktreeAccessReply, never, Worktrees | Sessions | PluginContext | ConversationState>`. Injectez `Worktrees`, `Sessions` et `ConversationState`. Le SDK prend l’identité du plugin dans `PluginContext` et le dossier dans `Sessions.read(chatId)`. Le plugin ne fournit aucun chemin. Avant la demande et au retour, même en cas de refus, le SDK vérifie que le même chat racine est affiché et que son identifiant, son projet et son dossier concordent. Comme pour les agents, en l’absence d’identifiant de projet, le dossier sert de clé.
-
-Le service facultatif `Worktrees["Service"].requestAccess` reçoit un `WorktreeAccessRequest` de forme `{ plugin, projectId, chatId, cwd }`. Les trois identifiants suivent les contraintes de `WorktreeRequest`. Le dossier contient de 1 à 32 767 caractères, sans espaces en bordure ni caractères de contrôle. Le pont utilise le canal indépendant `worktreeAccess`, sans délai imposé à la décision humaine. Le processus principal vérifie le dépôt et demande une confirmation native du chemin avant d’enregistrer le projet dans `worktreeProjects` de `config.json`. L’autorisation reste valable pour ce projet jusqu’à révocation. Elle ne crée aucun worktree à elle seule.
-
-`WorktreeAccessReply` est une chaîne. `"Cancelled"` indique une annulation, `"NotRepository"` un dossier qui ne convient pas à Git et `"Conflict"` un conflit d’autorisation. `"Unavailable"` couvre aussi les anciens ponts sans ce canal, une lecture impossible, un contexte modifié ou une réponse invalide. Dans ces cas, interrompez le lancement. Un changement de chat peut invalider le résultat local après une confirmation déjà enregistrée.
-
-Pour tester le parcours, utilisez `createCodexSimulator({ allowGuardedSession: true, requestWorktreeAccess: "Available" })`. Sans cette dernière option, la capacité est absente. Le simulateur accepte les cinq réponses, cumule les demandes dans `sim.trees.accessRequests` et accorde uniquement le projet demandé sur `"Available"`. Les [tests du SDK](../../packages/sdk/test/worktrees/worktrees.test.ts) et [du pont](../../packages/codex-adapter/test/projects/worktrees.test.ts) couvrent les changements de contexte et les réponses incompatibles. Ils simulent la décision sans ouvrir de dialogue natif ni écrire sur disque.
+Le moteur calcule les transitions d’un graphe de tâches à partir de sa définition et d’un journal ordonné. Le calcul est synchrone et identique sous Windows et macOS. Il ne dépend ni de Codex ouvert, ni d’une horloge, ni de Git. Le code appelant produit les identifiants et décide comment exécuter les tâches.
 
 ## Premier départ
 
@@ -57,7 +35,7 @@ const first = Effect.gen(function* () {
 
 La tâche `a` est attribuée à `worker-5` pour la tentative 1. Son succès ouvre une attente de preuve. La tâche `b` devient disponible après validation de `accuracy` pour la version produite.
 
-Les quatre fonctions sont synchrones et s’importent depuis `@chatgpt-mod/sdk`.
+Les fonctions suivantes sont synchrones et s’importent depuis `@chatgpt-mod/sdk`.
 
 | Appel                                                                              | Retour                                                           |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -68,30 +46,6 @@ Les quatre fonctions sont synchrones et s’importent depuis `@chatgpt-mod/sdk`.
 
 `WorkflowResult` est un `Result.Result<WorkflowState, WorkflowError>` d’Effect. Dans React, le réducteur peut garder le dernier état valide et exposer le refus à la vue. Produire les identifiants en dehors du réducteur.
 
-```ts
-import {
-  transitionWorkflow,
-  type WorkflowError,
-  type WorkflowEvent,
-  type WorkflowState,
-} from "@chatgpt-mod/sdk"
-import { Result } from "effect"
-import { useReducer } from "react"
-
-type View = { state: WorkflowState; error: WorkflowError | null }
-
-function reduce(view: View, event: WorkflowEvent): View {
-  const change = transitionWorkflow(view.state, event)
-  return Result.isSuccess(change)
-    ? { state: change.success, error: null }
-    : { state: view.state, error: change.failure }
-}
-
-function useWorkflow(initial: WorkflowState) {
-  return useReducer(reduce, { state: initial, error: null })
-}
-```
-
 ## Graphe et événements
 
 La définition contient `runId` et un tableau non vide `tasks`. Chaque tâche possède un `id` unique. Les listes facultatives `dependsOn` et `gates` sont vides par défaut et sans doublons. Les dépendances peuvent viser une tâche déclarée plus loin. Une référence absente ou un cycle invalide la définition.
@@ -100,7 +54,7 @@ Chaque événement porte un `id` unique dans l’exécution, `runId`, la `revisi
 
 | `type`             | Champs supplémentaires                                   | Effet                                                                                                                                                                      |
 | ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`            | `taskId`, `assignee`                                     | Seule une tâche `pending` dont toutes les dépendances sont `succeeded` peut démarrer. Passage à `running` et incrément de `attempt`.                                       |
+| `start`            | `taskId`, `assignee`                                     | L’exécution doit être `running`. Seule une tâche `pending` dont toutes les dépendances sont `succeeded` peut démarrer. Passage à `running` et incrément de `attempt`.      |
 | `succeed`          | `taskId`, `attempt`, `assignee`, `version`, `result`     | Résultat JSON de la tentative active. Passage à `waiting` si une preuve est requise, sinon à `succeeded`.                                                                  |
 | `fail`             | `taskId`, `attempt`, `assignee`, `result`                | Conserve le diagnostic JSON, passe à `failed` et bloque les dépendants.                                                                                                    |
 | `prove`            | `taskId`, `attempt`, `version`, `gate`, `by`, `evidence` | Atteste une condition déclarée sur cette version. `by` identifie le validateur et `evidence` référence la preuve. La dernière condition satisfaite donne `succeeded`.      |
@@ -117,7 +71,7 @@ La révision du journal ordonne les événements. La `version` désigne le résu
 - `maxCorrections` est un entier positif ou nul, par défaut **1** en plus du premier départ. Chaque réattribution compte, y compris si une dépendance a changé. La tentative démarre à 0 avant attribution et son numéro ne redescend jamais.
 - `correct` et `invalidate` réinitialisent tous les dépendants directs et indirects, y compris leurs preuves. Les autres branches restent intactes. L’historique des tentatives reste consultable dans `state.events`. Une demande de correction hors budget échoue avec `CorrectionLimit`. Une révocation reste possible et un dépendant sans budget devient `exhausted`.
 - Une tâche en cours affectée par une invalidation passe à `stopping`. Son résultat est désormais refusé. Elle attend `stopped` avant tout nouveau départ. Le code appelant doit demander et vérifier l’arrêt effectif.
-- L’exécution est `blocked` si le graphe reste incomplet sans départ possible, travail en cours ni preuve attendue. Une correction autorisée peut la débloquer. En pause, `paused` reste visible jusqu’à reprise ou annulation. Toutes les tâches réussies donnent `completed`. Seuls `correct` et `invalidate` peuvent rouvrir cette exécution.
+- L’exécution est `blocked` si le graphe reste incomplet sans départ possible, travail en cours ni preuve attendue. Une correction autorisée peut la débloquer. En pause, `paused` reste visible jusqu’à reprise ou annulation. Une fois toutes les tâches réussies, l’exécution passe à `completed`, à la reprise si la dernière tâche a réussi pendant la pause. Seuls `correct` et `invalidate` peuvent rouvrir cette exécution.
 - Après `cancel`, seuls les `stopped` attendus sont acceptés pendant `cancelling`. Le dernier arrêt confirmé donne `cancelled`, état définitif. Sans tentative active, l’annulation est immédiate.
 
 ## Rejeu et intégration
@@ -126,6 +80,28 @@ Conserver la définition initiale avec les événements acceptés. `WorkflowDefi
 
 `WorkflowError.code` distingue les données invalides (`InvalidDefinition`, `InvalidEvent`), la concurrence (`WrongRun`, `DuplicateEvent`, `StaleRevision`), l’attribution (`UnknownTask`, `StaleAttempt`, `WrongAssignee`), la preuve (`StaleVersion`, `InvalidProof`) et les refus de transition (`InvalidTransition`, `CorrectionLimit`). Pour un événement refusé au rejeu, `WorkflowError.revision` donne son indice à partir de zéro.
 
-Le code qui relie les [sessions et le stockage](plugin-platform.md) doit persister la décision sous condition de révision avant de lancer un effet externe. Après conflit, relire et vérifier l’attribution avant de soumettre un retour avec la révision courante. Garder l’identifiant d’origine pour détecter les doublons. Éviter les secrets et les contenus volumineux dans le journal.
+Pour distinguer un événement déjà appliqué d’une décision encore à enregistrer, relire le journal et comparer l’événement entier avec celui qui porte le même `id`. `DuplicateEvent` seul ne prouve pas que les deux contenus concordent. La révision du workflow compte les événements acceptés. La révision du [document de stockage](storage.md) compte les publications de ce document. Utiliser chacune à sa propre frontière.
 
-L’intégration vérifie l’identité, les droits, la provenance des preuves, la portée de la version et les règles de séparation des rôles. Le SDK vérifie la cohérence des références déclarées. Il ne consulte aucun artefact et ne lance ni n’arrête de session.
+## Partager une limite entre plusieurs workflows
+
+`assignedTasks(state)` retourne les tâches en cours d’exécution ou d’arrêt. Une pause conserve les affectations en cours. Les validations en attente ne consomment aucune place.
+
+`nextWorkflowTask(states, limit, eligible?)` choisit une paire `{ state, task }` parmi les tâches prêtes. Dans chaque état, la première tâche prête et éligible dans l’ordre déclaré est candidate. Le choix entre états privilégie les workflows qui ont le moins de tâches affectées, puis le moins de tentatives lancées, puis l’ordre des entrées. Le prédicat facultatif `(state, task) => boolean` filtre les candidats. Les tâches actives de tous les états fournis comptent dans la limite, même sans candidat éligible. La fonction renvoie `undefined` en l’absence de place, de candidat ou de limite entière positive sûre.
+
+Le choix ne réserve aucune place. Recalculer après chaque `start` accepté. Si deux fenêtres doivent respecter un plafond commun, deux écritures conditionnelles dans des documents distincts peuvent toutes deux réussir. Pour rendre cette décision atomique avec `Storage`, regrouper les départs qui se partagent le plafond dans un même document et publier sous sa révision lue. Après `Conflict`, relire et recalculer avant tout envoi externe. Une écriture confirmée ne prouve pas que le travail externe a démarré.
+
+## Autorisation Git facultative
+
+Le moteur de workflow ne demande aucun accès au dépôt. Pour une opération qui exige une copie Git, `worktreesAvailable(projectId, chatId)` sonde l’autorisation courante sans ouvrir de dialogue. Si elle manque, une action explicite de l’utilisateur peut appeler `requestWorktreeAccess(projectId, chatId)`. Continuer uniquement sur `"Available"`. Une reprise automatique ne doit pas redemander un accord révoqué.
+
+`requestWorktreeAccess(projectId: string, chatId: string)` renvoie un `Effect.Effect<WorktreeAccessReply, never, Worktrees | Sessions | PluginContext | ConversationState>`. Injectez `Worktrees`, `Sessions` et `ConversationState`. Le SDK prend l’identité du plugin dans `PluginContext` et le dossier dans `Sessions.read(chatId)`. Le plugin ne fournit aucun chemin. Avant la demande et au retour, même en cas de refus, le SDK vérifie que le même chat racine est affiché et que son identifiant, son projet et son dossier concordent. En l’absence d’identifiant de projet, le dossier sert de clé.
+
+Le service facultatif `Worktrees["Service"].requestAccess` reçoit un `WorktreeAccessRequest` de forme `{ plugin, projectId, chatId, cwd }`. Les trois identifiants suivent les contraintes de `WorktreeRequest`. Le dossier contient de 1 à 32 767 caractères, sans espaces en bordure ni caractères de contrôle. Le pont utilise le canal indépendant `worktreeAccess`, sans délai imposé à la décision humaine. Si le projet est déjà autorisé pour la même racine, le processus principal répond `"Available"` sans nouveau dialogue. Pour un nouvel accord, il vérifie le dépôt, présente le chemin dans la fenêtre active, revérifie le dépôt et la configuration puis inscrit la racine dans `worktreeProjects` de `config.json`. L’accord porte sur le projet et peut servir aux autres plugins actifs. Elle ne crée aucun worktree à elle seule.
+
+`WorktreeAccessReply` est une chaîne. `"Cancelled"` indique une annulation, `"NotRepository"` un dossier qui ne convient pas à Git et `"Conflict"` un conflit d’autorisation. `"Unavailable"` couvre aussi les anciens ponts sans ce canal, une lecture impossible, un contexte modifié ou une réponse invalide. Dans ces cas, interrompez le lancement. Un changement de chat peut invalider le résultat local après une confirmation déjà enregistrée.
+
+Pour tester le parcours, utilisez `createCodexSimulator({ allowGuardedSession: true, requestWorktreeAccess: "Available" })`. Sans cette dernière option, la capacité est absente. Le simulateur accepte les cinq réponses, cumule les demandes dans `sim.trees.accessRequests` et accorde uniquement le projet demandé sur `"Available"`. Les [tests du SDK](../../packages/sdk/test/worktrees/worktrees.test.ts) et [du pont](../../packages/codex-adapter/test/projects/worktrees.test.ts) couvrent les changements de contexte et les réponses incompatibles. Ils simulent la décision sans ouvrir de dialogue natif ni écrire sur disque.
+
+## Preuves locales
+
+Les [tests du moteur](../../packages/sdk/test/workflow/workflow.test.ts) vérifient le rejeu JSON, les erreurs de révision, la révocation avec arrêt en cours, les budgets épuisés et la capacité partagée en pause. L’[implémentation du moteur](../../packages/sdk/src/workflow/index.ts) n’inspecte aucun résultat externe. Les droits Git, la disponibilité de la session et la réalité d’un arrêt ou d’une preuve restent à vérifier par l’appelant sur chaque hôte.

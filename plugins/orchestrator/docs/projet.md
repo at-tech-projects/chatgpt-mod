@@ -2,66 +2,49 @@
 
 ## Choisir où conserver les tickets
 
-Ouvrez **Paramètres**, puis **Mods** et **Orchestrator** dans la liste. Choisissez le **Projet**, puis la **Source** dans la section **Tickets**, et cliquez sur **Enregistrer**. Pour **GitHub Issues**, saisissez le dépôt dans **Dépôt** au format `propriétaire/dépôt`. Tant que vous n’avez pas enregistré, la page affiche **Modifications non enregistrées**. **Annuler** rétablit les valeurs enregistrées. Si le projet manque, ouvrez d’abord **Orchestrator** dans une conversation de ce projet.
+Ouvrez **Paramètres › Mods › Orchestrator**. Choisissez le **Projet**, puis la **Source** dans **Tickets**. Si aucun projet n’apparaît, ouvrez d’abord **Orchestrator** dans une conversation du projet. **Enregistrer** applique les changements. **Annuler** rétablit les dernières valeurs enregistrées.
 
-| Source            | Quand la choisir                                       | Où vont les modifications                                          |
-| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| **SQLite local**  | Pour démarrer immédiatement. C’est le réglage initial. | Dans une base locale propre au projet.                             |
-| **Markdown**      | Pour lire les tickets sous forme de fichiers.          | Dans un dossier local géré par le mod, avec un fichier par ticket. |
-| **GitHub Issues** | Pour travailler sur les issues d’un dépôt partagé.     | Dans le dépôt `propriétaire/dépôt` avec votre compte GitHub CLI.   |
+| Source            | À choisir pour                                                  | Où retrouver les tickets                                                                                            |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **SQLite local**  | Commencer sans service externe. C’est le réglage initial.       | Dans le suivi du projet, sur cet ordinateur.                                                                        |
+| **Markdown**      | Pouvoir lire chaque ticket dans un fichier.                     | Un fichier par ticket dans le dossier dont le nom finit par `.trackers`, à côté du fichier de configuration du mod. |
+| **GitHub Issues** | Partager les tickets avec les personnes qui ont accès au dépôt. | Dans les issues du dépôt indiqué dans **Dépôt**, au format `propriétaire/dépôt`.                                    |
 
-Les sources locales se trouvent à côté du fichier de configuration du mod, dans le dossier portant le suffixe `.trackers`. Changer de source affiche une autre liste et conserve les tickets précédents à leur emplacement. Revenez au réglage précédent pour les retrouver. Le journal des agents et les validations restent sur cet ordinateur, dans le suivi de la conversation qui les a lancés.
+Pour GitHub, la copie de Codex avec ChatGPT Mod doit pouvoir utiliser GitHub CLI avec un compte autorisé sur ce dépôt. Vérifiez la destination avant de créer, modifier ou fermer un ticket. Changer de source ne transfère aucun ticket. Revenez à la source d’origine pour retrouver sa liste. Les preuves et les validations restent dans le suivi local de la conversation qui a lancé le travail.
 
-**GitHub Issues** nécessite une session GitHub CLI déjà connectée. Vérifiez le dépôt et le compte avant de créer ou modifier une issue. Ces actions sont visibles par les personnes ayant accès au dépôt. Si l’enregistrement reste incertain, consultez l’issue sur GitHub puis cliquez sur **Actualiser** avant toute nouvelle tentative. Corriger les majuscules ou minuscules du nom du dépôt conserve le suivi des tickets et le brouillon ouvert.
+## Choisir le cadrage et le nombre de places
 
-## Choisir le cadrage des nouveaux tickets
+Dans **Agents**, choisissez **Spécialistes du cadrage**. Le choix est enregistré au premier lancement de chaque ticket. Changer ce réglage laisse les tickets déjà lancés poursuivre leur parcours initial.
 
-Sur la page **Orchestrator** des paramètres, sélectionnez le **Projet**. Dans la section **Agents**, faites votre choix sous **Spécialistes du cadrage**, puis cliquez sur **Enregistrer**.
+| Choix                   | Qui prépare la spécification ?                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Simple** (par défaut) | Un agent rédige directement la proposition.                                                                        |
+| **2**                   | **Périmètre** étudie le besoin et les cas limites. **Validation** définit les critères d’acceptation et les tests. |
+| **3**                   | **Expérience** ajoute les parcours utilisateur et l’accessibilité.                                                 |
+| **4**                   | **Risques** ajoute les erreurs possibles et les scénarios de reprise.                                              |
 
-- **Simple** est le réglage par défaut, y compris pour les projets existants. Un seul agent prépare la spécification.
-- **2** spécialistes étudient le périmètre et les critères de validation.
-- **3** ajoute l’analyse des parcours utilisateur et de l’accessibilité.
-- **4** ajoute l’analyse des risques et des scénarios de reprise.
+Avec des spécialistes, un autre agent rassemble toutes les contributions en une spécification que vous validez. **Tâches simultanées** fixe le nombre de missions qui peuvent avancer ensemble dans le suivi, de 1 à 12, avec 3 par défaut. Avec deux places et quatre spécialistes, deux missions au maximum travaillent en même temps. Les autres attendent. Cliquez sur **Enregistrer** après votre choix.
 
-Les spécialistes travaillent en parallèle. Chacun occupe une place parmi les **Tâches simultanées**. Avec quatre spécialistes et deux places, deux analyses au maximum avancent à la fois. Un autre agent attend toutes les contributions, puis rédige une synthèse. Vous validez une seule spécification.
+## Autoriser une conversation et un dépôt
 
-Le projet conserve ce choix si vous changez de source ou de limite de tâches. Il s’applique au premier lancement de chaque ticket. Les tickets déjà lancés gardent leur cadrage, même après une pause. Pour revenir à un seul agent sur les prochains tickets, choisissez **Simple** et enregistrez.
+Le contrôle local s’applique à une conversation dédiée. Le chat de départ garde ses permissions. Dans la conversation dédiée, **Contrôle local actif** indique que le parent peut déléguer aux agents. Le parent peut aussi répondre en texte libre. Les agents reçoivent chacun une mission et une copie de travail du dépôt. Certains outils hébergés et les actions depuis d’autres clients Codex échappent à ce contrôle. Fermer le panneau ne change pas les permissions.
 
-## Activer le travail des agents
+Lors du premier lancement, la fenêtre **Autoriser les agents à travailler dans ce dépôt ?** affiche le chemin à vérifier. **Autoriser** mémorise l’accès pour le projet. Cela permet de créer et de retirer des copies de travail et, sous conditions, d’enregistrer un commit local sur la branche d’un ticket. **Annuler** laisse les tickets disponibles. Si vous retirez l’accès plus tard, les branches et les dossiers existants sont conservés.
 
-Le contrôle de la session et l’accès au dépôt sont indépendants.
+- **Sous Windows**, choisissez le dossier local du dépôt sur un lecteur, par exemple `C:\Projets\notes`. Un chemin réseau ne convient pas.
+- **Sous macOS**, la copie de Codex avec ChatGPT Mod est expérimentale. Pour retrouver ce travail après un redémarrage, utilisez son profil de développement persistant avec son trousseau privé. Le mode d’automatisation utilise un profil jetable. Choisissez le chemin local exact du projet, par exemple `/Users/lea/Projets/notes`. Une différence de majuscules peut empêcher la confirmation, même si le Finder ouvre le dossier.
+- **Sur les deux systèmes**, choisissez la racine du dépôt d’origine, avec un premier commit. Une copie de travail déjà attribuée à un agent ne peut pas servir de point de départ à **Nouveau chat**. Si le suivi affiche **Exécution bloquée**, vous pouvez toujours préparer les tickets.
 
-1. **Une session dédiée.** Sur la version compatible de Codex pour Windows ou macOS, activez **Orchestrator** sur l’écran Nouveau chat du projet : votre premier message crée la session et son premier ticket. Vous pouvez aussi ouvrir **Orchestrator** depuis un chat d’origine, au repos à la racine du dépôt. Choisissez **Session distincte avec contrôle local** puis **Créer la session encadrée**. Le nouveau chat démarre en lecture seule. Le contrôle strict reste indisponible sur les versions officielles testées.
-2. **Un dépôt Git autorisé.** Vérifiez que le dépôt contient un premier commit. Dans la session encadrée, cliquez sur **Lancer** pour un ticket ou un lot. Si le projet n’a pas encore accès au dépôt, une fenêtre vous demande de confirmer le chemin. Vérifiez-le avant d’accepter. Le lancement continue sans autre clic si la session et les tickets sont toujours valides.
+## Choisir la capacité d’une nouvelle session
 
-Le mod mémorise l’accès pour ce projet. Le gestionnaire peut créer et retirer des copies de travail Git, appelées _worktrees_, et enregistrer un commit local sur une branche de ticket à la demande de l’agent. Les permissions de Codex restent en vigueur. Retirer l’accès conserve les branches et les copies existantes.
+Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **Codex** conserve la valeur par défaut. Les autres choix sont **12**, **24** et **48**. Depuis **Nouveau chat**, la capacité reste celle de Codex.
 
-Si le chemin vous surprend, annulez. Aucun agent ne démarre pour cette sélection. Vérifiez la racine du dépôt et le projet de la conversation avant de réessayer. Si une autre confirmation est en cours, terminez-la d’abord. Si l’accès reste indisponible, vérifiez que la version du mod permet cette confirmation et que la session est toujours encadrée.
+Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Deux tickets semblables mobilisent seize agents au total. Une capacité de **24** laisse alors une marge pour les reprises, même si vous ne souhaitez que deux **Tâches simultanées**.
 
-[Voir la création du premier worktree](parcours.md#2-quand-apparait-le-premier-worktree) et [le passage du code à l’agent suivant](parcours.md#4-ou-va-le-code-quand-un-agent-termine).
+## Retrouver la conversation après un redémarrage
 
-## Ce que couvre le contrôle local
+Le mod tente de rétablir le contrôle local de la dernière session encadrée mémorisée. Vérifiez **Contrôle local actif** avant de reprendre un ticket.
 
-Le parent peut créer un sous-agent avec une consigne fixe. Le travail du ticket part ensuite vers cet enfant dans sa copie autorisée. Un hook s’exécute avant les outils locaux concernés, en PowerShell sous Windows et avec l’outil `osascript` intégré à macOS. Sur Mac, la copie moddée reste expérimentale et se lance avec son propre profil de développement. Les autres chats, y compris ceux du même projet, gardent leurs permissions. Le parent peut encore rédiger du texte. Certains outils hébergés et les actions d’autres clients peuvent échapper au contrôle. Si vous avez besoin d’une garantie absolue, restez en suivi seul.
+Si vous avez créé la session **depuis un chat existant**, ouvrez d’abord ce chat, puis **Session distincte avec contrôle local › Reprendre la dernière session**. Le raccourci concerne la dernière destination créée depuis ce chat pour ce projet. Si la destination a déjà été ouverte sans contrôle local, relancez la copie de Codex avec ChatGPT Mod et utilisez le raccourci avant d’ouvrir la destination. **Nouveau chat** ne crée pas ce raccourci dans un ancien chat. Si le contrôle reste absent, conservez le suivi et évitez de relancer le même ticket ailleurs sans avoir vérifié son état.
 
-Fermer le panneau ne désactive pas la règle. Pour retrouver un chat ordinaire, revenez au chat d’origine.
-
-## Dimensionner une nouvelle session
-
-Dans **Session distincte avec contrôle local**, laissez **Codex** pour garder son réglage ou choisissez **12**, **24** ou **48** avant de créer le chat. Ce réglage concerne uniquement cette session. **Reprendre la dernière session** réutilise le choix mémorisé. Le réglage des tâches simultanées du projet continue de limiter le travail en parallèle.
-
-Comptez un agent par étape et un par spécialité. Deux tickets avec quatre spécialistes chacun demandent seize créations pour aller jusqu’à la revue, avant les corrections. Une capacité de 24 laisse de la place pour les reprises. Le plafond seul ne lance aucun agent. Chaque tour réellement effectué peut consommer votre quota.
-
-Sur certaines versions, Codex peut continuer de compter un agent après son archivage. En cas de refus, laissez finir les agents en cours, relancez la copie moddée et reprenez le suivi depuis le chat d’origine. Vérifiez le contrôle local avant de cliquer sur **Reprendre** pour le ticket. Un envoi dont le résultat est incertain reste bloqué pour éviter un doublon.
-
-## Création des agents et reprise
-
-Le chat initial garde son historique. La session **Coordination des agents** peut afficher les activités natives de création. Le ticket et les instructions de travail sont envoyés à chaque agent séparément. Si votre modèle ne permet pas de confier ensuite du travail à un enfant, le suivi indique quel modèle compatible est utilisé pour le créer. Le modèle sélectionné est rétabli après la demande.
-
-Au démarrage, le mod essaie de rétablir les contrôles du dernier parent enregistré. Si le suivi affiche **Contrôle local actif**, vous pouvez continuer. Sinon, suivez ces étapes.
-
-1. Ouvrez d’abord le **chat d’origine**. Évitez d’ouvrir directement la session encadrée dans la barre latérale.
-2. Ouvrez **Orchestrator** puis **Session distincte avec contrôle local** et cliquez sur **Reprendre la dernière session**. Le raccourci conserve uniquement la dernière destination créée depuis ce chat pour ce projet.
-3. Vérifiez **Contrôle local actif** avant de continuer. Si Codex a déjà chargé cette conversation sans la règle, elle garde ses permissions ordinaires et Orchestrator bloque les lancements. Revenez au chat d’origine, relancez Codex et reprenez la session depuis ce chat.
-
-[Retour au premier ticket](index.md) · [Suivre une exécution](suivi.md)
+[Revenir au premier ticket](index.md) · [Comprendre une attente ou un refus](suivi.md)

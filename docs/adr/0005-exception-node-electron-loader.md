@@ -9,7 +9,7 @@ Les conventions du skill interdisent les imports Node (`import/no-nodejs-modules
 
 ## Décision
 
-Exception limitée aux fichiers `packages/loader/src/main/**` et `packages/loader/test/**` (`import/no-nodejs-modules` désactivé dans `.oxlintrc.json`), avec des adaptateurs étroits :
+Exception limitée aux fichiers `packages/loader/src/main/**` et `packages/loader/test/**` (`import/no-nodejs-modules` désactivé dans `.oxlintrc.json`), avec, à l’origine, les adaptateurs suivants :
 
 - `persistence/files.ts` : lecture de fichiers et de dossiers (`node:fs/promises`) derrière des Effects avec erreur typée ;
 - `electron/bridge.ts` : `app.on("web-contents-created")`, `dom-ready`, `executeJavaScript`, `getPath`, `getVersion` ;
@@ -21,7 +21,7 @@ Le stub injecté dans `app.asar` (`apps/patcher/src/archive/bootstrap.ts`) est d
 
 ## Conséquences
 
-- Le reste du dépôt garde la règle stricte ; un nouveau fichier du main process doit passer par ces adaptateurs.
+- Le reste du dépôt garde la règle stricte ; les adaptateurs Node du main couvrent aujourd’hui aussi le [stockage](../../packages/loader/src/main/persistence), les [tickets](../../packages/loader/src/main/trackers) et [Git](../../packages/loader/src/main/worktrees).
 - Effect 4.0.6 lit `import.meta?.env`, interdit hors module ESM : le build réécrit cette seule expression (`tools/devtools/src/build/import-meta.ts`). À réévaluer à chaque mise à jour d'Effect ; le test de build vérifie qu'aucun bundle ne contient `import.meta`.
 
 ## Alternatives écartées

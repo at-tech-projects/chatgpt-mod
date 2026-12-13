@@ -39,7 +39,7 @@ L'hôte traite les commandes une par une dans une seule fibre (file `Queue`), do
 
 - Les plugins sont typés de bout en bout : oublier un service dans `inject` est une erreur de compilation dans `setup`.
 - Le noyau ne dépend que d'`effect` et se teste sans DOM.
-- Non implémenté pour l'instant : plugins réutilisables et forks, `inject` optionnel, bus d'événements générique (`ctx.on`), chargement d'un plugin depuis un autre plugin (il bloquerait la fibre de commandes). À ajouter quand un besoin concret apparaît, en priorité par l'agent « hooks ».
+- Au moment de cette décision, restaient ouverts : plugins réutilisables et forks, `inject` optionnel, bus d'événements générique (`ctx.on`), chargement d'un plugin depuis un autre plugin (il bloquerait la fibre de commandes). Le [bus d’événements du SDK](0012-evenements-et-niveaux-d-api.md) a ensuite couvert le besoin d’abonnement.
 
 ## Alternatives écartées
 

@@ -879,3 +879,25 @@ footer {
     margin-top: 36px;
   }
 }
+
+.scopes {
+  display: flex;
+  padding: 12px 14px 0;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.scopes button {
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.scopes button[aria-pressed="true"],
+.scopes button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+#results span {
+  font-size: 13px;
+  color: var(--sub);
+}

@@ -1,56 +1,50 @@
 # Suivre les agents et débloquer un ticket
 
-## Lancer plusieurs tickets
+Ouvrez **Suivi** dans la conversation qui a lancé le ticket. Vérifiez son titre, l’étape et le passage avant d’intervenir. **Actualiser** rapproche les informations du ticket et de ses agents. Une étape déjà autorisée peut alors repartir si les conditions sont réunies. L’actualisation ne donne aucune nouvelle autorisation au dépôt et ne valide aucune spécification.
 
-Dans **Ajouter**, utilisez **Choisir un ticket existant** pour retrouver un ticket. **Préparer un lot** permet d’en cocher plusieurs. Vérifiez la sélection avant de cliquer sur **Lancer**. Si [l’accès au dépôt](projet.md) manque, une seule confirmation suffit pour tout le lot. Annuler laisse tous les tickets du lot en attente. Les paramètres du projet fixent le nombre de tâches simultanées entre 1 et 12, avec 3 par défaut. Une correction sur un ticket laisse les autres avancer.
+## Que faut-il vérifier à chaque étape ?
 
-Dans **Suivi**, sélectionnez un ticket pour voir ses étapes. **Activité** rassemble l’historique des tentatives. **Insérer dans le brouillon** prépare un résumé à relire avant envoi. Cette action ne lance aucune tâche.
+| Étape             | Ce qu’il faut lire dans **Preuve**                                                  | Ce qui permet de poursuivre                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Spécification** | Le périmètre et les critères couvrent-ils la demande ?                              | Votre décision. **Valider** autorise le développement. **Demander une correction** permet de préciser ce qui manque. |
+| **Développement** | Quels fichiers ont changé ? Le travail est-il enregistré sur la branche du ticket ? | Le suivi confirme un nouveau commit local avant de lancer les tests.                                                 |
+| **Tests**         | Quelle commande a été exécutée et quel résultat a-t-elle donné ?                    | Le rapport doit correspondre à la commande observée sur le commit du développement.                                  |
+| **Revue**         | Les critères sont-ils couverts sur la version qui a passé les tests ?               | Une revue favorable vérifiée termine le travail local. Aucune publication ni fusion n’est automatique.               |
 
-## Lire les preuves
+Un échec de tests ou un refus de revue confirmé peut renvoyer le ticket au développement. La correction doit alors produire un nouveau commit qui sera testé puis relu. Chaque tâche accepte jusqu’à trois corrections. Si la limite est atteinte, conservez les constats et revoyez le périmètre avant de préparer un autre ticket.
 
-| Étape         | Ce que vous pouvez vérifier dans **Preuve**                                    | Décision                                                           |
-| ------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Spécification | La proposition couvre-t-elle tous les critères du ticket ?                     | **Valider** ou **Demander une correction** avec un exemple précis. |
-| Développement | Le résumé décrit-il les fichiers modifiés et le nouveau commit de la branche ? | Le suivi vérifie le commit avant de poursuivre.                    |
-| Tests         | La commande a-t-elle abouti sur le commit du développement ?                   | Un échec confirmé peut renvoyer le ticket au développement.        |
-| Revue         | Un autre agent a-t-il vérifié les critères sur cette même révision ?           | Un refus peut déclencher une correction et de nouveaux tests.      |
+## Le lancement est bloqué
 
-Une nouvelle révision rend les contrôles de l’ancienne version caducs. Le nombre de corrections est limité à trois par étape. Si cette limite est atteinte, relisez les constats et réduisez le périmètre avant de préparer un nouveau ticket.
+| Ce que vous voyez                                 | Ce que vous pouvez faire                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Exécution bloquée**                             | Revenez à la [conversation encadrée du projet](projet.md). Le chat ordinaire permet de préparer les tickets. Vérifiez **Contrôle local actif** avant le lancement.                                                                                           |
+| Une demande d’accès au dépôt                      | Vérifiez le chemin et choisissez **Autoriser** si vous reconnaissez le dépôt. Une seule confirmation couvre un lot. **Annuler** laisse toute la sélection en attente.                                                                                        |
+| **Accès au dépôt indisponible** ou dossier refusé | Choisissez la racine locale d’un dépôt Git contenant un premier commit. Vérifiez le projet et la conversation. Sous macOS, vérifiez aussi l’orthographe exacte du chemin. Sous Windows, choisissez un dossier sur un lecteur local.                          |
+| L’accès a été retiré                              | Dans la fiche d’un ticket déjà lancé, choisissez **Rétablir l’accès** si le bouton est proposé. Pour un nouveau ticket, choisissez **Lancer**. Les étapes déjà autorisées peuvent repartir après confirmation. Les tickets en pause attendent **Reprendre**. |
+| **Codex a refusé la création de l’agent**         | Vérifiez les places disponibles, laissez finir les missions en cours, puis choisissez **Reprendre**. Un agent archivé peut encore compter dans la capacité de la session. Avant tout essai après redémarrage, vérifiez le contrôle local.                    |
+| **Tour non confirmé. Aucun renvoi automatique.**  | Consultez l’agent et sa dernière tentative dans la conversation d’origine du travail. Actualisez le suivi. Tant que la réception reste incertaine, évitez de soumettre une deuxième fois la même mission.                                                    |
 
-## Intervenir pendant le travail
+Si le ticket attend juste après une étape, dépliez **Pourquoi cette attente ?** lorsque ce choix apparaît. L’étape suivante a besoin d’une place et de la branche libérée par l’agent précédent. La fin d’un tour ne suffit pas à prouver que la branche est libre.
 
-- **Préciser à l’agent** envoie un complément à la tentative en cours. Vérifiez le numéro de ticket et l’étape dans la fenêtre de confirmation.
-- **Pause** suspend l’enchaînement. Un agent déjà au travail peut finir son tour. **Reprendre** vérifie l’état enregistré avant de poursuivre.
-- **Arrêter** demande l’arrêt du ticket sélectionné. Attendez la confirmation. Le journal reste disponible et les commits déjà créés restent sur la branche.
+## Le ticket a changé ou sa source ne répond plus
 
-## Comprendre une attente
+- **Version antérieure.** Une autre fenêtre a pu modifier ou fermer le ticket. Actualisez pour lire sa nouvelle version. La tentative déjà envoyée peut se terminer. Les nouveaux départs et la validation restent bloqués si le contenu diffère de celui du lancement. Si vous changez le périmètre, arrêtez l’ancien suivi et préparez un nouveau ticket.
+- **Source indisponible.** Le suivi local permet de retrouver les missions inachevées. Tant que le contrôle de la session et l’accès au dépôt sont confirmés, vous pouvez les mettre en pause ou demander leur arrêt. Les modifications du ticket et les nouveaux départs attendent le retour de la source.
+- **Changement de source refusé.** Terminez les opérations en cours ou arrêtez les agents du projet dans cette fenêtre et attendez la confirmation. Si la source a déjà changé ailleurs, rétablissez la source précédente puis actualisez pour retrouver ses tickets.
+- **Espace du journal insuffisant.** Aucun nouvel agent n’est lancé pour l’étape concernée. Laissez finir les missions en cours et préservez leurs preuves et leurs dossiers avant toute intervention sur le stockage. Redémarrer ne libère pas l’espace du journal.
 
-**L’accès au dépôt a été retiré.** Dans la session encadrée, ouvrez un ticket en cours et cliquez sur **Rétablir l’accès**. Pour un nouveau ticket, cliquez sur **Lancer**. Vérifiez le dossier avant de confirmer. Le suivi récupère les résultats en attente et les étapes déjà autorisées peuvent repartir. Les décisions restent à prendre et les tickets en pause attendent **Reprendre**. **Actualiser** vérifie l’accès sans demander d’autorisation.
+## Le code, les tests ou la revue restent bloqués
 
-**Le tracker ne répond plus.** Le journal local conserve le titre et le suivi des missions inachevées. Après une réouverture hors ligne, vous pouvez encore les suspendre ou demander l’arrêt tant que le contrôle local et l’accès au worktree sont confirmés. Attendez la confirmation de l’enfant. La modification du ticket et les nouveaux départs nécessitent une version à jour.
+**Aucun commit confirmé.** Même si l’agent annonce que les tests passent, ses modifications peuvent se trouver uniquement dans sa copie de travail. Inspectez et sauvegardez les fichiers utiles. Gardez le dossier tant que le travail n’est pas en sécurité. Sans nouveau commit vérifié, les tests du parcours ne démarrent pas.
 
-**Vous changez de source.** Finissez ou arrêtez les agents du projet dans cette fenêtre. Une fois leurs résultats confirmés, changez de source dans les paramètres. Les tickets ne sont pas migrés. Si une autre fenêtre a déjà changé la source, rétablissez la source d’origine pour retrouver le suivi, puis actualisez.
+**Le rapport mentionne une écriture Git refusée.** Dans une session encadrée, le développeur peut demander l’enregistrement local des fichiers modifiés sur la branche du ticket. Si le suivi affiche **Commit local vérifié**, l’enregistrement a été confirmé après le rapport initial. Les tests peuvent alors porter sur ce commit local dès que la branche et une place sont libres.
 
-**Le ticket a changé.** Avant un lancement, une décision ou le départ d’un nouvel agent, le suivi relit la version du ticket. Une modification dans une autre fenêtre ou la fermeture du ticket suspend la suite. Actualisez pour lire le nouveau contenu. Un agent déjà lancé peut terminer sa tentative. La pause et l’arrêt restent possibles. Pour repartir avec un autre périmètre, arrêtez l’ancien cycle et préparez un nouveau ticket.
+**Le dossier de travail est conservé.** Des fichiers modifiés, non suivis ou ignorés, un verrou Git ou un nouveau tour dans la conversation de l’agent peuvent empêcher la libération de la branche. Vérifiez le dossier et les derniers échanges. Évitez toute suppression forcée. Quand le passage de relais aboutit, la conversation de l’agent est archivée, la copie propre peut être retirée et le commit reste sur la branche.
 
-Si l’affectation ciblée a changé, le suivi refuse d’envoyer la précision. Actualisez le suivi avec **Actualiser**, puis vérifiez l’agent et le passage avant de saisir une nouvelle précision.
+**Le rapport des tests ou de la revue est incomplet.** Une commande de tests annoncée par l’agent peut, par exemple, ne pas correspondre à celle qui a été observée. Pour refaire le contrôle sur le **même commit**, choisissez **Reprendre** une fois la branche libre. Cette reprise utilise une correction. Si c’est le code qui doit changer, **Demander une correction** renvoie le travail au développement. Si l’agent de revue n’a même pas pu être créé, il n’y a pas encore de rapport à corriger. Vérifiez les places puis choisissez **Reprendre**.
 
-**Le journal manque de place.** Les rapports et les preuves restent locaux. Tous les projets du plugin partagent le même espace. Le suivi vérifie la place avant de créer un agent et conserve une marge pour les missions en cours. Laissez les missions en cours finir et vérifiez leurs résultats avant de reprendre. Si la limite reste atteinte, gardez une copie du journal et des worktrees. Un simple redémarrage ne libère pas d’espace. Il n’y a pas de suppression automatique des preuves.
+## Mettre en pause ou arrêter
 
-**Une place manque.** Vérifiez les autres tickets actifs et la limite dans les paramètres. **Décision requise** demande une intervention sur la spécification.
+**Pause** suspend l’enchaînement sur ce ticket. Les agents déjà au travail peuvent finir leur tour. **Reprendre** vérifie l’état enregistré avant de poursuivre. Pour interrompre les missions du ticket, choisissez **Arrêter** puis **Confirmer l’arrêt**. Attendez **Arrêté**. Les preuves et les commits déjà enregistrés sont conservés. Les autres tickets peuvent continuer.
 
-**Codex a refusé la création de l’agent.** La limite de Codex peut être atteinte même si le suivi affiche encore des places. Vérifiez que les autres agents ont terminé. Lors de l’essai Windows, il a fallu relancer la copie de test puis choisir **Reprendre** sur chaque ticket concerné. Vérifiez que le contrôle local est toujours actif. Si le tour reste incertain, le suivi conserve le reçu et ne renvoie aucune demande.
-
-**La branche est occupée.** Chaque spécialiste utilise sa propre copie en lecture seule. La synthèse, le développement, les tests et la revue utilisent ensuite la branche du ticket à tour de rôle. Dans une session encadrée, Orchestrator sauvegarde sa réponse et vérifie que le dernier tour est terminé. Si le dossier est propre, le suivi archive la conversation de cet agent, libère sa copie et conserve la branche. Vous pouvez retrouver la conversation dans les archives. Inutile de la supprimer.
-
-**Le commit a été refusé par Git.** Dans un worktree, Git enregistre une partie de ses données dans le dépôt commun. Le développeur essaie de créer son commit directement. Si les permissions le bloquent, il peut demander au gestionnaire de worktrees d’enregistrer exactement les fichiers indiqués sur la branche du ticket. Le suivi vérifie le commit puis affiche **Commit local vérifié** au-dessus du rapport initial, qui peut encore mentionner le refus. Ni la branche principale ni un dépôt distant ne reçoivent ces changements.
-
-**Aucun commit confirmé.** Le rapport de l’agent peut mentionner des tests réussis et un refus d’écriture de Git. Les fichiers peuvent encore se trouver uniquement dans le dossier de travail. Inspectez et sauvegardez les modifications avant de supprimer l’agent. Le ticket reste bloqué tant qu’une tentative de développement ne fournit pas un nouveau commit vérifié.
-
-**Le dossier est conservé.** Des changements locaux, des fichiers non suivis ou ignorés, un verrou Git ou une identité incertaine empêchent le nettoyage. Vérifiez le dossier et sauvegardez le travail utile. Évitez les suppressions forcées.
-
-**Le rapport des tests ou de la revue est incomplet.** Par exemple, l’agent a exécuté Git et les tests dans une seule commande puis a déclaré uniquement `bun test`. Une fois la branche libérée, **Reprendre** demande à un autre agent de refaire le contrôle sur le même commit. Cette tentative compte dans la limite de corrections. **Demander une correction** renvoie le ticket au développement. Un échec de tests ou un refus de revue confirmé impose de corriger le code avant de refaire les contrôles.
-
-**Une preuve manque ou le résultat est incertain.** Ouvrez la conversation qui a lancé le ticket, cliquez sur **Actualiser** et comparez la dernière tentative avec son agent. Le suivi attend une confirmation avant de poursuivre. Vérifiez le résultat existant avant de relancer une action.
-
-[Voir les cinq schémas](parcours.md) · [Retour au premier ticket](index.md) · [Configurer le projet](projet.md)
+[Voir le passage de relais en cinq schémas](parcours.md) · [Retrouver une preuve dans l’interface](interface.md) · [Configurer le projet](projet.md)

@@ -1,109 +1,67 @@
 # chatgpt-mod
 
-Framework de mods pour l'app desktop Codex/ChatGPT sur Windows, dans l'esprit « tout est plugin » de DeepSeek Harness. Les plugins utilisent React et les services Effect. Le cœur prend en charge les différences entre builds de Codex.
+ChatGPT Mod permet d’étendre l’application desktop Codex avec des composants React et des services typés. Le patcher prépare une copie de l’application. Il prend en charge le paquet Microsoft Store sous Windows et propose un mode de développement expérimental sur macOS Apple Silicon. Les capacités du SDK dépendent du build desktop et du moteur de session.
 
-![Suivi de six tickets dans Orchestrator sur le cœur de test](tools/visual/references/plugin-orchestrator-tracking-list-dark.png)
+## Choisir une documentation
 
-## Utiliser un plugin officiel
+| Je souhaite…                               | Point d’entrée                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Utiliser un plugin                         | [Guides du portail](https://chatgpt-mod.at-tech.cloud/plugins/). Le [guide utilisateur d’Orchestrator](plugins/orchestrator/docs/index.md) décrit les parcours de ce plugin.                                                                                                                                                                                                                                                         |
+| Développer une extension                   | [API publique](docs/specs/plugin-api.md), [kit UI](docs/specs/ui-kit.md) et [simulateur sans IA](docs/specs/testing-plugins.md). Pour piloter des conversations, commencer par [la composition des services](docs/sdk/composition.md) et les [sessions](docs/specs/session-control.md), puis les [surfaces React](docs/specs/session-surfaces.md), les [workflows](docs/specs/workflows.md) ou le [stockage](docs/specs/storage.md). |
+| Comprendre l’implémentation d’Orchestrator | [Dossier d’ingénierie](docs/engineering/orchestrator/index.md), [séquences](docs/engineering/orchestrator/sequences.md), [scénarios de test](docs/engineering/orchestrator/testing.md) et [contrat d’exécution](docs/engineering/orchestrator/v1/index.md).                                                                                                                                                                          |
+| Installer ou diagnostiquer la copie        | [Commandes du patcher](docs/specs/patcher.md), [registre local signé](docs/specs/registry.md), [compatibilité par build](docs/specs/compatibility.md) et [fidélité visuelle](docs/specs/fidelity.md).                                                                                                                                                                                                                                |
 
-Le [guide d’Orchestrator](plugins/orchestrator/docs/index.md) explique comment préparer un projet, lancer plusieurs tickets et comprendre une attente. Le [catalogue](docs/specs/documentation.md) rassemble automatiquement les guides à partir des dossiers des plugins.
+Le [portail](https://chatgpt-mod.at-tech.cloud/) propose une recherche locale. Pour un agent, commencer par [l’index Markdown](https://chatgpt-mod.at-tech.cloud/llms.txt), puis lire les pages utiles. Pour développer une extension, [l’export SDK seul](https://chatgpt-mod.at-tech.cloud/llms-sdk.txt) rassemble les références techniques. [L’export complet](https://chatgpt-mod.at-tech.cloud/llms-full.txt) regroupe les pages en un fichier. Depuis le dépôt, `bun run docs:dev` sert le portail et `bun run docs:build` génère les pages et leurs index.
 
-## Développer un plugin pour les sessions Codex
+## Préparer le dépôt
 
-- [Portail de documentation](https://chatgpt-mod.at-tech.cloud/) avec recherche locale, pages du SDK et guides de plugins. Lancer `bun run docs:dev` ou générer les pages avec `bun run docs:build`. Voir la [feuille de route](docs/roadmap.md).
-- [Simuler Codex sans IA](docs/specs/testing-plugins.md) avec le SDK de test et lancer les [scénarios Orchestrator](docs/specs/orchestrator/testing.md) avec `bun run test:e2e`.
-- [Sessions et agents](docs/specs/session-control.md) couvre les tours, la filiation, les objectifs, la file, les plans et les revues du serveur Codex.
-- Le [moteur de workflow](docs/specs/workflows.md), le [stockage versionné](docs/specs/storage.md) et les [vues React par conversation](docs/specs/session-surfaces.md) peuvent s’utiliser indépendamment.
-- [Orchestrator V1](docs/specs/orchestrator/v1/index.md) ajoute les tickets par projet, l’inspecteur du chat et le suivi en onglet. Le [diagramme de séquence](docs/specs/orchestrator/sequences.md) distingue les services du cœur, les choix du plugin et les capacités disponibles dans Codex. Le chat initial conserve ses permissions. Sur Windows, le profil `26.1209.22210` propose un [contrôle local expérimental](docs/specs/parent-hooks.md) dans une conversation dédiée, avec un enfant natif par tâche et des worktrees autorisés. Le mode strict reste bloqué sur le moteur officiel.
-- [Installation depuis le registre local](docs/specs/registry.md) explique la commande `codex-mod add <plugin_name>`. Le code chargé dans la page doit être de confiance.
-- [Qualification des mises à jour](docs/specs/compatibility.md) distingue les tests disponibles des contrôles à ajouter avant d’activer les plugins sur un nouveau build.
-
-## Plugins au lancement
-
-La copie charge Orchestrator et le cœur par défaut. Pour inclure les exemples et la galerie « Design system » pendant une session, ajouter `--examples` à `launch`. Cette option respecte les désactivations des réglages. Après la mise à jour, exécuter `bun run build` et `bun run chatgpt-mod install` pour actualiser le chargeur.
-
-## Essai sur macOS
-
-Sur Apple Silicon avec Bun 1.4.4 et les outils en ligne de commande de Xcode, installer les dépendances avec `bun install`, puis lancer la copie depuis le terminal.
+À la racine, utiliser Bun 1.4.4, version déclarée dans [package.json](package.json).
 
 ```sh
+bun install
 bun run build
-bun run chatgpt-mod install
-bun run chatgpt-mod launch --dev --automation
 ```
 
-Ce test démarre avec un profil et un trousseau temporaires. `bun run chatgpt-mod launch --dev --automation --examples` ajoute les démonstrations. `bun run chatgpt-mod stop` ferme la copie et nettoie le profil jetable. Le lanceur retire les anciens bundles après un démarrage réussi. `bun run chatgpt-mod prune` liste les anciens bundles conservés et les profils jetables. Sur macOS, `--yes` retire seulement les profils jetables inactifs. Les anciens bundles restent tant que `launch` n’a pas constaté le démarrage. Pour conserver un profil de développement entre deux lancements, utiliser `bun run chatgpt-mod dev-keychain` une fois, puis `bun run chatgpt-mod launch --dev`. Le build expérimental demande encore la clé de stockage nommée comme celle de Codex. Le lancement sur le trousseau de session reste bloqué. Voir [le guide macOS](docs/specs/patcher.md#essai-sur-macos) et [l’architecture](docs/adr/0033-portabilite-desktop.md).
+Le build produit le chargeur et les bundles dans `dist/` ainsi que le registre signé. Pour installer un bundle de confiance, utiliser `bun run codex-mod add <plugin_name>` en remplaçant le paramètre par son identifiant. Les scripts `codex-mod` et `chatgpt-mod` appellent le même patcher. Les exemples et la galerie sont masqués par défaut. Ajouter `--examples` à `launch` les rend disponibles pour ce lancement, sous réserve des désactivations explicites.
 
 ## Démarrage rapide sur Windows
 
-Prérequis : Windows, l'app Codex installée depuis le Microsoft Store, Bun 1.4.4.
+Installer d’abord Codex depuis le Microsoft Store. Les commandes suivantes opèrent sur la copie sous `%LOCALAPPDATA%\chatgpt-mod`. L’installation Store reste en lecture seule.
 
 ```powershell
-bun install
-bun run build                                   # dist/ : loader, hôte renderer, plugins
-bun run chatgpt-mod install                     # copie patchée dans %LOCALAPPDATA%\chatgpt-mod
-bun run chatgpt-mod launch                      # ajouter --examples pour les démonstrations
-bun run chatgpt-mod stop                        # arrête la copie, jamais l'app officielle
-bun run chatgpt-mod repair-config               # rend ~/.codex/config.toml à l'app officielle (ADR 0024)
-bun run chatgpt-mod prune [--yes]               # anciennes copies et dossiers de test inutilisés (aperçu sans --yes)
+bun run codex-mod detect
+bun run codex-mod install
+bun run codex-mod launch
+bun run codex-mod stop
 ```
 
-Pour utiliser `codex-mod add orchestrator` depuis n’importe quel dossier, [lier la CLI locale](docs/specs/registry.md) avec `bun link --ignore-scripts` après le build.
+Par défaut, la copie dispose de son propre profil Chromium et partage les données Codex. La [garde de configuration](docs/adr/0024-config-codex-partagee.md) répare les chemins après écriture. Pour développer avec un dossier Codex, une base SQLite et des réglages séparés, utiliser `launch --dev` puis `stop --dev`. Après une mise à jour du Store, `launch` prépare la copie manquante et tente un diagnostic informatif.
 
-Sur Windows, la copie utilise un profil de fenêtre séparé et partage les données Codex par défaut. Avec `launch --dev`, le dossier Codex, SQLite, les réglages et le profil de fenêtre restent dans le dossier `dev` de la copie. Utiliser `stop --dev` pour terminer cet essai. L’installation Store reste en lecture seule. La garde de configuration corrige les chemins après écriture avec une [limite de concurrence connue](docs/adr/0024-config-codex-partagee.md). Après une mise à jour, `launch` repatche et exécute un diagnostic informatif. Le remplacement de la zone agent est indisponible sur un profil de repli.
+## Essai sur macOS
 
-## Fidélité à Codex
+Prévoir la distribution officielle (par défaut `/Applications/ChatGPT.app`) et les outils en ligne de commande Xcode. Depuis le dépôt compilé, lancer les commandes suivantes.
 
-Le kit UI réimplémente les composants de Codex sur des jetons qui suivent Codex en direct ; dans l'app, le cœur lui fournit aussi les glyphes et la forme des boutons de Codex. La conformité du cœur et l'écart du kit sont mesurés par build, et une suite visuelle protège le rendu du kit : [docs/specs/fidelity.md](docs/specs/fidelity.md).
-
-## Développement
-
-```powershell
-bun run chatgpt-mod launch --dev --debug-port 9333   # charge loader et plugins depuis dist/
-bun run dev -- --port 9333                           # rebuild + rechargement de la fenêtre
-bun run devtools status --port 9333                  # état des plugins et des ancres
-bun run devtools shot --port 9333 capture.png
-bun run docs:dev                                     # portail React local
-bun run docs:build                                   # site statique, recherche et index pour les agents
-bun run test:e2e                                     # plugins dans le simulateur sans IA
-bun run docs:catalog                                 # guides des plugins officiels en JSON
-bun run docs:check                                   # guides, liens locaux et changements du SDK
-bun run check                                        # documentation, format, types, lint, knip ×2, tests
-bun run check:codex                                  # check, captures, patch en mémoire et serveur Store
-bun run test:live                                    # patch en mémoire de l'app réelle (lecture seule)
-bun run test:session-live                            # CLI Codex local, profil jetable et modèle simulé
-bun run test:session-store                           # même parcours sur le CLI du paquet Store
-bun run chatgpt-mod doctor                           # conformité du cœur et fidélité du kit sur ce build Codex
-bun run test:visual                                  # captures du kit et des plugins (Edge ou Chrome headless)
+```sh
+bun run codex-mod detect
+bun run codex-mod install
+bun run codex-mod launch --dev --automation
+bun run codex-mod stop
 ```
 
-## Écrire un plugin
+Ce parcours utilise un profil et un trousseau jetables. Pour conserver les données entre deux lancements, préparer un trousseau privé avec `dev-keychain` puis lancer `launch --dev`. Le lancement avec le trousseau de session est refusé. Après une mise à jour officielle, arrêter la copie puis refaire `install` avant `launch`. Le [guide macOS](docs/specs/patcher.md#essai-sur-macos) détaille le nettoyage et la récupération.
 
-Voir [l’exemple de badges de projet](plugins/examples/project-badges/src/index.tsx) et la [spec de l'API plugin](docs/specs/plugin-api.md). Un plugin déclare les services qu'il utilise, monte un composant React sur une ancre (`Anchors.Sidebar.ProjectRow` par exemple) et passe par les hooks du SDK. Le cœur gère le DOM de Codex conformément à la [règle d'or](docs/adr/0006-regle-d-or.md).
+## Développer et vérifier
 
-## Organisation
+Un plugin déclare ses services et monte ses composants sur les ancres publiques. Le cœur prend en charge le DOM de Codex selon la [règle d’or](docs/adr/0006-regle-d-or.md). Les [consignes de contribution](AGENTS.md) décrivent les frontières de code et de documentation.
 
-Pour lancer le lint et `bun run check`, utiliser une version de Node capable de charger la règle Oxlint en TypeScript (par exemple Node 24).
+| Commande depuis la racine             | Usage                                                                                                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                       | Documentation, format, types, lint, Knip et tests. Utiliser une version de Node capable de charger les règles Oxlint en TypeScript.                         |
+| `bun run test:e2e`                    | Scénarios sur simulateur, sans Codex ni modèle distant.                                                                                                     |
+| `bun run test:visual`                 | Comparaison avec les captures de référence de la plateforme, dans Chromium.                                                                                 |
+| `bun run docs:catalog`                | Catalogue JSON des guides officiels découverts dans le dépôt.                                                                                               |
+| `bun run dev -- --port 9333`          | Reconstruction et rechargement d’une copie de développement déjà lancée avec `--debug-port 9333`.                                                           |
+| `bun run devtools status --port 9333` | Diagnostic de la fenêtre de la copie en cours de développement.                                                                                             |
+| `bun run check:codex`                 | Campagne Windows incluant les captures, le patch en mémoire et le CLI du Store. Les [contrôles disponibles sur Mac](docs/specs/compatibility.md) diffèrent. |
 
-| Dossier                  | Contenu                                                          |
-| ------------------------ | ---------------------------------------------------------------- |
-| `apps/docs`              | Portail React des références, décisions et guides                |
-| `apps/patcher`           | CLI `codex-mod` pour le patch, le registre et le diagnostic      |
-| `apps/preview`           | Plugin de preview du design system (Ctrl+Alt+Maj+D)              |
-| `packages/runtime`       | Noyau de plugins (inject, provide, scopes, rechargement)         |
-| `packages/sdk`           | API publique des plugins : ancres, services, hooks, kit de test  |
-| `packages/ui`            | Kit UI React public                                              |
-| `packages/codex-adapter` | Connaissance du build Codex (interne)                            |
-| `packages/loader`        | Loader du main process et hôte renderer                          |
-| `packages/protocol`      | Contrat partagé (constantes, schémas)                            |
-| `packages/shared`        | Règles internes communes aux workspaces du cœur (ADR 0034, 0035) |
-| `packages/cdp`           | Client CDP partagé (devtools, doctor, suite visuelle)            |
-| `plugins/examples`       | Un petit plugin d'exemple par capacité du cœur                   |
-| `plugins/orchestrator`   | Plugin pilote du suivi de tâches et de la délégation par chat    |
-| `tools/devtools`         | Build et commandes CDP de développement                          |
-| `tools/visual`           | Captures du kit et des plugins sur un thème Codex figé           |
-| `docs/adr`, `docs/specs` | Décisions et spécifications                                      |
-
-Chaque plugin reste autonome. Le cœur et les applications découvrent les plugins par manifeste, sans importer leur code. Voir [le partage du code et l’isolation des plugins](docs/adr/0034-partage-et-isolation.md).
-
-Ce dépôt reprend et restructure le prototype du 2026-12-10 (`Documents/Codex/2026-12-10/est-il/outputs/chatgpt-mods`).
+Le SDK public vit dans `packages/sdk` et le kit React dans `packages/ui`. Les profils desktop sont dans `packages/codex-adapter`, le chargeur dans `packages/loader` et la CLI dans `apps/patcher`. Le portail `apps/docs` publie les références du dépôt et les guides de `plugins/<id>/docs/`. Voir le [contrat de documentation](docs/specs/documentation.md).

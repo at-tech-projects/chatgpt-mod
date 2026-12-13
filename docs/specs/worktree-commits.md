@@ -4,13 +4,13 @@ Le parcours prioritaire reste le commit de l’agent. Vérifier sa révision com
 
 ## Autorisation du projet
 
-Le [bail de worktree](../adr/0027-projets-et-worktrees.md) doit avoir été acquis par ce plugin pour ce projet, ce chat, cette clé et cet enfant. Le pont vérifie à chaque requête le plugin chargé et actif et l’association locale explicite dans `worktreeProjects`. Un projet déjà autorisé avec `codex-mod worktrees allow <projectId> <racine-absolue>` conserve son bail. Il n’y a ni nouvelle commande à lancer ni changement de sandbox. La révocation du projet bloque aussi la consultation des reçus.
+Le [bail de worktree](../adr/0027-projets-et-worktrees.md) doit avoir été acquis par ce plugin pour ce projet, ce chat, cette clé et cet enfant. Le pont vérifie à chaque requête le plugin chargé et actif et l’association locale explicite dans `worktreeProjects`. Sous Windows, un projet déjà autorisé avec `codex-mod worktrees allow <projectId> <racine-absolue>` conserve son bail. Sur les deux plateformes, le [consentement natif](workflows.md) permet d’autoriser le projet. La sous-commande `worktrees` est absente sous macOS. La révocation du projet bloque aussi la consultation des reçus.
 
 Pour limiter davantage le recours, le propriétaire du dépôt peut créer `codex-mod-commits.json` dans le répertoire Git commun, normalement `.git` de la copie principale. L’exemple suivant cible le projet `projet-local`.
 
 ```json
 {
-  "plugin": "orchestrator",
+  "plugin": "code-review",
   "projectId": "projet-local",
   "paths": ["src/result.ts", "test/result.test.ts"]
 }
@@ -28,7 +28,7 @@ Dans la portée de [`openAgentWorktrees`](plugin-api.md), les trois méthodes pr
 | `commit(agentId, key, turnId, fingerprint)` | `WorktreeCommitReceipt` reprend ces champs et ajoute `revision`, l’identifiant complet du commit.                  |
 | `commitReceipt(agentId, key, turnId)`       | Le reçu vérifié ou `undefined` en l’absence de réservation pour ce tour du titulaire. Aucun nouvel enregistrement. |
 
-Le plugin doit vérifier une demande explicite dans le résultat du tour. Pour Orchestrator, le cas attendu est une révision nulle accompagnée d’une liste exacte `commitPaths`. Le seul texte de `evidence` ne suffit pas. Le SDK reste indépendant du format métier des messages.
+Le plugin doit vérifier une demande explicite dans le résultat du tour. Exigez une liste structurée des chemins autorisés et vérifiez son association au tour, à la copie et à la révision de départ. Un message libre ne suffit pas. Le SDK reste indépendant du format métier des messages.
 
 1. Relire le reçu avant toute tentative. S’il existe, rapprocher ses chemins du résultat enregistré. Le rejeu d’un verdict ne doit effectuer aucune écriture Git.
 2. En l’absence de reçu, vérifier que l’action est encore autorisée. Demander l’aperçu et comparer **tous** ses chemins à la liste demandée, sans doublons, ajout ni omission.

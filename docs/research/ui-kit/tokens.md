@@ -1,5 +1,7 @@
 # Jetons du kit et correspondance Codex 26.1201
 
+Ces valeurs sont un relevé Windows. Le [profil 26.1209](../../../packages/codex-adapter/src/profiles/26-1209/theme.ts) ajoute ses propres surcharges. La suite visuelle macOS utilise un [instantané séparé](../../../tools/visual/fixtures/codex-theme-macos.json).
+
 Cette table présente, pour chaque jeton `--cgm-*` du kit, la variable ou l'expression Codex définie par [le profil 26.1201](../../../packages/codex-adapter/src/profiles/26-1201/theme.ts) et les valeurs calculées en clair et en sombre. Les valeurs ont été mesurées le 2026-12-10 sur 26.1201.41126, avec l'apparence « ChatGPT », et servent aussi de valeurs par défaut au kit (`packages/ui/src/theme`).
 
 ## Couleurs sémantiques

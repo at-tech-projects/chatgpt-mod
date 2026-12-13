@@ -1,6 +1,6 @@
 # Déléguer depuis un chat sur un modèle v2
 
-Le chat source conserve son modèle, son titre et ses droits. Depuis ce chat, créez un parent dédié et laissez la première demande de création d’agent démarrer son premier tour. Le panneau affiche le modèle retenu pour cette étape dans le motif du [contrôle local](parent-hooks.md).
+Le chat source conserve son modèle, son titre et ses droits. Depuis ce chat, créez un parent dédié et laissez la première demande de création d’agent démarrer son premier tour. Consultez le motif (`reason`) du [contrôle local](parent-hooks.md).
 
 ## Pourquoi une nouvelle racine
 
@@ -14,13 +14,13 @@ Ces limites viennent de `core/src/tools/handlers/multi_agents_spec.rs`, `core/sr
 
 1. `createGuarded(sourceId)` vérifie la racine locale au repos et consulte `model/list`. L’[adaptateur](../../packages/codex-adapter/src/sessions/coordination-models.ts) parcourt les pages visibles et accepte uniquement `multiAgentVersion === "v1"`. Il privilégie le modèle courant s’il convient, puis le premier modèle v1 du catalogue. Il utilise le champ `model`. Un nom commercial, une version absente ou nulle et un modèle masqué ne suffisent jamais. `createGuardedAt(target)` applique la même sélection au modèle choisi sur l’écran Nouveau chat. Sans modèle, il retient le premier modèle v1.
 2. Le [garde](../../packages/codex-adapter/src/sessions/tool-guard.ts) crée la racine avec le modèle source. Les options de session `guardedSessionFlags` empêchent le forçage global de v2 pour ce fil et conservent le hook fixe, la lecture seule et la politique `never`. Lorsque le modèle source est visible et diffère de celui de coordination, `agents.default_subagent_model` le propose à l’enfant dès sa création. Le profil partagé reste intact.
-3. Après relecture de la nouvelle racine et confirmation du hook, le garde attend le succès de `thread/name/set` avec **Coordination des agents** avant de rendre l’identifiant à la navigation. Le serveur peut ainsi persister le fil paginé vide avant son ouverture. La source, les enfants et les reprises gardent leur titre. En cas de réponse incertaine, vérifiez la liste des chats avant de recommencer.
+3. Après relecture de la nouvelle racine et confirmation du hook, le garde attend le succès de `thread/name/set` avec **Coordination des agents** ou le titre fourni à `createGuardedAt` avant de rendre l’identifiant à la navigation. Le serveur peut ainsi persister le fil paginé vide avant son ouverture. La source, les enfants et les reprises gardent leur titre. En cas de réponse incertaine, vérifiez la liste des chats avant de recommencer.
 4. Sur le parent réservé et vérifié, `requestAgent` relit le catalogue et vérifie le hook avant l’envoi. Le tour en lecture seule reçoit le modèle de coordination et la requête système fixe `codex_mod_dispatch`. Les instructions demandent un seul appel à `spawn_agent`, sans texte technique ni commentaire. Le modèle peut refuser. Le SDK exige toujours le reçu, la filiation directe et `canAcceptDirectInput === true`. Aucun fork, rattachement ou chat indépendant ne remplace l’enfant.
 5. Comme `turn/start.model` persiste, l’adaptateur relit le parent à la sortie de l’appel, même si sa réponse est incertaine. Si le modèle temporaire est encore sélectionné, `thread/settings/update` rétablit le choix précédent pour les tours suivants. Un autre choix déjà visible est conservé. Cette lecture et l’écriture ne sont pas atomiques. Pour le travail dans la copie vérifiée, le modèle ou le mode de collaboration explicite prime, sinon le modèle du parent est utilisé.
 
 ## Diagnostics et reprise
 
-- Sans v1 visible, ou si le catalogue est illisible ou répète un curseur, la création renvoie `blocked` avec l’identifiant source et un motif avant `thread/start`.
+- Sans v1 visible, ou si le catalogue est illisible ou répète un curseur, `createGuarded` renvoie `blocked` avec l’identifiant source et un motif avant `thread/start`. Depuis Nouveau chat, `createGuardedAt` échoue avec `unavailable`.
 - Sur une racine équipée, `protection` et `resumeGuarded` continuent d’indiquer `guarded` si le hook est confirmé. Afficher `reason` même dans cet état. La perte du catalogue empêche le provisionnement avec une `SessionError` avant `turn/start`. Elle ne retire pas le contrôle local et ne donne aucun droit de coordination ordinaire.
 - Une erreur de restauration laisse le choix du modèle incertain. Vérifiez le parent, le tour et le reçu avant toute nouvelle demande. `jobs.spawnAgent` peut signaler `Unconfirmed`. Aucun second envoi automatique n’a lieu.
 

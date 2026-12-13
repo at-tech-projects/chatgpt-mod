@@ -1,12 +1,19 @@
 # Attribuer une analyse en lecture seule
 
-Pour le [cadrage parallèle](orchestrator/parallel-stages.md), chaque enfant direct reçoit une copie distincte. Le SDK demande au serveur de restreindre le tour de cet enfant. Le texte de la mission peut rester identique quel que soit le mode.
+Pour analyser une même révision en parallèle, affectez une copie distincte à chaque enfant direct. Le SDK demande au serveur de restreindre le tour de cet enfant. Le texte de la mission peut rester identique quel que soit le mode.
 
 ```ts
-const job = yield * jobs.dispatch(id, agentId, text, { worktree: true, readOnly: true })
+import { type AgentScope, openAgentJobs } from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+export const analyze = (scope: AgentScope, id: string, agentId: string, text: string) =>
+  Effect.gen(function* () {
+    const jobs = yield* openAgentJobs(scope)
+    return yield* jobs.dispatch(id, agentId, text, { worktree: true, readOnly: true })
+  })
 ```
 
-Les autres options de tour, dont le modèle et l’effort, restent disponibles. Avec `{ worktree: true }` ou `{ worktree: true, readOnly: false }`, le parcours développeur conserve l’écriture dans la copie vérifiée. Un envoi ordinaire sans option conserve son comportement.
+Les autres options de tour, dont le modèle et l’effort, restent disponibles. Avec `{ worktree: true }` ou `{ worktree: true, readOnly: false }`, le tour autorise l’écriture dans la copie vérifiée. Un envoi ordinaire sans option conserve son comportement.
 
 ## Avant l’envoi
 
@@ -18,7 +25,7 @@ Les autres options de tour, dont le modèle et l’effort, restent disponibles. 
 
 La capacité facultative `Sessions.startReadOnlyWorktreeTurn(target, text, options?)` reprend la signature de `startWorktreeTurn`. Elle exige un contrôle `Preflight` de la copie et une politique de lecture seule imposée par le serveur. Un hôte qui expose seulement la voie en écriture ne peut pas recevoir une mission en lecture seule.
 
-Sur le profil Windows exact `26.1209.22210`, le [contrôle local](../adr/0028-controle-local.md) reste `guarded`. L’adaptateur confirme la copie propre, le dossier, la filiation directe, la disponibilité et les hooks du parent et de l’enfant. Il fixe le dossier et la racine de travail sur la copie et transmet à `turn/start` la politique `readOnly`, réseau désactivé et approbations `never`. Même un texte identique à la consigne de création reste un message utilisateur de l’enfant. Les profils non reconnus n’exposent pas cette capacité.
+Sur le profil exact `26.1209.22210` sous Windows et macOS, le [contrôle local](../adr/0028-controle-local.md) reste `guarded`. L’adaptateur confirme la copie propre, le dossier, la filiation directe, la disponibilité et les hooks du parent et de l’enfant. Il fixe le dossier et la racine de travail sur la copie et transmet à `turn/start` la politique `readOnly`, réseau désactivé et approbations `never`. Même un texte identique à la consigne de création reste un message utilisateur de l’enfant. Les profils non reconnus n’exposent pas cette capacité.
 
 La restriction porte sur les écritures locales du tour couvert par la sandbox. Elle ne limite pas toutes les lectures au dossier, ne verrouille pas le SHA et ne contrôle ni les autres clients ni les outils hébergés. Une autre opération peut changer les fichiers. Vérifier de nouveau la révision avant de rapprocher les résultats.
 
@@ -32,4 +39,4 @@ La restriction porte sur les écritures locales du tour couvert par la sandbox. 
 
 Le [simulateur](../../packages/sdk/test/codex-simulator.test.ts) accepte `allowWorktrees: true` avec `allowGuardedSession: true` ou `allowProtectedSession: true`. Les appels de `server.turns` et `server.steering` exposent `readOnly`. Pendant le tour, `trees.dirty` et `trees.commit` refusent une modification, même si la réponse de départ a été perdue. Le profil `protected` reste un double de test.
 
-Le [contrat de transport](../../packages/codex-adapter/test/sessions/tool-guard.test.ts) vérifie la requête et les refus. Sous Windows, `bun run test:session-live -t "scoped PreToolUse"` exerce le [CLI autonome](../../packages/codex-adapter/test/sessions/live/guard.ts) avec un profil jetable, un modèle simulé et une affectation de copie fournie par le test. L’enfant lit un témoin, échoue à créer et modifier des fichiers, puis réussit ces écritures lors des tours développeur.
+Le [contrat de transport](../../packages/codex-adapter/test/sessions/tool-guard.test.ts) vérifie la requête et les refus. Sous Windows et macOS, `bun run test:session-live -t "scoped PreToolUse"` exerce le [CLI autonome](../../packages/codex-adapter/test/sessions/live/guard.ts) avec un profil jetable, un modèle simulé et une affectation de copie fournie par le test. L’enfant lit un témoin, échoue à créer et modifier des fichiers, puis réussit ces écritures lors des tours développeur.

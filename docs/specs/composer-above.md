@@ -4,19 +4,30 @@
 
 ## Utilisation
 
-Déclarer `Slots` dans `inject`. Pour filtrer le contenu selon le chat affiché, ajouter `ConversationState` et lire `useConversation()`. Le plugin décide quelles conversations ont une synthèse. Renvoyer `null` tant que le chat ou son contenu restent inconnus.
+Déclarer `Slots` dans `inject`. Si la contribution dépend du chat affiché, injecter aussi `ConversationState`. Dans cet exemple, le bloc disparaît à la fin du tour ou en quittant la conversation.
 
 ```tsx
-import { Anchors, mount, useConversation } from "@chatgpt-mod/sdk"
+import {
+  Anchors,
+  ConversationState,
+  definePlugin,
+  mount,
+  Slots,
+  useConversation,
+} from "@chatgpt-mod/sdk"
+import { Effect, Schema } from "effect"
 
-const Summary = () => {
-  const { chatId } = useConversation()
-  const text = chatId === null ? undefined : summaries.get(chatId)
-  return text ? <section aria-label="Synthèse">{text}</section> : null
+const Activity = () => {
+  const { chatId, running } = useConversation()
+  return chatId !== null && running ? <p role="status">Tour en cours</p> : null
 }
 
-// Dans setup, avec la table summaries fournie par le plugin
-yield * mount(Anchors.Composer.Above, Summary)
+export const plugin = definePlugin({
+  id: "sample-activity",
+  inject: [Slots, ConversationState],
+  config: Schema.Struct({}),
+  setup: () => mount(Anchors.Composer.Above, Activity).pipe(Effect.asVoid),
+})
 ```
 
 `mount` renvoie `Mounted` si le profil connaît l’ancre, même si aucun fil n’est visible. Un profil sans résolveur renvoie `Unsupported` avec sa raison. L’hôte suit la cible lors des rendus de Codex et disparaît au déchargement du dernier composant.
@@ -33,7 +44,7 @@ Chaque contribution occupe la largeur utile du compositeur. Une contribution vid
 
 `testCore()` fournit déjà une instance sans props, accessible par `core.anchor(Anchors.Composer.Above.id)`. Le test `bun test ./packages/codex-adapter/test/composer/composer-above.test.tsx` couvre les deux profils, l’insertion, le focus, le brouillon, le retour à `null`, la réinsertion et le nettoyage.
 
-Dans la copie, préparer un brouillon puis faire apparaître la synthèse. Vérifier la largeur avec Suivi ouvert, la saisie, le défilement et l’envoi. Passer sur un chat ordinaire puis revenir. Le chat ordinaire doit retrouver exactement son espacement habituel, sans synthèse résiduelle. Les tests DOM hors ligne ne mesurent pas la géométrie Chromium.
+Le choix du résolveur dépend du build de Codex, sans branche Windows ou macOS pour cette ancre. Les tests DOM hors ligne ne mesurent pas la géométrie Chromium, le zoom ni la largeur effective avec un panneau ouvert.
 
 ## Choisir l’emplacement d’une commande
 

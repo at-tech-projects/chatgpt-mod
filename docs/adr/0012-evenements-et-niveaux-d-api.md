@@ -19,7 +19,7 @@ Les plugins doivent réagir à la conversation sans connaître le protocole, et 
 
 **Niveau avancé, protocole typé** : `AppServer` (`request`, `notifications`, `interceptRequests`) et `callAppServer(méthode, params)`, dont le résultat est décodé par un schéma Effect pour les méthodes connues (`thread/list`, `thread/read`, `model/list`, `project/list`). Ce niveau suit la version du moteur ; il n'expose ni canal, ni enveloppe, ni `hostId`.
 
-Tout service se dégrade sans échouer : données `Loadable` (`loading` / `ready` / `unsupported`), `Support` (`Supported` / `Unsupported`) pour les interceptions, erreurs typées (`AppServerError`, `AgentSettingsError`).
+Selon le service, une indisponibilité se traduit par l’un des contrats suivants : données `Loadable` (`loading` / `ready` / `unsupported`), `Support` (`Supported` / `Unsupported`) pour les interceptions, erreurs typées (`AppServerError`, `AgentSettingsError`).
 
 ## Conséquences
 

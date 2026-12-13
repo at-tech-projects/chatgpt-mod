@@ -1,12 +1,14 @@
 import type { Page } from "../content/pages.ts"
 import { Code } from "./article.tsx"
 import { Diagram, Icon } from "./graphics.tsx"
+import { bucket } from "./layout.tsx"
 
 const example = `export const plugin = definePlugin({
-  id: "composer-snippet",
+  id: "sample-insert",
   inject: [Slots, Composer],
   config: Schema.Struct({}),
-  setup: () => mount(Anchors.Composer.Toolbar, Snippet),
+  setup: () =>
+    mount(Anchors.Composer.Toolbar, Snippet).pipe(Effect.asVoid),
 })`
 
 const Intro = ({ version }: { version: string }) => (
@@ -22,14 +24,33 @@ const Intro = ({ version }: { version: string }) => (
         <a className="primary" href="/sdk/plugin-api/">
           Découvrir l’API <Icon name="arrow" />
         </a>
-        <a href="/plugins/">Explorer les plugins</a>
+        <a href="/plugins/">Guides utilisateur</a>
       </div>
     </div>
     <Diagram />
   </div>
 )
 
+const AgentLinks = () => (
+  <>
+    <h2>Pour les agents</h2>
+    <a href="/llms-sdk.txt">
+      <Icon name="book" />
+      SDK seul
+    </a>
+    <a href="/llms.txt">
+      <Icon name="file" />
+      llms.txt
+    </a>
+    <a href="/llms-full.txt">
+      <Icon name="book" />
+      Texte intégral
+    </a>
+  </>
+)
+
 const Steps = ({ pages }: { pages: readonly Page[] }) => {
+  const composition = pages.find((p) => p.route === "/sdk/reference/composition/")
   const testing = pages.find((p) => p.route === "/sdk/testing-plugins/")
   return (
     <div className="steps">
@@ -64,15 +85,13 @@ const Steps = ({ pages }: { pages: readonly Page[] }) => {
           <Icon name="plugins" />
           Installer un plugin
         </a>
-        <h2>Pour les agents</h2>
-        <a href="/llms.txt">
-          <Icon name="file" />
-          llms.txt
-        </a>
-        <a href="/llms-full.txt">
-          <Icon name="book" />
-          Texte intégral
-        </a>
+        {composition && (
+          <a href={composition.route}>
+            <Icon name="code" />
+            Coordonner plusieurs agents
+          </a>
+        )}
+        <AgentLinks />
       </aside>
     </div>
   )
@@ -105,13 +124,16 @@ export const Collection = ({ pages, plugins }: { pages: readonly Page[]; plugins
       <p>
         {plugins
           ? "Choisissez un plugin pour consulter sa prise en main, ses réglages et ses limites."
-          : "Retrouvez les décisions techniques du projet, leur contexte et leurs conséquences."}
+          : "Consultez les décisions, la feuille de route et les études techniques destinées aux personnes qui maintiennent le projet."}
       </p>
       {entries.length === 0 && <p>Aucun guide disponible.</p>}
-      {entries.map((page) => {
+      {entries.map((page, i) => {
         const first = page.guide !== undefined && page.path === page.guide + "/index.md"
         return (
           <div key={page.route} className="listing">
+            {!plugins && (i === 0 || bucket(entries[i - 1] ?? page) !== bucket(page)) && (
+              <h2>{bucket(page)}</h2>
+            )}
             {first && <h2>{page.plugin}</h2>}
             <a href={page.route}>
               <Icon name={first ? "book" : "file"} />

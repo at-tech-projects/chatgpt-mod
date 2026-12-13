@@ -2,6 +2,8 @@
 
 Copie patchée isolée (`CHATGPT_MOD_HOME=%LOCALAPPDATA%\chatgpt-mod-fidelity`, port 9343), Codex 26.1201.41126 (MSIX 26.1201.5006.0), 2026-12-11. Rapports bruts : [reports/26.1201.41126](reports/26.1201.41126/summary.md). Décisions : [0015](../../adr/0015-conformite-et-fidelite-par-build.md), [0016](../../adr/0016-composants-codex-reutilises.md), [0017](../../adr/0017-regression-visuelle-du-kit.md).
 
+Les rapports joints décrivent uniquement cette exécution Windows. Un test sur fixture ou une capture headless avec le thème macOS ne reproduit pas ces mesures dans l’application. Les [références par plateforme](../../specs/fidelity.md#références-macos) servent à détecter les régressions du kit.
+
 ## Résultats sur 26.1201
 
 **Conformité** : 24 ok, 0 dégradé, 0 cassé, 1 ignoré (`message.actions`, pas de chat ouvert). Contrôles détaillés dans [conformance.json](reports/26.1201.41126/conformance.json). Deux démarrages à froid successifs donnent le même rapport. Pendant la mise au point, le contrôle a révélé deux faiblesses de la sonde elle-même, corrigées : observer passivement des messages app-server échoue quand l'app est inactive (remplacé par une requête `model/list`), et la page Paramètres est chargée à la demande (attente bornée de son panneau).

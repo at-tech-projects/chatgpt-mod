@@ -14,31 +14,34 @@ Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`
 
 2. Ouvrir la destination avec `ChatNavigation`. Vérifier la filiation et le projet, demander `sessions.protection(id)`, réserver le parent via `sessions.requireDelegation(id)` et relire la protection dans la même portée Effect. Un changement de chat, un refus ou une réponse périmée ne donne aucune autorisation.
 3. Utiliser les reçus de création et de travail séparément. La vraie demande d’enfant passe par un tour de coordination fixe. Codex décide de l’appel natif. Une interruption transitoire sans fin confirmée provoque une relecture du même tour sans répéter la demande.
-4. Redemander la protection avant chaque effet. Le serveur Git doit confirmer le dépôt autorisé, la branche, le propriétaire et la copie. Le SDK relit l’affectation puis vérifie la même cible au départ du tour. Ne pas envoyer de travail si une de ces opérations échoue.
+4. Redemander la protection avant chaque effet. L’hôte local doit confirmer le dépôt autorisé, la branche, le propriétaire et la copie. Le SDK relit l’affectation puis vérifie la même cible au départ du tour. Ne pas envoyer de travail si une de ces opérations échoue.
+
+Voici comment réserver un parent déjà créé. Déclarez `Sessions` dans `inject`. La réservation reste valide dans la portée Effect de l’appelant et disparaît à la fermeture de sa dernière portée propriétaire. Utilisez la fonction retournée avant chaque nouvelle opération.
 
 ```ts
-// Dans la portée du plugin, après création explicite et vérification du projet.
-const delegate = Effect.gen(function* () {
-  const check = sessions.protection(scope.chatId).pipe(
-    Effect.filterOrFail(
-      (p) => p.status === "guarded" && p.chatId === scope.chatId,
-      () => "Contrôle local perdu",
-    ),
-  )
-  yield* check
-  yield* sessions.requireDelegation(scope.chatId)
-  yield* check
-  const trees = yield* openAgentWorktrees(scope)
-  const jobs = yield* openAgentJobs(scope)
-  const child = yield* jobs.spawnAgent(creationKey)
-  yield* check
-  yield* trees.acquire(child.id, branchKey)
-  yield* check
-  yield* jobs.dispatch(jobKey, child.id, task, { worktree: true })
-})
+import { type AgentScope, rootAgentScope, Sessions } from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+export const reserveParent = (scope: AgentScope) =>
+  Effect.gen(function* () {
+    const sessions = yield* Sessions
+    const check = () =>
+      Effect.gen(function* () {
+        const proof = yield* sessions.protection(scope.chatId)
+        if (proof.status !== "guarded" || proof.chatId !== scope.chatId)
+          return yield* Effect.fail("Contrôle local perdu")
+      })
+
+    const current = yield* rootAgentScope(sessions, scope.chatId)
+    if (current.projectId !== scope.projectId) return yield* Effect.fail("Projet différent")
+    yield* check()
+    yield* sessions.requireDelegation(scope.chatId)
+    yield* check()
+    return check
+  })
 ```
 
-Les clés de création et d’envoi sont stables par tentative. `branchKey` conserve la branche entre deux tentatives. Une réponse incertaine exige de rapprocher les reçus de l’historique avant toute nouvelle décision. L’option `worktree: true` exige une affectation active et l’opération facultative `startWorktreeTurn`. Une erreur n’entraîne aucun envoi ordinaire.
+La réservation n’accorde aucun droit sur le dépôt. Poursuivez avec [l’autorisation et l’envoi à un enfant](../sdk/composition.md#envoyer-une-premiere-analyse). Conservez des clés stables par tentative pour la création et l’envoi. Une réponse incertaine exige de rapprocher les reçus de l’historique avant toute nouvelle décision. L’option `worktree: true` exige une affectation active et la méthode de démarrage correspondant au mode demandé. Une erreur n’entraîne aucun envoi ordinaire.
 
 ### Durée de validité d’un contrôle
 
@@ -122,7 +125,7 @@ Le CLI exécute la commande du hook avec `zsh -c`, sans shell de connexion. La c
 
 Le CLI de la Desktop propose l’outil `exec` du mode code. Le hook y reçoit chaque appel imbriqué sous le nom de l’outil appelé. Un essai jetable avec `features.code_mode = true` a confirmé le refus d’un `exec_command` imbriqué du parent et d’un `spawn_agent` imbriqué avec un autre message.
 
-Dans la copie de développement connectée, Orchestrator a enchaîné la création de la session depuis l’écran Nouveau chat, le consentement natif d’accès au dépôt, la création de chaque enfant par le modèle de coordination, la spécification, sa validation, le développement, les tests et la revue. Chaque agent a travaillé dans un worktree sous `$HOME/.codex/worktrees`, où `HOME` est le dossier privé du profil de développement. Le résultat est un commit local sur la branche du ticket. La copie principale n’a pas changé. Les tests ont d’abord été bloqués faute de saisie attestée, avant l’ajout du [format macOS](command-evidence.md), puis acceptés au second passage.
+Un essai dans la copie de développement connectée a confirmé la création depuis Nouveau chat, la demande d’accès au dépôt, l’affectation des enfants et la lecture d’une [commande attestée sous macOS](command-evidence.md). Les copies de travail se trouvaient sous `$HOME/.codex/worktrees`, avec le `HOME` privé du profil de développement. Cet essai sur un dépôt de démonstration ne qualifie pas tous les builds.
 
 Pour rejouer les essais macOS, lancer les commandes suivantes depuis la racine du dépôt.
 
@@ -142,4 +145,4 @@ bun run test:session-live -t "PreToolUse"
 bun run test:session-store
 ```
 
-Le premier script utilise le CLI du PATH. Le second rejoue le contrat complet sur le binaire du Store. Le test du hook est désactivé dans la suite courante et hors Windows.
+Le premier script utilise le CLI du PATH. Le second rejoue le contrat complet sur le binaire du Store. Les tests avec CLI sont désactivés dans la suite courante. Seul l’essai du hook de profil exige Windows. Le hook par fil est aussi testé sous macOS.
