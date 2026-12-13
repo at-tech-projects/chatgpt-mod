@@ -41,6 +41,14 @@ La rubrique SDK ouvre la référence et les [tests sans IA](testing-plugins.md).
 
 `/llms.txt` regroupe les sources Markdown par usage et indique la version du SDK. `/llms-full.txt` réunit ces mêmes textes pour la lecture hors ligne. Les fichiers Markdown restent accessibles à leur chemin dans le dépôt. Le HTML renvoie les lecteurs vers le dépôt pour les fichiers de code et de recherche.
 
+## Déployer le portail avec Coolify
+
+Depuis la racine du dépôt, lancer `docker compose -f docker/compose.yaml build` puis `docker compose -f docker/compose.yaml run --rm -p 127.0.0.1:8080:8080 docs`. Ouvrir `http://127.0.0.1:8080/`. L’image finale contient le serveur Caddy et les fichiers générés. Le service vérifie que l’accueil répond sur le port interne 8080.
+
+Dans le projet Coolify `chatgpt-mod`, créer une application Docker Compose depuis la GitHub App de l’organisation. Utiliser le dépôt `at-tech-projects/chatgpt-mod`, le répertoire de base `/docker` et le fichier `/compose.yaml`. Le contexte de construction remonte à la racine pour lire les guides et les manifestes de tous les workspaces. Associer le domaine `https://chatgpt-mod.at-tech.cloud:8080` au service `docs`. Le proxy assure le HTTPS sur [chatgpt-mod.at-tech.cloud](https://chatgpt-mod.at-tech.cloud/) et transmet les requêtes au port 8080 du conteneur.
+
+Activer **Deploy on push** sur la branche de production `main`, sans filtre de chemins. Chaque fusion et chaque envoi direct sur cette branche déclenchent une reconstruction. Après une fusion, comparer le commit dans les journaux de déploiement avec celui de GitHub, puis ouvrir le guide et `/search.json`. Si aucun déploiement ne démarre, vérifier la branche et la livraison de l’événement `push` de la GitHub App.
+
 ## Contenu accepté
 
 - Utiliser des titres Markdown et des liens relatifs. Pour un titre `## Préparer le projet`, écrire `[Préparer](projet.md#preparer-le-projet)`. Les titres répétés reçoivent un suffixe à partir de `-1`.
