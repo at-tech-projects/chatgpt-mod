@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
 
-import { defineStore, type StorageClient } from "../storage.ts"
+import { defineStore, type StorageClient } from "../persistence/storage.ts"
 
 const Lease = Schema.Struct({
   agentId: Schema.NonEmptyString,

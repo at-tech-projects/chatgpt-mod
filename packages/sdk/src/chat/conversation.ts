@@ -1,11 +1,11 @@
 import { Context, type Effect } from "effect"
 import { useSyncExternalStore } from "react"
 
-import type { ApprovalInfo } from "./approvals/approvals.ts"
-import type { Support } from "./composer/service.ts"
-import { type ChatScoped, defineChatEvent, defineEvent } from "./events.ts"
-import { useService } from "./react-services.tsx"
-import { type Readable, useReadable } from "./readable.ts"
+import type { ApprovalInfo } from "../approvals/approvals.ts"
+import type { Support } from "../composer/service.ts"
+import { useService } from "../react/react-services.tsx"
+import { type ChatScoped, defineChatEvent, defineEvent } from "../reactivity/events.ts"
+import { type Readable, useReadable } from "../reactivity/readable.ts"
 
 /** One entry of a chat turn, simplified from the Codex protocol (unknown kinds are "other"). */
 export type ChatItem =

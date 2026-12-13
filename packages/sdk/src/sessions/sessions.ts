@@ -1,7 +1,7 @@
 import { Context, type Effect, Schema, type Scope } from "effect"
 
-import type { AppServerResults } from "../app-server.ts"
-import type { ChatItem } from "../conversation.ts"
+import type { AppServerResults } from "../chat/app-server.ts"
+import type { ChatItem } from "../chat/conversation.ts"
 import type { SessionGuardOperations } from "./guard-options.ts"
 
 export type SessionStatus =

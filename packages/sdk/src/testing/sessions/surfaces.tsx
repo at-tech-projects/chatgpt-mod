@@ -1,8 +1,8 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 
-import type { ConversationSnapshot } from "../../conversation.ts"
-import type { Readable } from "../../readable.ts"
+import type { ConversationSnapshot } from "../../chat/conversation.ts"
+import type { Readable } from "../../reactivity/readable.ts"
 import { makeSessionSurfaceService } from "../../sessions/surfaces.tsx"
 
 /** A single synthetic target, driven by testCore.showChat and the availability switch. */

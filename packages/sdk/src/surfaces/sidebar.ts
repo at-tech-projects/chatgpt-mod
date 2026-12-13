@@ -1,8 +1,8 @@
 import { Context } from "effect"
 import type { Effect, Scope } from "effect"
 
-import { useService } from "./react-services.tsx"
-import { useScoped } from "./scoped.ts"
+import { useService } from "../react/react-services.tsx"
+import { useScoped } from "../react/scoped.ts"
 
 export interface SidebarProject {
   readonly id: string

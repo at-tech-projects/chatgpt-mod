@@ -1,8 +1,8 @@
 import { Effect, Equal } from "effect"
 
+import type { StorageClient } from "../persistence/storage.ts"
 import { provisional } from "../sessions/active-turn.ts"
 import type { Sessions } from "../sessions/sessions.ts"
-import type { StorageClient } from "../storage.ts"
 import { handoff, type openAgentEvidence } from "./agent-evidence.ts"
 import { type AgentJob, jobStore } from "./agent-jobs.ts"
 import { type AgentScope, verifyAgent } from "./agent-scope.ts"

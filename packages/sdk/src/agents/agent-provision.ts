@@ -1,10 +1,10 @@
 import { createdChild } from "@chatgpt-mod/shared"
 import { Effect, Schedule, Schema } from "effect"
 
+import { defineStore, type StorageClient } from "../persistence/storage.ts"
 import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
 import { provisionRoute } from "../sessions/session-protection.ts"
 import { AGENT_PROVISION_PROMPT, type Sessions, type SessionTurn } from "../sessions/sessions.ts"
-import { defineStore, type StorageClient } from "../storage.ts"
 import { rootAgentScope } from "./agent-queries.ts"
 import { type AgentScope, Id, issue, readyPair, verifyAgent } from "./agent-scope.ts"
 

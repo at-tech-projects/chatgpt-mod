@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect"
 
+import type { StorageClient } from "../persistence/storage.ts"
 import type { Sessions, SessionThread } from "../sessions/sessions.ts"
-import type { StorageClient } from "../storage.ts"
 import { leaseOf } from "../worktrees/agent-workspace.ts"
 
 export interface AgentScope {

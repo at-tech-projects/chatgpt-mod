@@ -1,7 +1,7 @@
 import { Context, Effect } from "effect"
 import { useCallback } from "react"
 
-import { useService } from "./react-services.tsx"
+import { useService } from "../react/react-services.tsx"
 
 /** A transient notification shown by the core (one toaster per window, bottom right). */
 export interface Notice {

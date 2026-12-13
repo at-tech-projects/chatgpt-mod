@@ -3,7 +3,7 @@ import { Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { type ComponentType, createElement } from "react"
 
-import { PluginBoundary, ServicesProvider } from "../react-services.tsx"
+import { PluginBoundary, ServicesProvider } from "../react/react-services.tsx"
 import type { Anchor } from "./anchors.ts"
 
 export type MountResult =

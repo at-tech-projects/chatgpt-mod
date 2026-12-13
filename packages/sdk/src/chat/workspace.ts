@@ -1,8 +1,8 @@
 import { Context } from "effect"
 import type { Effect } from "effect"
 
-import { useService } from "./react-services.tsx"
-import { type Loadable, type Readable, useReadable } from "./readable.ts"
+import { useService } from "../react/react-services.tsx"
+import { type Loadable, type Readable, useReadable } from "../reactivity/readable.ts"
 
 export interface Project {
   readonly id: string

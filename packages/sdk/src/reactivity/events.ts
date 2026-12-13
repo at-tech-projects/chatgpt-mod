@@ -2,8 +2,8 @@ import { Cause, Context, Effect, Queue } from "effect"
 import type { Scope } from "effect"
 import { useEffect, useRef } from "react"
 
-import { useService } from "./react-services.tsx"
-import { useScoped } from "./scoped.ts"
+import { useService } from "../react/react-services.tsx"
+import { useScoped } from "../react/scoped.ts"
 
 /** A typed event name. Codex events live in `Conversation`; plugins can define their own. */
 export interface EventType<A> {

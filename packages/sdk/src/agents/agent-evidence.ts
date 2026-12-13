@@ -1,7 +1,12 @@
 import { Effect, Equal, Queue, Schema, Semaphore } from "effect"
 
+import {
+  defineStore,
+  openStorage,
+  type StorageClient,
+  type StorageError,
+} from "../persistence/storage.ts"
 import { type SessionError, Sessions, type SessionTurn } from "../sessions/sessions.ts"
-import { defineStore, openStorage, type StorageClient, type StorageError } from "../storage.ts"
 import { AgentJob } from "./agent-jobs.ts"
 import { agentResult } from "./agent-queries.ts"
 import { type AgentJobError, type AgentScope, Id, issue } from "./agent-scope.ts"

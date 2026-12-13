@@ -2,7 +2,7 @@ import { PluginContext } from "@chatgpt-mod/runtime"
 import { Context, Effect, Schema } from "effect"
 import { useMemo } from "react"
 
-import { useService } from "./react-services.tsx"
+import { useService } from "../react/react-services.tsx"
 
 const Id = Schema.String.check(Schema.isBetweenLength(1, 512), Schema.isTrimmed())
 const Positive = Schema.Int.check(Schema.isGreaterThan(0))

@@ -1,7 +1,7 @@
 import { Context, type Effect, Schema, type Scope } from "effect"
 import { useMemo } from "react"
 
-import { useService } from "../react-services.tsx"
+import { useService } from "../react/react-services.tsx"
 import type { TurnRoot } from "./active-turn.ts"
 
 /** A persisted objective belongs to exactly one conversation. */

@@ -3,8 +3,8 @@ import { Context, Effect } from "effect"
 import { useMemo } from "react"
 
 import type { Support } from "../composer/service.ts"
-import { useService } from "../react-services.tsx"
-import { type Loadable, type Readable, useReadable } from "../readable.ts"
+import { useService } from "../react/react-services.tsx"
+import { type Loadable, type Readable, useReadable } from "../reactivity/readable.ts"
 import type { Panel } from "./panels.ts"
 
 export interface WindowBounds {

@@ -3,10 +3,10 @@ import { Cause, Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { useEffect, useRef } from "react"
 
-import type { Support } from "./composer/service.ts"
-import { useService } from "./react-services.tsx"
-import { useScoped } from "./scoped.ts"
-import type { Owner } from "./surfaces/slots.tsx"
+import type { Support } from "../composer/service.ts"
+import { useService } from "../react/react-services.tsx"
+import { useScoped } from "../react/scoped.ts"
+import type { Owner } from "./slots.tsx"
 
 /** What was under the pointer when a context menu opened. */
 export type MenuTarget =

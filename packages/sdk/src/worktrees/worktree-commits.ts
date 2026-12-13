@@ -1,8 +1,8 @@
 import { Effect, Equal, Schema, Semaphore } from "effect"
 
 import { type AgentScope, verifyAgent } from "../agents/agent-scope.ts"
+import type { StorageClient } from "../persistence/storage.ts"
 import type { Sessions, SessionThread } from "../sessions/sessions.ts"
-import type { StorageClient } from "../storage.ts"
 import { leases } from "./agent-workspace.ts"
 import {
   type WorktreeCommitPreview,
