@@ -1,16 +1,14 @@
-import { createHash } from "node:crypto"
 import type { BigIntStats } from "node:fs"
 import { lstat, mkdir, readdir, realpath } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import { publishStorageFile, readStorageFile } from "./storage-files.ts"
 
 export const unavailable = () => "Unavailable" as const
 export const conflict = () => "Conflict" as const
-export const digest = (...parts: readonly string[]) =>
-  createHash("sha256").update(JSON.stringify(parts)).digest("hex")
 
 const device = /^(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]|conin\$|conout\$) *(?:\.|$)/iu
 export const windowsName = (part: string) =>

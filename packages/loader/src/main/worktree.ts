@@ -5,13 +5,13 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { type WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import { worktreeCommit } from "./worktree-commit.ts"
 import {
   absent,
   canonical,
   conflict,
   createDirectory,
-  digest,
   localPath,
   readReceipt,
   type Receipt,

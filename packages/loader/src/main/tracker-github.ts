@@ -4,8 +4,9 @@ import { join } from "node:path"
 import { type TrackerRequest, TrackerTicket } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import { publishStorageFile, readStorageFile } from "./storage-files.ts"
-import { corrupt, digest, unavailable } from "./tracker-files.ts"
+import { corrupt, unavailable } from "./tracker-files.ts"
 import { githubApi, type runGh } from "./tracker-gh.ts"
 import type { Mutation } from "./tracker-local.ts"
 

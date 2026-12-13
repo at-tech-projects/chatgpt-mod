@@ -5,10 +5,10 @@ import { join } from "node:path"
 import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import { readStorageFile } from "./storage-files.ts"
 import {
   conflict,
-  digest,
   fileVersion,
   oid,
   unavailable,

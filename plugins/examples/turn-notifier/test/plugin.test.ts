@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 
-import { plugin } from "@chatgpt-mod/plugin-example-turn-notifier"
 import { Conversation } from "@chatgpt-mod/sdk"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
+
+import { plugin } from "../src/index.ts"
 
 beforeAll(() => {
   GlobalRegistrator.register()

@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 
-import { expandShortcuts, plugin } from "@chatgpt-mod/plugin-example-prompt-shortcuts"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
+
+import { expandShortcuts, plugin } from "../src/index.tsx"
 
 beforeAll(() => {
   GlobalRegistrator.register()

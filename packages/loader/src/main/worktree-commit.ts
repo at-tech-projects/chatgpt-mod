@@ -4,9 +4,10 @@ import { basename, dirname, join } from "node:path"
 import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import { publishStorageFile, readStorageFile } from "./storage-files.ts"
 import { safePaths, snapshot, type WriteRequest } from "./worktree-changes.ts"
-import { conflict, digest, fileVersion, oid, type Receipt, stillOwned } from "./worktree-files.ts"
+import { conflict, fileVersion, oid, type Receipt, stillOwned } from "./worktree-files.ts"
 import { branchHead, git, type Target, verify } from "./worktree-git.ts"
 import { prepare, publish, unchanged, withIndex } from "./worktree-index.ts"
 

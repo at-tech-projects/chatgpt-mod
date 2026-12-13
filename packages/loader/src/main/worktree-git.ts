@@ -3,10 +3,10 @@ import { dirname, join, resolve } from "node:path"
 
 import { Config, Effect } from "effect"
 
+import { digest } from "./persistence/digest.ts"
 import {
   absent,
   conflict,
-  digest,
   gitfile,
   identity,
   localPath,

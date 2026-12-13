@@ -1,3 +1,4 @@
+import { repositoryMetadata } from "@chatgpt-mod/shared"
 import { Effect, FileSystem, Option, Path, Schema } from "effect"
 
 import { checkDirectory, fileType } from "./registry/files.ts"
@@ -91,27 +92,19 @@ export const repositoryRoot = (input: string) =>
     yield* directory(root)
     const git = path.join(root, ".git")
     yield* directory(git)
-    for (const name of ["objects", "refs"]) yield* directory(path.join(git, name))
-    for (const name of ["objects/info", "refs/heads", "worktrees"]) {
+    for (const name of repositoryMetadata.requiredDirectories)
+      yield* directory(path.join(git, name))
+    for (const name of repositoryMetadata.optionalDirectories) {
       yield* directory(path.join(git, name), true)
     }
-    for (const name of [
-      "commondir",
-      "gitdir",
-      "config.worktree",
-      "objects/info/alternates",
-      "objects/info/http-alternates",
-    ]) {
+    for (const name of repositoryMetadata.forbiddenEntries) {
       if ((yield* fileType(path.join(git, name))) !== undefined) {
         return yield* refused("redirected Git metadata")
       }
     }
     yield* checkHead(git)
     const config = yield* readRegular(path.join(git, "config"))
-    if (
-      !/^\s*\[core\]/imu.test(config) ||
-      /^\s*(?:\[\s*include(?:if)?\b|worktree\b|bare\b(?!\s*=\s*false\s*$))/imu.test(config)
-    )
+    if (!repositoryMetadata.acceptsConfig(config))
       return yield* refused("expected a non-bare Git root without configuration redirects")
     return root
   })

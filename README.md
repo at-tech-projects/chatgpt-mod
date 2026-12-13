@@ -83,8 +83,11 @@ Voir [l’exemple de badges de projet](plugins/examples/project-badges/src/index
 
 ## Organisation
 
+Pour lancer le lint et `bun run check`, utiliser une version de Node capable de charger la règle Oxlint en TypeScript (par exemple Node 24).
+
 | Dossier                  | Contenu                                                         |
 | ------------------------ | --------------------------------------------------------------- |
+| `apps/docs`              | Portail React des références, décisions et guides               |
 | `apps/patcher`           | CLI `codex-mod` pour le patch, le registre et le diagnostic     |
 | `apps/preview`           | Plugin de preview du design system (Ctrl+Alt+Maj+D)             |
 | `packages/runtime`       | Noyau de plugins (inject, provide, scopes, rechargement)        |
@@ -93,11 +96,14 @@ Voir [l’exemple de badges de projet](plugins/examples/project-badges/src/index
 | `packages/codex-adapter` | Connaissance du build Codex (interne)                           |
 | `packages/loader`        | Loader du main process et hôte renderer                         |
 | `packages/protocol`      | Contrat partagé (constantes, schémas)                           |
+| `packages/shared`        | Règles internes communes au patcher et au loader (ADR 0034)     |
 | `packages/cdp`           | Client CDP partagé (devtools, doctor, suite visuelle)           |
 | `plugins/examples`       | Un petit plugin d'exemple par capacité du cœur                  |
 | `plugins/orchestrator`   | Plugin pilote du suivi de tâches et de la délégation par chat   |
 | `tools/devtools`         | Build et commandes CDP de développement                         |
 | `tools/visual`           | Captures du kit et des plugins sur un thème Codex figé          |
 | `docs/adr`, `docs/specs` | Décisions et spécifications                                     |
+
+Chaque plugin reste autonome. Le cœur et les applications découvrent les plugins par manifeste, sans importer leur code. Voir [le partage du code et l’isolation des plugins](docs/adr/0034-partage-et-isolation.md).
 
 Ce dépôt reprend et restructure le prototype du 2026-12-10 (`Documents/Codex/2026-12-10/est-il/outputs/chatgpt-mods`).

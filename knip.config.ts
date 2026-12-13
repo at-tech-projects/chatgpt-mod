@@ -55,6 +55,7 @@ const config: KnipConfig = ({ production }) => ({
     "packages/protocol": workspace([]),
     "packages/runtime": workspace([]),
     "packages/sdk": workspace([], { publicApi: true }),
+    "packages/shared": workspace([]),
     "packages/ui": workspace([], { publicApi: true }),
     "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts}"] },
     "tools/devtools": workspace(["src/main.ts"]),
