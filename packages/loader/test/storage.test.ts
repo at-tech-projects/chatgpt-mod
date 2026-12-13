@@ -165,7 +165,7 @@ test("a full conversation keeps legacy and newly retired proofs after quota fail
       Effect.provideService(Sessions, makeTestSessions().service),
       Effect.provideService(PluginContext, {
         id: plugin,
-        name: "Orchestrator",
+        name: "Test plugin",
         publish: () => Effect.void,
       }),
     )
