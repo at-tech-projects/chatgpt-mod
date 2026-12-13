@@ -1,7 +1,7 @@
 import type { ModConfig, SettingsWrite } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { readText, writeTextAtomic } from "./files.ts"
+import { publishConfig, readConfigText } from "./config-write.ts"
 
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown)
 type JsonObject = typeof JsonObject.Type
@@ -53,16 +53,20 @@ const decodeConfig = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonObject
  * file is never overwritten (the user's edits win, the write fails with a diagnostic).
  */
 export const writeSetting = (file: string, write: SettingsWrite) =>
-  Effect.gen(function* () {
-    const text = yield* readText(file).pipe(
-      Effect.catchTag("LoaderFileError", () => Effect.succeed("{}")),
-    )
-    const config = yield* decodeConfig(text).pipe(
-      Effect.mapError((error) => new ConfigFileError({ path: file, message: error.message })),
-    )
-    const json = yield* Effect.try({
-      try: () => withSetting(config, write),
-      catch: (cause) => new ConfigFileError({ path: file, message: String(cause) }),
-    })
-    yield* writeTextAtomic(file, `${JSON.stringify(json, null, 2)}\n`)
-  })
+  publishConfig(
+    file,
+    Effect.gen(function* () {
+      const before = yield* readConfigText(file)
+      const config = yield* decodeConfig(before ?? "{}").pipe(
+        Effect.mapError((error) => new ConfigFileError({ path: file, message: error.message })),
+      )
+      const json = yield* Effect.try({
+        try: () => withSetting(config, write),
+        catch: (cause) => new ConfigFileError({ path: file, message: String(cause) }),
+      })
+      return {
+        text: `${JSON.stringify(json, null, 2)}\n`,
+        unchanged: readConfigText(file).pipe(Effect.map((latest) => latest === before)),
+      }
+    }),
+  )

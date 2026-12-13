@@ -1,5 +1,3 @@
-import { Semaphore } from "effect"
-
 import type { BridgeRunner } from "./electron.ts"
 import { installPanelBridge } from "./native-bridge.ts"
 import { installSettingsBridge, installStorageBridge } from "./persistence/bridge.ts"
@@ -16,9 +14,8 @@ export const installBridge = (
 ) => {
   installTrackerBridge(configFile, run, trackers)
   installStorageBridge(configFile, run)
-  const configWrites = Semaphore.makeUnsafe(1)
   installWorktreeBridge(configFile, run, worktrees)
-  installRepositoryAccessBridge(configFile, configWrites, run)
-  installSettingsBridge(configFile, configWrites, run)
+  installRepositoryAccessBridge(configFile, run)
+  installSettingsBridge(configFile, run)
   installPanelBridge(run)
 }

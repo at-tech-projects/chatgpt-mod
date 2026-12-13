@@ -12,21 +12,16 @@ import {
   handleBridge,
   pageIdentity,
 } from "../electron.ts"
+import { publishConfig } from "../persistence/config-write.ts"
 import { conflict, samePath } from "../worktrees/files.ts"
 import { repository, runGit } from "../worktrees/git.ts"
 import { inspectRepositoryRoot } from "../worktrees/metadata.ts"
 import { readGrantSnapshot } from "./authorization.ts"
-import { publishProjectConfig } from "./config-write.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeAccessRequest, { onExcessProperty: "error" })
 const notRepository = () => "NotRepository" as const
 
-const grant = (
-  file: string,
-  sender: WebContents,
-  request: WorktreeAccessRequest,
-  writes: Semaphore.Semaphore,
-) =>
+const grant = (file: string, sender: WebContents, request: WorktreeAccessRequest) =>
   Effect.gen(function* () {
     const page = pageIdentity(sender)
     const before = yield* readGrantSnapshot(file, sender, request)
@@ -46,16 +41,17 @@ const grant = (
     })
     const worktreeProjects = { ...before.projects, [request.projectId]: repo.root }
     const json = JSON.stringify({ ...before.raw, worktreeProjects }, null, 2) + "\n"
-    // The settings bridge uses the same in-process write permit.
-    yield* publishProjectConfig(file, json, unchanged).pipe(Semaphore.withPermit(writes))
+    yield* publishConfig(file, Effect.succeed({ text: json, unchanged })).pipe(
+      Effect.mapError((error) => (error === "ConfigConflict" ? conflict() : error)),
+    )
     return "Available" as const
   })
 
-const worktreeAccessHandler = (file: string, writes: Semaphore.Semaphore) => {
+const worktreeAccessHandler = (file: string) => {
   const dialogs = Semaphore.makeUnsafe(1)
   return (payload: unknown, sender: WebContents): Effect.Effect<WorktreeAccessReply> =>
     decode(payload).pipe(
-      Effect.flatMap((request) => grant(file, sender, request, writes)),
+      Effect.flatMap((request) => grant(file, sender, request)),
       dialogs.withPermitsIfAvailable(1),
       Effect.map(Option.getOrElse(() => "Conflict" as const)),
       Effect.catch((error) =>
@@ -67,11 +63,7 @@ const worktreeAccessHandler = (file: string, writes: Semaphore.Semaphore) => {
     )
 }
 
-export const installRepositoryAccessBridge = (
-  file: string,
-  writes: Semaphore.Semaphore,
-  run: BridgeRunner,
-) => {
-  const access = worktreeAccessHandler(file, writes)
+export const installRepositoryAccessBridge = (file: string, run: BridgeRunner) => {
+  const access = worktreeAccessHandler(file)
   handleBridge(BridgeChannels.worktreeAccess, (payload, sender) => run(access(payload, sender)))
 }
