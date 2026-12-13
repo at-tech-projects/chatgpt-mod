@@ -1,0 +1,146 @@
+import { PluginContext } from "@chatgpt-mod/runtime"
+import { Context, Effect, Schema } from "effect"
+
+import { ConversationState } from "../conversation.ts"
+import { Sessions, type SessionThread } from "../sessions/sessions.ts"
+
+// The SDK is independent of the installed protocol. The loader tests check both contracts.
+const Id = Schema.String.check(
+  Schema.isBetweenLength(1, 512),
+  Schema.isTrimmed(),
+  Schema.isPattern(/^[^\p{Cc}]+$/u),
+)
+
+const Cwd = Schema.String.check(
+  Schema.isBetweenLength(1, 32_767),
+  Schema.isTrimmed(),
+  Schema.isPattern(/^[^\p{Cc}]+$/u),
+)
+
+const scope = {
+  plugin: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*$/u), Schema.isMaxLength(120)),
+  projectId: Id,
+  chatId: Id,
+}
+const target = { ...scope, agentId: Id, key: Id }
+
+export const WorktreeAccessRequest = Schema.Struct({ ...scope, cwd: Cwd })
+export type WorktreeAccessRequest = typeof WorktreeAccessRequest.Type
+
+export const WorktreeAccessReply = Schema.Literals([
+  "Available",
+  "Cancelled",
+  "NotRepository",
+  "Conflict",
+  "Unavailable",
+])
+export type WorktreeAccessReply = typeof WorktreeAccessReply.Type
+
+const Revision = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u))
+const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
+const turn = { ...target, turnId: Id }
+const Commit = Schema.Struct({
+  turnId: Id,
+  base: Revision,
+  fingerprint: Fingerprint,
+  paths: Schema.Array(Id).check(Schema.isBetweenLength(1, 32)),
+  revision: Schema.NullOr(Revision),
+})
+
+export const WorktreeRequest = Schema.Union([
+  Schema.TaggedStruct("Acquire", target),
+  Schema.TaggedStruct("Release", target),
+  Schema.TaggedStruct("Check", target),
+  Schema.TaggedStruct("Preflight", target),
+  Schema.TaggedStruct("PreviewCommit", { ...turn, base: Revision }),
+  Schema.TaggedStruct("Commit", { ...turn, base: Revision, fingerprint: Fingerprint }),
+  Schema.TaggedStruct("CommitReceipt", turn),
+  Schema.TaggedStruct("Available", target),
+])
+export type WorktreeRequest = typeof WorktreeRequest.Type
+
+export const WorktreeReply = Schema.Union([
+  Schema.TaggedStruct("Ready", {
+    cwd: Cwd,
+    branch: Id,
+    head: Id,
+    commit: Schema.optionalKey(Schema.NullOr(Commit)),
+  }),
+  Schema.TaggedStruct("Released", {}),
+  Schema.TaggedStruct("Available", {}),
+  Schema.TaggedStruct("Error", {
+    code: Schema.Literals([
+      "PermissionDenied",
+      "Unavailable",
+      "Conflict",
+      "Dirty",
+      "InvalidRequest",
+      "Unconfirmed",
+    ]),
+  }),
+])
+export type WorktreeReply = typeof WorktreeReply.Type
+
+export type WorktreeCommitPreview = Pick<typeof Commit.Type, "base" | "fingerprint" | "paths">
+export type WorktreeCommitReceipt = WorktreeCommitPreview & { readonly revision: string }
+
+/** Reuse the same opaque key for the same worktree. Only the host chooses the repository. */
+export class Worktrees extends Context.Service<
+  Worktrees,
+  {
+    readonly execute: (request: WorktreeRequest) => Effect.Effect<WorktreeReply>
+    readonly requestAccess?: (request: WorktreeAccessRequest) => Effect.Effect<WorktreeAccessReply>
+  }
+>()("@chatgpt-mod/sdk/Worktrees") {}
+
+/** Check the current plugin's project authorization without opening a Git repository. */
+export const worktreesAvailable = (
+  projectId: string,
+  chatId: string,
+): Effect.Effect<boolean, never, Worktrees | PluginContext> =>
+  Effect.gen(function* () {
+    const plugin = yield* PluginContext
+    const { execute } = yield* Worktrees
+    const reply = yield* execute({
+      _tag: "Available",
+      plugin: plugin.id,
+      projectId,
+      chatId,
+      agentId: "available",
+      key: "available",
+    })
+    return reply._tag === "Available"
+  })
+
+/** Ask only on an explicit launch. A decision belongs to the same visible root and directory. */
+export const requestWorktreeAccess = (
+  projectId: string,
+  chatId: string,
+): Effect.Effect<
+  WorktreeAccessReply,
+  never,
+  Worktrees | Sessions | PluginContext | ConversationState
+> =>
+  Effect.gen(function* () {
+    const plugin = yield* PluginContext
+    const { requestAccess } = yield* Worktrees
+    const { current } = yield* ConversationState
+    const sessions = yield* Sessions
+    const active = () => current.get().chatId === chatId
+    const matches = (root: SessionThread) =>
+      active() &&
+      root.id === chatId &&
+      root.parentThreadId === null &&
+      (root.projectId ?? root.cwd) === projectId
+
+    if (!active() || !Schema.is(Id)(chatId) || !Schema.is(Id)(projectId))
+      return "Unavailable" as const
+    const root = yield* sessions.read(chatId)
+    const { cwd } = root
+    const request = { plugin: plugin.id, projectId, chatId, cwd }
+    if (!matches(root) || !Schema.is(WorktreeAccessRequest)(request)) return "Unavailable" as const
+    const reply = requestAccess ? yield* requestAccess(request) : "Unavailable"
+    const stillActive = active()
+    const after = yield* sessions.read(chatId)
+    return stillActive && matches(after) && after.cwd === cwd ? reply : "Unavailable"
+  }).pipe(Effect.orElseSucceed(() => "Unavailable" as const))

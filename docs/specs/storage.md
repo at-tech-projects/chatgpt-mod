@@ -99,7 +99,7 @@ Dans le [test sur disque temporaire](../../packages/loader/test/storage.test.ts)
 
 Avec `Sessions` et `Storage`, appeler `evidence.result(job, observed?)` avant l’archivage. Si la capture échoue, conserver le fil et traiter l’erreur. Le SDK ne tronque aucune preuve et n’évince aucun ancien tour. Après confirmation de l’archivage d’un succès, `evidence.retire(job)` rend la preuve autonome sans libérer sa place. Les arrêts et échecs suivent le [parcours de restitution](agent-retirement.md).
 
-Les preuves d’un parent partagent la clé `agent-evidence` v1. Sur `Conflict` explicite, le service de preuves relit le document et peut refaire jusqu’à deux tentatives conditionnelles. Il réutilise le tour déjà lu, conserve les autres tâches et refuse une preuve concurrente divergente avec `Unconfirmed`. Il ne rejoue ni l’archivage ni une écriture au résultat incertain. Les [tests du SDK](../../packages/sdk/test/agent-evidence.test.ts) vérifient la concurrence et la relecture hors ligne.
+Les preuves d’un parent partagent la clé `agent-evidence` v1. Sur `Conflict` explicite, le service de preuves relit le document et peut refaire jusqu’à deux tentatives conditionnelles. Il réutilise le tour déjà lu, conserve les autres tâches et refuse une preuve concurrente divergente avec `Unconfirmed`. Il ne rejoue ni l’archivage ni une écriture au résultat incertain. Les [tests du SDK](../../packages/sdk/test/agents/agent-evidence.test.ts) vérifient la concurrence et la relecture hors ligne.
 
 ## Persistance et confiance
 

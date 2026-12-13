@@ -3,25 +3,8 @@
  * nothing here exposes how the Codex app is built (docs/adr/0006-regle-d-or.md).
  */
 export { definePlugin, type Plugin, PluginContext, provide } from "@chatgpt-mod/runtime"
-export {
-  AgentJob,
-  AgentJobError,
-  type AgentScope,
-  openAgentJobs,
-  resumeAgent,
-  useAgentJobs,
-} from "./agent-jobs.ts"
-export * from "./agent-queries.ts"
-export * from "./active-turn.ts"
-export {
-  type AgentSettingsPatch,
-  AgentSettings,
-  AgentSettingsError,
-  type AgentSettingsValue,
-  type AgentState,
-  type ModelInfo,
-  useAgentSettings,
-} from "./agent.ts"
+export * from "./agents/index.ts"
+export * from "./sessions/index.ts"
 export { type Anchor, Anchors, type MessageActionProps, type NewChatSetupProps } from "./anchors.ts"
 export { type ApprovalEngineOptions, makeApprovalEngine } from "./approval-engine.ts"
 export {
@@ -46,18 +29,7 @@ export {
   AppServerSchemas,
   callAppServer,
 } from "./app-server.ts"
-export {
-  Composer,
-  type NewChatHandler,
-  type NewChatSubmission,
-  type Prompt,
-  type PromptTransform,
-  type Support,
-  transformPrompt,
-  useComposer,
-  useNewChatClaim,
-  usePromptTransform,
-} from "./composer.ts"
+export * from "./composer/index.ts"
 export {
   ContextMenu,
   contextMenu,
@@ -114,14 +86,9 @@ export {
 } from "./panels.ts"
 export { type Loadable, type Readable, useReadable, type Writable, writable } from "./readable.ts"
 export { useService } from "./react-services.tsx"
-export * from "./session-workflow.ts"
-export * from "./session-hooks.ts"
-export * from "./sessions.ts"
-export { makeDelegationPolicy } from "./delegation-policy.ts"
 export * from "./storage.ts"
 export * from "./trackers.ts"
-export * from "./surfaces.tsx"
-export * from "./workflow.ts"
+export * from "./workflow/index.ts"
 export { SettingsForm, settingsSection } from "./settings-form.tsx"
 export {
   defineSetting,
@@ -173,9 +140,4 @@ export {
   type WindowBounds,
   type WindowState,
 } from "./window.ts"
-export { GuardedSessionOptions, GuardedTarget, type SessionProtection } from "./guard-options.ts"
-export { withSessionProtection } from "./session-protection.ts"
-export * from "./compaction.ts"
-export * from "./worktrees.ts"
-export { type AgentWorktrees, openAgentWorktrees } from "./agent-worktrees.ts"
-export { openAgentEvidence } from "./agent-evidence.ts"
+export * from "./worktrees/index.ts"

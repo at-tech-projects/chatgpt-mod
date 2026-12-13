@@ -42,7 +42,7 @@ Les clés de création et d’envoi sont stables par tentative. `branchKey` cons
 
 ### Durée de validité d’un contrôle
 
-Une preuve vaut pour une seule vérification. Dans le [SDK](../../packages/sdk/src/session-protection.ts), un contrôle en cours devient caduc si un autre le remplace sur le même chat, si la première réservation commence ou si la dernière portée propriétaire se ferme. Une réponse positive tardive échoue alors avec `SessionError` de motif `unavailable`. Les contrôles des autres chats restent indépendants.
+Une preuve vaut pour une seule vérification. Dans le [SDK](../../packages/sdk/src/sessions/session-protection.ts), un contrôle en cours devient caduc si un autre le remplace sur le même chat, si la première réservation commence ou si la dernière portée propriétaire se ferme. Une réponse positive tardive échoue alors avec `SessionError` de motif `unavailable`. Les contrôles des autres chats restent indépendants.
 
 Sous réservation, un appel public à `protection(id)` ferme la voie ordinaire dès son lancement. Après un refus ou une erreur, refaire ce contrôle et vérifier le niveau attendu avant de préparer une nouvelle action. La réservation retient le niveau à exiger. Le SDK le vérifie à nouveau pour chaque demande encadrée de création d’enfant ou de tour en worktree. Si le niveau passe de `protected` à `guarded`, la demande échoue sans lancer de coordination locale.
 
@@ -80,7 +80,7 @@ Les contrôles et les écritures sont des requêtes distinctes. Une perte de con
 - `PreToolUse` évalue chaque appel séparément. Plusieurs créations dans le même tour rendent la preuve ambiguë après coup. Vérifier les enfants déjà créés avant toute nouvelle demande.
 - La réservation du SDK s’applique dans la fenêtre. Un autre client peut encore envoyer un message. Le parent peut répondre en texte libre et certaines actions hébergées échappent au hook.
 
-Les tests sur doubles couvrent les [réservations concurrentes et changements de niveau](../../packages/sdk/test/session-protection.test.ts), la [cible d’un envoi différé](../../packages/sdk/test/session-guard.test.ts), les [changements pendant la lecture du catalogue ou le nommage](../../packages/codex-adapter/test/session-tool-guard.test.ts) et la [reprise avec reçu illisible, changement de modèle ou révocation](../../packages/codex-adapter/test/guard-recovery.test.ts). Les essais du CLI ci-dessous vérifient séparément le comportement du moteur.
+Les tests sur doubles couvrent les [réservations concurrentes et changements de niveau](../../packages/sdk/test/sessions/session-protection.test.ts), la [cible d’un envoi différé](../../packages/sdk/test/sessions/session-guard.test.ts), les [changements pendant la lecture du catalogue ou le nommage](../../packages/codex-adapter/test/session-tool-guard.test.ts) et la [reprise avec reçu illisible, changement de modèle ou révocation](../../packages/codex-adapter/test/guard-recovery.test.ts). Les essais du CLI ci-dessous vérifient séparément le comportement du moteur.
 
 ### Résultats de l’essai par fil
 
@@ -116,7 +116,7 @@ Le [test à deux clients](../../packages/codex-adapter/test/session-live.test.ts
 
 ## Rejouer sous Windows
 
-`bun --no-env-file test ./packages/sdk/test/session-protection.test.ts ./packages/sdk/test/session-guard.test.ts ./packages/codex-adapter/test/guard-recovery.test.ts ./packages/codex-adapter/test/session-tool-guard.test.ts` vérifie les réservations, les refus et la reprise sur doubles en mémoire.
+`bun --no-env-file test ./packages/sdk/test/sessions/session-protection.test.ts ./packages/sdk/test/sessions/session-guard.test.ts ./packages/codex-adapter/test/guard-recovery.test.ts ./packages/codex-adapter/test/session-tool-guard.test.ts` vérifie les réservations, les refus et la reprise sur doubles en mémoire.
 
 Pour cibler le hook par fil et la limite de la réservation avec le CLI autonome et des profils jetables, utiliser `bun run test:session-live -t "scoped PreToolUse|a local reservation never proves"`. Pour élargir aux essais de profil et au contrat du Store, les commandes sont les suivantes.
 
