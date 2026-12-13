@@ -23,14 +23,24 @@ const violations = {
   "packages/sdk/test/inline.ts": 'export type Ref = typeof import("@chatgpt-mod/plugin-other")',
   "packages/sdk/test/shared-inline.ts": 'export type Ref = typeof import("@chatgpt-mod/shared")',
   "packages/sdk/test/cross.ts": 'void import("../../../plugins/other/src/index.ts")',
+  "packages/sdk/test/require-plugin.ts": 'void require("../../../plugins/other/src/index.ts")',
+  "packages/sdk/test/require-dynamic.ts": "void require(name)",
+  "packages/sdk/test/resolve-plugin.ts": 'void import.meta.resolve("@chatgpt-mod/plugin-other")',
   "packages/sdk/test/adapter.ts": 'void import("@chatgpt-mod/codex-adapter")',
   "apps/docs/src/view.ts": 'import type { View } from "../../../plugins/other/src/index.ts"',
+  "apps/docs/src/require-plugin.ts": 'void require("npm:@chatgpt-mod/plugin-x")',
+  "apps/docs/src/resolve-plugin.ts": 'void import.meta.resolve("../../../plugins/other/src")',
   "apps/preview/test/shared.ts": 'void import("@chatgpt-mod/shared")',
+  "apps/preview/src/resolve-shared.ts": 'void import.meta.resolve("@chatgpt-mod/shared")',
   "plugins/first/src/tab.ts": 'export { tab } from "../../other/src/tab.ts"',
   "plugins/first/src/windows-path.ts": `void import(${JSON.stringify("..\\..\\other\\src\\tab.ts")})`,
   "plugins/first/src/other.ts": 'import { plugin } from "another-plugin"',
   "plugins/first/src/shared.ts": 'import type { Ref } from "@chatgpt-mod/shared"',
   "plugins/first/test/fixture.ts": 'export * from "@chatgpt-mod/plugin-other"',
+  "plugins/first/test/require-plugin.ts": 'void require("../../other/src/index.ts")',
+  "plugins/first/test/require-dynamic.ts": "void require(name)",
+  "plugins/first/test/resolve-plugin.ts": 'void import.meta["resolve"]("../../other/src")',
+  "plugins/first/test/resolve-npm.ts": 'void import.meta.resolve("npm:@chatgpt-mod/plugin-x")',
   "plugins/first/test/shared.ts": 'export * from "@chatgpt-mod/shared"',
   "plugins/first/test/shared-alias.ts": 'import ref = require("@chatgpt-mod/shared"); void ref',
   "plugins/first/test/node-modules.ts": 'void import("../node_modules/another-plugin/entry.ts")',
@@ -42,11 +52,18 @@ const violations = {
 }
 const allowed = {
   "plugins/first/test/local.ts": 'export * from "../src/index.ts"',
+  "plugins/first/test/require-local.ts": 'void require("../src/index.ts")',
+  "plugins/first/test/resolve-local.ts": 'void import.meta.resolve("../src/index.ts")',
+  "plugins/first/test/resolve-testing.ts": 'void import.meta.resolve("@chatgpt-mod/sdk/testing")',
   "plugins/first/test/testing.ts": 'void import("@chatgpt-mod/sdk/testing")',
   "plugins/first/src/deep/view/item.ts": 'export * from "../../index.ts"',
   "plugins/examples/one/test/local.ts": 'export type Ref = typeof import("../src/index.ts")',
   "plugins/examples/one/src/view.ts": 'import { Button } from "@chatgpt-mod/ui"',
   "apps/docs/src/deep/view/page.ts": 'export * from "../../index.ts"',
+  "apps/docs/src/require-shadowed.ts": "function load(require, name) { return require(name) }",
+  "apps/docs/src/resource.ts":
+    'void new URL("../../../plugins/other/docs/index.md", import.meta.url)',
+  "apps/preview/src/resolve-sdk.ts": 'void import.meta.resolve("@chatgpt-mod/sdk")',
   "packages/runtime/src/plugin.ts": "export type Plugin = { id: string }",
   "packages/sdk/src/testing/shared.ts": 'export * from "@chatgpt-mod/shared"',
   "packages/codex-adapter/src/shared.ts": 'void import("@chatgpt-mod/shared")',
@@ -71,7 +88,7 @@ const repository = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.
 const runTest = <A, E>(effect: Effect.Effect<A, E, Layer.Success<typeof BunServices.layer>>) =>
   Effect.runPromise(effect.pipe(Effect.provide(BunServices.layer)))
 
-test("Oxlint isolates plugins and examples, including tests and dynamic imports", () =>
+test("Oxlint isolates plugins and examples across module loading forms", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
