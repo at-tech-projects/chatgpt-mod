@@ -38,6 +38,8 @@ export const readCatalog = (root: string) =>
 
 export interface Source {
   readonly path: string
+  /** Public Markdown export, relative to the site root. */
+  readonly published: string
   readonly route: string
   readonly text: string
   readonly section: "SDK" | "Plugins" | "Architecture"
@@ -52,7 +54,11 @@ const route = (base: string, file: string) => {
   return part === "" ? base : `${base}${part}/`
 }
 
-const references = (root: string, group: string, prefix: string) =>
+// Spec routes have always been flat under /sdk/: a subfolder groups files without
+// changing their address, so specs/a/b.md publishes as specs/a-b.md and specs/a/index.md as specs/a.md.
+const flatten = (file: string) => file.replace(/\/index\.md$/iu, ".md").replaceAll("/", "-")
+
+const references = (root: string, group: string, prefix: string, flat = false) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -69,9 +75,11 @@ const references = (root: string, group: string, prefix: string) =>
         if (kind === "Directory") queue.push(`${file}/`)
         if (kind !== "File" || !/\.md$/iu.test(file)) continue
         yield* Schema.decodeEffect(relative)(file)
+        const published = flat ? flatten(file) : file
         docs.push({
           path: `docs/${group}/${file}`,
-          route: route(prefix, file),
+          published: `docs/${group}/${published}`,
+          route: route(prefix, published),
           section: group === "adr" ? "Architecture" : "SDK",
           text: yield* fs.readFileString(target),
         })
@@ -89,11 +97,12 @@ export const loadSources = (root: string, json: string) =>
     )
     const guides = yield* Schema.decodeEffect(catalog)(json)
     const sources: Source[] = [
-      ...(yield* references(root, "specs", "/sdk/")),
+      ...(yield* references(root, "specs", "/sdk/", true)),
       ...(yield* references(root, "sdk", "/sdk/reference/")),
       ...(yield* references(root, "adr", "/architecture/")),
       {
         path: "docs/roadmap.md",
+        published: "docs/roadmap.md",
         route: "/roadmap/",
         section: "SDK",
         text: yield* fs.readFileString(path.join(root, "docs/roadmap.md")),
@@ -105,6 +114,7 @@ export const loadSources = (root: string, json: string) =>
       for (const page of item.pages) {
         sources.push({
           path: `${item.path}/${page.path}`,
+          published: `${item.path}/${page.path}`,
           route: route(`/plugins/${item.id}/`, page.path),
           section: "Plugins",
           plugin: item.title,

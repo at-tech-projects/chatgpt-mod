@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 
+import { markdown, type Page } from "../content/pages.ts"
 import { Diagram } from "./diagram.tsx"
 import { Icon } from "./graphics.tsx"
-import { markdown, type Page } from "./pages.ts"
 
 const codeText = (part: unknown) => (typeof part === "string" ? part : "")
 const color = (code: string) =>
@@ -81,7 +81,7 @@ export const Article = ({ page }: { page: Page }) => {
     <>
       <div className="byline">
         <span>{page.plugin ?? page.section}</span>
-        <a href={`/${page.path}`}>
+        <a href={`/${page.published}`}>
           <Icon name="file" />
           Markdown
         </a>

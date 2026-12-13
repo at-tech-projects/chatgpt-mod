@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
+import type { Page } from "../content/pages.ts"
 import { Icon, Logo } from "./graphics.tsx"
-import type { Page } from "./pages.ts"
 
 const tabs = { SDK: "/", Plugins: "/plugins/", Architecture: "/architecture/" }
 const Tabs = ({ section }: { section: Page["section"] }) => (

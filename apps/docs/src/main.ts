@@ -3,8 +3,8 @@ import { Console, Effect, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { generate, writeSite } from "./build.ts"
-import type { Files } from "./site.tsx"
-import { SiteError } from "./sources.ts"
+import { SiteError } from "./content/sources.ts"
+import type { Files } from "./render/site.tsx"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "../../..")))
 

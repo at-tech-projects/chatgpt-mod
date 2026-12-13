@@ -1,16 +1,17 @@
 import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { markdownExports } from "../content/markdown-exports.ts"
+import type { Page } from "../content/pages.ts"
+import { SiteError } from "../content/sources.ts"
 import { Article } from "./article.tsx"
 import { Logo } from "./graphics.tsx"
 import { Collection, Home } from "./home.tsx"
 import { Layout } from "./layout.tsx"
-import type { Page } from "./pages.ts"
-import { SiteError } from "./sources.ts"
 
 export type Files = Map<string, string | Uint8Array>
 
-const exportsForAgents = (pages: readonly Page[], version: string) => {
+const agentIndex = (pages: readonly Page[], version: string) => {
   const info = [
     "# chatgpt-mod",
     `> SDK ${version} pour les plugins de Codex. Utiliser uniquement @chatgpt-mod/sdk, @chatgpt-mod/ui, React et Effect. Monter les composants sur les ancres publiques. Aucun accès direct au DOM de Codex ou au protocole interne.`,
@@ -26,13 +27,12 @@ const exportsForAgents = (pages: readonly Page[], version: string) => {
     const links = pages
       .filter((page) => page.section === section)
       .map(
-        (page) => `- [${page.title.replaceAll(/[\r\n[\]]/gu, " ")}](${encodeURI("/" + page.path)})`,
+        (page) =>
+          `- [${page.title.replaceAll(/[\r\n[\]]/gu, " ")}](${encodeURI("/" + page.published)})`,
       )
     return `## ${title ?? ""}\n\n${links.join("\n")}`
   })
-  const index = [info, ...sections].join("\n\n") + "\n"
-  const full = [index, ...pages.map((p) => p.text)].join("\n\n---\n\n")
-  return { index, full }
+  return [info, ...sections].join("\n\n") + "\n"
 }
 
 const html = (view: React.ReactNode) => "<!doctype html>" + renderToStaticMarkup(view)
@@ -59,6 +59,9 @@ export const renderSite = (pages: readonly Page[], version: string) => {
       ),
     )
   }
+  const publishedByRoute = new Map(pages.map((page) => [page.route, "/" + page.published]))
+  const index = agentIndex(pages, version)
+  const full = [index]
   for (const page of pages) {
     files.set(
       page.route,
@@ -74,12 +77,13 @@ export const renderSite = (pages: readonly Page[], version: string) => {
         </Layout>,
       ),
     )
-    files.set("/" + page.path, page.text)
+    const exported = markdownExports(page, publishedByRoute)
+    files.set("/" + page.published, exported.standalone)
+    full.push(exported.full)
   }
   files.set("/favicon.svg", renderToStaticMarkup(<Logo />))
-  const { index, full } = exportsForAgents(pages, version)
   files.set("/llms.txt", index)
-  files.set("/llms-full.txt", full)
+  files.set("/llms-full.txt", full.join("\n\n---\n\n"))
   files.set("/search.json", JSON.stringify(pages.flatMap((page) => page.index)))
   return files
 }

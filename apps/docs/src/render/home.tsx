@@ -1,6 +1,6 @@
+import type { Page } from "../content/pages.ts"
 import { Code } from "./article.tsx"
 import { Diagram, Icon } from "./graphics.tsx"
-import type { Page } from "./pages.ts"
 
 const example = `export const plugin = definePlugin({
   id: "composer-snippet",

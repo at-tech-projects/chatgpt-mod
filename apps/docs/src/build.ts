@@ -1,8 +1,8 @@
 import { Effect, FileSystem, Path } from "effect"
 
-import { preparePages } from "./pages.ts"
-import { checkSite, renderSite, type Files } from "./site.tsx"
-import { loadSources, readCatalog, SiteError } from "./sources.ts"
+import { preparePages } from "./content/pages.ts"
+import { loadSources, readCatalog, SiteError } from "./content/sources.ts"
+import { checkSite, renderSite, type Files } from "./render/site.tsx"
 
 const bundle = (entry: string) =>
   Effect.tryPromise({
