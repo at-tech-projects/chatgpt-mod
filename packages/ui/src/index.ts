@@ -50,8 +50,8 @@ export {
   type SettingsRowProps,
   SettingsSection,
   type SettingsSectionProps,
-} from "./settings.tsx"
-export { shortcutKeys, useShortcut } from "./shortcut.ts"
+} from "./display/settings.tsx"
+export { shortcutKeys, useShortcut } from "./controls/shortcut.ts"
 export { Spinner, type SpinnerProps } from "./display/spinner.tsx"
 export { UI_STYLESHEET, UiStyles } from "./styles/index.tsx"
 export { Switch, type SwitchProps } from "./controls/switch.tsx"

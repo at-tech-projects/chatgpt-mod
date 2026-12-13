@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
-import { useSafeId } from "./internal/state.ts"
-import { UiStyles } from "./styles/index.tsx"
+import { useSafeId } from "../internal/state.ts"
+import { UiStyles } from "../styles/index.tsx"
 
 export interface SettingsSectionProps {
   readonly title: ReactNode
