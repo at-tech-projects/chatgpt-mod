@@ -8,13 +8,13 @@ Une régression P0 bloque la livraison de la fonction concernée. Une P1 interdi
 
 ## Commandes reproductibles
 
-| Commande depuis la racine   | Ce qui est exercé                                                                                                                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Commande depuis la racine   | Ce qui est exercé                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bun run test:e2e`          | [Simulateur du SDK](../testing-plugins.md), plugin réel, vues React, [missions parallèles](../../../plugins/orchestrator/test/e2e/parallel.e2e.test.ts), contrôles et redémarrage de l’hôte en mémoire, sans IA. |
-| `bun run check`             | Tests du domaine, SDK et adaptateurs, validation documentaire, types et analyse statique.                                                                                                                    |
-| `bun run test:visual`       | Captures de référence des surfaces déclarées dans la suite visuelle.                                                                                                                                         |
-| `bun run test:session-live` | CLI officiel du PATH, profil temporaire et réponses locales programmées.                                                                                                                                     |
-| `bun run check:codex`       | Contrôles du dépôt, références visuelles, vérification de la copie en mémoire et contrat de session avec le CLI de l’installation Store sous Windows.                                                        |
+| `bun run check`             | Tests du domaine, SDK et adaptateurs, validation documentaire, types et analyse statique.                                                                                                                        |
+| `bun run test:visual`       | Captures de référence des surfaces déclarées dans la suite visuelle.                                                                                                                                             |
+| `bun run test:session-live` | CLI officiel du PATH, profil temporaire et réponses locales programmées.                                                                                                                                         |
+| `bun run check:codex`       | Contrôles du dépôt, références visuelles, vérification de la copie en mémoire et contrat de session avec le CLI de l’installation Store sous Windows.                                                            |
 
 ## Matrice automatisée
 
@@ -33,7 +33,7 @@ Le [parcours de bout en bout](../../../plugins/orchestrator/test/e2e/orchestrato
 | P0       | Changement de tracker                             | SQLite par défaut, Markdown puis GitHub sur action explicite. Aucun transfert silencieux ni démarrage. Contrôler aussi les [versions des tickets et conflits](../../../packages/codex-adapter/test/trackers.test.ts).                                                                                                                                                                                             |
 | P1       | Pilotage du travail                               | L’instruction supplémentaire, la pause, la reprise et l’arrêt gardent leur cible. Attendre la confirmation de fin après interruption.                                                                                                                                                                                                                                                                             |
 | P1       | Compactage                                        | Ignorer les autres chats. Au seuil de 75 %, n’émettre qu’une demande. Dédupliquer la confirmation et attendre une baisse sous 55 % avant le prochain cycle. Ne jamais envoyer de message au parent pour compacter.                                                                                                                                                                                                |
-| P1       | Livraison                                         | Le [test de domaine](../../../plugins/orchestrator/test/batch/delivery.test.ts) garde une PR à travers les corrections et couvre le retrait d’autorisation et l’échec du contrôle de santé. Aucune publication, fusion ou mise en production réelle dans cette suite.                                                                                                                                                   |
+| P1       | Livraison                                         | Le [test de domaine](../../../plugins/orchestrator/test/batch/delivery.test.ts) garde une PR à travers les corrections et couvre le retrait d’autorisation et l’échec du contrôle de santé. Aucune publication, fusion ou mise en production réelle dans cette suite.                                                                                                                                             |
 
 ### Charge et preuves
 

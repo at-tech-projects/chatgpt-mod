@@ -42,7 +42,7 @@ test("discovers both layouts for official and example plugins in the original sc
       const selected = yield* selectScenarios(repo, "plugin-")
       expect(selected).toEqual(
         entries.flatMap(([name, entry]) =>
-          ["dark", "light"].map((theme) => ({
+          (["dark", "light"] as const).map((theme) => ({
             name: `${name}-${theme}`,
             theme,
             plugin: { name, entry: path.join(repo, entry) },
