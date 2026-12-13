@@ -4,6 +4,7 @@ import { MENUS_26_1201 } from "./menus.ts"
 import { PROMPT_CALLS_26_1201 } from "./prompt-calls.ts"
 import { serverRequests26_1201 } from "./server-requests.ts"
 import { TABS_26_1201 } from "./tabs.ts"
+import { codex26_1201Theme } from "./theme.ts"
 import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./ui.ts"
 
 /** Codex 26.1201.x (MSIX 26.1201.5006.0, app 26.1201.41126), inspected on 2026-12-10. */
@@ -153,6 +154,7 @@ export const codex26_1201: BuildProfile = {
   name: "26.1201",
   source: "packages/codex-adapter/src/profiles/26-1201/index.ts",
   matches: (appVersion) => appVersion.startsWith("26.1201."),
+  theme: codex26_1201Theme,
   sidebar: SIDEBAR,
   anchors: {
     "app.overlay": (doc) => one(doc.body),

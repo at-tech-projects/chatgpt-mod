@@ -1,6 +1,6 @@
 import { INTENT_COLORS, type IntentColor } from "@chatgpt-mod/ui"
 
-import type { ThemeProfile } from "./profile.ts"
+import type { ThemeProfile } from "../../theme/profile.ts"
 
 /** Codex names the "primary" soft and ghost fills "accent". */
 const fill = (color: IntentColor) => (color === "primary" ? "accent" : color)
@@ -189,8 +189,7 @@ const effects = {
 /** Codex 26.1201.x: verified live on 26.1201.41126 (MSIX 26.1201.5006.0) on 2026-12-10. */
 export const codex26_1201Theme: ThemeProfile = {
   name: "26.1201",
-  source: "packages/codex-adapter/src/theme/codex-26.1201.ts",
-  matches: (appVersion) => appVersion.startsWith("26.1201."),
+  source: "packages/codex-adapter/src/profiles/26-1201/theme.ts",
   tokens: {
     ...colors,
     ...scale,

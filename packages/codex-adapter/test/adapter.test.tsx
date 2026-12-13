@@ -21,7 +21,7 @@ let fixture = ""
 
 beforeAll(async () => {
   GlobalRegistrator.register()
-  fixture = await Bun.file(new URL("fixtures/sidebar-26.1201.html", import.meta.url)).text()
+  fixture = await Bun.file(new URL("fixtures/26-1201/sidebar.html", import.meta.url)).text()
 })
 afterEach(() => {
   document.body.replaceChildren()

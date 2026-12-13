@@ -16,7 +16,7 @@ const { profile } = selectProfile(appVersion)
 let page = ""
 beforeAll(async () => {
   GlobalRegistrator.register()
-  page = await Bun.file(new URL("../fixtures/codex-26.1201.html", import.meta.url)).text()
+  page = await Bun.file(new URL("../fixtures/26-1201/codex.html", import.meta.url)).text()
 })
 beforeEach(() => {
   document.body.innerHTML = page

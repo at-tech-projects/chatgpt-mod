@@ -18,8 +18,8 @@ let settings = ""
 
 beforeAll(async () => {
   GlobalRegistrator.register()
-  home = await fixture("codex-26.1201.html")
-  settings = await fixture("settings-26.1201.html")
+  home = await fixture("26-1201/codex.html")
+  settings = await fixture("26-1201/settings.html")
 })
 afterEach(() => {
   document.body.replaceChildren()
@@ -197,7 +197,7 @@ const replay = async (fault?: Fault): Promise<Witness> => {
 test("the redacted Desktop snapshot replays all six behaviors without claiming a live run", async () => {
   const trace = Schema.decodeSync(Schema.fromJsonString(Witness), {
     onExcessProperty: "error",
-  })(await fixture("witness-26.1209.22210.json"))
+  })(await fixture("26-1209/witness.json"))
   const checks = witnessChecks(trace, selectProfile("26.1209.22210").profile)
   expect(checks).toHaveLength(6)
   expect(checks.every(({ status, source }) => status === "ok" && source === "replayed")).toBe(true)

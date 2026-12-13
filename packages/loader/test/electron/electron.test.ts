@@ -68,7 +68,12 @@ for (const examples of [false, true])
       )
       const expected = ["codex-adapter", ...(examples ? ids : official)].toSorted()
       await cp(join(repo, "dist/loader"), root, { recursive: true })
-      const html = join(repo, "packages/codex-adapter/test/fixtures", `codex-${version}.html`)
+      const html = join(
+        repo,
+        "packages/codex-adapter/test/fixtures",
+        version.split(".", 2).join("-"),
+        "codex.html",
+      )
       await Bun.write(join(root, "index.html"), Bun.file(html))
       await Bun.write(join(root, "count"), String(expected.length))
       await Bun.write(

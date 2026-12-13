@@ -17,8 +17,8 @@ let codex = ""
 let menu = ""
 beforeAll(async () => {
   GlobalRegistrator.register()
-  codex = await fixture("codex-26.1201.html")
-  menu = await fixture("menu-26.1201.html")
+  codex = await fixture("26-1201/codex.html")
+  menu = await fixture("26-1201/menu.html")
 })
 afterEach(() => {
   document.body.replaceChildren()

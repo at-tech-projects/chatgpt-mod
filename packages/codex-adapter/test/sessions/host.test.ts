@@ -135,7 +135,7 @@ const response = (method: string) => {
 }
 
 test("the same plugin on the adapter uses local AppServer requests and scoped notifications", async () => {
-  document.body.innerHTML = await fixture("codex-26.1201.html")
+  document.body.innerHTML = await fixture("26-1201/codex.html")
   const seen: string[] = []
   const steers: unknown[] = []
   type Request = { readonly method: string; readonly id: string; readonly params: unknown }

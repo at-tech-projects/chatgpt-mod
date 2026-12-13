@@ -4,6 +4,7 @@ import type { IconButtonProps } from "@chatgpt-mod/ui"
 import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profiles/26-1201/index.ts"
 import { codex26_1209 } from "./profiles/26-1209/index.ts"
+import type { ThemeProfile } from "./theme/profile.ts"
 
 /** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
 export interface AnchorTarget {
@@ -238,6 +239,7 @@ export interface BuildProfile {
    */
   readonly source: string
   readonly matches: (appVersion: string) => boolean
+  readonly theme: ThemeProfile
   readonly sidebar: {
     /** Any project container (projects can nest containers). */
     readonly container: string

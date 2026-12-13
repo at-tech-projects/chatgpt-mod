@@ -16,7 +16,7 @@ const { profile } = selectProfile("26.1201.41126")
 let html = ""
 beforeAll(async () => {
   GlobalRegistrator.register()
-  html = await fixture("codex-26.1201.html")
+  html = await fixture("26-1201/codex.html")
 })
 beforeEach(() => {
   document.body.innerHTML = html
@@ -112,7 +112,7 @@ test("never infers A from the foreground or falls back to another M", async () =
 })
 
 test("the 26.1209 scene without a message ID can still prove the surface", async () => {
-  document.body.innerHTML = await fixture("codex-26.1209.22210.html")
+  document.body.innerHTML = await fixture("26-1209/codex.html")
   const row = element("[data-sidebar-archive-thread-id]")
   row.dataset["appActionSidebarThreadId"] = "local:chat-1"
   row.dataset["sidebarArchiveThreadId"] = "chat-1"

@@ -90,7 +90,7 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         const selected = selectProfile(config.appVersion)
         const { profile, exact } = selected
         yield* warnings(config.appVersion, profile, exact, env)
-        const theme = yield* installTheme(document, config.appVersion)
+        const theme = yield* installTheme(document, profile.theme)
         env.report?.("theme", theme)
         const events = makeEventBus()
         const ui = yield* makeUiServices(document, profile, env.bridge, env.windowPanel)

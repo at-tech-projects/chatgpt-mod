@@ -27,7 +27,7 @@ const { fixture, startCore } = await import("../harness.ts")
 
 let page = ""
 beforeAll(async () => {
-  page = await fixture("codex-26.1201.html")
+  page = await fixture("26-1201/codex.html")
 })
 beforeEach(() => {
   document.body.innerHTML = page

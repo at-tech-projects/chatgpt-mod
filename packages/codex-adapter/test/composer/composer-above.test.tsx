@@ -36,8 +36,8 @@ afterAll(async () => {
 })
 
 for (const [appVersion, file, selector] of [
-  ["26.1201.41126", "codex-26.1201.html", "main > [data-composer-layout]"],
-  ["26.1209.22210", "codex-26.1209.22210.html", "[data-thread-find-composer]"],
+  ["26.1201.41126", "26-1201/codex.html", "main > [data-composer-layout]"],
+  ["26.1209.22210", "26-1209/codex.html", "[data-thread-find-composer]"],
 ] as const) {
   test(`${appVersion} keeps the attachment column empty of plugins in compact mode`, async () => {
     document.body.innerHTML = await fixture(file)
@@ -127,7 +127,7 @@ for (const [appVersion, file, selector] of [
 }
 
 test("26.1209 accepts an empty thread and skips home, inert and ambiguous composers", async () => {
-  document.body.innerHTML = await fixture("codex-26.1209.22210.html")
+  document.body.innerHTML = await fixture("26-1209/codex.html")
   element("[data-rail-chat-transcript]").replaceChildren()
   const root = element("[data-codex-composer-root]")
   root.dataset["composerPlacement"] = "home"
