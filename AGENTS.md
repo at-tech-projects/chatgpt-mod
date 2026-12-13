@@ -15,7 +15,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 - Un plugin n'importe que `@chatgpt-mod/sdk`, `@chatgpt-mod/ui` (sauf `KitHost`, réservé au cœur), `effect` et `react`. Il n'ajoute du front qu'en montant des composants React sur des ancres (`mount(Anchors.X, Component)`) et n'agit que via des services/hooks typés.
 - Aucun sélecteur, classe, data-attribute, `querySelector`, `MutationObserver`, `localStorage`, canal IPC ni détail réseau dans un plugin. Le lint l'impose ; ne pas contourner.
-- Toute connaissance du build Codex vit dans `packages/codex-adapter`, dans un profil par build (`src/profiles.ts`), couverte par une fixture de contrat (`test/fixtures`).
+- Toute connaissance du build Codex vit dans `packages/codex-adapter`, dans un profil par build (types et sélection dans `src/profiles.ts`, un dossier `src/profiles/<build>/` par famille), couverte par une fixture de contrat (`test/fixtures`).
 - Nouvelle capacité : contrat dans `packages/sdk` (ancre, service, hook), implémentation dans l'adaptateur, fake dans `@chatgpt-mod/sdk/testing`, puis seulement le plugin.
 
 ## Documentation obligatoire
@@ -30,6 +30,7 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 - Graphe des workspaces : ADR 0001, imposé par `no-restricted-imports` dans `.oxlintrc.json`. Ajouter une arête = modifier ce fichier et écrire un ADR court.
 - `packages/runtime` reste sans DOM ni Codex. Le loader main process est la seule exception aux imports Node (ADR 0005), via ses adaptateurs.
+- `packages/shared` regroupe des règles pures identiques dans plusieurs workspaces du cœur (ADR 0034 et 0035). Il ne dépend de rien, ne lit ni disque ni DOM et ne nomme aucun plugin.
 - `packages/protocol` est un contrat entre composants installés : un changement incompatible incrémente `PROTOCOL_VERSION`.
 
 ## Conventions de code (stack bun-typescript-stack)
@@ -46,6 +47,6 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 - `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Les hooks de pré-commit et de pré-push (`bun run hooks:install`) complètent cette vérification.
 - `bun run build`, `bun run codex-mod add <plugin_name>` (registre local signé), `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop|repair-config|prune>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
 - Fidélité et régressions ([docs/specs/fidelity.md](docs/specs/fidelity.md)) : `bun run chatgpt-mod doctor` (conformité du cœur et fidélité du kit sur le build installé, rapports dans `<racine>\reports\<version>`), `bun run test:visual` / `bun run visual:update` (suite visuelle opt-in, hors de `check`), `bun run visual:snapshot --port <port>` (refiger le thème Codex). Un changement voulu du rendu du kit s'accompagne de `visual:update` et du commit des références.
-- Nouveau build Codex : `doctor`, corriger le profil indiqué par chaque contrôle `broken`, relancer `doctor` ; les références de fidélité et les composants de Codex retrouvés par l'adaptateur sont dans le profil (`profile-*-ui.ts`).
+- Nouveau build Codex : `doctor`, corriger le profil indiqué par chaque contrôle `broken`, relancer `doctor` ; les références de fidélité et les composants de Codex retrouvés par l'adaptateur sont dans le profil (`src/profiles/<build>/ui.ts`). Un profil dérivé hérite des champs qu'il ne remplace pas ; une version inconnue reçoit le profil 26.1201 en repli, sans correspondance exacte.
 - Pour les sessions, `bun run test:session-live` lance le serveur du CLI Codex avec un profil jetable et un modèle simulé sur la boucle locale. `bun run test:session-store` utilise une copie temporaire vérifiée du CLI livré avec le Store. Voir [le contrôle des sessions](docs/specs/session-control.md) et [l’ADR 0025](docs/adr/0025-sessions-et-workflows.md).
 - Essai live : `bun run build`, `bun run chatgpt-mod install`, `bun run chatgpt-mod launch --debug-port 9333`, `bun run devtools status --port 9333`, puis `bun run chatgpt-mod stop`. Journal du main process : `%LOCALAPPDATA%\chatgpt-mod\loader\loader.log`.

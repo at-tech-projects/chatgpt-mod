@@ -50,13 +50,13 @@ const start = async (appVersion: string, ...plugins: ReadonlyArray<Plugin>) => {
 
 const Folder = ({ cwd }: { readonly cwd: string | null }) => <span>{cwd}</span>
 
-const holder = (answer: { taken: boolean }) => {
+const holder = (answer: (sent: number) => Effect.Effect<boolean> = () => Effect.succeed(true)) => {
   const sent: NewChatSubmission[] = []
   const supports: Array<Support | { readonly _tag: "Mounted" }> = []
   const handler = (submission: NewChatSubmission) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       sent.push(submission)
-      return answer.taken
+      return answer(sent.length)
     })
   const plugin = definePlugin({
     id: "new-chat-test",
@@ -73,12 +73,11 @@ const holder = (answer: { taken: boolean }) => {
   return { plugin, sent, supports }
 }
 
-const settle = () => act(() => Bun.sleep(20))
 const text = (editor: HTMLElement) => editor.textContent.trim()
 
 test("the setup row hosts the anchor after the project, with the folder a local chat would use", async () => {
   const screen = newChatScreen()
-  const probe = holder({ taken: true })
+  const probe = holder()
   const { close } = await start(VERIFIED, probe.plugin)
   try {
     expect(probe.supports.map((support) => support._tag)).toEqual([
@@ -94,22 +93,38 @@ test("the setup row hosts the anchor after the project, with the folder a local 
   }
 })
 
-test("keyboard and send button go to the holder, the draft is cleared only when taken", async () => {
+test("keyboard and click share one pending send, and only acceptance clears the draft", async () => {
   const screen = newChatScreen()
-  const answer = { taken: false }
-  const probe = holder(answer)
+  const firstReply = Promise.withResolvers<void>()
+  const probe = holder((sent) =>
+    sent === 1
+      ? Effect.promise(() => firstReply.promise).pipe(Effect.andThen(Effect.die("handler failed")))
+      : Effect.succeed(sent === 3),
+  )
   const { host, close } = await start(VERIFIED, probe.plugin)
+  const click = () =>
+    act(() => {
+      screen.send.click()
+      return Promise.resolve()
+    })
   try {
     expect(screen.emitter.emit("submit", {})).toBe(true)
-    await settle()
+    screen.send.click()
     expect(probe.sent).toEqual([
       { text: "Retrouver mon brouillon", cwd: FOLDER, model: "gpt-test" },
     ])
     expect(text(screen.editor)).toBe("Retrouver mon brouillon")
-    answer.taken = true
-    screen.send.click()
-    await settle()
+    await act(() => {
+      firstReply.resolve()
+      return firstReply.promise
+    })
+    expect(text(screen.editor)).toBe("Retrouver mon brouillon")
+
+    await click()
     expect(probe.sent).toHaveLength(2)
+    expect(text(screen.editor)).toBe("Retrouver mon brouillon")
+    await click()
+    expect(probe.sent).toHaveLength(3)
     expect(text(screen.editor)).toBe("")
     expect(screen.native).toEqual({ submits: 0, clicks: 0 })
     screen.emitter.emit("change")
@@ -118,15 +133,16 @@ test("keyboard and send button go to the holder, the draft is cleared only when 
     screen.emitter.emit("submit", {})
     screen.send.click()
     expect(screen.native).toEqual({ submits: 1, clicks: 1 })
-    expect(probe.sent).toHaveLength(2)
+    expect(probe.sent).toHaveLength(3)
   } finally {
+    firstReply.resolve()
     await close()
   }
 })
 
 test("a build without a known new-chat screen never holds the send", async () => {
   const screen = newChatScreen()
-  const probe = holder({ taken: true })
+  const probe = holder()
   const { close } = await start("26.1201.41126", probe.plugin)
   try {
     expect(probe.supports.map((support) => support._tag)).toEqual([

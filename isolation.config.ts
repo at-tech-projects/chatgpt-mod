@@ -1,8 +1,5 @@
-/* oxlint-disable import/no-nodejs-modules -- Oxlint runs this configuration in Node. */
 import { realpathSync } from "node:fs"
-import { isAbsolute, relative, resolve, sep } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
-/* oxlint-enable import/no-nodejs-modules */
+import { pathToFileURL } from "node:url"
 
 import type { RuleTester } from "oxlint/plugins-dev"
 
@@ -10,47 +7,59 @@ type Rule = Parameters<RuleTester["run"]>[1]
 
 // Use the checked-in config as the root, including when Oxlint runs from a subdirectory.
 const root = new URL(".", import.meta.url)
-const rootPath = fileURLToPath(root)
-const physicalRoot = realpathSync.native(rootPath)
+const physicalRoot = new URL(`${pathToFileURL(realpathSync.native(root)).href}/`)
 const normalize = (path: string) => path.replaceAll("\\", "/")
+const drivePath = /^[a-z]:\//iu
+const filesystemPath = (path: string) =>
+  normalize(path)
+    .replace(/^\/\/\?\/UNC\//iu, "//")
+    .replace(/^\/\/\?\//u, "")
+const asFileUrlPath = (path: string) => (drivePath.test(path) ? "/" + path : path)
+const windowsRoot = drivePath.test(root.pathname.slice(1)) || root.host !== ""
+const key = (url: URL) => (windowsRoot ? url.href.toLowerCase() : url.href)
 const owner = (path: string) =>
   /^(?:plugins\/examples|plugins|packages|apps)\/[^/]+\//u.exec(path)?.[0]
 
 const pluginImports = new Set(["@chatgpt-mod/sdk", "@chatgpt-mod/ui", "effect", "react"])
+const workspacePackage = /^(?:npm:)?@chatgpt-mod\//u
 
-const workspacePath = (input: string) => {
-  const filename = resolve(rootPath, input)
-  const fromRoot = relative(rootPath, filename)
-  if (!isAbsolute(fromRoot) && fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`))
-    return normalize(fromRoot)
+const workspaceFile = (input: string) => {
+  const file = new URL(asFileUrlPath(filesystemPath(input)), root)
+  if (key(file).startsWith(key(root))) return { base: root, file }
 
-  // The config URL and Oxlint may use different names for the same Windows directory (8.3).
+  // Oxlint and Node can use different names for the same Windows directory (8.3).
   try {
-    return normalize(relative(physicalRoot, realpathSync.native(filename)))
+    const physicalFile = new URL(pathToFileURL(realpathSync.native(file)).href)
+    if (key(physicalFile).startsWith(key(physicalRoot)))
+      return { base: physicalRoot, file: physicalFile }
   } catch {
-    return normalize(fromRoot)
+    // Virtual or missing files have no physical path to compare.
   }
+  return null
 }
 
 const importPolicy = (input: string) => {
-  const filename = workspacePath(input)
-  const workspace = owner(filename)
+  const location = workspaceFile(input)
+  if (location === null) return
+  const { base, file } = location
+  const fileKey = key(file)
+  const workspace = owner(fileKey.slice(key(base).length))
   if (workspace === undefined) return
-  const file = pathToFileURL(resolve(rootPath, filename)).href
-  const directory = new URL(workspace, root)
+  const directory = new URL(workspace, base)
+  const directoryKey = key(directory)
   const pluginSource =
     (workspace.startsWith("plugins/") || workspace === "apps/preview/") &&
-    filename.startsWith(workspace + "src/")
-  const shared = ["apps/patcher/", "packages/loader/", "packages/shared/"].includes(workspace)
-
+    fileKey.startsWith(directoryKey + "src/")
   return (source: string) => {
-    const path = normalize(source)
+    const path = filesystemPath(source)
     if (/(?:^|\/|npm:)@chatgpt-mod\/plugin-/iu.test(path)) return true
-    if (!shared && /(?:^|\/|npm:)@chatgpt-mod\/shared\b/iu.test(path)) return true
     if (path.startsWith("plugins/")) return true
     if (!/^(?:\.{1,2}\/|\/|file:|[a-z]:\/)/iu.test(path))
       return pluginSource && !pluginImports.has(path)
-    return !URL.canParse(path, file) || !new URL(path, file).href.startsWith(directory.href)
+    const urlPath = asFileUrlPath(path)
+    if (!URL.canParse(urlPath, file)) return true
+    const target = key(new URL(urlPath, file))
+    return !target.startsWith(directoryKey) || target.includes("/node_modules/")
   }
 }
 
@@ -78,7 +87,13 @@ const isolation: Rule = {
         if (node.source) check(node.source)
       },
       TSImportType(node) {
-        check(node.source)
+        // Oxlint's package rules cover declarations and literal dynamic imports, not inline types.
+        if (typeof node.source.value === "string" && workspacePackage.test(node.source.value)) {
+          context.report({
+            node: node.source,
+            message: "Use a top-level type import so the workspace dependency can be verified.",
+          })
+        } else check(node.source)
       },
       TSExternalModuleReference(node) {
         check(node.expression)

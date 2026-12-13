@@ -1,4 +1,5 @@
-import type { NewChatHandler, Support } from "@chatgpt-mod/sdk"
+import type { NewChatHandler, NewChatSubmission, Support } from "@chatgpt-mod/sdk"
+import { makeNewChatClaimState } from "@chatgpt-mod/shared"
 import { Effect, type Scope } from "effect"
 
 import type { DomWatcher } from "./dom.ts"
@@ -28,36 +29,35 @@ const unwrap = (wrapped: Map<object, Wrapped>) => {
 const isElement = (value: unknown): value is Element =>
   typeof value === "object" && value !== null && typeof Reflect.get(value, "closest") === "function"
 
-/** Sends the draft of `root` to the holder once; the draft is cleared only if it was taken. */
-const sender = (doc: Document, screen: NewChatProfile, editing: Editing) => {
-  let sending = false
-  return (root: HTMLElement, handler: NewChatHandler) => {
-    const editor = root.querySelector<HTMLElement>(screen.editor)
-    if (editor === null || sending) return
-    sending = true
-    const submission = { text: editing.read(editor), ...screen.target(root) }
-    const handled = handler(submission).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("[chatgpt-mod] new chat handler failed", cause).pipe(Effect.as(false)),
-      ),
-    )
-    void Effect.runPromise(handled)
-      .then((taken) => {
-        if (taken && editor.isConnected) editing.write(doc, editor, "", "replace")
-        return taken
-      })
-      .finally(() => {
-        sending = false
-      })
+const runHandler = (handler: NewChatHandler) => (submission: NewChatSubmission) =>
+  Effect.runPromise(
+    Effect.suspend(() => handler(submission)).pipe(
+      Effect.tapCause((cause) => Effect.logWarning("[chatgpt-mod] new chat handler failed", cause)),
+    ),
+  )
+
+const readNewChatDraft = (
+  doc: Document,
+  screen: NewChatProfile,
+  editing: Editing,
+  root: HTMLElement,
+) => {
+  const editor = root.querySelector<HTMLElement>(screen.editor)
+  if (editor === null) return null
+  return {
+    submission: { text: editing.read(editor), ...screen.target(root) },
+    clear: () => {
+      if (editor.isConnected) editing.write(doc, editor, "", "replace")
+    },
   }
 }
 
-/** Replaces `emit` on the visible composer's emitter: its submit event goes to `send`. */
+/** Routes the visible composer's submit event to the claim while one is held. */
 const emitterWrapper = (
   doc: Document,
   screen: NewChatProfile,
   wrapped: Map<object, Wrapped>,
-  held: (root: HTMLElement) => boolean,
+  captureSend: (root: HTMLElement) => boolean,
 ) => {
   const wrap = () => {
     const root = screen.root(doc)
@@ -66,7 +66,7 @@ const emitterWrapper = (
     if (emitter === null || wrapped.has(emitter) || typeof original !== "function") return
     const intercept = function (this: unknown, event: unknown, ...rest: ReadonlyArray<unknown>) {
       const live = event === screen.submitEvent ? screen.root(doc) : null
-      if (live === null || screen.submitEmitter(live) !== emitter || !held(live))
+      if (live === null || screen.submitEmitter(live) !== emitter || !captureSend(live))
         return Reflect.apply(original, this, [event, ...rest]) as unknown
       return true
     }
@@ -91,40 +91,39 @@ export const makeNewChatClaim = (
   watcher: DomWatcher,
   editing: Editing,
 ) => {
-  let holder: NewChatHandler | null = null
+  const state = makeNewChatClaimState<NewChatSubmission>()
   const wrapped = new Map<object, Wrapped>()
-  const send = sender(doc, screen, editing)
-  const held = (root: HTMLElement) => {
-    if (holder === null) return false
-    send(root, holder)
-    return true
-  }
-  const wrap = emitterWrapper(doc, screen, wrapped, held)
+  const captureSend = (root: HTMLElement) =>
+    state.send(() => readNewChatDraft(doc, screen, editing, root)) !== null
+  const wrap = emitterWrapper(doc, screen, wrapped, captureSend)
   const click = (event: Event) => {
-    const root = holder === null ? null : screen.root(doc)
+    const root = screen.root(doc)
     const button = isElement(event.target) ? event.target.closest("button") : null
     if (root === null || button === null || !screen.isSendButton(button, root)) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    held(root)
+    captureSend(root)
   }
   return (handler: NewChatHandler): Effect.Effect<Support, never, Scope.Scope> =>
     Effect.gen(function* () {
-      if (holder !== null)
-        return { _tag: "Unsupported", reason: "Another plugin holds the new chat" } as const
-      yield* Effect.acquireRelease(
+      const claim = yield* Effect.acquireRelease(
         Effect.sync(() => {
-          holder = handler
+          const release = state.claim(runHandler(handler))
+          if (release === null) return null
           doc.addEventListener("click", click, true)
           wrap()
+          return release
         }),
-        () =>
+        (release) =>
           Effect.sync(() => {
-            holder = null
+            if (release === null) return
+            release()
             doc.removeEventListener("click", click, true)
             unwrap(wrapped)
           }),
       )
+      if (claim === null)
+        return { _tag: "Unsupported", reason: "Another plugin holds the new chat" } as const
       yield* watcher.subscribe(wrap)
       return { _tag: "Supported" } as const
     })

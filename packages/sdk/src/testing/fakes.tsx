@@ -1,3 +1,4 @@
+import { makeNewChatClaimState } from "@chatgpt-mod/shared"
 import { Effect } from "effect"
 import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
@@ -13,7 +14,6 @@ import {
   type ConversationSnapshot,
   type Loadable,
   type ModelInfo,
-  type NewChatHandler,
   type NewChatSubmission,
   type Notice,
   type Notifications,
@@ -30,39 +30,29 @@ const SIMULATED_FOLDER = "/virtual/project"
 
 /** The new-chat screen of the composer double: one holder at a time, as in the core. */
 const fakeNewChat = (draft: Writable<string>) => {
-  let holder: NewChatHandler | null = null
+  const state = makeNewChatClaimState<NewChatSubmission>()
   const claimNewChat: Composer["Service"]["claimNewChat"] = (handler) =>
     Effect.acquireRelease(
-      Effect.sync(() => {
-        if (holder !== null) return false
-        holder = handler
-        return true
-      }),
-      (taken) =>
-        Effect.sync(() => {
-          if (taken && holder === handler) holder = null
-        }),
+      Effect.sync(() => state.claim((submission) => Effect.runPromise(handler(submission)))),
+      (release) => Effect.sync(() => release?.()),
     ).pipe(
-      Effect.map((taken) =>
-        taken
-          ? ({ _tag: "Supported" } as const)
-          : ({ _tag: "Unsupported", reason: "Another plugin holds the new chat" } as const),
+      Effect.map((release) =>
+        release === null
+          ? ({ _tag: "Unsupported", reason: "Another plugin holds the new chat" } as const)
+          : ({ _tag: "Supported" } as const),
       ),
     )
   /**
    * Sends the draft from the new-chat screen: "codex" when no plugin holds it (Codex would start
-   * its own chat), otherwise whether the holder took it. A taken message clears the draft.
+   * its own chat), otherwise whether this send was accepted. Concurrent sends are ignored.
    */
-  const sendNewChat = async (target?: Omit<NewChatSubmission, "text">) => {
-    const current = holder
-    if (current === null) return "codex" as const
-    const submission = { cwd: SIMULATED_FOLDER, model: null, ...target, text: draft.get() }
-    const taken = await Effect.runPromise(
-      current(submission).pipe(Effect.orElseSucceed(() => false)),
-    )
-    if (taken) draft.set("")
-    return taken
-  }
+  const sendNewChat = (target?: Omit<NewChatSubmission, "text">) =>
+    state.send(() => ({
+      submission: { cwd: SIMULATED_FOLDER, model: null, ...target, text: draft.get() },
+      clear: () => {
+        draft.set("")
+      },
+    })) ?? Promise.resolve("codex" as const)
   return { claimNewChat, sendNewChat }
 }
 

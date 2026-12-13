@@ -11,16 +11,16 @@ chatgpt-mod modifie l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`). 
 
 Monorepo Bun (workspaces, `linker = "isolated"`, versions exactes, `bun.lock` commité) basé sur le starter du skill bun-typescript-stack : Bun 1.4.4, TypeScript 7.0.2 avec @effect/tsgo, Effect 4.0.6, Oxlint type-aware, Oxfmt, Knip en deux passes, Lefthook, `bun:test`. React 19 pour l'UI, testé avec Testing Library et Happy DOM.
 
-Chaque workspace expose une entrée publique via `exports` et déclare ses dépendances directes. Le graphe est acyclique et imposé par `no-restricted-imports` (un override par workspace dans `.oxlintrc.json`), qui interdit aussi les imports profonds (`@chatgpt-mod/x/src/...`) et les imports relatifs qui sortent du workspace.
+Chaque workspace expose une entrée publique via `exports` et déclare ses dépendances directes. Dans `.oxlintrc.json`, les règles `no-restricted-imports` imposent le graphe acyclique et interdisent les imports profonds (`@chatgpt-mod/x/src/...`). La règle [d’isolation](0034-partage-et-isolation.md) vérifie que les chemins relatifs restent dans leur workspace sous `apps/`, `packages/` et `plugins/`.
 
 | Workspace                | Rôle                                                               | Peut importer                                     |
 | ------------------------ | ------------------------------------------------------------------ | ------------------------------------------------- |
 | `packages/protocol`      | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                                 |
 | `packages/shared`        | Règles internes pures ([ADR 0034](0034-partage-et-isolation.md))   | —                                                 |
 | `packages/runtime`       | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                                 |
-| `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime                                           |
+| `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime, shared                                   |
 | `packages/ui`            | Kit UI React public                                                | —                                                 |
-| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk, ui (runtime en test)                         |
+| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk, shared, ui (runtime en test)                 |
 | `packages/cdp`           | Client CDP partagé (ADR 0017)                                      | —                                                 |
 | `packages/loader`        | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter, shared |
 | `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp, shared                             |
@@ -47,8 +47,10 @@ graph TD
   loader --> ui
   loader --> adapter[packages/codex-adapter]
   adapter --> sdk
+  adapter --> shared
   adapter --> ui
   sdk --> runtime
+  sdk --> shared
   preview[apps/preview] --> sdk
   preview --> ui
   plugins[plugins/*] --> sdk

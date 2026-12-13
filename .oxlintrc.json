@@ -130,6 +130,12 @@
       }
     },
     {
+      "files": ["isolation.config.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
       "files": ["packages/protocol/**"],
       "rules": {
         "no-restricted-imports": [
@@ -209,7 +215,12 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/sdk", "!@chatgpt-mod/runtime"],
+                "group": [
+                  "@chatgpt-mod/*",
+                  "!@chatgpt-mod/sdk",
+                  "!@chatgpt-mod/runtime",
+                  "!@chatgpt-mod/shared"
+                ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
@@ -254,6 +265,7 @@
                   "!@chatgpt-mod/codex-adapter",
                   "!@chatgpt-mod/sdk",
                   "!@chatgpt-mod/runtime",
+                  "!@chatgpt-mod/shared",
                   "!@chatgpt-mod/ui"
                 ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
@@ -306,10 +318,6 @@
               {
                 "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Read the documentation catalog instead of importing workspace code."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Keep the portal independent of other workspace sources."
               }
             ]
           }

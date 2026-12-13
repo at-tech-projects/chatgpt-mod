@@ -11,6 +11,7 @@ import {
   Storage,
   type StorageClient,
 } from "@chatgpt-mod/sdk"
+import { createdChild } from "@chatgpt-mod/shared"
 import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 
 import { DispatchReceipt, SaveDispatch } from "./coordination-models.ts"
@@ -32,23 +33,7 @@ const record = defineStore("guarded-parent", 1, Parent)
 const matches = (thread: SessionThread, saved: typeof Parent.Type) =>
   guardableRoot(thread) && thread.id === saved.id && thread.cwd === saved.cwd
 
-const spawned = (items: SessionTurn["items"], id: string) => {
-  const actions = items.filter(
-    ({ kind }) => kind !== "reasoning" && kind !== "agent-message" && kind !== "agent-activity",
-  )
-  const [input, call] = actions
-  return (
-    actions.length === 2 &&
-    input?.kind === "agent-dispatch" &&
-    call?.kind === "agent-call" &&
-    call.tool === "spawnAgent" &&
-    call.status === "completed" &&
-    call.senderThreadId === id &&
-    call.receiverThreadIds.length === 1 &&
-    call.receiverThreadIds[0] !== id
-  )
-}
-
+// Only the fixed system request may have chosen the coordination model, never a prompt.
 const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: string) => {
   const [last] = data
   return (
@@ -57,7 +42,7 @@ const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: stri
     last.status === "completed" &&
     last.error === null &&
     last.itemsView === "full" &&
-    spawned(last.items, id)
+    createdChild(last.items, id, ({ kind }) => kind === "agent-dispatch") !== null
   )
 }
 
