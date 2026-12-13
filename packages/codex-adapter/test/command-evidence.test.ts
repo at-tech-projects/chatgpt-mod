@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 
 const input = "git diff --check HEAD~1 HEAD"
 const host = '"C:\\path\\pwsh.exe"'

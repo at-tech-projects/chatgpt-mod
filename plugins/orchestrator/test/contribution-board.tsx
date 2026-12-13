@@ -1,7 +1,7 @@
 import { writable } from "@chatgpt-mod/sdk"
 import { render } from "@testing-library/react"
 
-import type { Board, MissionProgress, TicketProgress, TrackingView } from "../src/board.ts"
+import type { Board, MissionProgress, TicketProgress, TrackingView } from "../src/tracking/board.ts"
 import { Inspector, Overview } from "../src/views/index.tsx"
 
 export const scope: MissionProgress = {
@@ -9,6 +9,7 @@ export const scope: MissionProgress = {
   label: "Périmètre",
   state: "done",
   attempt: 2,
+  proof: { version: "v2", text: "**Conserver le brouillon** jusqu’à la confirmation du serveur." },
   evidence: "v2 · **Conserver le brouillon** jusqu’à la confirmation du serveur.",
 }
 const quality: MissionProgress = {
@@ -30,10 +31,12 @@ const design = {
 const phase = "Spécification"
 export const progress: TicketProgress = {
   id: "142",
+  ticketVersion: "1",
   state: "active",
   agent: null,
   phase,
-  detail: "1/4 contributions",
+  contributions: { received: 1, total: 4 },
+  detail: "Tentative 1",
   history: [],
   steps: [
     { label: phase, state: "active", attempt: 0, evidence: "" },

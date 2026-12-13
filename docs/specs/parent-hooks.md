@@ -4,7 +4,7 @@ Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome
 
 ## Contrôle local par conversation
 
-Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/session-tool-guard.ts) est activé pour le profil exact Windows `26.1209.22210`. Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
+Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact Windows `26.1209.22210`. Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
 
 ### Parcours pour un plugin
 
@@ -42,7 +42,7 @@ Les clés de création et d’envoi sont stables par tentative. `branchKey` cons
 
 ### Durée de validité d’un contrôle
 
-Une preuve vaut pour une seule vérification. Dans le [SDK](../../packages/sdk/src/session-protection.ts), un contrôle en cours devient caduc si un autre le remplace sur le même chat, si la première réservation commence ou si la dernière portée propriétaire se ferme. Une réponse positive tardive échoue alors avec `SessionError` de motif `unavailable`. Les contrôles des autres chats restent indépendants.
+Une preuve vaut pour une seule vérification. Dans le [SDK](../../packages/sdk/src/sessions/session-protection.ts), un contrôle en cours devient caduc si un autre le remplace sur le même chat, si la première réservation commence ou si la dernière portée propriétaire se ferme. Une réponse positive tardive échoue alors avec `SessionError` de motif `unavailable`. Les contrôles des autres chats restent indépendants.
 
 Sous réservation, un appel public à `protection(id)` ferme la voie ordinaire dès son lancement. Après un refus ou une erreur, refaire ce contrôle et vérifier le niveau attendu avant de préparer une nouvelle action. La réservation retient le niveau à exiger. Le SDK le vérifie à nouveau pour chaque demande encadrée de création d’enfant ou de tour en worktree. Si le niveau passe de `protected` à `guarded`, la demande échoue sans lancer de coordination locale.
 
@@ -58,7 +58,7 @@ Après consultation du catalogue des modèles, l’adaptateur relit la racine av
 
 Après redémarrage, lire le reçu depuis la source. Pour un parent déchargé, utiliser `sessions.resumeGuarded(id)` avant toute ouverture native. Un chat déjà chargé avec la règle peut être réutilisé après vérification. Un chat déjà chargé sans elle reste bloqué. La reprise ordinaire n’est pas un mécanisme de restauration du hook. Les enfants déchargés ne reçoivent aucun nouveau tour encadré si leur propre règle n’est pas vérifiée.
 
-L’[adaptateur](../../packages/codex-adapter/src/guard-recovery.ts) garde aussi un reçu privé `guarded-parent` pour tenter de reprendre le dernier parent au démarrage. Il contient l’identifiant, le dossier et, le cas échéant, les références du [dernier tour de coordination](coordination-models.md). Ce reçu ne donne aucun droit. Quand il désigne le fil demandé, la reprise automatique comme la reprise explicite exigent une racine persistante déchargée, avec `id === sessionId`, dans le même dossier, sans parent, fork ni rattachement. Un écart laisse le reçu intact.
+L’[adaptateur](../../packages/codex-adapter/src/sessions/guard-recovery.ts) garde aussi un reçu privé `guarded-parent` pour tenter de reprendre le dernier parent au démarrage. Il contient l’identifiant, le dossier et, le cas échéant, les références du [dernier tour de coordination](coordination-models.md). Ce reçu ne donne aucun droit. Quand il désigne le fil demandé, la reprise automatique comme la reprise explicite exigent une racine persistante déchargée, avec `id === sessionId`, dans le même dossier, sans parent, fork ni rattachement. Un écart laisse le reçu intact.
 
 Pendant cette tentative, chaque interception locale d’une reprise native de ce parent peut attendre jusqu’à deux secondes. L’intercepteur laisse passer les options exactes de reprise encadrée, y compris le modèle enfant éventuel. Le texte des instructions seul ne suffit pas. La demande native repart inchangée, même en cas d’échec. Cette attente ne couvre ni les requêtes déjà parties ni les autres fenêtres.
 
@@ -80,7 +80,7 @@ Les contrôles et les écritures sont des requêtes distinctes. Une perte de con
 - `PreToolUse` évalue chaque appel séparément. Plusieurs créations dans le même tour rendent la preuve ambiguë après coup. Vérifier les enfants déjà créés avant toute nouvelle demande.
 - La réservation du SDK s’applique dans la fenêtre. Un autre client peut encore envoyer un message. Le parent peut répondre en texte libre et certaines actions hébergées échappent au hook.
 
-Les tests sur doubles couvrent les [réservations concurrentes et changements de niveau](../../packages/sdk/test/session-protection.test.ts), la [cible d’un envoi différé](../../packages/sdk/test/session-guard.test.ts), les [changements pendant la lecture du catalogue ou le nommage](../../packages/codex-adapter/test/session-tool-guard.test.ts) et la [reprise avec reçu illisible, changement de modèle ou révocation](../../packages/codex-adapter/test/guard-recovery.test.ts). Les essais du CLI ci-dessous vérifient séparément le comportement du moteur.
+Les tests sur doubles couvrent les [réservations concurrentes et changements de niveau](../../packages/sdk/test/sessions/session-protection.test.ts), la [cible d’un envoi différé](../../packages/sdk/test/sessions/session-guard.test.ts), les [changements pendant la lecture du catalogue ou le nommage](../../packages/codex-adapter/test/session-tool-guard.test.ts) et la [reprise avec reçu illisible, changement de modèle ou révocation](../../packages/codex-adapter/test/guard-recovery.test.ts). Les essais du CLI ci-dessous vérifient séparément le comportement du moteur.
 
 ### Résultats de l’essai par fil
 
@@ -116,7 +116,7 @@ Le [test à deux clients](../../packages/codex-adapter/test/session-live.test.ts
 
 ## Rejouer sous Windows
 
-`bun --no-env-file test ./packages/sdk/test/session-protection.test.ts ./packages/sdk/test/session-guard.test.ts ./packages/codex-adapter/test/guard-recovery.test.ts ./packages/codex-adapter/test/session-tool-guard.test.ts` vérifie les réservations, les refus et la reprise sur doubles en mémoire.
+`bun --no-env-file test ./packages/sdk/test/sessions/session-protection.test.ts ./packages/sdk/test/sessions/session-guard.test.ts ./packages/codex-adapter/test/guard-recovery.test.ts ./packages/codex-adapter/test/session-tool-guard.test.ts` vérifie les réservations, les refus et la reprise sur doubles en mémoire.
 
 Pour cibler le hook par fil et la limite de la réservation avec le CLI autonome et des profils jetables, utiliser `bun run test:session-live -t "scoped PreToolUse|a local reservation never proves"`. Pour élargir aux essais de profil et au contrat du Store, les commandes sont les suivantes.
 

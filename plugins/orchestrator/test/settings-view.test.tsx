@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { Board, TrackingView } from "../src/board.ts"
+import type { Board, TrackingView } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")

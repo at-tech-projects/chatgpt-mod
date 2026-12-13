@@ -13,7 +13,7 @@ import {
 import { Schema } from "effect"
 import { useState } from "react"
 
-import { SpecialistCount } from "../journal.ts"
+import { SpecialistCount } from "../batch/workflow.ts"
 import { type BoardProps, type PanelProps, sourceKey } from "./model.ts"
 import { ErrorMessage, line, muted, stack, surface } from "./presentation.tsx"
 

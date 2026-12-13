@@ -3,7 +3,7 @@ import { Cause, Context, Effect } from "effect"
 import type { Scope } from "effect"
 import { useEffect, useRef } from "react"
 
-import type { Support } from "./composer.ts"
+import type { Support } from "./composer/service.ts"
 import { useService } from "./react-services.tsx"
 import { useScoped } from "./scoped.ts"
 import type { Owner } from "./slots.tsx"

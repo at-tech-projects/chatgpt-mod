@@ -69,7 +69,7 @@ test("a guarded session refuses excess threads until a cold resume, scoped to th
 })
 
 for (const mode of ["guarded", "protected"] as const) {
-  test(`a ${mode} parent can assign a read-only checkout without weakening the next developer turn`, async () => {
+  test(`a ${mode} parent can assign a read-only checkout and later start a writable turn`, async () => {
     const sim = createCodexSimulator({
       allowWorktrees: true,
       allowProtectedSession: mode === "protected",
@@ -89,27 +89,27 @@ for (const mode of ["guarded", "protected"] as const) {
           expect((yield* sessions.protection(chatId)).status).toBe(mode)
           const jobs = yield* openAgentJobs(scope)
           const trees = yield* openAgentWorktrees(scope)
-          const { id } = yield* jobs.spawnAgent("specialist")
-          const checkout = yield* trees.acquire(id, "analysis")
+          const { id } = yield* jobs.spawnAgent("request-1")
+          const checkout = yield* trees.acquire(id, "copy-1")
           const { startReadOnlyWorktreeTurn, ...legacy } = sessions
           expect(startReadOnlyWorktreeTurn).toBeDefined()
           const unsupported = yield* openAgentJobs(scope).pipe(
             Effect.provideService(Sessions, legacy),
           )
           expect(
-            yield* Effect.flip(unsupported.dispatch("plan", id, "inspect", read)),
+            yield* Effect.flip(unsupported.dispatch("read-1", id, "inspect", read)),
           ).toMatchObject({
             reason: "Unavailable",
           })
-          expect(yield* jobs.read("plan")).toBeUndefined()
-          const plan = jobs.dispatch("plan", id, "inspect", read)
-          const receipt = yield* plan
+          expect(yield* jobs.read("read-1")).toBeUndefined()
+          const readTurn = jobs.dispatch("read-1", id, "inspect", read)
+          const receipt = yield* readTurn
           expect(receipt.readOnly).toBe(true)
-          expect(yield* plan).toEqual(receipt)
+          expect(yield* readTurn).toEqual(receipt)
           expect(sim.server.turns).toMatchObject([
             { threadId: id, cwd: checkout.cwd, readOnly: true },
           ])
-          yield* jobs.steer("plan", "focus")
+          yield* jobs.steer("read-1", "focus")
           expect(sim.server.steering[0]?.readOnly).toBe(true)
           expect(() => {
             sim.trees.dirty(id)
@@ -118,10 +118,10 @@ for (const mode of ["guarded", "protected"] as const) {
             sim.trees.commit(id, "1234567")
           }).toThrow("Read-only")
           const { turn } = sim.server.finish(id, "done")
-          yield* jobs.observe("plan", id, turn)
-          expect((yield* jobs.read("plan"))?.readOnly).toBe(true)
-          const developer = mode === "guarded" ? { worktree: true } : undefined
-          yield* jobs.dispatch("develop", id, "write", developer)
+          yield* jobs.observe("read-1", id, turn)
+          expect((yield* jobs.read("read-1"))?.readOnly).toBe(true)
+          const writeOptions = mode === "guarded" ? { worktree: true } : undefined
+          yield* jobs.dispatch("write-2", id, "write", writeOptions)
           expect(sim.server.turns[1]).toMatchObject({
             threadId: id,
             cwd: checkout.cwd,

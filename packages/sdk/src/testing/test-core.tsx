@@ -36,19 +36,18 @@ import {
   visibility,
   Workspace,
 } from "../index.ts"
-import { chatControls, fakeChatNavigation, testApprovals } from "./chat-controls.ts"
-import { fakeTabs } from "./fake-tabs.tsx"
 import {
-  elementPanels,
-  fakeAgentSettings,
-  fakeAppServer,
+  chatControls,
   composerControls,
+  fakeAgentSettings,
+  fakeChatNavigation,
   fakeComposer,
-  fakeNotifications,
-  fakeWorkspace,
-} from "./fakes.tsx"
+  fakeTabs,
+  testApprovals,
+} from "./chat-fakes.ts"
+import { elementPanels, fakeAppServer, fakeNotifications, fakeWorkspace } from "./fakes.tsx"
 import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
-import { fakeSessions, type TestSessionOptions } from "./session-services.ts"
+import { fakeSessions, type TestSessionOptions } from "./sessions/session-services.ts"
 
 interface TestCoreOptions extends TestSessionOptions {
   /** Sidebar content seen by filters. */

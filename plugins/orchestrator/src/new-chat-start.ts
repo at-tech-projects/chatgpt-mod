@@ -8,7 +8,7 @@ import type {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { Hub } from "./hub.ts"
+import type { Hub } from "./tracking/hub.ts"
 
 export interface NewChatServices {
   readonly sessions: Sessions["Service"]

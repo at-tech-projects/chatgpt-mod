@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { TicketProgress } from "../src/board.ts"
+import type { TicketProgress } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { cleanup, fireEvent, render, screen } = await import("@testing-library/react")
@@ -30,7 +30,13 @@ const review: TicketProgress = {
   detail: "À corriger",
   history: [],
   steps: [
-    { label: "Tests", state: "done", attempt: 1, evidence: "a".repeat(40) + " · 12 tests réussis" },
+    {
+      label: "Tests",
+      state: "done",
+      attempt: 1,
+      proof: { version: "a".repeat(40), text: "12 tests réussis" },
+      evidence: "a".repeat(40) + " · 12 tests réussis",
+    },
     {
       label: "Revue",
       state: "blocked",
@@ -81,14 +87,25 @@ test("finished steps retain their proof without displaying a commit hash or losi
 
 test("the version stays with the disclosure and the same proof is only shown once", () => {
   const phase = "Spécification"
-  const detail = "## Objectif\nGarder le brouillon · 01a26c4a-1a60-7af3-a244-3a944edb4cc3"
-  const step = { label: phase, state: "waiting", attempt: 2, evidence: "v2 · " + detail } as const
+  const detail = "## Objectif\nGarder le brouillon"
+  const step = {
+    label: phase,
+    state: "waiting",
+    attempt: 2,
+    proof: { version: "v2", text: detail, turnId: "01a26c4a-1a60-7af3-a244-3a944edb4cc3" },
+    evidence: "v2 · " + detail,
+  } as const
   const view = render(<Timeline {...review} phase={phase} detail={detail} steps={[step]} />)
   const proof = screen.getByRole("button", { name: "Preuve v2 · Spécification", expanded: true })
   expect(screen.getByText("Garder le brouillon")).toBeDefined()
   fireEvent.click(proof)
   expect(screen.queryByText("Garder le brouillon")).toBeNull()
-  const retry = { ...step, attempt: 3, evidence: "v3 · Nouvelle proposition" }
+  const retry = {
+    ...step,
+    attempt: 3,
+    proof: { version: "v3", text: "Nouvelle proposition" },
+    evidence: "v3 · Nouvelle proposition",
+  }
   view.rerender(<Timeline {...review} phase={phase} detail="" steps={[retry]} />)
   expect(screen.getByText("Nouvelle proposition")).toBeDefined()
   expect(screen.getByText("Passage 3")).toBeDefined()

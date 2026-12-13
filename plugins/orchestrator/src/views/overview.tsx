@@ -2,7 +2,7 @@ import { useReadable } from "@chatgpt-mod/sdk"
 import { Button, cssVar, IconButton, TextField } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import type { TicketState } from "../board.ts"
+import type { TicketState } from "../tracking/board.ts"
 import {
   type BoardProps,
   countLabel,

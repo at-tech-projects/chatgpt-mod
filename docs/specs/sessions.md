@@ -2,7 +2,7 @@
 
 Le service Effect `Sessions` agit sur le serveur de la fenêtre. Un plugin déclare `inject: [Sessions]` et obtient le service avec `yield* Sessions`. Chaque requête vise un identifiant explicite. Changer de conversation pendant un appel ne change pas sa cible.
 
-Le [contrat TypeScript](../../packages/sdk/src/sessions.ts) définit les options et les résultats. L’[adaptateur](../../packages/codex-adapter/src/sessions.ts) utilise les requêtes et notifications du service `AppServer`. Les schémas reprennent le sous-ensemble utile des [types officiels v2](../research/hooks/app-server-protocol.md), générations locale stable et expérimentale. Une méthode expérimentale peut manquer ou être refusée sur un serveur donné.
+Le [contrat TypeScript](../../packages/sdk/src/sessions/sessions.ts) définit les options et les résultats. L’[adaptateur](../../packages/codex-adapter/src/sessions/host.ts) utilise les requêtes et notifications du service `AppServer`. Les schémas reprennent le sous-ensemble utile des [types officiels v2](../research/hooks/app-server-protocol.md), générations locale stable et expérimentale. Une méthode expérimentale peut manquer ou être refusée sur un serveur donné.
 
 ## Conversations et filiation
 
@@ -76,7 +76,7 @@ Le SDK expose `started`, `status`, `settings`, `archived`, `unarchived`, `closed
 `makeTestSessions(overrides?)` dans `@chatgpt-mod/sdk/testing` renvoie `{ service, emit }`. Chaque appel sans scénario configuré échoue avec `unavailable`. Par défaut, `emit(event)` livre l’événement aux abonnements ouverts. Avec `testCore({ sessions: overrides })`, utiliser `core.sessions.emit(event)`.
 
 ```sh
-bun test --parallel packages/sdk/test/sessions.test.ts packages/codex-adapter/test/sessions.test.ts packages/codex-adapter/test/sessions-descendants.test.ts packages/codex-adapter/test/sessions-host.test.ts
+bun test --parallel packages/sdk/test/sessions/sessions.test.ts packages/codex-adapter/test/sessions.test.ts packages/codex-adapter/test/sessions-descendants.test.ts packages/codex-adapter/test/sessions-host.test.ts
 ```
 
 Ces tests utilisent des réponses synthétiques et un pont en mémoire. Ils ne qualifient aucun build installé.

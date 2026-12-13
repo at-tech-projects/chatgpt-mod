@@ -1,21 +1,19 @@
 import { Badge, Button, cssVar } from "@chatgpt-mod/ui"
 import { type ReactNode, useId, useState } from "react"
 
-import type { TicketProgress } from "../board.ts"
+import { proofBody, reference } from "../progress/proof.ts"
+import type { TicketProgress } from "../tracking/board.ts"
 import { Markdown } from "./markdown.tsx"
-import { readable, stateLabel } from "./model.ts"
+import { stateLabel } from "./model.ts"
 import { between, line, muted, secondary, stack, StepIcon } from "./presentation.tsx"
 
 type Step = TicketProgress["steps"][number]
 export const specification = "Spécification"
 
-const proofText = (evidence: string) => {
-  const text = readable(evidence)
-  const prefix = /^(v\d+) · /u.exec(text)
-  return prefix === null
-    ? { title: "Preuve", text }
-    : { title: "Preuve " + prefix[1], text: text.slice(prefix[0].length) }
-}
+const proofText = ({ proof, evidence }: Step) => ({
+  title: ["Preuve", reference(proof?.version, false)].filter(Boolean).join(" "),
+  text: proof ? proofBody(proof) : evidence,
+})
 
 interface StepProps {
   readonly step: Step
@@ -25,11 +23,11 @@ interface StepProps {
 }
 
 export const StepContent = ({ step, current, detail, children }: StepProps) => {
-  const { label, attempt, evidence, state } = step
+  const { label, attempt, state } = step
   const [open, toggle] = useState(current)
   const proofId = useId()
-  const proof = proofText(evidence)
-  const extra = current ? readable(detail) : ""
+  const proof = proofText(step)
+  const extra = current ? detail : ""
   return (
     <div style={{ ...stack, gap: 6 }}>
       <div style={{ ...between, minHeight: 26, gap: 4 }}>
@@ -74,10 +72,10 @@ export const StepContent = ({ step, current, detail, children }: StepProps) => {
 }
 
 interface TimelineProps extends TicketProgress {
-  readonly contributions?: ReactNode
+  readonly specificationContent?: ReactNode
 }
 
-export const Timeline = ({ steps, phase, detail, contributions }: TimelineProps) => (
+export const Timeline = ({ steps, phase, detail, specificationContent }: TimelineProps) => (
   <ol aria-label="Étapes" style={{ listStyle: "none", margin: 0, padding: 0 }}>
     {steps.map((step, index) => {
       const current = step.label === phase
@@ -115,7 +113,7 @@ export const Timeline = ({ steps, phase, detail, contributions }: TimelineProps)
               current={current}
               detail={detail}
             />
-            {step.label === specification && contributions}
+            {step.label === specification && specificationContent}
           </div>
         </li>
       )

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { type AppServer, AppServerError, SessionError } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 
 const fixture = () => {
   const sent: string[] = []

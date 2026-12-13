@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { SessionEvent } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 
 const fixture = () => {
   const listeners = new Map<string, (params: unknown) => void>()

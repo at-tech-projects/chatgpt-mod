@@ -2,7 +2,7 @@ import { PluginContext } from "@chatgpt-mod/runtime"
 import { Context, Effect } from "effect"
 import { useMemo } from "react"
 
-import type { Support } from "./composer.ts"
+import type { Support } from "./composer/service.ts"
 import type { Panel } from "./panels.ts"
 import { useService } from "./react-services.tsx"
 import { type Loadable, type Readable, useReadable } from "./readable.ts"

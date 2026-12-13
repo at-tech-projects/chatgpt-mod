@@ -9,7 +9,7 @@ import {
 import { Badge, Button, Card, cssVar } from "@chatgpt-mod/ui"
 import { useEffect } from "react"
 
-import { currentTask, labels, type Run } from "../src/journal.ts"
+import { currentTask, labels, type Run } from "../src/batch/workflow.ts"
 import type { Controller } from "./pilot-controller.ts"
 import { Clarify, type Controls, Decision, Delegate, row } from "./pilot-forms.tsx"
 

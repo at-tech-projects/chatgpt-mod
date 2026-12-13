@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { AppServerError, type SessionThread } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 
 const agent = (id: string, parentThreadId: string | null): SessionThread => ({
   id,

@@ -96,12 +96,12 @@ Cette exclusivité est locale à l’emplacement. Aucun filtrage des requêtes, 
 
 ## Vérification hors ligne
 
-Le [double du SDK](../../packages/sdk/test/session-surfaces.test.tsx) suit `testCore().showChat(id)`. `core.surface.view()` renvoie le conteneur de la vue ou `null`, `core.surface.setAvailable(false)` simule une disparition et `true` son retour. `testCore({ unsupported: ["agent"] })` simule un profil incompatible.
+Le [double du SDK](../../packages/sdk/test/sessions/session-surfaces.test.tsx) suit `testCore().showChat(id)`. `core.surface.view()` renvoie le conteneur de la vue ou `null`, `core.surface.setAvailable(false)` simule une disparition et `true` son retour. `testCore({ unsupported: ["agent"] })` simule un profil incompatible.
 
 Les [tests de l’adaptateur](../../packages/codex-adapter/test/session-surfaces.test.tsx) rejouent la fixture sous Happy DOM, avec des compteurs indépendants pour les actions natives et celles du plugin sur 50 cycles d’activation et de désactivation. Ils couvrent aussi la perte de preuve, le recyclage des nœuds, le focus, les conflits, l’erreur de rendu et le nettoyage. Ces résultats ne qualifient aucun build dans l’application réelle.
 
 Les [tests 26.1209.22210](../../packages/codex-adapter/test/session-surfaces-26-1209.test.tsx) vérifient la sélection exacte, les clés provisoires et stables, les preuves manquantes ou contradictoires, les blocs imbriqués et le trajet A → B → A. La vue React est ouverte depuis la barre d’outils native. Les tests vérifient que l’historique reste disponible, que les commandes natives deviennent inertes et que le focus revient à l’éditeur après fermeture.
 
 ```powershell
-bun test --parallel packages/sdk/test/session-surfaces.test.tsx packages/codex-adapter/test/session-surfaces.test.tsx packages/codex-adapter/test/session-surfaces-26-1209.test.tsx
+bun test --parallel packages/sdk/test/sessions/session-surfaces.test.tsx packages/codex-adapter/test/session-surfaces.test.tsx packages/codex-adapter/test/session-surfaces-26-1209.test.tsx
 ```

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { type AppServer, AppServerError, type WorkflowChange } from "@chatgpt-mod/sdk"
 import { Effect, Exit, Scope } from "effect"
 
-import { makeSessionWorkflow } from "../src/session-workflow.ts"
+import { makeSessionWorkflow } from "../src/sessions/workflow.ts"
 
 const goal = {
   threadId: "A",

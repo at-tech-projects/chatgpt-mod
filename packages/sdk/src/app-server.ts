@@ -1,7 +1,7 @@
 import { Context, Effect, Schema } from "effect"
 import type { Scope } from "effect"
 
-import type { Support } from "./composer.ts"
+import type { Support } from "./composer/service.ts"
 
 /**
  * Advanced level: the Codex engine's app-server JSON-RPC protocol (codex app-server

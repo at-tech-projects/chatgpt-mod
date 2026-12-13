@@ -48,7 +48,7 @@ exploitables conservent uniquement la commande brute. Aucun shell n’est invoqu
 
 ## Conservation et relecture
 
-[`openAgentEvidence(scope)`](../../packages/sdk/src/agent-evidence.ts) conserve les deux chaînes
+[`openAgentEvidence(scope)`](../../packages/sdk/src/agents/agent-evidence.ts) conserve les deux chaînes
 quand elles sont présentes, l’identifiant de l’élément, son état et son code de sortie.
 La sortie de commande enregistrée reste `null`. Les contrôles du projet, du parent, du travail,
 de l’enfant et du tour complet terminé restent obligatoires.
@@ -62,12 +62,12 @@ la preuve enregistrée est restituée. Aucune migration ni déduction rétroacti
 
 ## Décision d’Orchestrator
 
-[Orchestrator](../../plugins/orchestrator/src/evidence.ts) retient dans le tour de la tentative
+[Orchestrator](../../plugins/orchestrator/src/progress/reports.ts) retient dans le tour de la tentative
 courante la dernière exécution dont `command` ou `logicalCommand` est exactement égal à la
 commande déclarée. Il vérifie la révision attendue et le code de sortie de cette même exécution.
 Un code zéro exige `completed`. Un code non nul exige `completed` ou `failed` pour déclencher
 une correction automatique. Un rapport sans exécution concordante ne peut valider la tâche.
 
 Les tests couvrent le [format Desktop](../../packages/codex-adapter/test/command-evidence.test.ts),
-la [compatibilité du stockage](../../packages/sdk/test/agent-evidence.test.ts) et le
+la [compatibilité du stockage](../../packages/sdk/test/agents/agent-evidence.test.ts) et le
 [rattachement à la tentative](../../plugins/orchestrator/test/command-evidence.test.ts).

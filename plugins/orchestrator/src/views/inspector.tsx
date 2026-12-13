@@ -12,7 +12,6 @@ import {
   type Item,
   itemsFor,
   type PanelProps,
-  readable,
   sourceKey,
   stateLabel,
   ticketLabel,
@@ -54,7 +53,7 @@ const TechnicalDetails = ({ ticket, progress }: Item) => {
               Agent <code>{agent}</code>
             </div>
           )}
-          {progress.detail !== readable(progress.detail) &&
+          {progress.detail !== (progress.displayDetail ?? progress.detail) &&
             !reports.some((step) => step.evidence.includes(progress.detail)) && (
               <div>{progress.detail}</div>
             )}
@@ -116,7 +115,7 @@ const TicketDetails = (props: PanelProps & Item) => {
         </details>
       )}
       {steps.length > 0 && <TicketTimeline {...props} />}
-      {extra && <Markdown text={readable(detail)} />}
+      {extra && <Markdown text={progress.displayDetail ?? detail} />}
       <QueueHelp view={view} progress={progress} />
       <div
         style={{ position: "sticky", bottom: 0, paddingBottom: 8, background: cssVar("surface") }}
@@ -164,13 +163,13 @@ const History = ({ progress, tickets }: PanelProps["view"]) => {
   const entries = progress.filter((entry) => entry.history.length > 0)
   if (entries.length === 0) return <div style={secondary}>Aucune activité pour le moment.</div>
   const labels = new Map(tickets.map((ticket) => [ticket.id, ticketLabel(ticket)]))
-  return entries.map(({ id, history }) => (
+  return entries.map(({ id, history, visibleHistory }) => (
     <div key={id} style={{ ...stack, gap: 6 }}>
       <h3 style={heading}>{labels.get(id) ?? "Ticket hors liste"}</h3>
       <ol style={{ ...stack, gap: 6, margin: 0, paddingInlineStart: 20, color: muted }}>
-        {history.map((event, index) => (
+        {(visibleHistory ?? history).map((event, index) => (
           <li key={index}>
-            <Markdown text={readable(event)} />
+            <Markdown text={event} />
           </li>
         ))}
       </ol>

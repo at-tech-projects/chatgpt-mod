@@ -10,7 +10,7 @@ Un plugin peut avoir besoin de créer un enfant, de lui adresser une consigne pu
 
 ## Décision
 
-**Le mode strict est indisponible sur les profils officiels.** Pour un identifiant valide, [l’adaptateur officiel](../../packages/codex-adapter/src/session-protection.ts) répond localement `blocked` à `Sessions.protection` et à `Sessions.createProtected`, avec l’identifiant fourni et un motif. Ces appels n’émettent aucune RPC et ne créent aucun chat. `makeSessions` n’expose pas `spawnChild`. Un plugin qui exige une protection effective laisse le suivi accessible et refuse les mutations métier.
+**Le mode strict est indisponible sur les profils officiels.** Pour un identifiant valide, [l’adaptateur officiel](../../packages/codex-adapter/src/sessions/protection.ts) répond localement `blocked` à `Sessions.protection` et à `Sessions.createProtected`, avec l’identifiant fourni et un motif. Ces appels n’émettent aucune RPC et ne créent aucun chat. `makeSessions` n’expose pas `spawnChild`. Un plugin qui exige une protection effective laisse le suivi accessible et refuse les mutations métier.
 
 ### Réservation dans l’hôte
 
@@ -28,7 +28,7 @@ La consigne fixe demande un seul enfant et ne contient pas la tâche métier. Le
 
 Un plugin strict contrôle `status === "protected"` et l’identité exacte du chat avant de réserver, après la réservation, à chaque reprise et avant chaque mutation métier. Au premier refus, il s’arrête sans envoyer de consigne. Il ne crée ni chat ordinaire ni enfant de remplacement. L’affichage d’un chat par `ChatNavigation.open` ne vaut jamais permission de travailler.
 
-Le [SDK](../../packages/sdk/src/session-protection.ts) conserve le contrat générique d’un hôte compatible. Pendant une réservation, appeler `protection` ou `createProtected` sur le parent ferme l’exception de coordination et bloque sa reprise par `resume`, même si le contrôle échoue. Pour une création directe, `withSessionProtection` exige la même réservation stricte et un contrôle positif à jour. Une capacité facultative `spawnChild` absente ou en échec ne permet aucun repli sur le tour du parent. L’[exemple Glossaire](../specs/plugin-platform.md) exerce ce parcours avec les [doubles du SDK](../specs/testing-plugins.md).
+Le [SDK](../../packages/sdk/src/sessions/session-protection.ts) conserve le contrat générique d’un hôte compatible. Pendant une réservation, appeler `protection` ou `createProtected` sur le parent ferme l’exception de coordination et bloque sa reprise par `resume`, même si le contrôle échoue. Pour une création directe, `withSessionProtection` exige la même réservation stricte et un contrôle positif à jour. Une capacité facultative `spawnChild` absente ou en échec ne permet aucun repli sur le tour du parent. L’[exemple Glossaire](../specs/plugin-platform.md) exerce ce parcours avec les [doubles du SDK](../specs/testing-plugins.md).
 
 ### Reçus et continuité
 
@@ -38,7 +38,7 @@ Le SDK réserve la clé de création par écriture conditionnelle avant l’envo
 
 ## Preuves et limites
 
-- Le [test de l’adaptateur officiel](../../packages/codex-adapter/test/session-protection.test.ts) vérifie les deux refus locaux, l’absence de `spawnChild` et l’absence de requête. Les [tests du SDK](../../packages/sdk/test/agent-provision.test.ts) couvrent les fenêtres concurrentes, les réponses perdues et le rejeu avec des doubles.
+- Le [test de l’adaptateur officiel](../../packages/codex-adapter/test/session-protection.test.ts) vérifie les deux refus locaux, l’absence de `spawnChild` et l’absence de requête. Les [tests du SDK](../../packages/sdk/test/agents/agent-provision.test.ts) couvrent les fenêtres concurrentes, les réponses perdues et le rejeu avec des doubles.
 - Les essais Windows du 12 décembre sur profils jetables ont utilisé les CLI officiels `0.175.0` et `0.177.1` avec un fournisseur de modèle simulé. Le [scénario rejouable](../../packages/codex-adapter/test/session-live.test.ts) vérifie deux enfants distincts et le routage de la tâche. La décision du modèle est programmée pour la simulation.
 - Sur les deux versions examinées, les paramètres `allowedTools`, `toolChoice` et `tool_choice` essayés sur `turn/start` n’ont pas restreint les outils proposés. Une consigne fixe ne constitue donc pas une barrière d’écriture.
 - Les essais des [hooks officiels](https://developers.openai.com/codex/hooks/) ont montré qu’un `PreToolUse` approuvé pouvait bloquer certaines commandes locales et éditions. Une reprise d’un fil déjà chargé n’a pas appliqué les hooks et une recherche hébergée a échappé au contrôle. `Stop` arrive trop tard pour empêcher la publication du texte. Le mod n’installe aucun hook global.

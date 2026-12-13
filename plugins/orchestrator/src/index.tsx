@@ -28,12 +28,12 @@ import { Button } from "@chatgpt-mod/ui"
 import { Effect, Schema } from "effect"
 import { useEffect, useState } from "react"
 
-import { agentTabId } from "./agent-focus.ts"
-import { AgentScreen } from "./agent-screen.tsx"
-import { createHub, type Hub, inspectorId } from "./hub.ts"
-import { Preferences } from "./project-settings.tsx"
-import { RootSummary } from "./root-summary.tsx"
+import { agentTabId } from "./agent/focus.ts"
+import { AgentScreen } from "./agent/screen.tsx"
+import { createHub, type Hub, inspectorId } from "./tracking/hub.ts"
 import { Inspector, NewChatSwitch, Overview, Summary } from "./views/index.tsx"
+import { Preferences } from "./views/project-settings.tsx"
+import { RootSummary } from "./views/root-summary.tsx"
 
 interface Navigation {
   hub: Hub

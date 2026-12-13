@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import type { Board, TrackingView, TicketProgress } from "../src/board.ts"
+import type { Board, TrackingView, TicketProgress } from "../src/tracking/board.ts"
 
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
@@ -345,9 +345,17 @@ test("inspector exposes evidence, scoped decisions, history and opt-in draft ins
 test("the decision shows readable evidence and keeps session identifiers behind a button", () => {
   const agent = "01a26c4a-0f87-7123-981e-ddb06e1b7cf2"
   const turn = "01a26c4a-1a60-7af3-a244-3a944edb4cc3"
-  const detail = "## Périmètre\n**Vérifier** · " + turn
-  const evidence = "v2 · " + detail
-  const steps = [{ label: decision.phase, state: decision.state, attempt: 2, evidence }]
+  const detail = "## Périmètre\n**Vérifier**"
+  const evidence = "v2 · " + detail + " · " + turn
+  const steps = [
+    {
+      label: decision.phase,
+      state: decision.state,
+      attempt: 2,
+      proof: { text: detail, version: "v2", turnId: turn },
+      evidence,
+    },
+  ]
   const { board } = fixture({ progress: [{ ...decision, agent, detail, steps }] })
   render(<Inspector board={board} />)
   expect(screen.getByRole("tabpanel").textContent).not.toContain(agent)
@@ -355,29 +363,6 @@ test("the decision shows readable evidence and keeps session identifiers behind 
   expect(screen.getByRole("heading", { name: "Périmètre" })).toBeDefined()
   click("Demander une correction")
   expect(screen.getByRole("dialog").textContent).toContain("Analyste")
-})
-
-test("steering names the child and refuses a superseded attempt", () => {
-  const { board, patch } = fixture({ selected: "143" })
-  render(<Inspector board={board} />)
-  click("Préciser à l’agent")
-  expect(screen.getByRole("dialog").textContent).toContain("Lin · Tests · passage 1")
-  type("Précision", "Tester le clavier")
-  patch({ progress: [{ ...running, revision: 6, agentId: "other" }] })
-  expect(disabled("Envoyer")).toBe(true)
-  click("Annuler")
-  click("Préciser à l’agent")
-  type("Précision", "Tester le clavier")
-  click("Envoyer")
-  expect(board.act).toHaveBeenCalledWith("143", "steer", "Tester le clavier")
-  click("Pause")
-  expect(board.act).toHaveBeenCalledWith("143", "pause")
-  patch({ progress: [{ ...running, state: "paused" }] })
-  click("Reprendre")
-  expect(board.act).toHaveBeenCalledWith("143", "resume")
-  click("Arrêter")
-  click("Confirmer l’arrêt")
-  expect(board.act).toHaveBeenCalledWith("143", "stop")
 })
 
 test("an uncertain GitHub write keeps the draft and prevents an immediate second submission", () => {

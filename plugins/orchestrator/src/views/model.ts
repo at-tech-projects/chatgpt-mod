@@ -6,7 +6,7 @@ import {
   type TicketProgress,
   type TicketState,
   type TrackingView,
-} from "../board.ts"
+} from "../tracking/board.ts"
 
 export interface BoardProps {
   readonly board: Board
@@ -75,16 +75,6 @@ export const agentName = ({ agent, agentId, phase }: TicketProgress) => {
   if (agent === agentId || identifier.test(agent)) return roles[phase] ?? "Sous-agent"
   return agent
 }
-
-// The journal appends session, turn and commit references as separate fields.
-export const readable = (text: string) =>
-  text
-    .split(" · ")
-    .filter((part) => !identifier.test(part))
-    .join(" · ")
-    .replace(/(worktree de l’agent) ([\da-f-]+)\.$/iu, (match, label: string, id: string) =>
-      identifier.test(id) ? label + " précédent." : match,
-    )
 
 /** A short excerpt for the conversation and the activity column. Full evidence stays in the inspector. */
 export const preview = (raw: string) => {

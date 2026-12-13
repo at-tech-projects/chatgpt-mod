@@ -4,6 +4,9 @@ import { pathToFileURL } from "node:url"
 import type { RuleTester } from "oxlint/plugins-dev"
 
 type Rule = Parameters<RuleTester["run"]>[1]
+type CreateRule = NonNullable<Rule["create"]>
+type Context = Parameters<CreateRule>[0]
+type Call = Parameters<NonNullable<ReturnType<CreateRule>["CallExpression"]>>[0]
 
 // Use the checked-in config as the root, including when Oxlint runs from a subdirectory.
 const root = new URL(".", import.meta.url)
@@ -63,18 +66,54 @@ const importPolicy = (input: string) => {
   }
 }
 
+const isModuleCall = (context: Context, { callee }: Call) => {
+  if (callee.type === "Identifier" && callee.name === "require") {
+    const innermost = context.sourceCode.getScope(callee)
+    for (let scope: typeof innermost | null = innermost; scope !== null; scope = scope.upper) {
+      const binding = scope.set.get(callee.name)
+      if (binding !== undefined) return binding.defs.length === 0
+    }
+    return true
+  }
+  return (
+    callee.type === "MemberExpression" &&
+    callee.object.type === "MetaProperty" &&
+    callee.object.meta.name === "import" &&
+    callee.object.property.name === "meta" &&
+    (callee.computed
+      ? callee.property.type === "Literal" && callee.property.value === "resolve"
+      : callee.property.type === "Identifier" && callee.property.name === "resolve")
+  )
+}
+
+type ImportSource = { type: string; value?: unknown; range: [number, number] }
+
+const importChecks = (context: Context, forbidden: (source: string) => boolean) => {
+  const check = (node: Omit<ImportSource, "type">) => {
+    if (typeof node.value === "string" && forbidden(node.value)) {
+      context.report({
+        node,
+        message: "Keep imports inside the workspace. Plugins are isolated (ADR 0034).",
+      })
+    }
+  }
+  const checkDynamic = (node: { range: [number, number] }, source: ImportSource | undefined) => {
+    if (source?.type === "Literal") check(source)
+    else {
+      context.report({
+        node,
+        message: "Use a literal import so the target workspace can be verified.",
+      })
+    }
+  }
+  return { check, checkDynamic }
+}
+
 const isolation: Rule = {
   create(context) {
     const forbidden = importPolicy(context.filename)
     if (forbidden === undefined) return {}
-    const check = (node: { value?: unknown; range: [number, number] }) => {
-      if (typeof node.value === "string" && forbidden(node.value)) {
-        context.report({
-          node,
-          message: "Keep imports inside the workspace. Plugins are isolated (ADR 0034).",
-        })
-      }
-    }
+    const { check, checkDynamic } = importChecks(context, forbidden)
 
     return {
       ImportDeclaration(node) {
@@ -99,13 +138,10 @@ const isolation: Rule = {
         check(node.expression)
       },
       ImportExpression(node) {
-        if (node.source.type === "Literal") check(node.source)
-        else {
-          context.report({
-            node,
-            message: "Use a literal import so the target workspace can be verified.",
-          })
-        }
+        checkDynamic(node, node.source)
+      },
+      CallExpression(node) {
+        if (isModuleCall(context, node)) checkDynamic(node, node.arguments[0])
       },
     }
   },

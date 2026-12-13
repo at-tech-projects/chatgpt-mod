@@ -2,13 +2,13 @@ import type { Plugin } from "@chatgpt-mod/runtime"
 import { Effect } from "effect"
 import { act } from "react"
 
-import type { SessionEvent } from "../sessions.ts"
-import type { WorktreeAccessReply } from "../worktrees.ts"
-import { simulatedSessions } from "./simulated-sessions.ts"
-import { simulatedWorktrees } from "./simulated-worktrees.ts"
+import type { SessionEvent } from "../sessions/sessions.ts"
+import type { WorktreeAccessReply } from "../worktrees/worktrees.ts"
+import { simulatedSessions } from "./sessions/simulated-sessions.ts"
 import { fakeStorage } from "./storage.ts"
 import { testCore } from "./test-core.tsx"
 import { fakeTrackers } from "./trackers.ts"
+import { simulatedWorktrees } from "./worktrees/simulated-worktrees.ts"
 
 interface SimulatorOptions {
   readonly projectId?: string

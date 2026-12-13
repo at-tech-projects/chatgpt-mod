@@ -66,7 +66,7 @@ sequenceDiagram
     S-->>P: Poursuivre ou suspendre le départ concerné
 ```
 
-SQLite est le choix initial. GitHub utilise les droits de la session locale de `gh` et écrit sur le dépôt distant. Un ticket modifié, fermé ou introuvable bloque la suite. Un agent déjà au travail peut finir sa tentative. Voir [le guide du projet](../../plugins/orchestrator/docs/projet.md) et [les vérifications](../../plugins/orchestrator/src/ticket-check.ts).
+SQLite est le choix initial. GitHub utilise les droits de la session locale de `gh` et écrit sur le dépôt distant. Un ticket modifié, fermé ou introuvable bloque la suite. Un agent déjà au travail peut finir sa tentative. Voir [le guide du projet](../../plugins/orchestrator/docs/projet.md) et [les vérifications](../../plugins/orchestrator/src/tracking/ticket-check.ts).
 
 ## 3. Créer le parent et choisir sa capacité
 
@@ -150,7 +150,7 @@ sequenceDiagram
     end
 ```
 
-**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Voir [la demande d’accès](../adr/0030-acces-depot.md), [l’ordonnanceur](../../plugins/orchestrator/src/batch-schedule.ts) et [l’affectation du dossier](../../packages/sdk/src/agent-worktrees.ts).
+**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Voir [la demande d’accès](../adr/0030-acces-depot.md), [l’ordonnanceur](../../plugins/orchestrator/src/batch/schedule.ts) et [l’affectation du dossier](../../packages/sdk/src/worktrees/agent-worktrees.ts).
 
 ### États enregistrés par le gestionnaire Git
 
@@ -212,7 +212,7 @@ sequenceDiagram
     end
 ```
 
-Le cadrage peut être simple ou mobiliser deux à quatre spécialistes. Les corrections sont bornées à trois par tâche. Les agents d’un même ticket se succèdent pour le développement, les tests et la revue. La branche ne fusionne pas automatiquement. Voir [le cadrage parallèle](orchestrator-parallel-stages.md), [les commits locaux](worktree-commits.md) et [les règles de validation](../../plugins/orchestrator/src/batch-work.ts).
+Le cadrage peut être simple ou mobiliser deux à quatre spécialistes. Les corrections sont bornées à trois par tâche. Les agents d’un même ticket se succèdent pour le développement, les tests et la revue. La branche ne fusionne pas automatiquement. Voir [le cadrage parallèle](orchestrator-parallel-stages.md), [les commits locaux](worktree-commits.md) et [les règles de validation](../../plugins/orchestrator/src/batch/decisions.ts).
 
 ## 6. Sauvegarder et compacter la conversation
 
@@ -243,7 +243,7 @@ sequenceDiagram
     P-->>C: Actualiser le suivi de B
 ```
 
-Le seuil se réarme sous 55 %. Le plugin n’envoie pas spontanément les transcriptions au parent. La synthèse peut être insérée volontairement dans le brouillon. Voir [la surveillance du SDK](../../packages/sdk/src/compaction.ts) et [le point de reprise](../../plugins/orchestrator/src/hub.ts).
+Le seuil se réarme sous 55 %. Le plugin n’envoie pas spontanément les transcriptions au parent. La synthèse peut être insérée volontairement dans le brouillon. Voir [la surveillance du SDK](../../packages/sdk/src/sessions/compaction.ts) et [le point de reprise](../../plugins/orchestrator/src/tracking/hub.ts).
 
 ## 7. Restituer une copie ou détruire un enfant
 
@@ -288,7 +288,7 @@ sequenceDiagram
     end
 ```
 
-`finish` concerne les tours confirmés, y compris les échecs et interruptions identifiés. Si la vérification initiale ou l’archivage échoue, le retrait ne démarre pas. Une suppression externe ne permet de relire que les preuves déjà enregistrées. `thread/closed` peut être un déchargement. Voir [la restitution](agent-retirement.md), [les contrôles Git](worktree-release.md) et [le passage de relais du plugin](../../plugins/orchestrator/src/handoff.ts).
+`finish` concerne les tours confirmés, y compris les échecs et interruptions identifiés. Si la vérification initiale ou l’archivage échoue, le retrait ne démarre pas. Une suppression externe ne permet de relire que les preuves déjà enregistrées. `thread/closed` peut être un déchargement. Voir [la restitution](agent-retirement.md), [les contrôles Git](worktree-release.md) et [le passage de relais du plugin](../../plugins/orchestrator/src/batch/handoff.ts).
 
 **Après une interruption.** Le SDK relit les nettoyages en attente. Un reçu Git `removing` déclenche une vérification de la désinscription, sans second retrait aveugle. Sous Windows, un dossier vide vérifié peut subsister si la branche est libre et le commit intact. Un dossier contenant des fichiers suivis, non suivis ou ignorés reste conservé. Un événement de destruction manqué ne se déduit jamais de l’inactivité.
 

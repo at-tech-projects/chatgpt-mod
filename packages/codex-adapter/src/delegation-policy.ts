@@ -1,7 +1,7 @@
 import { AGENT_PROVISION_PROMPT, type AppServer, AppServerError } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { Id } from "./sessions-protocol.ts"
+import { Id } from "./sessions/protocol.ts"
 
 const work = new Set([
   "turn/start",

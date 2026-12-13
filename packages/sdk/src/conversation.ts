@@ -2,7 +2,7 @@ import { Context, type Effect } from "effect"
 import { useSyncExternalStore } from "react"
 
 import type { ApprovalInfo } from "./approvals.ts"
-import type { Support } from "./composer.ts"
+import type { Support } from "./composer/service.ts"
 import { type ChatScoped, defineChatEvent, defineEvent } from "./events.ts"
 import { useService } from "./react-services.tsx"
 import { type Readable, useReadable } from "./readable.ts"
