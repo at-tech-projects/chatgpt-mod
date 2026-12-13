@@ -1,3 +1,4 @@
+import { createdChild } from "@chatgpt-mod/shared"
 import { Effect, Schedule, Schema } from "effect"
 
 import { findSessionTurn, provisional } from "./active-turn.ts"
@@ -19,31 +20,13 @@ const legacyPrompt =
   'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
   "Use no other tools. End your turn immediately after creation. Do not wait for the child."
 
-const matchesDispatch = (input: SessionTurn["items"][number] | undefined, guarded: boolean) =>
-  (guarded && input?.kind === "agent-dispatch") ||
-  (input?.kind === "user-message" &&
+const matchesDispatch = (input: SessionTurn["items"][number], guarded: boolean) =>
+  (guarded && input.kind === "agent-dispatch") ||
+  (input.kind === "user-message" &&
     (input.text === AGENT_PROVISION_PROMPT || input.text === legacyPrompt))
 
-// Neither a new list entry nor assistant text proves which child this request created.
-const spawned = (parentId: string, turn: SessionTurn, guarded: boolean) => {
-  const actions = turn.items.filter(
-    ({ kind }) => kind !== "reasoning" && kind !== "agent-message" && kind !== "agent-activity",
-  )
-  const [input, call] = actions
-  if (
-    actions.length === 2 &&
-    matchesDispatch(input, guarded) &&
-    call?.kind === "agent-call" &&
-    call.senderThreadId === parentId &&
-    call.tool === "spawnAgent" &&
-    call.status === "completed" &&
-    call.receiverThreadIds.length === 1
-  )
-    return call.receiverThreadIds[0]
-  return null
-}
-
 // A failed dispatch is definitive only when the full turn has no sign of a child.
+// Unlike a creation, any agent activity makes the refusal ambiguous.
 const refused = (parentId: string, turn: SessionTurn) => {
   const actions = turn.items.filter(({ kind }) => kind !== "reasoning" && kind !== "agent-message")
   const [input, call] = actions
@@ -64,8 +47,9 @@ const confirmedChild = (parentId: string, turn: SessionTurn, guarded: boolean) =
   if (turn.status !== "completed" || turn.itemsView !== "full")
     return Effect.fail(issue("Unconfirmed"))
   if (guarded && refused(parentId, turn)) return Effect.fail(issue("SpawnRefused"))
-  const id = spawned(parentId, turn, guarded)
-  return id === undefined || id === null ? Effect.fail(issue("Unconfirmed")) : Effect.succeed(id)
+  // Neither a new list entry nor assistant text proves which child this request created.
+  const id = createdChild(turn.items, parentId, (input) => matchesDispatch(input, guarded))
+  return id === null ? Effect.fail(issue("Unconfirmed")) : Effect.succeed(id)
 }
 
 const pending = (turn: SessionTurn) => turn.status === "inProgress" || provisional(turn, false)

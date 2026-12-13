@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 
 import {
+  AGENT_PROVISION_PROMPT,
   openStorage,
   PluginContext,
   SessionError,
@@ -58,6 +59,17 @@ const saved = {
   cwd: thread.cwd,
   dispatch: { turnId: "T", workModel, coordinationModel },
 }
+type Item = SessionTurn["items"][number]
+const request: Item = { kind: "agent-dispatch", id: "D" }
+const created: Extract<Item, { kind: "agent-call" }> = {
+  kind: "agent-call",
+  id: "C",
+  tool: "spawnAgent",
+  status: "completed",
+  senderThreadId: thread.id,
+  receiverThreadIds: ["B"],
+  agentsStates: {},
+}
 const turn: SessionTurn = {
   id: "T",
   rootTurnId: null,
@@ -67,19 +79,18 @@ const turn: SessionTurn = {
   completedAt: 2,
   durationMs: 1000,
   itemsView: "full",
-  items: [
-    { kind: "agent-dispatch", id: "D" },
-    {
-      kind: "agent-call",
-      id: "C",
-      tool: "spawnAgent",
-      status: "completed",
-      senderThreadId: thread.id,
-      receiverThreadIds: ["B"],
-      agentsStates: {},
-    },
-  ],
+  items: [request, created],
 }
+const withCall = (change: Partial<typeof created>): SessionTurn => ({
+  ...turn,
+  items: [request, { ...created, ...change }],
+})
+const prompt: Item = { kind: "user-message", id: "U", text: AGENT_PROVISION_PROMPT }
+const commentary: Item[] = [
+  { kind: "reasoning", id: "R", summary: "" },
+  { kind: "agent-activity", id: "A", activity: "started", agentThreadId: "B", agentPath: "/b" },
+  { kind: "agent-message", id: "M", text: "Done" },
+]
 const fixture = () => {
   const parent = { ...thread, sessionId: thread.id, model: coordinationModel }
   const state = { cold: true, guarded: true, last: turn, updates: [] as unknown[] }
@@ -125,12 +136,16 @@ const fixture = () => {
   return { service, state, parent }
 }
 
-test("cold recovery restores the work model only for the exact last guarded dispatch", () => {
+test("cold recovery restores the work model only for the exact last guarded dispatch, whatever the commentary", () => {
   const { service, state } = fixture()
   Effect.runSync(restoreGuard(service, saved))
   expect(state.updates).toEqual([[thread.id, { model: workModel }]])
   Effect.runSync(restoreGuard(service, saved))
   expect(state.updates).toHaveLength(1)
+  const noisy = fixture()
+  noisy.state.last = { ...turn, items: [...commentary, request, ...commentary, created] }
+  Effect.runSync(restoreGuard(noisy.service, saved))
+  expect(noisy.state.updates).toEqual([[thread.id, { model: workModel }]])
 })
 
 test("another selection, missing guard, different turn or incomplete proof never changes settings", () => {
@@ -154,6 +169,13 @@ test("another selection, missing guard, different turn or incomplete proof never
     { last: { ...turn, items: turn.items.slice(1) } },
     { last: { ...turn, items: turn.items.slice(0, 1) } },
     { last: { ...turn, items: [...turn.items, ...turn.items.slice(1)] } },
+    { last: withCall({ receiverThreadIds: ["B", "C"] }) },
+    { last: withCall({ receiverThreadIds: [thread.id] }) },
+    { last: withCall({ receiverThreadIds: [] }) },
+    { last: withCall({ senderThreadId: "B" }) },
+    { last: withCall({ status: "failed" }) },
+    { last: { ...turn, items: [prompt, created] } },
+    { last: { ...turn, items: [...turn.items, { kind: "other" as const, id: "O", type: "x" }] } },
   ]) {
     const { service, parent, state } = fixture()
     parent.model = change.model ?? coordinationModel

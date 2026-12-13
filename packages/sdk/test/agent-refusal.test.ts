@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test"
 
-import { openAgentJobs, PluginContext, Sessions, type SessionTurn, Storage } from "@chatgpt-mod/sdk"
+import {
+  AGENT_PROVISION_PROMPT,
+  openAgentJobs,
+  PluginContext,
+  Sessions,
+  type SessionTurn,
+  Storage,
+} from "@chatgpt-mod/sdk"
 import { fakeStorage, makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
@@ -17,7 +24,7 @@ const call = {
   agentsStates: {},
 } as const
 
-const scenario = (items: SessionTurn["items"]) =>
+const scenario = (items: SessionTurn["items"], itemsView: SessionTurn["itemsView"] = "full") =>
   Effect.gen(function* () {
     const history: SessionTurn[] = []
     const guarded = { status: "guarded", chatId: "parent", reason: "local" } as const
@@ -31,6 +38,7 @@ const scenario = (items: SessionTurn["items"]) =>
           const next: SessionTurn = {
             ...turn,
             status: "completed",
+            itemsView: history.length === 0 ? itemsView : "full",
             id: String(history.length),
             items:
               history.length === 0
@@ -54,6 +62,59 @@ const scenario = (items: SessionTurn["items"]) =>
     )
     return { jobs, history }
   })
+
+// Receipts from older versions may still point to a turn sent with this prompt.
+const historicalPrompt =
+  'Call spawn_agent exactly once to create exactly one child with agent_type "default". Omit fork_context. ' +
+  'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
+  "Use no other tools. End your turn immediately after creation. Do not wait for the child."
+
+test("a guarded creation needs a known request and one distinct child, whatever the commentary", async () => {
+  const created = { ...call, status: "completed", receiverThreadIds: ["child"] } as const
+  const accepted: SessionTurn["items"][] = [
+    [
+      { kind: "reasoning", id: "r", summary: "" },
+      input,
+      { kind: "agent-activity", id: "a", activity: "started", agentPath: "/x", agentThreadId: "c" },
+      created,
+      { kind: "agent-message", id: "m", text: "Done" },
+    ],
+    [{ kind: "user-message", id: "u", text: AGENT_PROVISION_PROMPT }, created],
+    [{ kind: "user-message", id: "u", text: historicalPrompt }, created],
+  ]
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.forEach(accepted, (items) =>
+        Effect.gen(function* () {
+          const { jobs, history } = yield* scenario(items)
+          expect((yield* jobs.spawnAgent("one")).id).toBe("child")
+          expect(history).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+  const unproven: [SessionTurn["items"], SessionTurn["itemsView"]][] = [
+    [[input, created], "summary"],
+    [[input, { ...created, receiverThreadIds: ["parent"] }], "full"],
+    [[input, { ...created, receiverThreadIds: ["child", "other"] }], "full"],
+    [[input], "full"],
+    [[created], "full"],
+    [[{ kind: "user-message", id: "u", text: "codex_mod_dispatch" }, created], "full"],
+  ]
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.forEach(unproven, ([items, view]) =>
+        Effect.gen(function* () {
+          const { jobs, history } = yield* scenario(items, view)
+          const retry = jobs.spawnAgent("one", { retryRefused: true })
+          expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })
+          expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })
+          expect(history).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+})
 
 test("only explicit resumption can replace an empty failed guarded call, with one claim across windows", async () => {
   await Effect.runPromise(

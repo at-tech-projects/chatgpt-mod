@@ -82,6 +82,8 @@ test("text, unrelated activities, other tools or multiple recipients never count
     [input, { ...spawn, status: "failed" }],
     [input, { ...spawn, tool: "sendInput" }],
     [input, { ...spawn, receiverThreadIds: ["a", "b"] }],
+    [input, { ...spawn, receiverThreadIds: ["parent"] }],
+    [{ kind: "agent-dispatch", id: "dispatch" }, spawn],
     [input, spawn, spawn],
     [input, spawn, { kind: "other", id: "tool", type: "unexpected" }],
     [{ ...input, text: "wrong" }, spawn],
