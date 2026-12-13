@@ -17,7 +17,7 @@ Le loader conserve SQLite et Markdown sous `<configFile>.trackers/plugin-<id>/pr
 
 ### Un worktree d’agent, une branche de travail
 
-Le fichier de configuration du mod peut contenir `worktreeProjects`, une table explicite associant un identifiant de projet à la racine absolue d’un dépôt local autorisé. Une table absente n’autorise aucun dépôt. Le [dialogue natif](0029-acces-depot.md) peut enregistrer une association au premier lancement. Le processus principal contrôle la présence du plugin dans la page et la configuration active. Le SDK ne choisit aucun chemin de suppression.
+Le fichier de configuration du mod peut contenir `worktreeProjects`, une table explicite associant un identifiant de projet à la racine absolue d’un dépôt local autorisé. Une table absente n’autorise aucun dépôt. Le [dialogue natif](0030-acces-depot.md) peut enregistrer une association au premier lancement. Le processus principal contrôle la présence du plugin dans la page et la configuration active. Le SDK ne choisit aucun chemin de suppression.
 
 Pour une même clé de travail, la branche Git garde les commits entre agents. Le framework crée un worktree sous `~/.codex/worktrees/<identifiant>/<dépôt>`. L’adaptateur applique `thread/settings/update` sur l’enfant direct au repos puis confirme le dossier, la session et la filiation via `thread/read`. Le SDK mémorise le dossier, la branche et le commit de départ. Si l’identité de projet disparaît après déplacement, seule la correspondance exacte avec cette affectation permet de continuer. Un identifiant de projet contraire interdit la suite. Chaque contrôle de propriété tient compte de l’identité Git et du système de fichiers. Le répertoire du parent ne doit jamais servir de solution de repli.
 

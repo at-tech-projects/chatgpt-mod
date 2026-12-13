@@ -20,7 +20,7 @@ Depuis la racine, utiliser `bun run codex-mod <commande>`. L’alias `bun run ch
 
 ### Autoriser un dépôt pour les worktrees
 
-Dans Orchestrator, le premier clic sur **Lancer** propose le dépôt du chat encadré. Le [consentement natif](../adr/0029-acces-depot.md) enregistre la même association que la CLI. Aucune saisie de chemin ou d’identifiant n’est nécessaire. Les commandes suivantes restent utiles pour administrer les associations.
+Dans Orchestrator, le premier clic sur **Lancer** propose le dépôt du chat encadré. Le [consentement natif](../adr/0030-acces-depot.md) enregistre la même association que la CLI. Aucune saisie de chemin ou d’identifiant n’est nécessaire. Les commandes suivantes restent utiles pour administrer les associations.
 
 `codex-mod worktrees` et `codex-mod worktrees list` affichent uniquement les associations de projets, sans créer de fichier. `codex-mod worktrees allow <project-id> <absolute-root>` autorise explicitement une racine Git locale existante dans `worktreeProjects` du fichier de configuration du mod (`CHATGPT_MOD_CONFIG` ou `%APPDATA%\chatgpt-mod\config.json`). Utiliser l’identifiant exact du projet et mettre le chemin entre guillemets s’il contient des espaces. La commande inspecte les métadonnées sans lancer Git et refuse les liens, jonctions, dépôts nus et redirections. Répéter la même autorisation est sans effet. Pour changer de racine, lancer d’abord `codex-mod worktrees revoke <project-id>`. La révocation conserve le dépôt, les branches et les worktrees existants. Ces commandes ne modifient jamais `config.toml`. Voir l’[ADR 0027](../adr/0027-projets-et-worktrees.md).
 
