@@ -80,7 +80,7 @@ const open = async ({
 test("explicit successful creation focuses tracking on the new chat without a business turn", async () => {
   const { core, close, calls, inspector } = await open()
   try {
-    await click(button(inspector, "Ouvrir le suivi"))
+    await click(button(inspector, "Voir tous les tickets"))
     expect(core.tabs.view().active).toBe(overview)
     expect(calls).toEqual([])
     await request(required(core.tabs.tab(overview)))

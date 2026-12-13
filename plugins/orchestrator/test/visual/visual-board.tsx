@@ -203,3 +203,30 @@ export const guardSnapshot = () => {
   )
   view.getByText("Session distincte avec contrôle local").click()
 }
+
+export const projectSnapshot = () => {
+  const view = writable<TrackingView>({
+    ...board.view.get(),
+    protectedSession: null,
+    library: {
+      revision: 1,
+      history: [],
+      book: {
+        entries: [
+          {
+            id: "146",
+            hidden: false,
+            links: { dependencies: ["143"], parent: "142", files: [], related: [] },
+          },
+        ],
+        sessions: [],
+        claims: [],
+      },
+    },
+  })
+  render(
+    <div style={{ height: 760 }}>
+      <Overview dashboard board={{ ...board, view, projectOnly: true }} />
+    </div>,
+  )
+}

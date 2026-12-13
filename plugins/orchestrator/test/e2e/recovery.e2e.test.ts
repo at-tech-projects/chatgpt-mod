@@ -98,6 +98,7 @@ test("the parent digest opens the exact worker in full view, steers that turn an
     const root = ui.core.conversation.get().chatId
     const digest = required(ui.core.anchor(Anchors.Composer.Above.id))
     expect(digest.textContent).toContain("Corriger l’addition")
+    await click(within(digest).getByRole("button", { name: "Déplier le pilotage" }))
     await click(within(digest).getByRole("button", { name: "Voir l’agent" }))
     const tab = required(ui.core.tabs.tab("orchestrator/agent"))
     expect(ui.core.tabs.view().fullView).toBe(true)

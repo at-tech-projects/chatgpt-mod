@@ -36,6 +36,7 @@ export const Result = Schema.Struct({
   status: Schema.Literals(["protected", "guarded", "blocked"]),
   chatId: Id,
   reason: Schema.String,
+  coordinationAvailable: Schema.optionalKey(Schema.Boolean),
 })
 
 /** Snapshot only. Never persist this as permission to send work. */

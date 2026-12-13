@@ -2,13 +2,14 @@ import { afterEach, afterAll, expect, test } from "bun:test"
 
 import type { WorktreeReply } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import { child } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { testCore, fakeStorage, fakeTrackers } = await import("@chatgpt-mod/sdk/testing")
-const { Anchors } = await import("@chatgpt-mod/sdk")
+const { Anchors, definePlugin, Tabs } = await import("@chatgpt-mod/sdk")
+const { icons } = await import("@chatgpt-mod/ui")
 const { act, fireEvent, within } = await import("@testing-library/react")
 const { plugin } = await import("../../src/index.tsx")
 const { click, required, emit } = await import("../fixture.ts")
@@ -50,7 +51,20 @@ const open = async (
     value: [{ id: "project", name: "Atlas", roots: ["/project"] }],
   })
   core.composer.draft.set("À conserver")
-  const { close } = await core.start(plugin)
+  let tabs: Effect.Success<typeof Tabs>
+  const tabDriver = definePlugin({
+    id: "tab-driver",
+    inject: [Tabs],
+    config: Schema.Struct({}),
+    setup: () =>
+      Effect.gen(function* () {
+        tabs = yield* Tabs
+      }),
+  })
+  const { close } = await core.start(tabDriver, plugin)
+  const activateTab = async (id: string) => {
+    await act(() => Effect.runPromise(tabs.activate(id)))
+  }
   core.showChat("A")
   const header = required(core.anchor(Anchors.Window.TitleBar.id))
   await click(within(header).getByRole("button", { name: "Orchestrator" }))
@@ -64,7 +78,7 @@ const open = async (
     await click(within(document.body).getByRole("option", { name: new RegExp(`^${name}`, "u") }))
     await click(settings.getByRole("button", { name: "Enregistrer" }))
   }
-  return { core, close, events, inspect, settings, choose, button }
+  return { core, close, events, inspect, settings, choose, button, activateTab }
 }
 
 const title = async (value: string, name = "Créer") => {
@@ -79,7 +93,7 @@ const create = async (ui: Awaited<ReturnType<typeof open>>, value: string) => {
   await title(value)
 }
 
-test("actual plugin leaves the unprotected conversation intact and opens the shared native tab", async () => {
+test("Tickets keeps filters and the chat draft across full screen and native tab switches", async () => {
   const ui = await open()
   try {
     expect(ui.inspect.textContent).toContain("Exécution bloquée")
@@ -93,12 +107,64 @@ test("actual plugin leaves the unprotected conversation intact and opens the sha
     expect(ui.button("Lancer").hasAttribute("disabled")).toBe(true)
     await click(ui.button("Modifier le ticket"))
     await title("Premier corrigé", "Enregistrer")
-    await click(ui.button("Ouvrir le suivi"))
-    expect(ui.core.tabs.view().fullView).toBe(true)
-    expect(ui.core.tabs.tab("orchestrator/tickets")?.textContent).toContain("Premier corrigé")
+
+    const tracking = "orchestrator/ticket"
+    const tickets = "orchestrator/tickets"
+    const { tabs } = ui.core
+    expect(tabs.view()).toMatchObject({ active: tracking, fullView: false })
+    const showTickets = ui.button("Voir tous les tickets")
+    expect(showTickets.innerHTML).toContain(icons.board)
+    await click(showTickets)
+    expect(tabs.view()).toMatchObject({ active: tickets, fullView: false })
+    const panel = required(tabs.tab(tickets))
+    const overview = within(panel)
+    expect(panel.textContent).toContain("Premier corrigé")
+    expect(ui.core.composer.draft.get()).toBe("À conserver")
+    expect(ui.core.conversation.get().chatId).toBe("A")
+
+    const hasBack = () =>
+      overview.queryByRole("button", { name: "Retour à la discussion" }) !== null
+    expect(hasBack()).toBe(false)
+    await click(overview.getByRole("button", { name: "Bloqués" }))
+    fireEvent.change(overview.getByLabelText("Rechercher un ticket"), {
+      target: { value: "corrigé" },
+    })
+    expect(overview.queryByRole("button", { name: "Réduire" })).toBeNull()
+    await click(overview.getByRole("button", { name: "Plein écran" }))
+    expect(tabs.view()).toMatchObject({ active: tickets, fullView: true })
+    expect(hasBack()).toBe(false)
+    expect(overview.queryByRole("button", { name: "Plein écran" })).toBeNull()
+    await click(overview.getByRole("button", { name: "Réduire" }))
+    expect(tabs.view()).toMatchObject({ active: tickets, fullView: false })
+
+    await ui.activateTab(tracking)
+    expect(tabs.view()).toMatchObject({ active: tracking, fullView: false })
+    expect(tabs.tab(tracking)?.textContent).toContain("Premier corrigé")
+    await ui.activateTab(tickets)
+    expect(tabs.view()).toMatchObject({ active: tickets, fullView: false })
+    const restored = within(required(tabs.tab(tickets)))
+    expect(restored.getByRole("button", { name: "Bloqués", pressed: true })).toBeDefined()
+    expect(restored.getByLabelText("Rechercher un ticket")).toHaveProperty("value", "corrigé")
     expect(ui.core.composer.draft.get()).toBe("À conserver")
     expect(ui.core.conversation.get().chatId).toBe("A")
     expect(ui.events).toEqual(["create A"])
+  } finally {
+    await ui.close()
+  }
+})
+
+test("Tickets keeps a return action in the fallback panel without tabs", async () => {
+  const ui = await open(shared(), ["tabs"])
+  try {
+    await click(ui.button("Voir tous les tickets"))
+    const overview = within(required(ui.core.panel("orchestrator/tickets")))
+    expect(overview.queryByRole("button", { name: "Plein écran" })).toBeNull()
+    const header = within(required(ui.core.anchor(Anchors.Window.TitleBar.id)))
+    await click(header.getByRole("button", { name: "Suivi" }))
+    expect(ui.core.panel("orchestrator/ticket")).toBeNull()
+    await click(overview.getByRole("button", { name: "Retour à la discussion" }))
+    expect(ui.core.panel("orchestrator/ticket")?.textContent).toContain("Exécution bloquée")
+    expect(ui.core.composer.draft.get()).toBe("À conserver")
   } finally {
     await ui.close()
   }

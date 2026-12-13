@@ -35,7 +35,7 @@
     "test:electron": "bun run build && bun test packages/loader/test/electron/electron.test.ts",
     "test:live": "CHATGPT_MOD_LIVE=1 bun test apps/patcher/test/windows/live.test.ts apps/patcher/test/macos/live.test.ts",
     "test:session-live": "CHATGPT_MOD_SESSION_LIVE=1 bun test packages/codex-adapter/test/sessions/live/session-live.test.ts",
-    "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts plugins/orchestrator/test/e2e/orchestrator.e2e.test.ts plugins/orchestrator/test/e2e/recovery.e2e.test.ts plugins/orchestrator/test/e2e/parallel.e2e.test.ts plugins/orchestrator/test/e2e/load.e2e.test.ts plugins/orchestrator/test/e2e/worktree-access.e2e.test.ts plugins/orchestrator/test/e2e/new-chat.e2e.test.ts",
+    "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts plugins/orchestrator/test/e2e/orchestrator.e2e.test.ts plugins/orchestrator/test/e2e/recovery.e2e.test.ts plugins/orchestrator/test/e2e/parallel.e2e.test.ts plugins/orchestrator/test/e2e/load.e2e.test.ts plugins/orchestrator/test/e2e/worktree-access.e2e.test.ts plugins/orchestrator/test/e2e/new-chat.e2e.test.ts plugins/orchestrator/test/e2e/project.e2e.test.ts",
     "test:session-store": "bun test apps/patcher/test/windows/live.test.ts",
     "test:visual": "bun run tools/visual/src/main.ts check",
     "visual:update": "bun run tools/visual/src/main.ts update",

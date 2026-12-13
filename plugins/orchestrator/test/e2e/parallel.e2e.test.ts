@@ -72,6 +72,7 @@ const send = async (label: string, value: string) => {
   await click(dialog.getByRole("button", { name: "Envoyer" }))
 }
 
+// Replaying ten agents and remounting both boards can exceed five seconds under parallel CI load.
 test("two tickets with four specialists share two slots, retain scope after restart and synthesize independently", async () => {
   const { sim, ui, parent } = await start(4, ["Alpha", "Beta"])
   let current = ui
@@ -113,7 +114,7 @@ test("two tickets with four specialists share two slots, retain scope after rest
   } finally {
     await current.close()
   }
-})
+}, 20_000)
 
 test("a project source cannot hide active assignments and can be changed after they stop", async () => {
   const { ui, sim } = await start(2)

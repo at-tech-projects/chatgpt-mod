@@ -22,7 +22,7 @@ Ces limites viennent de `core/src/tools/handlers/multi_agents_spec.rs`, `core/sr
 ## Diagnostics et reprise
 
 - Sans v1 visible, ou si le catalogue est illisible ou répète un curseur, `createGuarded` renvoie `blocked` avec l’identifiant source et un motif avant `thread/start`. Depuis Nouveau chat, `createGuardedAt` échoue avec `unavailable`.
-- Sur une racine équipée, `protection` et `resumeGuarded` continuent d’indiquer `guarded` si le hook est confirmé. Afficher `reason` même dans cet état. La perte du catalogue empêche le provisionnement avec une `SessionError` avant `turn/start`. Elle ne retire pas le contrôle local et ne donne aucun droit de coordination ordinaire.
+- Sur une racine équipée, `protection` et `resumeGuarded` continuent d’indiquer `guarded` si le hook est confirmé. Lorsque `coordinationAvailable === false`, signaler l’indisponibilité et rendre le détail de `reason` consultable. Ne pas analyser le texte de ce diagnostic pour décider des droits. La perte du catalogue empêche le provisionnement avec une `SessionError` avant `turn/start`. Elle ne retire pas le contrôle local et ne donne aucun droit de coordination ordinaire.
 - Une erreur de restauration laisse le choix du modèle incertain. Vérifiez le parent, le tour et le reçu avant toute nouvelle demande. `jobs.spawnAgent` peut signaler `Unconfirmed`. Aucun second envoi automatique n’a lieu.
 
 ## Modèle de travail après redémarrage

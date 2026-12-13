@@ -107,7 +107,8 @@ const append = (
   })
 
 const checkBeforeSend =
-  (storage: StorageClient, source: string, check: Effect.Effect<void, string>) => (run: Run) =>
+  (storage: StorageClient, source: string, check: Effect.Effect<void, string>) =>
+  (run: Run): Effect.Effect<void, string> =>
     Effect.gen(function* () {
       const { value } = yield* storage.read(journal)
       const latest = value?.find((item) => item.source === source && item.runId === run.flow.runId)

@@ -1,7 +1,6 @@
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 
 import { pageStorage } from "./memory.ts"
-import type { Ctx } from "./state.ts"
 
 export const INSPECTOR_WIDTH = 336
 
@@ -24,57 +23,6 @@ const saveWidth = (storage: Storage | undefined, key: string, value: number) => 
     // Keep resizing even if the page denies persistence.
   }
 }
-
-const tabKey = (key: string) => `chatgpt-mod:tab-width:${key}`
-
-export const initialTabWidth = (doc: Document, key: string, available: number) => {
-  const saved = savedWidth(pageStorage(doc), tabKey(key))
-  return Math.max(320, Math.min(saved ?? INSPECTOR_WIDTH, available - 480))
-}
-
-/** Codex owns the gesture. Read only the separator immediately before the active plugin pane. */
-const trackSplitter = (ctx: Ctx) => {
-  const {
-    doc,
-    profile: { tabs },
-  } = ctx
-  const view = doc.defaultView
-  const spec = tabs.paneWidth
-  if (view === null || spec === "stored") return
-  let frame = 0
-  const finish = (event: PointerEvent | KeyboardEvent) => {
-    const grip = event.target
-    if (!(grip instanceof Element) || !grip.matches(spec.separator)) return
-    if ("key" in event && !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-    const pane = grip.nextElementSibling?.querySelector(spec.panel)
-    const id = pane?.getAttribute(tabs.tabTitle.idAttribute)
-    const tab = ctx.state.strip.find((entry) => entry.nativeId === id)
-    if (tab === undefined || tab.info.plugin === null || !ctx.panels.get(tab.info.id)) return
-    view.cancelAnimationFrame(frame)
-    frame = view.requestAnimationFrame(() => {
-      const state = ctx.current.get()
-      if (state.status !== "ready" || state.value.fullView || state.value.active !== tab.info.id)
-        return
-      const width = Number(grip.getAttribute("aria-valuenow"))
-      if (grip.isConnected && Number.isFinite(width) && width >= 320) {
-        saveWidth(pageStorage(doc), tabKey(tab.info.id), Math.round(width))
-      }
-    })
-  }
-  doc.addEventListener("pointerup", finish, true)
-  doc.addEventListener("keyup", finish, true)
-  return () => {
-    view.cancelAnimationFrame(frame)
-    doc.removeEventListener("pointerup", finish, true)
-    doc.removeEventListener("keyup", finish, true)
-  }
-}
-
-export const rememberTabWidth = (ctx: Ctx) =>
-  Effect.acquireRelease(
-    Effect.sync(() => trackSplitter(ctx)),
-    (stop) => Effect.sync(() => stop?.()),
-  )
 
 export const GRIP_STYLE = `
 [data-chatgpt-mod-panel] > [role="separator"] {

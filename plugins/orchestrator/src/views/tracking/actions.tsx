@@ -3,7 +3,14 @@ import { useState } from "react"
 
 import { targetOf } from "../../agent/target.ts"
 import type { MissionProgress, TicketAction } from "../../tracking/board.ts"
-import { agentName, executionBlock, type Item, sourceKey, ticketLabel } from "../model.ts"
+import {
+  blockReason,
+  agentName,
+  executionBlock,
+  type Item,
+  sourceKey,
+  ticketLabel,
+} from "../model.ts"
 import { ErrorMessage, line, stack } from "../presentation.tsx"
 import { available, ticketWarning, type ControlsProps } from "./action-options.ts"
 
@@ -83,9 +90,13 @@ interface PromptProps extends ControlsProps {
 const actionBlock = (props: ControlsProps, action: TicketAction) => {
   const reason = executionBlock(props.view)
   if (reason !== "") return reason
+  if (action === "start" && props.view.protectedSession?.coordinationAvailable === false)
+    return "Actualisez la liste des modèles."
   if (action !== "start" && props.view.worktreesAvailable === false)
     return "Rétablissez l’accès au dépôt pour continuer."
   if (action === "pause" || action === "stop") return ""
+  const blocked = blockReason(props.view, props.ticket.id)
+  if (blocked) return blocked
   if (props.ticket.state === "closed") return "Ce ticket est fermé."
   return ticketWarning(props)
 }

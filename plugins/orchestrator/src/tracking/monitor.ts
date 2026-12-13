@@ -84,11 +84,24 @@ const checkSelection = (
       return yield* Effect.fail(stale)
   })
 
+const idleRoot = (sessions: Sessions["Service"], chatId: string | null, view: State["view"]) =>
+  Effect.gen(function* () {
+    if (chatId === null || view.get().protectedSession?.status !== "guarded") return
+    const thread = yield* sessions.read(chatId).pipe(Effect.mapError(() => unprotected))
+    if (thread.id !== chatId || thread.parentThreadId !== null)
+      return yield* Effect.fail(unprotected)
+    if (thread.status.type !== "idle")
+      return yield* Effect.fail(
+        "Attendez la fin de la réponse dans la session principale, puis relancez le ticket.",
+      )
+  })
+
 const actionAccess = (
   { view }: State,
   { chatId, projectId }: Location,
   data: ReturnType<typeof dataSource>,
   protection: ReturnType<typeof guard>["protection"],
+  sessions: Sessions["Service"],
 ) => {
   const available = protection.pipe(
     Effect.filterOrFail(
@@ -96,6 +109,7 @@ const actionAccess = (
       () => unprotected,
     ),
   )
+  const requireIdle = idleRoot(sessions, chatId, view)
   const confirm = Effect.gen(function* () {
     // The tracker can take time. Recheck both permissions immediately before prompting.
     if (yield* available) return
@@ -112,6 +126,7 @@ const actionAccess = (
   ) =>
     Effect.gen(function* () {
       const ready = yield* available
+      if (kind === "start") yield* requireIdle
       if (ready && (kind !== "start" || !previous)) return
       if (kind !== "start")
         return yield* Effect.fail("Rétablissez l’accès au dépôt pour continuer.")
@@ -120,6 +135,7 @@ const actionAccess = (
       yield* selection
       yield* validate(tickets)
       yield* confirm
+      yield* requireIdle
       yield* selection
       // New tickets are checked again by batch.start before writing to the journal.
       if (previous) yield* validate(tickets)
@@ -194,7 +210,7 @@ export const monitor = (
   let batch: Batch | undefined
   let key = ""
   const { protection, authorize, isAuthorized } = guard(state, location, sessions)
-  const access = actionAccess(state, location, data, protection)
+  const access = actionAccess(state, location, data, protection, sessions)
   const { chatId } = location
   const { view, progress } = state
   const connect = Effect.gen(function* () {

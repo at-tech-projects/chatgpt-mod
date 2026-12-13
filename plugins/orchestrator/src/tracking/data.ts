@@ -1,8 +1,19 @@
-import { openTracker, type TrackerTicket, writable } from "@chatgpt-mod/sdk"
+import {
+  openTracker,
+  type TrackerTicket,
+  type TrackerError,
+  type StorageError,
+  type PluginContext,
+  type Trackers,
+  writable,
+} from "@chatgpt-mod/sdk"
 import { Effect, Equal } from "effect"
 
+import type { Reader } from "../project/catalog.ts"
 import type { Board, TrackingView, TicketProgress } from "./board.ts"
+import { saveTicket, archiveTicket } from "./edit-ticket.ts"
 import { defaultPreferences, explain, type projectPreferences } from "./preferences.ts"
+import { projectData, projectRows, type Loader } from "./project-data.ts"
 import { checkTickets } from "./ticket-check.ts"
 import type { Command, Launch, Location } from "./tracking.ts"
 
@@ -116,17 +127,55 @@ const showSaved =
     })
   }
 
-export const dataSource = (state: State, location: Location, prefs: Prefs) => {
+const pages = (
+  state: State,
+  location: Location,
+  library: Loader,
+  check: Effect.Effect<
+    Effect.Success<ReturnType<typeof openTracker>>,
+    string | StorageError | TrackerError,
+    PluginContext | Trackers
+  >,
+  keepPage: () => boolean,
+) => {
+  const { view, patch } = state
+  let cursor: string | null = null
+  return (more: boolean) =>
+    Effect.gen(function* () {
+      if (more && cursor === null) return
+      const client = yield* check
+      if (!more && keepPage()) return
+      const result = yield* client.list(more ? cursor : null)
+      const items = new Map((more ? view.get().tickets : []).map((ticket) => [ticket.id, ticket]))
+      for (const ticket of result.tickets) items.set(ticket.id, ticket)
+      const { selected } = view.get()
+      if (!more && result.nextCursor !== null) yield* includeTracked(client, items, view.get())
+      cursor = result.nextCursor
+      yield* projectRows(client, items, location, state, library)
+      const tickets = withMissing([...items.values()], view.get().progress)
+      patch({
+        tickets,
+        more: cursor !== null,
+        selected:
+          selected !== null && tickets.some((item) => item.id === selected) ? selected : null,
+      })
+    })
+}
+export const dataSource = (state: State, location: Location, prefs: Prefs, reader: Reader) => {
   const { view, patch } = state
   let revision = -1
-  let cursor: string | null = null
+
   let keepPage = false
   const check = Effect.gen(function* () {
     if ((yield* prefs.read).revision !== revision)
       return yield* Effect.fail("La source a changé. Actualisez le suivi.")
     return yield* openTracker(location.projectId, view.get().source)
   })
-  const validation = check.pipe(Effect.map((client) => checkTickets(client, prefs, revision)))
+  const validation = check.pipe(
+    Effect.map((client) =>
+      checkTickets(client, prefs, revision, reader, view.get().source, location.chatId),
+    ),
+  )
   const load = Effect.gen(function* () {
     const { revision: next, ...settings } = yield* prefs.read
     keepPage = false
@@ -137,30 +186,21 @@ export const dataSource = (state: State, location: Location, prefs: Prefs) => {
       keepPage = state.isBackground() && view.get().tickets.some((item) => item.version !== "")
       patch(settings)
     } else {
-      cursor = null
       patch({ ...empty(location), busy: true, ...settings })
     }
   })
-  const page = (more: boolean) =>
-    Effect.gen(function* () {
-      if (more && cursor === null) return
-      const client = yield* check
-      if (!more && keepPage) return
-      const result = yield* client.list(more ? cursor : null)
-      const items = new Map((more ? view.get().tickets : []).map((ticket) => [ticket.id, ticket]))
-      for (const ticket of result.tickets) items.set(ticket.id, ticket)
-      const { selected } = view.get()
-      if (!more && result.nextCursor !== null) yield* includeTracked(client, items, view.get())
-      cursor = result.nextCursor
-      const tickets = withMissing([...items.values()], view.get().progress)
-      patch({
-        tickets,
-        more: cursor !== null,
-        selected:
-          selected !== null && tickets.some((item) => item.id === selected) ? selected : null,
-      })
-    })
-  return { load, check, validation, page, saved: showSaved(state), revision: () => revision }
+  const library = projectData(state, location, reader)
+  const page = pages(state, location, library, check, () => keepPage)
+  return {
+    load,
+    check,
+    validation,
+    page,
+    reader,
+    library,
+    saved: showSaved(state),
+    revision: () => revision,
+  }
 }
 
 export const edits = ({
@@ -173,7 +213,7 @@ export const edits = ({
   data: ReturnType<typeof dataSource>
   prefs: Prefs
   changed: () => void
-}): Pick<Board, "configure" | "create" | "update"> => ({
+}): Pick<Board, "configure" | "create" | "update" | "archive"> => ({
   configure: (source, limit, specialists = view.get().specialists) => {
     run(
       prefs
@@ -181,20 +221,13 @@ export const edits = ({
         .pipe(Effect.andThen(data.load), Effect.andThen(Effect.sync(changed))),
     )
   },
-  create: (title, body) => {
-    run(
-      data.check.pipe(
-        Effect.flatMap((client) => client.create({ title, body, requestId: crypto.randomUUID() })),
-        Effect.map(data.saved),
-      ),
-    )
+  create: (title, body, links) => {
+    run(saveTicket(data, view.get(), { title, body }, links, changed))
   },
-  update: (ticket) => {
-    run(
-      data.check.pipe(
-        Effect.flatMap((client) => client.update(ticket)),
-        Effect.map(data.saved),
-      ),
-    )
+  update: (ticket, links) => {
+    run(saveTicket(data, view.get(), ticket, links, changed))
+  },
+  archive: (ticket, hidden) => {
+    run(archiveTicket(data, view.get(), ticket, hidden, changed))
   },
 })

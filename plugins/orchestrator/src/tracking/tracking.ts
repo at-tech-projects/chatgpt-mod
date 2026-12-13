@@ -2,6 +2,7 @@ import {
   Composer,
   ConversationState,
   type Worktrees,
+  type Workspace,
   type PluginContext,
   Sessions,
   type SessionWorkflow,
@@ -10,12 +11,14 @@ import {
   type TrackerError,
   type Trackers,
 } from "@chatgpt-mod/sdk"
-import { Deferred, Effect, type Scope } from "effect"
+import { Effect, type Scope } from "effect"
 
+import { projectReader } from "../project/catalog.ts"
 import { type Board, hasAssignment } from "./board.ts"
 import { edits, stateFor, dataSource, type State, type Prefs } from "./data.ts"
 import { localGuard } from "./local-guard.ts"
 import { monitor } from "./monitor.ts"
+import { recoverLinks } from "./pending.ts"
 import { projectPreferences } from "./preferences.ts"
 
 type Services =
@@ -26,6 +29,7 @@ type Services =
   | Storage
   | Trackers
   | Worktrees
+  | Workspace
   | Scope.Scope
 type Problem = string | TrackerError | StorageError
 export type Command = Effect.Effect<void, Problem, Services>
@@ -35,6 +39,7 @@ export interface Location {
   readonly chatId: string | null
   readonly projectId: string
   readonly name: string
+  readonly library?: boolean
 }
 
 export type Follow = (from: string, to: string) => Effect.Effect<void, string>
@@ -47,7 +52,10 @@ const refreshBoard = (
 ) =>
   Effect.gen(function* () {
     yield* data.load
-    if (location.chatId === null) return
+    if (location.chatId === null) {
+      if (location.library === true) yield* data.page(false)
+      return
+    }
     const connected = yield* Effect.result(monitorState.connect)
     const page = yield* Effect.result(data.page(false))
     if (connected._tag === "Failure") return yield* Effect.fail(connected.failure)
@@ -63,6 +71,19 @@ const refreshBoard = (
     if (page._tag === "Failure") return yield* Effect.fail(page.failure)
   })
 
+const syncBoard =
+  (state: State, data: ReturnType<typeof dataSource>, monitorState: ReturnType<typeof monitor>) =>
+  () => {
+    state.run(
+      data.check.pipe(
+        Effect.andThen(monitorState.reconcile),
+        Effect.andThen(data.library()),
+        Effect.asVoid,
+      ),
+      true,
+    )
+  }
+
 export const createBoard = (
   location: Location,
   launch: Launch,
@@ -73,7 +94,7 @@ export const createBoard = (
   Effect.gen(function* () {
     const state = stateFor(location, launch)
     const prefs = yield* projectPreferences(location.projectId, sourceBusy)
-    const data = dataSource(state, location, prefs)
+    const data = dataSource(state, location, prefs, yield* projectReader(location.projectId))
     const sessions = yield* Sessions
     const composer = yield* Composer
     const conversation = yield* ConversationState
@@ -90,46 +111,25 @@ export const createBoard = (
       protect: requestProtection(location, sessions, conversation, follow),
       insert: (text) => insertSummary(location, text, composer, conversation),
     })
+    const sync = syncBoard(state, data, monitorState)
     return {
-      board: guard ? { ...board, localGuard: guard } : board,
+      board: guard
+        ? { ...board, localGuard: guard }
+        : { ...board, projectOnly: location.chatId === null },
       location,
       authorize: monitorState.authorize,
       reload: () => {
         state.run(load, true)
       },
-      sync: () => {
-        state.run(data.check.pipe(Effect.andThen(monitorState.reconcile)), true)
+      onCompletion: (threadId: string) => {
+        const { progress, protectedSession, busy } = state.view.get()
+        const root = location.chatId === threadId && protectedSession?.status === "guarded"
+        const pending = root && (busy || progress.some((row) => row.state === "ready"))
+        if (pending || progress.some((row) => hasAssignment(row, threadId))) sync()
       },
-      startFirst: firstTicket(state, data, monitorState),
+      sync,
     }
   })
-
-/**
- * First ticket of a session started from the new-chat screen, created then launched as the user
- * would. Waits for the board's own loading: a busy board drops a new command.
- */
-const firstTicket =
-  (state: State, data: ReturnType<typeof dataSource>, monitorState: ReturnType<typeof monitor>) =>
-  (title: string, body: string) =>
-    Effect.gen(function* () {
-      const done = yield* Deferred.make<boolean>()
-      while (state.view.get().busy) yield* Effect.sleep("50 millis")
-      state.run(
-        data.check.pipe(
-          Effect.flatMap((client) =>
-            client.create({ title, body, requestId: crypto.randomUUID() }),
-          ),
-          Effect.tap((ticket) =>
-            Effect.sync(() => {
-              data.saved(ticket)
-            }),
-          ),
-          Effect.flatMap((ticket) => monitorState.action([ticket.id], "start")),
-          Effect.ensuring(Deferred.succeed(done, true)),
-        ),
-      )
-      yield* Deferred.await(done)
-    })
 
 const requestProtection = (
   { chatId }: Location,
@@ -179,6 +179,22 @@ interface Controls {
   insert: (text: string) => Command
 }
 
+const recover =
+  (
+    state: State,
+    data: Controls["data"],
+    load: Command,
+    changed: () => void,
+  ): NonNullable<Board["resolveSave"]> =>
+  (ticket) => {
+    state.run(
+      data.check.pipe(
+        Effect.andThen(recoverLinks(data.reader.db, state.view.get(), ticket)),
+        Effect.andThen(load),
+        Effect.tap(() => Effect.sync(changed)),
+      ),
+    )
+  }
 const controls = ({
   state,
   data,
@@ -191,10 +207,18 @@ const controls = ({
 }: Controls): Board => {
   const { view, patch, run } = state
   const execute = (...args: Parameters<typeof monitorState.action>) => {
-    run(data.check.pipe(Effect.andThen(monitorState.action(...args))))
+    run(
+      data.check.pipe(
+        Effect.andThen(monitorState.action(...args)),
+        Effect.andThen(data.library()),
+        Effect.asVoid,
+      ),
+    )
   }
   return {
     view,
+    storage: data.reader.db,
+    resolveSave: recover(state, data, load, changed),
     select: (selected) => {
       patch({ selected })
     },
@@ -212,6 +236,8 @@ const controls = ({
       execute(ids, "start")
     },
     act: (id, ...args) => {
+      // Keep the user-confirmed target when the next coordination turn replaces the reply.
+      if (args[0] === "start" && !view.get().busy) patch({ selected: id })
       execute([id], ...args)
     },
     insertSummary: () => {

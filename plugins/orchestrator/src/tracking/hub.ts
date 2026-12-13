@@ -2,9 +2,7 @@ import {
   ChatNavigation,
   type Composer,
   ConversationState,
-  defineStore,
   Notifications,
-  openStorage,
   Panels,
   PluginContext,
   Sessions,
@@ -12,15 +10,15 @@ import {
   type Storage,
   Tabs,
   type Trackers,
-  watchAutoCompaction,
   Workspace,
   type Worktrees,
   writable,
 } from "@chatgpt-mod/sdk"
-import { Effect, Equal, Schema, Scope } from "effect"
+import { type Context, Effect, Scope } from "effect"
 
 import { agentNavigation } from "../agent/focus.ts"
 import { canDelegate, hasAssignment } from "./board.ts"
+import { watch } from "./checkpoint.ts"
 import { createBoard, type Follow, type Launch, type Location } from "./tracking.ts"
 
 type Services =
@@ -35,80 +33,6 @@ type Services =
   | Worktrees
 type Monitor = Effect.Success<ReturnType<typeof createBoard>>
 export type Hub = Effect.Success<typeof createHub>
-
-const checkpointMission = Schema.Struct({
-  id: Schema.String,
-  attempt: Schema.Natural,
-  state: Schema.String,
-  jobId: Schema.optionalKey(Schema.String),
-})
-
-const checkpoint = defineStore(
-  "context-checkpoint",
-  1,
-  Schema.Struct({
-    turnId: Schema.String,
-    summary: Schema.String,
-    tickets: Schema.Array(
-      Schema.Struct({
-        id: Schema.String,
-        phase: Schema.String,
-        state: Schema.String,
-        agent: Schema.NullOr(Schema.String),
-        revision: Schema.optionalKey(Schema.Natural),
-        jobId: Schema.optionalKey(Schema.String),
-        missions: Schema.optionalKey(Schema.Array(checkpointMission)),
-      }),
-    ),
-  }),
-)
-
-const watch = (monitor: Monitor, chatId: string) =>
-  Effect.gen(function* () {
-    const sessions = yield* Sessions
-    const { projectId } = monitor.location
-    const storage = yield* openStorage({ projectId, chatId })
-    let view = monitor.board.view.get()
-    const ready = () => !view.busy && view.error === "" && monitor.board.view.get() === view
-    yield* watchAutoCompaction({
-      chatId,
-      threshold: 0.75,
-      rearmBelow: 0.55,
-      guard: (thread, stage) =>
-        Effect.gen(function* () {
-          if (stage === "save") view = monitor.board.view.get()
-          const control = view.protectedSession
-          if (
-            thread.parentThreadId !== null ||
-            (thread.projectId ?? thread.cwd) !== projectId ||
-            control?.chatId !== chatId ||
-            !canDelegate(control) ||
-            !ready()
-          )
-            return false
-          const proof = yield* sessions.protection(chatId)
-          return proof.chatId === chatId && proof.status === control.status && ready()
-        }),
-      save: (turnId) =>
-        Effect.gen(function* () {
-          // Project only checkpoint fields, including nested missions, before the strict storage codec.
-          const snapshot = yield* Schema.decodeEffect(checkpoint.schema)({
-            turnId,
-            summary: view.summary,
-            tickets: view.progress,
-          })
-          const revision = yield* storage.transaction(checkpoint, () => snapshot)
-          const stored = yield* storage.read(checkpoint)
-          if (
-            stored.revision !== revision ||
-            !stored.value ||
-            !Equal.equals(stored.value, snapshot)
-          )
-            return yield* Effect.fail("unconfirmed checkpoint")
-        }),
-      resume: () => Effect.sync(monitor.sync),
-    })
-  })
 
 const locate = (id: string) =>
   Effect.gen(function* () {
@@ -154,6 +78,24 @@ const followProtected = Effect.gen(function* () {
   return follow
 })
 
+// A project tab can stay mounted while agents run in the background. Refresh only
+// the read-only library when an execution settles. Never wake another scheduler.
+const watchProject = (active: Map<string, Monitor>, monitor: Monitor) => {
+  const { view } = monitor.board
+  let last = view.get().progress
+  return Effect.acquireRelease(
+    Effect.sync(() =>
+      view.subscribe(() => {
+        const next = view.get()
+        if (next.busy || next.progress === last) return
+        last = next.progress
+        active.get("library/" + monitor.location.projectId)?.reload()
+      }),
+    ),
+    (unsubscribe) => Effect.sync(unsubscribe),
+  )
+}
+
 const register =
   (active: Map<string, Monitor>, launch: Launch, follow: Follow) =>
   (key: string, location: Location) =>
@@ -162,7 +104,7 @@ const register =
       if (existing) return existing
       const refresh = () => {
         for (const monitor of active.values()) {
-          if (monitor.location.projectId === location.projectId && monitor.location.chatId !== null)
+          if (monitor.location.projectId === location.projectId && active.get(key) !== monitor)
             monitor.reload()
         }
       }
@@ -176,7 +118,8 @@ const register =
         return false
       }
       const monitor = yield* createBoard(location, launch, refresh, follow, sourceBusy)
-      if (location.chatId === null) monitor.board.refresh()
+      if (location.chatId === null && location.library !== true) monitor.board.refresh()
+      if (location.chatId !== null) yield* watchProject(active, monitor)
       active.set(key, monitor)
       return monitor
     })
@@ -200,6 +143,21 @@ const shareOpening = <E>(open: (id: string) => Effect.Effect<void, E>) => {
       )
     })
 }
+
+const projectFactory =
+  (reserve: ReturnType<typeof register>, context: Context.Context<Services>, scope: Scope.Scope) =>
+  (library: boolean) =>
+  (id: string, name: string) =>
+    reserve((library ? "library/" : "settings/") + id, {
+      chatId: null,
+      projectId: id,
+      name,
+      library,
+    }).pipe(
+      Effect.map((item) => item.board),
+      Effect.provideContext(context),
+      Scope.provide(scope),
+    )
 
 export const createHub = Effect.gen(function* () {
   const agents = yield* agentNavigation
@@ -233,21 +191,16 @@ export const createHub = Effect.gen(function* () {
     })
   yield* (yield* Sessions).onEvent((event) => {
     if (event.kind !== "turn-completed") return
-    for (const monitor of active.values()) {
-      const rows = monitor.board.view.get().progress
-      if (rows.some((item) => hasAssignment(item, event.threadId))) monitor.sync()
-    }
+    for (const monitor of active.values()) monitor.onCompletion(event.threadId)
   })
+  const project = projectFactory(reserve, context, scope)
   return {
     boards,
     focus: agents.focus,
+    fromBoard: agents.fromBoard,
     open: shareOpening((id) => open(id).pipe(Effect.provideContext(context), Scope.provide(scope))),
-    settings: (id: string, name: string) =>
-      reserve("settings/" + id, { chatId: null, projectId: id, name }).pipe(
-        Effect.map((item) => item.board),
-        Effect.provideContext(context),
-        Scope.provide(scope),
-      ),
+    settings: project(false),
+    library: project(true),
     launch,
   }
 })

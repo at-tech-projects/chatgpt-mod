@@ -81,6 +81,7 @@ const verifiedVerdict = (
 ) =>
   Effect.gen(function* () {
     yield* verify(context, run)
+    yield* context.beforeSend(run)
     const { head, base } = yield* context.trees.preflight(
       event.assignee,
       treeKey(run, event.taskId),

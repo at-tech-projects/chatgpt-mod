@@ -4,6 +4,7 @@ import { prop } from "../codex-react/reflect.ts"
 import type { TabsProfile } from "../profiles.ts"
 import type { ChatScope, Controller } from "./native.ts"
 import { keyOfTab, placeholderKey } from "./plugin-type.ts"
+import { visibleIsland } from "./visibility.ts"
 
 /** A tab of the strip as the core sees it: public info, and the app's id to act on it. */
 export interface StripTab {
@@ -48,7 +49,12 @@ export const readStrip = (
     (entry: unknown) => stripTab(doc, profile, entry) ?? [],
   )
   const activeId = prop(scope.get(controller.active), "tabId")
-  const active = tabs.find((tab) => tab.nativeId === activeId)?.info.id ?? null
+  const selected = tabs.find((tab) => tab.nativeId === activeId)?.info
+  // Codex can keep activeTab$ selected while hiding or unmounting its pane.
+  const active =
+    selected && (selected.plugin === null || visibleIsland(doc, profile, selected.id))
+      ? selected.id
+      : null
   const layout = doc.querySelector(profile.layout.selector)?.getAttribute(profile.layout.attribute)
   const view: TabsView = {
     tabs: tabs.map((tab) => tab.info),

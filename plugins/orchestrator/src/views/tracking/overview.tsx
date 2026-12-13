@@ -22,6 +22,7 @@ import {
   secondary,
   Status,
 } from "../presentation.tsx"
+import { Dashboard, type DashboardProps } from "../project/dashboard.tsx"
 import { ColumnNames, Row } from "./rows.tsx"
 import { Add } from "./tickets.tsx"
 
@@ -75,6 +76,9 @@ const Filters = ({ items, filter, change }: FiltersProps) => (
 )
 
 interface Navigation {
+  layout?: DashboardProps["layout"]
+  readonly dashboard?: boolean
+  readonly onSession?: ((id: string) => void) | undefined
   readonly onInspect?: (() => void) | undefined
 }
 
@@ -170,7 +174,24 @@ const Tracking = ({ board, view, onInspect }: PanelProps & Navigation) => {
   )
 }
 
-export const Overview = ({ board, onInspect }: BoardProps & Navigation) => {
+export const Overview = ({
+  board,
+  onInspect,
+  dashboard,
+  onSession,
+  layout,
+}: BoardProps & Navigation) => {
   const view = useReadable(board.view)
+  if (dashboard === true)
+    return (
+      <Dashboard
+        key={sourceKey(view)}
+        board={board}
+        view={view}
+        onSession={onSession}
+        layout={layout}
+        onInspect={onInspect}
+      />
+    )
   return <Tracking key={sourceKey(view)} board={board} view={view} onInspect={onInspect} />
 }

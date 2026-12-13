@@ -7,7 +7,7 @@ import { panelKey, type PanelRegistry } from "../surfaces/panel-registry.ts"
 import { contentIsland, iconIsland } from "./content.tsx"
 import type { Controller, Registry } from "./native.ts"
 import type { Ctx } from "./state.ts"
-import { initialTabWidth, INSPECTOR_WIDTH } from "./width.ts"
+import { INSPECTOR_WIDTH } from "./width.ts"
 
 /** Kind of every plugin tab in the app's registry and in the layouts it saves per chat. */
 const PLUGIN_TAB_KIND = "chatgpt-mod:tab"
@@ -68,22 +68,13 @@ const makeRestore = (panels: PanelRegistry, openIn: OpenIn) => (request: unknown
     }),
   )
 
-/** Codex 26.1209 keys the live split ratio by the identity of this object. */
-const paneWidthFor = ({ panels, doc, profile }: Ctx) => {
+const paneWidthFor = ({ panels, profile }: Ctx) => {
+  // Returning undefined also clears an older callback in the retained registry on reload.
+  if (profile.tabs.paneWidth === "native") return
   const legacy = { defaultWidth: INSPECTOR_WIDTH, storageKey: "chatgpt-mod:inspector-width:v1" }
-  const widths = new WeakMap<RegisteredPanel, { initialWidth: (available: number) => number }>()
   return (props: unknown) => {
     const key = keyOfProps(props)
-    if (key === undefined) return
-    const panel = panels.get(key)
-    if (panel === undefined) return
-    if (profile.tabs.paneWidth === "stored") return legacy
-    let width = widths.get(panel)
-    if (width === undefined) {
-      width = { initialWidth: (available) => initialTabWidth(doc, key, available) }
-      widths.set(panel, width)
-    }
-    return width
+    return key !== undefined && panels.get(key) !== undefined ? legacy : undefined
   }
 }
 

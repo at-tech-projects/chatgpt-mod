@@ -1,25 +1,40 @@
 # Lire un ticket dans Suivi
 
-Dans la barre de titre de la conversation, choisissez **Orchestrator** pour ouvrir **Suivi**. Une fois le suivi chargé, ce bouton affiche en priorité le nombre de décisions, par exemple **2 à valider**, puis le nombre de tickets en cours, ou simplement **Suivi**. Il ouvre la fiche sans changer le destinataire de votre saisie dans Codex.
+Dans l’en-tête du chat, cliquez sur **Orchestrator**. Une fois le suivi chargé, le même bouton indique **Suivi**, le nombre de tickets **en cours** ou, en priorité, le nombre de décisions **à valider**.
 
-## Retrouver une décision
+- Un clic ouvre l’onglet **Suivi** à côté de la discussion ou le remet au premier plan. Si cet onglet est actif, un clic le ferme. Les autres onglets restent ouverts.
+- Sans onglets, le bouton ouvre ou ferme le panneau latéral. Fermer le suivi laisse les agents travailler et conserve le destinataire de votre saisie.
 
-1. Dans **Suivi**, choisissez **Ouvrir le suivi** pour afficher la liste **Tickets** en grand. Dans le panneau partagé, vous pouvez aussi tirer le séparateur vers la gauche pour élargir la fiche. Au clavier, atteignez le séparateur avec **Tab** puis utilisez les flèches gauche et droite.
-2. Sélectionnez **À décider** pour les spécifications qui attendent votre accord. **En attente** regroupe aussi les tickets bloqués ou en pause. **Terminés** inclut les tickets arrêtés. Pour lever ce filtre, choisissez **Tous**.
-3. Cliquez sur **Rechercher** et saisissez un titre, un numéro, une étape ou un nom d’agent. L’identifiant complet d’un ticket local fonctionne aussi. La recherche et les compteurs portent sur les tickets chargés. Si un ticket manque, revenez à **Tous** et choisissez **Charger plus de tickets** si le bouton est proposé.
-4. Dépliez la ligne avec son chevron pour voir les étapes sur place, ou ouvrez sa fiche en cliquant sur le titre. Si deux titres sont identiques, **Détails techniques** permet de lire et copier l’identifiant. Sélectionner une fiche ne lance aucune tâche.
+Le badge **Contrôle local actif** indique que la conversation principale est encadrée. Si l’alerte **Aucun modèle de coordination disponible** apparaît, choisissez **Actualiser** avant de lancer un ticket ou un lot. L’accès au dépôt se confirme séparément.
 
-## Créer, modifier ou fermer un ticket
+## Piloter depuis la discussion
 
-Dans **Ajouter › Nouveau ticket**, le **Titre** est obligatoire. Utilisez **Description** pour indiquer ce qui permettra de vérifier le résultat. Pour modifier un ticket existant, ouvrez sa fiche puis **Modifier le ticket** (le crayon). La case **Ticket fermé** permet aussi de changer son état dans la source. Sur GitHub, vérifiez le dépôt avant **Créer sur GitHub** ou **Enregistrer sur GitHub**.
+La barre au-dessus de la saisie résume les tickets chargés, hors archives. Avec un seul ticket, elle affiche son titre et son état ou son étape. Avec plusieurs, elle donne le total et la répartition, par exemple **4 tickets** et **1 décision · 1 bloqué · 1 en cours · 1 terminé**. La mention **tickets chargés** signale une liste partielle.
 
-- Si la version a changé pendant la saisie, copiez votre texte, rouvrez le ticket et comparez les deux versions avant d’enregistrer.
-- Si l’interface indique **Écriture non confirmée**, votre demande a peut-être abouti. Copiez votre texte et vérifiez directement la source. Le formulaire empêche un second envoi, même après actualisation. Rouvrez-le uniquement si une nouvelle demande est nécessaire.
-- Copiez un brouillon utile avant de changer de conversation, de projet ou de source. Il ne suit pas le changement. Un ticket retrouvé uniquement dans l’historique local hors ligne reste consultable sans crayon de modification.
+Un ticket **fermé** dans la source sans exécution est compté séparément d’un ticket **terminé** après revue.
+
+1. Cliquez sur la barre pour **Déplier le pilotage**. Vérifiez le titre avant d’agir. Votre sélection reste prioritaire. Sans sélection, la dernière réponse peut suggérer un ticket par son numéro ou son titre exact. À défaut, le suivi privilégie une décision, puis un blocage.
+2. Pour changer de cible, utilisez **Choisir un ticket**. Dans **Suivi**, la commande s’appelle **Ajouter › Choisir un ticket existant**. La sélection seule ne lance rien.
+3. **Voir la fiche** ouvre la description, les relations, les preuves et les actions du ticket sans ouvrir la liste complète. La fiche reste sur ce ticket même si la sélection change derrière elle. **Échap** ferme la fiche. Cliquez à nouveau sur la barre pour **Replier le pilotage**.
+
+## Consulter tous les tickets
+
+**Voir tous les tickets** dans **Suivi** et **Vue d’ensemble** dans la barre dépliée ouvrent l’onglet **Tickets** en affichage partagé, à côté du chat. La **Liste** compacte s’affiche par défaut. Vous pouvez passer au **Tableau** et ajuster la largeur avec le séparateur.
+
+- Choisissez **Plein écran** pour agrandir **Tickets**, puis **Réduire** pour retrouver le partage. Passez directement de l’onglet **Tickets** à **Suivi**. Vos filtres, votre recherche et le brouillon du chat sont conservés.
+- Si les onglets sont indisponibles, **Retour à la discussion** rouvre **Suivi** depuis le panneau latéral. Ce panneau ne propose pas de plein écran.
+- Filtrez par **À décider**, **Bloqués**, **En pause** ou **Arrêtés**. Dans **Rechercher**, saisissez un titre, un numéro, une étape ou un nom d’agent. Pour élargir les résultats, choisissez **Tous**, effacez la recherche et utilisez **Charger plus de tickets** si la liste est partielle.
+- Ouvrez une carte ou une ligne pour consulter la fiche. Le crayon **Modifier le ticket** ouvre [l’éditeur du ticket](tickets.md). Pour consulter plusieurs sessions du projet, partez de **Détails du projet** dans la barre latérale.
+
+## Ce que reçoit la conversation principale
+
+Dès le premier envoi avec Orchestrator, le message peut inclure un aperçu de 12 tickets au maximum, enregistré dans le chat et envoyé au modèle. Il privilégie la sélection et les travaux en cours du projet pour la source choisie. Il peut inclure les titres abrégés, les numéros publics, les états, les étapes connues et les prérequis manquants. Les descriptions, les pièces jointes, les preuves et les échanges des agents restent hors de cet aperçu.
+
+Une fois le suivi chargé, fermer son onglet n’interrompt pas cet ajout aux messages. Si une information manque, ouvrez **Suivi**, choisissez **Actualiser**, puis sélectionnez le ticket avant de poser votre question. Après réouverture de la fenêtre, ouvrez **Orchestrator** pour retrouver les commandes.
 
 ## Lire une preuve et décider
 
-Dans la fiche, **Description** rappelle le besoin. Sous **Spécification**, la **Preuve** contient la proposition de l’agent. **Preuve v2** correspond à sa deuxième version. **Passage 2** désigne la deuxième tentative de l’étape. Le résumé au-dessus de la saisie peut être abrégé. Ouvrez la fiche pour lire la preuve complète.
+Dans la fiche, **Description** rappelle le besoin. Sous **Spécification**, la **Preuve** contient la proposition de l’agent. **Preuve v2** correspond à sa deuxième version. **Passage 2** désigne la deuxième tentative de l’étape. Dépliez la preuve pour lire le rapport complet.
 
 **Valider** autorise le développement. Si un critère manque, choisissez **Demander une correction**, écrivez une demande précise et cliquez sur **Envoyer**. Si la cible a changé pendant la saisie, fermez la fenêtre, actualisez et relisez la preuve avant de décider.
 
@@ -29,13 +44,13 @@ Avec plusieurs spécialistes, dépliez **Contributions reçues**. **2/4** signif
 
 Sur la mission en cours, **Voir l’agent** ouvre son activité en plein écran. Vérifiez le ticket, l’étape et le passage. Vous pouvez y lire ses messages et les commandes observées. Si seul un rôle apparaît, par exemple **Relecteur**, vérifiez aussi le numéro de passage. Plusieurs agents peuvent tenir ce rôle successivement.
 
-Pour envoyer un complément à cet agent, utilisez **Préciser à l’agent**, puis **Envoyer**. Le champ de saisie habituel de Codex s’adresse toujours au chat qui coordonne les agents. Si le contrôle local disparaît ou si un autre agent prend le relais, la précision en attente ne lui est pas transmise. Choisissez **Retour à l’orchestration**, puis **Actualiser** et rouvrez la mission courante. Revenir au suivi laisse le travail continuer.
+Pour envoyer un complément à cet agent, utilisez **Préciser à l’agent**, puis **Envoyer**. Le champ de saisie habituel de Codex s’adresse toujours au chat qui coordonne les agents. Si le contrôle local disparaît ou si un autre agent prend le relais, la précision en attente ne lui est pas transmise. **Retour à l’orchestration** rouvre **Suivi** ou **Tickets** dans sa disposition précédente. Choisissez **Actualiser** et rouvrez la mission courante.
 
 **Pause** et **Arrêter** s’appliquent à tout le ticket, y compris aux autres spécialistes. Après **Arrêter**, choisissez **Confirmer l’arrêt**. Pendant **Arrêt en cours**, attendez la mention **Arrêté** avant de considérer l’arrêt comme acquis.
 
 ## Retrouver ou partager l’historique
 
-Dans le panneau **Suivi**, passez de **Tickets** à **Activité** pour consulter les tentatives. Au clavier, utilisez **Tab** pour atteindre les onglets puis les flèches pour passer de l’un à l’autre. **Détails techniques › Historique brut** donne les références des tentatives lorsqu’il y en a.
+Dans **Suivi**, passez de **Tickets** à **Activité** pour consulter les tentatives. Au clavier, utilisez **Tab** pour atteindre les onglets puis les flèches pour passer de l’un à l’autre. **Détails techniques › Historique brut** donne les références des tentatives lorsqu’il y en a.
 
 Dans **Activité**, **Aperçu du brouillon** montre le résumé exact, qui peut contenir des identifiants. **Insérer dans le brouillon** l’ajoute au texte déjà présent dans la saisie du chat. Relisez-le avant de l’envoyer. Consulter l’aperçu seul ne change rien au brouillon.
 
