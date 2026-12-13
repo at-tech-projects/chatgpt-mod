@@ -10,7 +10,7 @@ Le [guide d’Orchestrator](plugins/orchestrator/docs/index.md) explique comment
 
 ## Développer un plugin pour les sessions Codex
 
-- [Portail de documentation](apps/docs/) avec recherche locale, pages du SDK et guides de plugins. Lancer `bun run docs:dev` ou générer les pages avec `bun run docs:build`. Voir la [feuille de route](docs/roadmap.md).
+- [Portail de documentation](https://chatgpt-mod.at-tech.cloud/) avec recherche locale, pages du SDK et guides de plugins. Lancer `bun run docs:dev` ou générer les pages avec `bun run docs:build`. Voir la [feuille de route](docs/roadmap.md).
 - [Simuler Codex sans IA](docs/specs/testing-plugins.md) avec le SDK de test et lancer les [scénarios Orchestrator](docs/specs/orchestrator-testing.md) avec `bun run test:e2e`.
 - [Sessions et agents](docs/specs/session-control.md) couvre les tours, la filiation, les objectifs, la file, les plans et les revues du serveur Codex.
 - Le [moteur de workflow](docs/specs/workflows.md), le [stockage versionné](docs/specs/storage.md) et les [vues React par conversation](docs/specs/session-surfaces.md) peuvent s’utiliser indépendamment.
