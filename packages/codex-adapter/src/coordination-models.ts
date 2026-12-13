@@ -7,8 +7,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Context, Effect, Schema } from "effect"
 
-import { dispatchInput } from "./session-dispatch.ts"
-import { Empty, Id, type ModelsQuery } from "./sessions-protocol.ts"
+import { dispatchInput } from "./sessions/dispatch.ts"
+import { Empty, Id, type ModelsQuery } from "./sessions/protocol.ts"
 
 type Server = AppServer["Service"]
 type Service = Sessions["Service"]

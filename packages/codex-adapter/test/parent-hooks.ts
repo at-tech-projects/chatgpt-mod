@@ -3,7 +3,7 @@ import { expect } from "bun:test"
 import { AGENT_PROVISION_PROMPT, AppServerError, type Sessions } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schedule, Schema } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 import { editModel, prompts } from "./session-live-provider.ts"
 import { connectProfile, liveProfile } from "./session-live-server.ts"
 

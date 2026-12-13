@@ -16,7 +16,7 @@ import { makeComposer } from "./composer.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeRpcCalls, type RpcCalls } from "./rpc-port.ts"
-import { publishSessionServices } from "./session-services.ts"
+import { publishSessionServices } from "./sessions/services.ts"
 import { type CoreBridge, makeTraffic, type ModuleCache, type Traffic } from "./traffic-live.ts"
 
 /**

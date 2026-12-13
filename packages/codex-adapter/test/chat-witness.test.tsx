@@ -8,7 +8,7 @@ import { type Witness, witnessChecks } from "../src/conformance/behavior.ts"
 import { observeChatWitness } from "../src/conformance/chat-witness.tsx"
 import { watchDom } from "../src/dom.ts"
 import { type BuildProfile, selectProfile } from "../src/profiles.ts"
-import { makeSessionSurfaces } from "../src/session-surfaces.tsx"
+import { makeSessionSurfaces } from "../src/sessions/surfaces.tsx"
 import { makeSlots } from "../src/slots.ts"
 
 const fixture = (name: string) => Bun.file(new URL(`fixtures/${name}`, import.meta.url)).text()

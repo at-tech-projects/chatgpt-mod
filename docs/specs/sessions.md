@@ -2,7 +2,7 @@
 
 Le service Effect `Sessions` agit sur le serveur de la fenêtre. Un plugin déclare `inject: [Sessions]` et obtient le service avec `yield* Sessions`. Chaque requête vise un identifiant explicite. Changer de conversation pendant un appel ne change pas sa cible.
 
-Le [contrat TypeScript](../../packages/sdk/src/sessions/sessions.ts) définit les options et les résultats. L’[adaptateur](../../packages/codex-adapter/src/sessions.ts) utilise les requêtes et notifications du service `AppServer`. Les schémas reprennent le sous-ensemble utile des [types officiels v2](../research/hooks/app-server-protocol.md), générations locale stable et expérimentale. Une méthode expérimentale peut manquer ou être refusée sur un serveur donné.
+Le [contrat TypeScript](../../packages/sdk/src/sessions/sessions.ts) définit les options et les résultats. L’[adaptateur](../../packages/codex-adapter/src/sessions/host.ts) utilise les requêtes et notifications du service `AppServer`. Les schémas reprennent le sous-ensemble utile des [types officiels v2](../research/hooks/app-server-protocol.md), générations locale stable et expérimentale. Une méthode expérimentale peut manquer ou être refusée sur un serveur donné.
 
 ## Conversations et filiation
 

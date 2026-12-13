@@ -4,7 +4,7 @@ Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome
 
 ## Contrôle local par conversation
 
-Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/session-tool-guard.ts) est activé pour le profil exact Windows `26.1209.22210`. Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
+Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact Windows `26.1209.22210`. Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
 
 ### Parcours pour un plugin
 
@@ -58,7 +58,7 @@ Après consultation du catalogue des modèles, l’adaptateur relit la racine av
 
 Après redémarrage, lire le reçu depuis la source. Pour un parent déchargé, utiliser `sessions.resumeGuarded(id)` avant toute ouverture native. Un chat déjà chargé avec la règle peut être réutilisé après vérification. Un chat déjà chargé sans elle reste bloqué. La reprise ordinaire n’est pas un mécanisme de restauration du hook. Les enfants déchargés ne reçoivent aucun nouveau tour encadré si leur propre règle n’est pas vérifiée.
 
-L’[adaptateur](../../packages/codex-adapter/src/guard-recovery.ts) garde aussi un reçu privé `guarded-parent` pour tenter de reprendre le dernier parent au démarrage. Il contient l’identifiant, le dossier et, le cas échéant, les références du [dernier tour de coordination](coordination-models.md). Ce reçu ne donne aucun droit. Quand il désigne le fil demandé, la reprise automatique comme la reprise explicite exigent une racine persistante déchargée, avec `id === sessionId`, dans le même dossier, sans parent, fork ni rattachement. Un écart laisse le reçu intact.
+L’[adaptateur](../../packages/codex-adapter/src/sessions/guard-recovery.ts) garde aussi un reçu privé `guarded-parent` pour tenter de reprendre le dernier parent au démarrage. Il contient l’identifiant, le dossier et, le cas échéant, les références du [dernier tour de coordination](coordination-models.md). Ce reçu ne donne aucun droit. Quand il désigne le fil demandé, la reprise automatique comme la reprise explicite exigent une racine persistante déchargée, avec `id === sessionId`, dans le même dossier, sans parent, fork ni rattachement. Un écart laisse le reçu intact.
 
 Pendant cette tentative, chaque interception locale d’une reprise native de ce parent peut attendre jusqu’à deux secondes. L’intercepteur laisse passer les options exactes de reprise encadrée, y compris le modèle enfant éventuel. Le texte des instructions seul ne suffit pas. La demande native repart inchangée, même en cas d’échec. Cette attente ne couvre ni les requêtes déjà parties ni les autres fenêtres.
 

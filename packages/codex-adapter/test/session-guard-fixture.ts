@@ -1,7 +1,7 @@
 import type { AppServer, Worktrees } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 import { child, thread } from "./session-threads.ts"
 
 export const userModel = "gpt-6.3-astra"

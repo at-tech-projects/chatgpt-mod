@@ -10,7 +10,7 @@ Un plugin peut avoir besoin de créer un enfant, de lui adresser une consigne pu
 
 ## Décision
 
-**Le mode strict est indisponible sur les profils officiels.** Pour un identifiant valide, [l’adaptateur officiel](../../packages/codex-adapter/src/session-protection.ts) répond localement `blocked` à `Sessions.protection` et à `Sessions.createProtected`, avec l’identifiant fourni et un motif. Ces appels n’émettent aucune RPC et ne créent aucun chat. `makeSessions` n’expose pas `spawnChild`. Un plugin qui exige une protection effective laisse le suivi accessible et refuse les mutations métier.
+**Le mode strict est indisponible sur les profils officiels.** Pour un identifiant valide, [l’adaptateur officiel](../../packages/codex-adapter/src/sessions/protection.ts) répond localement `blocked` à `Sessions.protection` et à `Sessions.createProtected`, avec l’identifiant fourni et un motif. Ces appels n’émettent aucune RPC et ne créent aucun chat. `makeSessions` n’expose pas `spawnChild`. Un plugin qui exige une protection effective laisse le suivi accessible et refuse les mutations métier.
 
 ### Réservation dans l’hôte
 

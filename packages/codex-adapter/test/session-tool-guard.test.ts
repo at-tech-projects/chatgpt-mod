@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { guardedSessionFlags } from "../src/guard-config.ts"
+import { guardedSessionFlags } from "../src/sessions/guard-config.ts"
 import {
   agent,
   fixture,

@@ -8,9 +8,9 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { protectSessions } from "./session-protection.ts"
-import { toolGuard } from "./session-tool-guard.ts"
-import { sessionEvents } from "./sessions-events.ts"
+import { protectSessions } from "./protection.ts"
+import { toolGuard } from "./tool-guard.ts"
+import { sessionEvents } from "./events.ts"
 import {
   agentQuery,
   Children,
@@ -39,8 +39,8 @@ import {
   toTurn,
   TurnPage,
   TurnsQuery,
-} from "./sessions-protocol.ts"
-import { settings } from "./sessions-settings.ts"
+} from "./protocol.ts"
+import { settings } from "./settings.ts"
 
 const ThreadRef = Schema.Struct({ threadId: Id })
 const TurnRef = Schema.Struct({ threadId: Id, turnId: Id })

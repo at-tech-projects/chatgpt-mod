@@ -8,7 +8,7 @@ import { Effect, Function } from "effect"
 
 import { collectWitness, runStrictConformance } from "../src/conformance/strict.ts"
 import { selectProfile } from "../src/profiles.ts"
-import { makeSessionSurfaces } from "../src/session-surfaces.tsx"
+import { makeSessionSurfaces } from "../src/sessions/surfaces.tsx"
 import { makeUiServices } from "../src/ui-services.ts"
 
 const appVersion = "26.1201.41126"

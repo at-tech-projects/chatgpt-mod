@@ -13,7 +13,7 @@ import {
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 import { completed, probeProvider } from "./parent-hooks.ts"
 import { editModel, prompts } from "./session-live-provider.ts"
 import { connectProfile, liveProfile } from "./session-live-server.ts"

@@ -12,7 +12,7 @@ import {
   toMode,
   toThread,
   toTurn,
-} from "./sessions-protocol.ts"
+} from "./protocol.ts"
 
 const Started = Schema.Struct({ thread: Thread })
 const Changed = Schema.Struct({ threadId: Id, status: Status })

@@ -8,9 +8,9 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { toChatItem } from "./items.ts"
-import { Turn } from "./protocol.ts"
-import { isDispatch } from "./session-dispatch.ts"
+import { toChatItem } from "../items.ts"
+import { Turn } from "../protocol.ts"
+import { isDispatch } from "./dispatch.ts"
 
 export const Id = Schema.String.check(Schema.isPattern(/\S/u))
 export const Empty = Schema.Record(Schema.String, Schema.Never)

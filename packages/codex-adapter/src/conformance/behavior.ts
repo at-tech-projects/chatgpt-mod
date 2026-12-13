@@ -110,7 +110,7 @@ const chatEvidence = (witness: Witness | undefined, profile: BuildProfile): read
         views: agent.views.slice(0, witness?.agent?.views.length),
         nativeVisible: agent.nativeVisible.slice(0, witness?.agent?.nativeVisible.length),
       },
-      `${profile.source} (sessionSurfaces.agent) and src/session-surfaces.tsx`,
+      `${profile.source} (sessionSurfaces.agent) and src/sessions/surfaces.tsx`,
     ),
     compare(
       "behavior.chat.routing",

@@ -10,7 +10,7 @@ import {
 import { Effect, Function } from "effect"
 
 import type { AdapterEnvironment } from "../plugin.ts"
-import { makeSessions } from "../sessions.ts"
+import { makeSessions } from "../sessions/host.ts"
 import type { Witness } from "./behavior.ts"
 
 type Turns = NonNullable<Witness["turns"]>

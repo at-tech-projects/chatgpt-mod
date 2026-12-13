@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { type AppServer, AppServerError, type SessionEvent } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 import { child, thread } from "./session-threads.ts"
 
 const fork = { ...thread, id: "F", forkedFromId: "A", attachedToThreadId: "A" }

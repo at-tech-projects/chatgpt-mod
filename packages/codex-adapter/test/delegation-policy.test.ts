@@ -13,7 +13,7 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect, Schema } from "effect"
 
 import { protectAppServer } from "../src/delegation-policy.ts"
-import { makeSessions } from "../src/sessions.ts"
+import { makeSessions } from "../src/sessions/host.ts"
 import { fakeBridge, fixture, startCore } from "./harness.ts"
 import { thread } from "./session-threads.ts"
 
