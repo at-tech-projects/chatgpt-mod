@@ -4,8 +4,9 @@ import { repositoryMetadata } from "@chatgpt-mod/shared"
 import { Effect } from "effect"
 
 import { digest } from "../persistence/digest.ts"
-import { readStorageFile } from "../storage-files.ts"
-import { absent, canonical, identity, localPath } from "../worktree-files.ts"
+import { localPath } from "../persistence/local-path.ts"
+import { readStorageFile } from "../persistence/storage-files.ts"
+import { absent, canonical, identity } from "./files.ts"
 
 const notRepository = () => "NotRepository" as const
 

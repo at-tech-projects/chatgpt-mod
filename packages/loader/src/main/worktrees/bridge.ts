@@ -1,24 +1,10 @@
-import { BridgeChannels, ModConfig, WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
+import { BridgeChannels, WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 import type { WebContents } from "electron"
 
-import { handleBridge, hasPagePlugin } from "./electron.ts"
-import { readStorageConfig } from "./storage-files.ts"
-import { worktreeAccessHandler } from "./worktree-access.ts"
-import { localPath } from "./worktree-files.ts"
+import { type BridgeRunner, handleBridge } from "../electron.ts"
+import { authorizeWorktreeRoot } from "../projects/authorization.ts"
 import { handleWorktree } from "./worktree.ts"
-
-const decodeConfig = Schema.decodeUnknownEffect(Schema.fromJsonString(ModConfig))
-
-export const authorizedConfig = (file: string, sender: WebContents, plugin: string) =>
-  readStorageConfig(file).pipe(
-    Effect.flatMap(decodeConfig),
-    Effect.mapError(() => "Unavailable" as const),
-    Effect.filterOrFail(
-      (config) => hasPagePlugin(sender, plugin) && config.plugins[plugin]?.enabled !== false,
-      () => "PermissionDenied" as const,
-    ),
-  )
 
 export type WorktreeBackend = typeof handleWorktree
 const strict = { onExcessProperty: "error" } as const
@@ -36,14 +22,12 @@ const worktreeHandler =
         Effect.mapError(() => "InvalidRequest" as const),
       )
       // Recheck the page and the mapping after waiting for other windows.
-      const { worktreeProjects } = yield* authorizedConfig(configFile, sender, request.plugin)
-      const { projectId } = request
-      const root =
-        worktreeProjects && Object.hasOwn(worktreeProjects, projectId)
-          ? worktreeProjects[projectId]
-          : undefined
-      if (root === undefined || !localPath(root))
-        return yield* Effect.fail("PermissionDenied" as const)
+      const root = yield* authorizeWorktreeRoot(
+        configFile,
+        sender,
+        request.plugin,
+        request.projectId,
+      )
       if (request._tag === "Available") return { _tag: "Available" } as const
       const expected = request._tag === "Release" ? "Released" : "Ready"
       const failure =
@@ -64,12 +48,9 @@ const worktreeHandler =
 
 export const installWorktreeBridge = (
   file: string,
-  writes: Semaphore.Semaphore,
-  run: <A>(effect: Effect.Effect<A>) => Promise<A>,
+  run: BridgeRunner,
   backend?: WorktreeBackend,
 ) => {
   const worktree = worktreeHandler(file, backend)
-  const access = worktreeAccessHandler(file, writes)
   handleBridge(BridgeChannels.worktree, (payload, sender) => run(worktree(payload, sender)))
-  handleBridge(BridgeChannels.worktreeAccess, (payload, sender) => run(access(payload, sender)))
 }

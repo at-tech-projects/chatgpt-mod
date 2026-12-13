@@ -15,8 +15,8 @@ import {
 } from "./electron.ts"
 import { injectInto } from "./inject.ts"
 import { installNativeBridge } from "./native-bridge.ts"
+import { codexHomeOf, guardSharedConfig, officialAppDirOf } from "./persistence/shared-config.ts"
 import { resolveSettings } from "./settings.ts"
-import { codexHomeOf, guardSharedConfig, officialAppDirOf } from "./shared-config.ts"
 
 /** The main process has no visible console: logs go to loader.log next to the loader. */
 const fileLogger = (file: string) =>

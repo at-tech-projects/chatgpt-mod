@@ -1,12 +1,12 @@
 import { type TrackerReply, TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect, Option, Schema, Semaphore } from "effect"
 
-import { trackerFolder } from "./tracker-files.ts"
-import { runGh } from "./tracker-gh.ts"
-import { github } from "./tracker-github.ts"
-import { localKey } from "./tracker-local.ts"
-import { markdown } from "./tracker-markdown.ts"
-import { sqlite } from "./tracker-sqlite.ts"
+import { trackerFolder } from "./files.ts"
+import { runGh } from "./gh.ts"
+import { github } from "./github.ts"
+import { localKey } from "./local.ts"
+import { markdown } from "./markdown.ts"
+import { sqlite } from "./sqlite.ts"
 
 const localLock = Semaphore.makeUnsafe(1)
 const decode = Schema.decodeUnknownOption(TrackerRequest, { onExcessProperty: "error" })

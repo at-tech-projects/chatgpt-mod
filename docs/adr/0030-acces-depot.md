@@ -10,7 +10,7 @@ Le bouton **Lancer** suffit pour démarrer depuis une session encadrée ouverte 
 
 ## Contrôles
 
-Le [pont](../../packages/loader/src/main/worktree-access.ts) vérifie la page et le plugin, les métadonnées et le chemin local. Il refuse les redirections et ne cherche pas de dépôt dans les dossiers parents. Il affiche la racine résolue dans la fenêtre active. **Annuler** est le choix par défaut. La page partagée ne constitue pas une attestation du chemin par le moteur. La confirmation native reste donc nécessaire avant tout nouveau droit.
+Le [pont](../../packages/loader/src/main/projects/repository-access.ts) vérifie la page et le plugin, les métadonnées et le chemin local. Il refuse les redirections et ne cherche pas de dépôt dans les dossiers parents. Il affiche la racine résolue dans la fenêtre active. **Annuler** est le choix par défaut. La page partagée ne constitue pas une attestation du chemin par le moteur. La confirmation native reste donc nécessaire avant tout nouveau droit.
 
 Le processus principal vérifie à nouveau le dossier et le dépôt, puis la présence d’un commit avec Git. Il sérialise la publication avec les réglages, vérifie la révision du fichier et réserve le même fichier temporaire exclusif que la CLI. L’association dans `config.json` survit au redémarrage. Un conflit laisse la configuration existante en place. Une révocation arrête les nouvelles utilisations du dépôt. Un nouveau consentement exige une nouvelle action de l’utilisateur. Le profil officiel et `config.toml` ne servent jamais à enregistrer cet accord.
 

@@ -4,8 +4,8 @@ import type { DatabaseSync } from "node:sqlite"
 import type { TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { corrupt, regularFile, unavailable } from "./tracker-files.ts"
-import { decodeRow, page, pageSize, plan, ticket } from "./tracker-local.ts"
+import { corrupt, regularFile, unavailable } from "./files.ts"
+import { decodeRow, page, pageSize, plan, ticket } from "./local.ts"
 
 const create = `CREATE TABLE tickets (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,

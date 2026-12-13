@@ -4,9 +4,9 @@ import { join } from "node:path"
 import type { TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import { publishStorageFile, readStorageFile } from "./storage-files.ts"
-import { corrupt, unavailable } from "./tracker-files.ts"
-import { decodeRow, page, pageSize, plan, type Row, ticket } from "./tracker-local.ts"
+import { publishStorageFile, readStorageFile } from "../persistence/storage-files.ts"
+import { corrupt, unavailable } from "./files.ts"
+import { decodeRow, page, pageSize, plan, type Row, ticket } from "./local.ts"
 
 const format = ({ id, title, state, revision, initial, body }: Row) =>
   [

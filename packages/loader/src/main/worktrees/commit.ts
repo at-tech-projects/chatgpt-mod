@@ -4,12 +4,12 @@ import { basename, dirname, join } from "node:path"
 import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { digest } from "./persistence/digest.ts"
-import { publishStorageFile, readStorageFile } from "./storage-files.ts"
-import { safePaths, snapshot, type WriteRequest } from "./worktree-changes.ts"
-import { conflict, fileVersion, oid, type Receipt, stillOwned } from "./worktree-files.ts"
-import { branchHead, git, type Target, verify } from "./worktree-git.ts"
-import { prepare, publish, unchanged, withIndex } from "./worktree-index.ts"
+import { digest } from "../persistence/digest.ts"
+import { publishStorageFile, readStorageFile } from "../persistence/storage-files.ts"
+import { safePaths, snapshot, type WriteRequest } from "./changes.ts"
+import { conflict, fileVersion, oid, type Receipt, stillOwned } from "./files.ts"
+import { prepare, publish, unchanged, withIndex } from "./git-index.ts"
+import { branchHead, git, type Target, verify } from "./git.ts"
 
 type Lease = Target & { readonly file: string; readonly receipt: Receipt }
 type Lookup = Extract<WorktreeRequest, { _tag: "CommitReceipt" }>

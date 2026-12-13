@@ -119,6 +119,8 @@ export const handleBridge = (
   })
 }
 
+export type BridgeRunner = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>
+
 /** Sends a bridge event to every app:// page of every window. */
 export const broadcast = (channel: string, payload: unknown) => {
   for (const contents of allWebContents.getAllWebContents()) {

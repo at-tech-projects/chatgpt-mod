@@ -3,7 +3,7 @@ import { execFile } from "node:child_process"
 import type { TrackerReply } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import { unavailable } from "./tracker-files.ts"
+import { unavailable } from "./files.ts"
 
 type Output = { readonly stdout: string; readonly failed: boolean }
 

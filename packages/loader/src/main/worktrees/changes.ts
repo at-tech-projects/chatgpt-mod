@@ -5,17 +5,11 @@ import { join } from "node:path"
 import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { digest } from "./persistence/digest.ts"
-import { readStorageFile } from "./storage-files.ts"
-import {
-  conflict,
-  fileVersion,
-  oid,
-  unavailable,
-  versionOf,
-  windowsName,
-} from "./worktree-files.ts"
-import { checkIndex, git, type Git, type Target } from "./worktree-git.ts"
+import { digest } from "../persistence/digest.ts"
+import { windowsName } from "../persistence/local-path.ts"
+import { readStorageFile } from "../persistence/storage-files.ts"
+import { conflict, fileVersion, oid, unavailable, versionOf } from "./files.ts"
+import { checkIndex, git, type Git, type Target } from "./git.ts"
 
 const denied = () => "PermissionDenied" as const
 const dirty = () => "Dirty" as const

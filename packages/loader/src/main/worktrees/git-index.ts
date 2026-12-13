@@ -3,9 +3,9 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import type { snapshot } from "./worktree-changes.ts"
-import { conflict, fileVersion, oid, unavailable } from "./worktree-files.ts"
-import { git, type Git, type Target } from "./worktree-git.ts"
+import type { snapshot } from "./changes.ts"
+import { conflict, fileVersion, oid, unavailable } from "./files.ts"
+import { git, type Git, type Target } from "./git.ts"
 
 type Snapshot = Effect.Success<ReturnType<typeof snapshot>>
 interface Index {

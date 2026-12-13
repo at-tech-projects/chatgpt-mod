@@ -1,16 +1,21 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, rmdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect, Exit } from "effect"
 
-import { withSetting, writeSetting } from "../src/main/config-store.ts"
+import { withSetting, writeSetting } from "../src/main/persistence/config-store.ts"
 import { readBridge, windowPanelOf } from "../src/renderer/bridge.ts"
 
 const roots: Array<string> = []
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  await Promise.all(
+    roots.splice(0).map(async (root) => {
+      await rm(join(root, "config.json"), { force: true })
+      await rmdir(root)
+    }),
+  )
 })
 
 const tempFile = async (content?: string) => {

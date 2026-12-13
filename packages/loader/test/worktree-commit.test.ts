@@ -6,8 +6,8 @@ import { join } from "node:path"
 import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import type { Git } from "../src/main/worktree-git.ts"
-import { makeWorktreeHandler } from "../src/main/worktree.ts"
+import type { Git } from "../src/main/worktrees/git.ts"
+import { makeWorktreeHandler } from "../src/main/worktrees/worktree.ts"
 import { fixture, preflight, ready, release, request } from "./worktree-fixture.ts"
 
 const base = "a".repeat(40)

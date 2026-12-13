@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import type { TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { digest } from "./persistence/digest.ts"
+import { digest } from "../persistence/digest.ts"
 
 const exists = Schema.is(Schema.Struct({ code: Schema.Literal("EEXIST") }))
 const missing = Schema.is(Schema.Struct({ code: Schema.Literal("ENOENT") }))

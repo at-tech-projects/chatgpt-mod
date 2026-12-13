@@ -3,17 +3,9 @@ import { dirname, join, resolve } from "node:path"
 
 import { Config, Effect } from "effect"
 
-import { digest } from "./persistence/digest.ts"
-import {
-  absent,
-  conflict,
-  gitfile,
-  identity,
-  localPath,
-  oid,
-  samePath,
-  unavailable,
-} from "./worktree-files.ts"
+import { digest } from "../persistence/digest.ts"
+import { localPath } from "../persistence/local-path.ts"
+import { absent, conflict, gitfile, identity, oid, samePath, unavailable } from "./files.ts"
 
 type GitFailure = "Unavailable" | "Unconfirmed"
 export type Git = (

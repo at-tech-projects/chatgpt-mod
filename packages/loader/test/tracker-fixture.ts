@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { TrackerReply, type TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { handleTracker } from "../src/main/tracker.ts"
+import { handleTracker } from "../src/main/trackers/tracker.ts"
 
 const clean = async (folder: string): Promise<void> => {
   const entries = await readdir(folder, { withFileTypes: true })

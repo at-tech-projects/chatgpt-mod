@@ -1,25 +1,14 @@
 import type { BigIntStats } from "node:fs"
 import { lstat, mkdir, readdir, realpath } from "node:fs/promises"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, join, relative, resolve } from "node:path"
 
 import { Effect, Schema } from "effect"
 
-import { digest } from "./persistence/digest.ts"
-import { publishStorageFile, readStorageFile } from "./storage-files.ts"
+import { digest } from "../persistence/digest.ts"
+import { publishStorageFile, readStorageFile } from "../persistence/storage-files.ts"
 
 export const unavailable = () => "Unavailable" as const
 export const conflict = () => "Conflict" as const
-
-const device = /^(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]|conin\$|conout\$) *(?:\.|$)/iu
-export const windowsName = (part: string) =>
-  !device.test(part) && !/[. ]$/u.test(part) && !/[<>:"|?*]/u.test(part)
-
-export const localPath = (path: string) =>
-  isAbsolute(path) &&
-  !/^[\\/]{2}|\p{Cc}/u.test(path) &&
-  !path.split(/[\\/]/u).includes("..") &&
-  (sep !== "\\" ||
-    (/^[A-Za-z]:[\\/]/u.test(path) && path.slice(3).split(/[\\/]/u).every(windowsName)))
 
 const missing = Schema.is(Schema.Struct({ code: Schema.Literal("ENOENT") }))
 const exists = Schema.is(Schema.Struct({ code: Schema.Literal("EEXIST") }))

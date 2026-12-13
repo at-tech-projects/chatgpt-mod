@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rm, rmdir, unlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -9,7 +9,23 @@ import { type AppPage, injectInto } from "../src/main/inject.ts"
 
 const roots: Array<string> = []
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  await Promise.all(
+    roots.splice(0).map(async (root) => {
+      const plugins = join(root, "plugins")
+      await Promise.all(
+        (await readdir(plugins)).map(async (dir) => {
+          const path = join(plugins, dir)
+          await rm(join(path, "plugin.json"), { force: true })
+          await rm(join(path, "renderer.js"), { force: true })
+          await rmdir(path)
+        }),
+      )
+      await rmdir(plugins)
+      await rm(join(root, "config.json"), { force: true })
+      await unlink(join(root, "renderer-host.js"))
+      await rmdir(root)
+    }),
+  )
 })
 
 const fixture = async (config: unknown) => {

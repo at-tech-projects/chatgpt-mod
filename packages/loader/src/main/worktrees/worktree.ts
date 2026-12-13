@@ -5,14 +5,14 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { type WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 
-import { digest } from "./persistence/digest.ts"
-import { worktreeCommit } from "./worktree-commit.ts"
+import { digest } from "../persistence/digest.ts"
+import { localPath } from "../persistence/local-path.ts"
+import { worktreeCommit } from "./commit.ts"
 import {
   absent,
   canonical,
   conflict,
   createDirectory,
-  localPath,
   readReceipt,
   type Receipt,
   remainingDirectory,
@@ -20,7 +20,7 @@ import {
   stillOwned,
   storage,
   unavailable,
-} from "./worktree-files.ts"
+} from "./files.ts"
 import {
   branchHead,
   clean,
@@ -31,7 +31,7 @@ import {
   runGit,
   type Target,
   verify,
-} from "./worktree-git.ts"
+} from "./git.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
 const invalid = () => "InvalidRequest" as const

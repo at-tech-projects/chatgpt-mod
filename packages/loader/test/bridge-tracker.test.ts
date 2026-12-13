@@ -2,13 +2,15 @@ import { expect, mock, test } from "bun:test"
 import { EventEmitter } from "node:events"
 import { mkdir, mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import {
   BRIDGE_GLOBAL,
   BridgeChannels,
   type TrackerReply,
   type TrackerRequest,
+  type WorktreeReply,
+  type WorktreeRequest,
 } from "@chatgpt-mod/protocol"
 import { openTracker, PluginContext, Trackers } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
@@ -65,16 +67,22 @@ const openWindow = () => {
   sender.emit("dom-ready")
   const current = pages[0]
   const handler = handlers.get(BridgeChannels.tracker)
-  if (current === undefined || handler === undefined) throw new Error("Missing tracker bridge")
+  const worktree = handlers.get(BridgeChannels.worktree)
+  if (current === undefined || handler === undefined || worktree === undefined)
+    throw new Error("Missing bridge")
   return {
     current,
     navigate: () => sender.emit("did-navigate"),
     send: (payload: unknown, senderFrame: unknown = top) =>
       handler({ sender, senderFrame }, payload),
+    worktree: (payload: WorktreeRequest) => worktree({ sender, senderFrame: top }, payload),
   }
 }
 
-const fixture = async (respond: (request: TrackerRequest) => Effect.Effect<TrackerReply>) => {
+const fixture = async (
+  respond: (request: TrackerRequest) => Effect.Effect<TrackerReply>,
+  worktrees?: () => Effect.Effect<WorktreeReply>,
+) => {
   const root = await mkdtemp(join(tmpdir(), "chatgpt-mod-bridge-"))
   const configFile = join(root, "config.json")
   const hostFile = join(root, "renderer-host.js")
@@ -87,11 +95,16 @@ const fixture = async (respond: (request: TrackerRequest) => Effect.Effect<Track
   await writeFile(bundle, "")
   await writeFile(configFile, "{}")
   const requests: TrackerRequest[] = []
-  installBridge(configFile, Effect.runPromise, (file, request) => {
-    expect(file).toBe(configFile)
-    requests.push(request)
-    return respond(request)
-  })
+  installBridge(
+    configFile,
+    Effect.runPromise,
+    (file, request) => {
+      expect(file).toBe(configFile)
+      requests.push(request)
+      return respond(request)
+    },
+    worktrees,
+  )
   const load = async () => {
     const window = openWindow()
     await Effect.runPromise(
@@ -211,4 +224,44 @@ test("backend defects and undeclared response fields cannot cross IPC", async ()
   expect(await f.send(list)).toEqual(unavailable)
   expect(await f.send(create)).toEqual({ _tag: "Error", code: "Unconfirmed" })
   expect(f.requests).toEqual([list, create])
+})
+
+test("tracker mutations use the current plugin permission independently of a busy worktree", async () => {
+  const started = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<WorktreeReply>()
+  await using f = await fixture(
+    () => Effect.succeed(saved),
+    () => {
+      started.resolve()
+      return Effect.promise(() => finish.promise)
+    },
+  )
+  const root = dirname(f.configFile)
+  const ready = {
+    _tag: "Ready",
+    cwd: join(root, "checkout"),
+    branch: "ticket",
+    head: "abc",
+  } as const
+  await writeFile(f.configFile, JSON.stringify({ worktreeProjects: { [target.projectId]: root } }))
+  const other = await f.load()
+  const pending = f.worktree({
+    _tag: "Acquire",
+    plugin: target.plugin,
+    projectId: target.projectId,
+    chatId: "chat",
+    agentId: "child",
+    key: "ticket",
+  })
+  await started.promise
+  try {
+    await writeFile(f.configFile, "{}")
+    expect(await other.send(create)).toEqual(saved)
+    await writeFile(f.configFile, '{"plugins":{"demo":{"enabled":false}}}')
+    expect(await other.send(create)).toEqual(denied)
+    expect(f.requests).toEqual([create])
+  } finally {
+    finish.resolve(ready)
+  }
+  expect(await pending).toEqual(ready)
 })
