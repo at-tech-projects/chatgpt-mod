@@ -1,18 +1,12 @@
-import { createContext, type ReactElement, type ReactNode, use, useRef } from "react"
+import { type ReactElement, type ReactNode, use } from "react"
 
 import { Icon, type IconGlyph } from "./icon.tsx"
 import type { IconName } from "./icons.ts"
-import { FloatingList, useListNavigation } from "./internal/floating.tsx"
 import { focusOnPointer } from "./internal/focus.ts"
-import { type Placement, usePopover } from "./internal/popover.ts"
+import { MenuContext, MenuRoot, useMenu } from "./internal/menu.tsx"
+import type { Placement } from "./internal/popover.ts"
 import { bindTrigger, type TriggerProps } from "./internal/trigger.ts"
 import { formatShortcut } from "./kbd.tsx"
-import { UiStyles } from "./styles/index.tsx"
-
-const ITEM = "[role=menuitem],[role=menuitemcheckbox]"
-
-/** Lets items close the menu they belong to (and give focus back). */
-export const MenuContext = createContext<{ readonly close: () => void } | null>(null)
 
 export interface MenuProps {
   /** The element that opens the menu (Button, IconButton…). */
@@ -32,46 +26,20 @@ export const Menu = ({
   placement = "bottom-start",
   ...state
 }: MenuProps) => {
-  const pop = usePopover(state)
-  const list = useRef<HTMLElement>(null)
-  const nav = useListNavigation({
-    list,
-    open: pop.open,
-    items: ITEM,
-    onTab: () => {
-      pop.close()
-    },
-  })
-  const boundTrigger = bindTrigger(trigger, pop, {
+  const menu = useMenu("[role=menuitem],[role=menuitemcheckbox]", state)
+  const boundTrigger = bindTrigger(trigger, menu.pop, {
     haspopup: "menu",
     onKeyDown: (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
       event.preventDefault()
-      nav.openFrom(event.key)
-      pop.setOpen(true)
+      menu.openFrom(event.key)
+      menu.pop.setOpen(true)
     },
   })
   return (
-    <MenuContext
-      value={{
-        close: () => {
-          pop.close(true)
-        },
-      }}
-    >
-      <UiStyles />
-      {boundTrigger}
-      <FloatingList
-        pop={pop}
-        list={list}
-        role="menu"
-        label={label}
-        placement={placement}
-        onKeyDown={nav.onKeyDown}
-      >
-        {children}
-      </FloatingList>
-    </MenuContext>
+    <MenuRoot menu={menu} trigger={boundTrigger} label={label} placement={placement}>
+      {children}
+    </MenuRoot>
   )
 }
 

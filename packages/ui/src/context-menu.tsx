@@ -1,9 +1,7 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react"
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from "react"
 
-import { FloatingList, useListNavigation } from "./internal/floating.tsx"
-import { usePopover } from "./internal/popover.ts"
-import { MenuContext } from "./menu.tsx"
-import { UiStyles } from "./styles/index.tsx"
+import { MenuRoot, useMenu } from "./internal/menu.tsx"
+import type { usePopover } from "./internal/popover.ts"
 
 export interface ContextMenuProps {
   /** The menu items (MenuItem, MenuSeparator…). */
@@ -15,7 +13,6 @@ export interface ContextMenuProps {
 const isMenuKey = (event: KeyboardEvent) =>
   event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")
 
-/** Opens a menu at the pointer on right click, or with Shift+F10 / the context menu key. */
 /** Opening at a point; focus returns to the element focused before opening. */
 const useOpenAtPoint = (pop: ReturnType<typeof usePopover>) => {
   const [point, setPoint] = useState({ x: 0, y: 0 })
@@ -40,41 +37,23 @@ const useOpenAtPoint = (pop: ReturnType<typeof usePopover>) => {
   return { point, onContextMenu, onKeyDown }
 }
 
+/** Opens a menu at the pointer on right click, or with Shift+F10 / the context menu key. */
 export const ContextMenu = ({ menu, children, label }: ContextMenuProps) => {
-  const pop = usePopover({})
-  const list = useRef<HTMLElement>(null)
-  const { point, onContextMenu, onKeyDown } = useOpenAtPoint(pop)
-  const nav = useListNavigation({
-    list,
-    open: pop.open,
-    items: "[role^=menuitem]",
-    onTab: () => {
-      pop.close()
-    },
-  })
+  const root = useMenu("[role^=menuitem]")
+  const { point, onContextMenu, onKeyDown } = useOpenAtPoint(root.pop)
   return (
-    <MenuContext
-      value={{
-        close: () => {
-          pop.close(true)
-        },
-      }}
+    <MenuRoot
+      menu={root}
+      trigger={
+        <div className="cgm-context-target" onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
+          {children}
+        </div>
+      }
+      label={label}
+      placement="point"
+      style={{ left: point.x, top: point.y }}
     >
-      <UiStyles />
-      <div className="cgm-context-target" onContextMenu={onContextMenu} onKeyDown={onKeyDown}>
-        {children}
-      </div>
-      <FloatingList
-        pop={pop}
-        list={list}
-        role="menu"
-        label={label}
-        placement="point"
-        style={{ left: point.x, top: point.y }}
-        onKeyDown={nav.onKeyDown}
-      >
-        {menu}
-      </FloatingList>
-    </MenuContext>
+      {menu}
+    </MenuRoot>
   )
 }
