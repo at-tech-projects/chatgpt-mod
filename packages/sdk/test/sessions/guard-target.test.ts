@@ -65,3 +65,28 @@ test("a chat already reserved by a plugin is never accepted as the new session",
 test("without the capability the operation is absent rather than refusing silently", () => {
   expect(makeTestSessions({}).service.createGuardedAt).toBeUndefined()
 })
+
+test("a discussion checks both the original and current reservation before sending", () => {
+  const calls: string[] = []
+  const { service } = makeTestSessions({
+    startGuardedDiscussion: (_, text) => {
+      calls.push(text)
+      return Effect.die("Unexpected discussion")
+    },
+  })
+  const discuss = service.startGuardedDiscussion
+  if (!discuss) throw new Error("Missing discussion")
+  const early = discuss("root", "before")
+  const { late } = Effect.runSync(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* service.requireDelegation("root")
+        expect((yield* Effect.flip(early)).reason).toBe("invalid")
+        return { late: discuss("root", "during") }
+      }),
+    ),
+  )
+  expect(Effect.runSync(Effect.flip(late)).reason).toBe("invalid")
+  expect(Effect.runSync(Effect.flip(discuss("root", "  "))).reason).toBe("invalid")
+  expect(calls).toEqual([])
+})

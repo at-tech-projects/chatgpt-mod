@@ -48,7 +48,12 @@ export const protectSessions = (
   guard?: ReturnType<typeof toolGuard>,
 ) =>
   withSessionProtection(
-    { ...sessions, ...unsupported, ...guard?.operations },
+    {
+      ...sessions,
+      ...unsupported,
+      ...guard?.operations,
+      ...(guard && { startGuardedDiscussion: guard.discussion(sessions.startTurn) }),
+    },
     undefined,
     guard?.provision,
   )

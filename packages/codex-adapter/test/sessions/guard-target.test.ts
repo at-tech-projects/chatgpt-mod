@@ -34,6 +34,32 @@ test("a new-chat request starts the same guarded parent, named after the request
   expect(sent("turn/start")).toEqual([])
 })
 
+test("an opening discussion sends user input to the guarded root, separate from dispatch", () => {
+  const { service, sent } = fixture()
+  Effect.runSync(
+    Effect.scoped(
+      Effect.gen(function* () {
+        if (!service.createGuardedAt) throw new Error("Missing guard")
+        const { chatId } = yield* service.createGuardedAt(request)
+        if (!service.startGuardedDiscussion) throw new Error("Missing discussion")
+        yield* service.startGuardedDiscussion(chatId, "Which topic?")
+        yield* service.requireDelegation(chatId)
+        yield* service.protection(chatId)
+        yield* Effect.flip(service.startTurn(chatId, "Another turn"))
+        yield* Effect.flip(service.startGuardedDiscussion(chatId, "Another turn"))
+        expect(sent("thread/settings/update")).toEqual([{ threadId: parent.id, model: userModel }])
+        expect(sent("turn/start")).toEqual([
+          {
+            threadId: parent.id,
+            model: v1.model,
+            input: [{ type: "text", text: "Which topic?", text_elements: [] }],
+          },
+        ])
+      }),
+    ),
+  )
+})
+
 test("without a name or a model the parent keeps the coordination title and the Codex default", () => {
   const { service, sent } = fixture()
   if (!service.createGuardedAt) throw new Error("Missing guard")

@@ -10,8 +10,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, type Result, Schema } from "effect"
 
-import { coordinationModels, provisionAgent, type Send } from "./coordination-models.ts"
-import { type GuardScope, type LocalGuard, sessionFlags } from "./guard-config.ts"
+import * as coordination from "./coordination-models.ts"
+import { type GuardScope, type LocalGuard, sessionFlags, worktreePolicy } from "./guard-config.ts"
 import { guardableRoot, managedWorktree, unchangedRoot } from "./protection.ts"
 import { Empty, Thread } from "./protocol.ts"
 
@@ -107,7 +107,7 @@ const openParent =
     Effect.gen(function* () {
       const source = yield* read(id)
       if (!canOpen(source, resume)) return blocked(id)
-      const choice = yield* Effect.result(coordinationModels(server, source.model))
+      const choice = yield* Effect.result(coordination.coordinationModels(server, source.model))
       if (!resume && choice._tag === "Failure") return blocked(id, choice.failure.message)
       if (!unchangedRoot(source, yield* read(id))) return blocked(id)
       const options = sessionFlags(
@@ -144,7 +144,7 @@ const openTarget =
     Effect.gen(function* () {
       if (!guard.localFolder.test(target.cwd) || managedWorktree.test(target.cwd))
         return yield* refused("Ce dossier ne peut pas accueillir une session encadrée.")
-      const choice = yield* Effect.result(coordinationModels(server, target.model))
+      const choice = yield* Effect.result(coordination.coordinationModels(server, target.model))
       if (choice._tag === "Failure") return yield* refused(choice.failure.message)
       const raw = yield* server.request("thread/start", {
         ...sessionFlags(guard, choice.success.child, settings),
@@ -184,24 +184,13 @@ const ready = (parent: SessionThread, agent: SessionThread, cwd: string) =>
 const validTarget = (value: unknown) =>
   Schema.is(WorktreeRequest)(value) && value._tag === "Preflight"
 
-const worktreeSandbox = (readOnly: boolean) =>
-  readOnly
-    ? { type: "readOnly", networkAccess: false }
-    : {
-        type: "workspaceWrite",
-        writableRoots: [],
-        networkAccess: false,
-        excludeTmpdirEnvVar: true,
-        excludeSlashTmp: true,
-      }
-
 const worktreeTurn =
   (
     server: AppServer["Service"],
     guard: LocalGuard,
     read: Service["read"],
     host: Host,
-    send: Send,
+    send: coordination.Send,
   ) =>
   (readOnly: boolean): NonNullable<Service["startWorktreeTurn"]> =>
   (target, text, options) =>
@@ -224,19 +213,14 @@ const worktreeTurn =
         parent.model !== null
           ? { ...options, model: parent.model }
           : options
-      return yield* send(agentId, text, settings, {
-        cwd: agent.cwd,
-        runtimeWorkspaceRoots: [agent.cwd],
-        approvalPolicy: "never",
-        sandboxPolicy: worktreeSandbox(readOnly),
-      })
+      return yield* send(agentId, text, settings, worktreePolicy(agent.cwd, readOnly))
     })
 
 export const toolGuard = (
   server: AppServer["Service"],
   read: Service["read"],
   { worktrees: host, guard }: GuardScope,
-  send: Send,
+  send: coordination.Send,
 ) => {
   const protection: Service["protection"] = (id) =>
     Effect.gen(function* () {
@@ -248,17 +232,18 @@ export const toolGuard = (
         !(yield* installed(server, guard, t))
       )
         return blocked(id)
-      const choice = yield* Effect.result(coordinationModels(server, t.model))
+      const choice = yield* Effect.result(coordination.coordinationModels(server, t.model))
       return (yield* recheck(server, guard, read, t)) ? guarded(id, choice) : blocked(id)
     }).pipe(Effect.orElseSucceed(() => blocked(id)))
 
   const start = worktreeTurn(server, guard, read, host, send)
+  const verify = (parent: SessionThread) =>
+    canOpen(parent, false)
+      ? recheck(server, guard, read, parent).pipe(Effect.orElseSucceed(() => false))
+      : Effect.succeed(false)
   return {
-    provision: provisionAgent(server, read, send, (parent) =>
-      canOpen(parent, false)
-        ? recheck(server, guard, read, parent).pipe(Effect.orElseSucceed(() => false))
-        : Effect.succeed(false),
-    ),
+    discussion: coordination.guardedDiscussion(server, read, verify),
+    provision: coordination.provisionAgent(server, read, send, verify),
     operations: {
       protection,
       createGuarded: openParent(server, guard, read, false),

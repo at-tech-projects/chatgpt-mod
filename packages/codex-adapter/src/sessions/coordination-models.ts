@@ -100,6 +100,28 @@ const restoreModel = (
     ),
   )
 
+// The server fixes the agent protocol on the first turn, even when it is only a question.
+// Keep ordinary user input and the host's reservation policy, never a dispatch tool output.
+export const guardedDiscussion =
+  (
+    server: Server,
+    read: Service["read"],
+    verify: (parent: SessionThread) => Effect.Effect<boolean>,
+  ) =>
+  (start: Service["startTurn"]): NonNullable<Service["startGuardedDiscussion"]> =>
+  (id, text) =>
+    Effect.gen(function* () {
+      const parent = yield* read(id)
+      const original = parent.model
+      if (!Schema.is(name)(original) || !text.trim())
+        return yield* unavailable("Discussion indisponible.")
+      const { model } = yield* coordinationModels(server, original)
+      if (!(yield* verify(parent))) return yield* unavailable("Contrôle local non confirmé.")
+      return yield* start(id, text, { model }).pipe(
+        Effect.onExit(() => restoreModel(server, read, id, model, original)),
+      )
+    })
+
 export const provisionAgent =
   (
     server: Server,

@@ -1,12 +1,13 @@
 import { Effect, Schema } from "effect"
 
+import { Id } from "../agents/agent-scope.ts"
 import {
   type GuardTargetOperation,
   parseGuardOptions,
   parseGuardTarget,
   Result,
 } from "./guard-options.ts"
-import { SessionError } from "./sessions.ts"
+import { SessionError, type Sessions } from "./sessions.ts"
 
 const failure = (reason: SessionError["reason"], message: string) =>
   Effect.fail(new SessionError({ reason, message }))
@@ -31,3 +32,19 @@ export const checkTarget =
         return Effect.succeed(result)
       }),
     )
+
+type Discussion = NonNullable<Sessions["Service"]["startGuardedDiscussion"]>
+
+// Check both when constructing and when running an effect. A deferred discussion
+// must not survive the reservation that refused it or enter one acquired later.
+export const checkDiscussion =
+  (send: Discussion, reserved: (id: string) => boolean): Discussion =>
+  (id, text) => {
+    const blocked = reserved(id)
+    return Effect.suspend(() => {
+      if (!Schema.is(Id)(id) || typeof text !== "string" || !text.trim())
+        return failure("invalid", "Invalid discussion")
+      if (blocked || reserved(id)) return failure("invalid", "Parent reserved for delegation")
+      return send(id, text)
+    })
+  }
