@@ -680,6 +680,74 @@ footer {
     gap: 18px;
   }
 }
+.mermaid-figure {
+  margin: 20px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mermaid-figure .expand {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+.mermaid-figure img,
+.diagram-viewer img {
+  display: block;
+  margin: auto;
+  width: 100%;
+  max-width: 1150px;
+}
+:root[data-theme="dark"] :is(.mermaid-figure, .diagram-viewer) img {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+.mermaid-figure summary,
+.mermaid-figure .expand span,
+.diagram-viewer button {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mermaid-figure .expand span {
+  display: block;
+  text-align: right;
+  color: var(--accent);
+}
+.mermaid-figure summary,
+.diagram-viewer > div:first-child {
+  background: var(--panel);
+}
+.mermaid-figure .sample {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.mermaid-figure :focus-visible {
+  outline-offset: -3px;
+}
+.diagram-viewer {
+  margin: auto;
+  width: 96vw;
+  max-height: 94dvh;
+}
+.diagram-viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.diagram-viewer > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.diagram-viewer > div:last-child {
+  overflow: auto;
+}
+.diagram-viewer.zoom img {
+  width: max(150%, 1080px);
+  max-width: none;
+}
+
 @media (max-width: 960px) {
   :root {
     --side: 0px;

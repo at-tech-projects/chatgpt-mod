@@ -1,4 +1,4 @@
-# ADR 0029 · Autoriser le dépôt au premier lancement
+# ADR 0030 · Autoriser le dépôt au premier lancement
 
 Décision du 13 décembre 2026. Complète [les projets et les worktrees](0027-projets-et-worktrees.md).
 

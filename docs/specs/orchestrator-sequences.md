@@ -4,6 +4,8 @@
 
 Pour comprendre **qui travaille où**, commencez par le diagramme 4 et son exemple. Le diagramme 7 détaille le nettoyage. La branche appartient au parcours du ticket ou de la spécialité. Le dossier appartient à un seul agent à la fois.
 
+Le [guide du plugin en cinq schémas](../../plugins/orchestrator/docs/parcours.md) présente ces parcours depuis l’interface. Cette page détaille les contrats techniques.
+
 Ces sept diagrammes regroupent les six parcours de la présentation interactive et les séquences du dépôt. Vérifiés le 13 décembre 2026 pour la V1 locale avec contrôle expérimental. Les flèches représentent des responsabilités, certains échanges traversent plusieurs services du SDK.
 
 ## 1. Ouvrir le suivi dans Codex
@@ -97,7 +99,7 @@ Le [contrôle local](parent-hooks.md) reste expérimental. Un chat ordinaire gar
 
 ## 4. Du premier lancement au worktree de l’agent
 
-Le parent organise le travail depuis le projet. Un enfant est créé avant de recevoir son propre dossier. La consigne métier ne lui est envoyée qu’après vérification de cette affectation.
+Le chat initial A et le parent B gardent le dossier du projet. Codex crée d’abord le sous-agent E. Le framework lui attribue ensuite un worktree, vérifie son dossier et lui transmet enfin le ticket.
 
 ```mermaid
 sequenceDiagram
@@ -124,6 +126,9 @@ sequenceDiagram
     F->>C: Demander un enfant direct de B
     C-->>F: Enfant E au repos
     F->>F: Vérifier filiation, ticket et réservation
+    break Ticket modifié ou protection perdue
+        F-->>P: Aucun travail transmis à E
+    end
     F->>G: Acquire pour E et cette clé
     alt Première tentative sur la clé
         G->>G: Créer branche et worktree
@@ -137,12 +142,22 @@ sequenceDiagram
     end
     F->>C: Démarrer le travail dans la copie de E
     C-->>P: Résultat du tour via le SDK
-    P->>F: Vérifier puis restituer si possible
-    F->>G: Retirer la copie propre après contrôles
-    G-->>F: Branche conservée pour la suite
+    P->>F: Enregistrer la tentative
+    opt Restitution autorisée et copie propre
+        F->>C: Archiver E après contrôle des preuves
+        F->>G: Retirer cette copie sans forcer
+        G-->>F: Branche conservée pour la suite
+    end
 ```
 
-**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Voir [la demande d’accès](../adr/0029-acces-depot.md), [l’ordonnanceur](../../plugins/orchestrator/src/batch-schedule.ts) et [l’affectation du dossier](../../packages/sdk/src/agent-worktrees.ts).
+**Le dossier est temporaire, la branche conserve les commits.** La clé du ticket sert à la spécification, au développement, aux tests et à la revue. Chaque spécialité reçoit une clé séparée. Le chemin ressemble à `~/.codex/worktrees/<emplacement>/<dépôt>` et la branche à `codex-mod/<empreinte>`. Le framework choisit les deux. Voir [la demande d’accès](../adr/0030-acces-depot.md), [l’ordonnanceur](../../plugins/orchestrator/src/batch-schedule.ts) et [l’affectation du dossier](../../packages/sdk/src/agent-worktrees.ts).
+
+### États enregistrés par le gestionnaire Git
+
+1. **Création** (`adding`). Le framework réserve un emplacement aléatoire et écrit le reçu avant `git worktree add`. Si la création devient incertaine, il bloque la suite.
+2. **Travail** (`active`). Le gestionnaire a vérifié la branche, le chemin, le commit et l’identité du dossier. L’enfant doit encore être affecté à cette copie avant de recevoir sa tâche.
+3. **Retrait** (`removing`). Le gestionnaire a enregistré l’identité du dossier et son dernier commit avant de demander le retrait. Le diagramme 7 précise les contrôles et les cas de blocage.
+4. **Branche libre** (`released`). Le gestionnaire a confirmé la désinscription. La tentative suivante peut acquérir un nouveau dossier au commit conservé.
 
 ### Exemple concret avec quatre spécialistes
 
@@ -155,6 +170,8 @@ sequenceDiagram
 | Développement              | Nouveau dossier sur la branche du ticket                        | Commit vérifié, par exemple `2fdc379`                          |
 | Tests puis revue           | Deux dossiers successifs sur cette même branche                 | Chaque verdict porte sur `2fdc379`                             |
 | Revue validée              | Aucun si la restitution a réussi                                | Branche du ticket, commits, preuves et conversations archivées |
+
+Dans cet exemple, les quatre spécialistes lisent le même commit de départ sur quatre branches indépendantes. Les quatre autres agents passent chacun à leur tour sur la cinquième branche. Ils retrouvent le travail validé de leur prédécesseur par Git, et sa conclusion par le journal.
 
 Ce parcours complet crée huit enfants et huit copies successives ou parallèles. Il utilise cinq branches de travail. Avec trois places, seuls trois spécialistes travaillent en même temps. Le [test Desktop](orchestrator-corrections.md) a exercé cette configuration. Il n’existe pas de fusion implicite des branches de cadrage. La synthèse lit leurs rapports.
 
@@ -250,7 +267,7 @@ sequenceDiagram
         C-->>F: thread/deleted
         F->>F: Retrouver la copie de cet enfant précis
     else Pause, fermeture ou simple fin de tour
-        Note over F,C: Aucun retrait sur ce seul signal
+        F->>F: Conserver la copie sur ce seul signal
     end
     opt Restitution validée ou suppression avec copie connue
         F->>F: Marquer le nettoyage en attente

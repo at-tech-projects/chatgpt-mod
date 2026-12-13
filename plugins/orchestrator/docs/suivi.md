@@ -51,4 +51,4 @@ Une nouvelle révision rend les contrôles de l’ancienne version caducs. Le no
 
 **Une preuve manque ou le résultat est incertain.** Ouvrez la conversation qui a lancé le ticket, cliquez sur **Actualiser** et comparez la dernière tentative avec son agent. Le suivi attend une confirmation avant de poursuivre. Vérifiez le résultat existant avant de relancer une action.
 
-[Retour au premier ticket](index.md) · [Configurer le projet](projet.md)
+[Voir les cinq schémas](parcours.md) · [Retour au premier ticket](index.md) · [Configurer le projet](projet.md)

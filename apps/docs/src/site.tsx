@@ -95,7 +95,9 @@ const references = (content: string) => {
     })
     .on("[src], [href]", {
       element(el) {
-        urls.add(el.getAttribute("src") ?? el.getAttribute("href") ?? "")
+        const url = el.getAttribute("src") ?? el.getAttribute("href") ?? ""
+        if (el.tagName === "img" && url.startsWith("data:image/svg+xml;charset=utf-8,")) return
+        urls.add(url)
       },
     })
     .transform(content)
