@@ -149,6 +149,7 @@ test.each(["~~~\n<b>\n~~~", "  ~~~~html\r\n<b>\r\n  ~~~~~"])(
 
 test.each([
   '<img src="https://example.invalid/raw.png">',
+  '<span><img src="https://example.invalid/first"><img src="https://example.invalid/second"></span>',
   '<img\n src="https://example.invalid/raw.png">',
   '<a href="https://example.invalid">https://example.invalid</a>',
 ])("URLs inside literal HTML remain inert when pasted and reloaded (%s)", (html) => {

@@ -54,7 +54,7 @@ const literals = new RegExp(
 const literalTags = (text: string) =>
   text.replaceAll(literals, (part) => {
     if (part.startsWith("`")) return part
-    return part.replace("<", "&lt;").replaceAll(/[:.@]/gu, (char) => `&#${char.codePointAt(0)};`)
+    return part.replaceAll("<", "&lt;").replaceAll(/[:.@]/gu, (char) => `&#${char.codePointAt(0)};`)
   })
 
 const literal = (text: string) => {
