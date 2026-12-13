@@ -5,7 +5,11 @@ import { Effect, FileSystem } from "effect"
 
 import { macInventory, removeInventory } from "../src/distributions/macos/files.ts"
 import { bundleName } from "../src/distributions/macos/layout.ts"
-import { olderBundles } from "../src/distributions/macos/prune.ts"
+import {
+  olderBundles,
+  pruneSummary,
+  retiredBundleReport,
+} from "../src/distributions/macos/prune.ts"
 import { isMacOS } from "../src/distributions/macos/source.ts"
 
 test("only other full delivery hashes can be retired", () => {
@@ -55,3 +59,20 @@ test.skipIf(!isMacOS)(
     )
   },
 )
+
+test("prune --yes keeps retired bundles and reports kept and removed bytes apart", () => {
+  const bundle = { kind: "bundle", path: "/r/old", bytes: 100, removed: false }
+  const failed = { kind: "bundle", path: "/r/busy", bytes: 0, removed: false, keptBecause: "busy" }
+  const profile = { kind: "automation", path: "/r/automation-x", bytes: 30, removed: true }
+  const preview = retiredBundleReport([bundle, failed], false)
+  expect(preview[0]).toEqual(bundle)
+  const applied = retiredBundleReport([bundle, failed], true)
+  expect(applied.every((item) => !item.removed)).toBe(true)
+  expect(applied[0]?.keptBecause).toBe("removed only after a verified start by launch")
+  expect(applied[1]?.keptBecause).toBe("busy")
+  const summary = pruneSummary(true, "/r/keep", [...applied, profile])
+  expect(summary).toMatchObject({ applied: true, bytes: 130, removedBytes: 30, keptBytes: 100 })
+  expect(Object.keys(summary).toSorted()).toEqual(
+    ["applied", "bytes", "candidates", "keep", "keptBytes", "removedBytes"].toSorted(),
+  )
+})

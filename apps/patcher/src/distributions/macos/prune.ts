@@ -108,3 +108,42 @@ export const pruneMacAutomation = (apply: boolean) =>
     if (apply && candidates.length > 0) yield* Effect.sleep("1 second")
     return yield* Effect.forEach(candidates, (item) => inspect(item, root, apply))
   })
+
+type Outcome = { removed: boolean; bytes: number; keptBecause?: string }
+
+/**
+ * Retired bundles are only removed by launch, once it has observed the new build
+ * start (ADR 0033). The manual command lists them and never deletes them,
+ * even with --yes.
+ */
+export const retiredBundleReport = <T extends Outcome>(items: readonly T[], yes: boolean) =>
+  items.map((item) =>
+    Object.assign(
+      {},
+      item,
+      yes && item.keptBecause === undefined
+        ? { keptBecause: "removed only after a verified start by launch" }
+        : {},
+    ),
+  )
+
+/** `bytes` counts every listed folder. The other two fields split it by outcome. */
+export const pruneSummary = <T extends Outcome>(
+  applied: boolean,
+  keep: string,
+  candidates: readonly T[],
+) => ({
+  applied,
+  keep,
+  candidates,
+  bytes: candidates.reduce((sum, c) => sum + c.bytes, 0),
+  removedBytes: candidates.reduce((sum, c) => sum + (c.removed ? c.bytes : 0), 0),
+  keptBytes: candidates.reduce((sum, c) => sum + (c.removed ? 0 : c.bytes), 0),
+})
+
+/** Entry point of the manual prune command. It never deletes retired bundles. */
+export const pruneMacReport = (keep: string, yes: boolean) =>
+  Effect.gen(function* () {
+    const retired = retiredBundleReport(yield* pruneMacBundles(keep, false), yes)
+    return pruneSummary(yes, keep, [...retired, ...(yield* pruneMacAutomation(yes))])
+  })
