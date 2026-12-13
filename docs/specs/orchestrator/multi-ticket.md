@@ -1,6 +1,6 @@
 # Orchestrator · Une conversation, plusieurs tickets
 
-Proposition du 12 décembre 2026 à valider avant développement. Le [pilote actuel](orchestrator.md) travaille sur une tâche courante. Ce document décrit l’interface et le comportement souhaités. Les états des maquettes sont des exemples.
+Proposition du 12 décembre 2026 à valider avant développement. Le [pilote actuel](index.md) travaille sur une tâche courante. Ce document décrit l’interface et le comportement souhaités. Les états des maquettes sont des exemples.
 
 ## Décision proposée
 
@@ -28,7 +28,7 @@ Conserver la police et les couleurs du thème, les menus opaques sans retrait, l
 - **Étape**. Un objectif vérifiable. Une étape peut avoir plusieurs prérequis, plusieurs validations et des tâches indépendantes. Par exemple, lancer les tests d’intégration et d’accessibilité en parallèle après développement.
 - **Tentative**. Un agent, un tour et une version donnée. Une correction ouvre une nouvelle tentative. Les anciennes restent consultables.
 
-Choix proposé pour le pilote suivant, un [workflow](workflows.md) par ticket et un index par lot. Une pause, une annulation ou une correction ne devrait pas bloquer tous les autres tickets. Les dépendances entre tickets doivent être explicites et sans cycle. Un agent est une ressource d’exécution. Le ticket survit à son remplacement.
+Choix proposé pour le pilote suivant, un [workflow](../workflows.md) par ticket et un index par lot. Une pause, une annulation ou une correction ne devrait pas bloquer tous les autres tickets. Les dépendances entre tickets doivent être explicites et sans cycle. Un agent est une ressource d’exécution. Le ticket survit à son remplacement.
 
 ## Une boucle vérifiable
 
@@ -77,19 +77,19 @@ Le journal durable sert de référence pour reconstruire les états. Le résumé
 3. Appeler `Sessions.compact` si pris en charge. Attendre la confirmation liée au chat. En cas de redémarrage ou de réponse perdue, relire l’état avant toute nouvelle demande. Un compactage initié par Codex peut précéder ce contrôle. Réutiliser alors le dernier résumé durable.
 4. Rejouer les changements postérieurs au résumé. Par exemple, si #143 termine pendant le compactage de la racine, son résultat doit apparaître une seule fois après reprise. Une réponse tardive de #142 ne réactive jamais une validation déjà retirée.
 
-Une fermeture de fenêtre demande une supervision indépendante de React. Une fermeture complète du processus exige un service durable pour poursuivre l’exécution. En son absence, afficher la dernière observation et rapprocher les tours au redémarrage, sans prétendre avoir continué à surveiller. Le [stockage](storage.md) est partagé par tous les projets du plugin. Le planificateur vérifie l’espace avant de demander un agent. Il prévoit 64 Kio pour chaque mission en vol du chat, y compris la nouvelle, et 32 Kio de marge pour le journal. Ce contrôle est une estimation. Un très long rapport, un historique de commandes volumineux ou les écritures concurrentes d’un autre chat peuvent dépasser la marge. Un ancien pont sans mesure de l’occupation applique toujours son propre quota.
+Une fermeture de fenêtre demande une supervision indépendante de React. Une fermeture complète du processus exige un service durable pour poursuivre l’exécution. En son absence, afficher la dernière observation et rapprocher les tours au redémarrage, sans prétendre avoir continué à surveiller. Le [stockage](../storage.md) est partagé par tous les projets du plugin. Le planificateur vérifie l’espace avant de demander un agent. Il prévoit 64 Kio pour chaque mission en vol du chat, y compris la nouvelle, et 32 Kio de marge pour le journal. Ce contrôle est une estimation. Un très long rapport, un historique de commandes volumineux ou les écritures concurrentes d’un autre chat peuvent dépasser la marge. Un ancien pont sans mesure de l’occupation applique toujours son propre quota.
 
 ## Besoins communs à qualifier avant développement
 
-| Besoin                 | Disponible                                                                       | À concevoir dans le cœur seulement si nécessaire                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Corrélation et preuve  | [Tâches et création demandée](session-control.md), historique paginé, événements | Supervision indépendante de la vue, rapprochement groupé et reprise sur un identifiant durable                                                                   |
-| Partage des ressources | [Stockage conditionnel](storage.md) et tâches prêtes du graphe                   | Réservation exclusive d’une ressource entre tâches, propriétaires et fenêtres. Relire le tour réel avant de réattribuer une réservation expirée                  |
-| Interface native       | [Kit React](ui-kit.md), onglets et ancres de barre                               | Contribution accessible dans le fil, rattachement stable à un message, vérification de la cible d’un brouillon                                                   |
-| Entrées du parent      | [Réservation SDK](../adr/0026-delegation.md) et preuve de création               | Décision préalable sur tous les envois natifs et qualification des hooks par fil et par build. Désactiver le mode strict si une action peut échapper au contrôle |
-| Mémoire                | Consommation par tour, demande de compactage et notification                     | Résumé versionné, stockage borné des preuves, déduplication et reprise après compactage                                                                          |
+| Besoin                 | Disponible                                                                          | À concevoir dans le cœur seulement si nécessaire                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Corrélation et preuve  | [Tâches et création demandée](../session-control.md), historique paginé, événements | Supervision indépendante de la vue, rapprochement groupé et reprise sur un identifiant durable                                                                   |
+| Partage des ressources | [Stockage conditionnel](../storage.md) et tâches prêtes du graphe                   | Réservation exclusive d’une ressource entre tâches, propriétaires et fenêtres. Relire le tour réel avant de réattribuer une réservation expirée                  |
+| Interface native       | [Kit React](../ui-kit.md), onglets et ancres de barre                               | Contribution accessible dans le fil, rattachement stable à un message, vérification de la cible d’un brouillon                                                   |
+| Entrées du parent      | [Réservation SDK](../../adr/0026-delegation.md) et preuve de création               | Décision préalable sur tous les envois natifs et qualification des hooks par fil et par build. Désactiver le mode strict si une action peut échapper au contrôle |
+| Mémoire                | Consommation par tour, demande de compactage et notification                        | Résumé versionné, stockage borné des preuves, déduplication et reprise après compactage                                                                          |
 
-Le cœur ne connaît aucun ticket, aucune phase de livraison et aucun seuil produit. Le plugin choisit ses étapes, ses rôles, ses priorités, sa politique de communication et les conditions de diffusion. Le modèle de coordination doit pouvoir être privé d’outils métier avant toute exécution autonome stricte. [Les essais actuels](../adr/0026-delegation.md) ne garantissent pas cette propriété dans un chat existant.
+Le cœur ne connaît aucun ticket, aucune phase de livraison et aucun seuil produit. Le plugin choisit ses étapes, ses rôles, ses priorités, sa politique de communication et les conditions de diffusion. Le modèle de coordination doit pouvoir être privé d’outils métier avant toute exécution autonome stricte. [Les essais actuels](../../adr/0026-delegation.md) ne garantissent pas cette propriété dans un chat existant.
 
 ## Critères de la prochaine validation
 

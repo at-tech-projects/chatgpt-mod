@@ -68,7 +68,7 @@ flowchart LR
   P -.->|intercept + interceptReply show-context-menu| A
 ```
 
-Fichiers de l'adaptateur : `profiles.ts` (types des profils et sélection), `profiles/26-1201/index.ts` (sélecteurs, ancres, canaux), `profiles/26-1201/menus.ts` (cibles des menus, menus de la page, menus natifs), `profiles/26-1201/prompt-calls.ts` (appels RPC qui portent un prompt), `profiles/26-1209/` (profil dérivé de 26.1201), `traffic*.ts`, `rpc-port.ts`, `conversation.ts`, `composer.ts`, `workspace.ts`, `agent-settings.ts`, `panels.ts`, `notifications.ts`, `settings*.ts`, `slots.ts`, `context-menu/`, `window-control.ts`, `shortcuts.ts`. Côté main : `loader/src/main/native-bridge.ts` et les adaptateurs `electron-menu.ts`, `electron-window.ts`, `electron-shortcuts.ts`.
+Fichiers de l'adaptateur : `profiles.ts` (types des profils et sélection), `profiles/26-1201/index.ts` (sélecteurs, ancres, canaux), `profiles/26-1201/menus.ts` (cibles des menus, menus de la page, menus natifs), `profiles/26-1201/prompt-calls.ts` (appels RPC qui portent un prompt), `profiles/26-1209/` (profil dérivé de 26.1201), `traffic/`, `rpc-port.ts`, `conversation.ts`, `composer/composer.ts`, `workspace.ts`, `agent-settings.ts`, `panels.ts`, `notifications.ts`, `settings.ts`, `mods-settings/`, `slots.ts`, `context-menu/`, `window-control.ts`, `shortcuts.ts`. Côté main : `loader/src/main/electron/native.ts` et les adaptateurs `menu.ts`, `window.ts` et `shortcuts.ts` du même dossier.
 
 ## Diagnostics
 

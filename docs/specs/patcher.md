@@ -100,7 +100,7 @@ Format ASAR : `[u32 4][u32 taille du pickle d'en-tête]`, puis le pickle `[u32 t
 4. Réécrire l'en-tête (`JSON.stringify`), recalculer le bourrage et les tailles du pickle.
 5. Remplacer dans `ChatGPT.exe` le SHA-256 hexadécimal de l'ancien en-tête par celui du nouveau. Échec (`ExeHashError`) si le hash n'apparaît pas exactement une fois.
 
-La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effect) : `archive/asar.ts`, `archive/patch-entry.ts`, `archive/exe.ts`, `archive/bootstrap.ts`. `distributions/windows/patch-app.ts` lit les originaux dans le dossier Store et écrit dans la copie.
+La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effect) : `archive/asar.ts`, `archive/patch-entry.ts`, `archive/exe.ts`, `archive/bootstrap.ts`. `distributions/windows/copy/patch-app.ts` lit les originaux dans le dossier Store et écrit dans la copie.
 
 ## Stub de démarrage
 
@@ -131,10 +131,10 @@ La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effec
 ## Tests
 
 - `test/asar.test.ts` : archive ASAR réelle fabriquée en test (format et intégrité écrits indépendamment du code testé), blocs multiples, directive `use strict`, entrées `unpacked`/absentes/corrompues, remplacement du hash (0, 1, 2 occurrences).
-- `test/install.test.ts` : install complète dans des dossiers temporaires avec un faux paquet Store à deux versions ; seules les coutures externes (`StoreApp`, `AppProcesses`, `AppProbe`) sont simulées. Vérifie la copie, l'intégrité de l'original, le loader, les plugins, le repatch après mise à jour Store, le refus quand la copie tourne, le ciblage de `stop`, et `doctor` : contrôle d'une nouvelle version avant le lancement, rapports écrits, copie contrôlée arrêtée, copie attachée laissée ouverte.
-- `test/shared-config.test.ts` : `stop` rend `config.toml` à l'app officielle avec son canal et garde une sauvegarde ; canal gardé quand il est ambigu ; fichier officiel jamais réécrit ; variable passée à la copie lancée. La garde du loader est testée dans `packages/loader/test/shared-config.test.ts` (séquence réelle : écriture officielle, écriture de la copie, redémarrage officiel), la fonction pure dans `packages/protocol/test/codex-config.test.ts`.
-- `test/prune.test.ts` : faux `%LOCALAPPDATA%` avec ancienne version, copie interrompue, dossier de test utilisé par un `node_repl`, dossier nommé dans `config.toml`, dossier libre et dossier étranger ; l'aperçu ne supprime rien et donne les raisons, `--yes` ne supprime que les dossiers libres.
-- `test/live.test.ts` (`bun run test:live`, opt-in) : lit l'app Store réelle et la patche en mémoire, sans rien écrire.
+- `test/windows/install.test.ts` : install complète dans des dossiers temporaires avec un faux paquet Store à deux versions ; seules les coutures externes (`StoreApp`, `AppProcesses`, `AppProbe`) sont simulées. Vérifie la copie, l'intégrité de l'original, le loader, les plugins, le repatch après mise à jour Store, le refus quand la copie tourne, le ciblage de `stop`, et `doctor` : contrôle d'une nouvelle version avant le lancement, rapports écrits, copie contrôlée arrêtée, copie attachée laissée ouverte.
+- `test/windows/shared-config.test.ts` : `stop` rend `config.toml` à l'app officielle avec son canal et garde une sauvegarde ; canal gardé quand il est ambigu ; fichier officiel jamais réécrit ; variable passée à la copie lancée. La garde du loader est testée dans `packages/loader/test/persistence/shared-config.test.ts` (séquence réelle : écriture officielle, écriture de la copie, redémarrage officiel), la fonction pure dans `packages/protocol/test/codex-config.test.ts`.
+- `test/windows/prune.test.ts` : faux `%LOCALAPPDATA%` avec ancienne version, copie interrompue, dossier de test utilisé par un `node_repl`, dossier nommé dans `config.toml`, dossier libre et dossier étranger ; l'aperçu ne supprime rien et donne les raisons, `--yes` ne supprime que les dossiers libres.
+- `test/windows/live.test.ts` (`bun run test:live`, opt-in) : lit l'app Store réelle et la patche en mémoire, sans rien écrire.
 - `bun run test:session-store` (opt-in) vérifie séparément le CLI fourni avec le paquet Store. [Le contrat des sessions](session-control.md) s’exécute sur une copie temporaire dont l’empreinte est comparée à celle de la source. Il ne lance aucune fenêtre Codex.
 
 ## Points ouverts

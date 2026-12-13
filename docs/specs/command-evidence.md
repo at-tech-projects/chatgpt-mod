@@ -70,4 +70,4 @@ une correction automatique. Un rapport sans exécution concordante ne peut valid
 
 Les tests couvrent le [format Desktop](../../packages/codex-adapter/test/command-evidence.test.ts),
 la [compatibilité du stockage](../../packages/sdk/test/agents/agent-evidence.test.ts) et le
-[rattachement à la tentative](../../plugins/orchestrator/test/command-evidence.test.ts).
+[rattachement à la tentative](../../plugins/orchestrator/test/batch/command-evidence.test.ts).

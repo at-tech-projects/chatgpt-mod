@@ -1,6 +1,6 @@
 # Attribuer une analyse en lecture seule
 
-Pour le [cadrage parallèle](orchestrator-parallel-stages.md), chaque enfant direct reçoit une copie distincte. Le SDK demande au serveur de restreindre le tour de cet enfant. Le texte de la mission peut rester identique quel que soit le mode.
+Pour le [cadrage parallèle](orchestrator/parallel-stages.md), chaque enfant direct reçoit une copie distincte. Le SDK demande au serveur de restreindre le tour de cet enfant. Le texte de la mission peut rester identique quel que soit le mode.
 
 ```ts
 const job = yield * jobs.dispatch(id, agentId, text, { worktree: true, readOnly: true })
@@ -32,4 +32,4 @@ La restriction porte sur les écritures locales du tour couvert par la sandbox. 
 
 Le [simulateur](../../packages/sdk/test/codex-simulator.test.ts) accepte `allowWorktrees: true` avec `allowGuardedSession: true` ou `allowProtectedSession: true`. Les appels de `server.turns` et `server.steering` exposent `readOnly`. Pendant le tour, `trees.dirty` et `trees.commit` refusent une modification, même si la réponse de départ a été perdue. Le profil `protected` reste un double de test.
 
-Le [contrat de transport](../../packages/codex-adapter/test/session-tool-guard.test.ts) vérifie la requête et les refus. Sous Windows, `bun run test:session-live -t "scoped PreToolUse"` exerce le [CLI autonome](../../packages/codex-adapter/test/session-guard-live.ts) avec un profil jetable, un modèle simulé et une affectation de copie fournie par le test. L’enfant lit un témoin, échoue à créer et modifier des fichiers, puis réussit ces écritures lors des tours développeur.
+Le [contrat de transport](../../packages/codex-adapter/test/sessions/tool-guard.test.ts) vérifie la requête et les refus. Sous Windows, `bun run test:session-live -t "scoped PreToolUse"` exerce le [CLI autonome](../../packages/codex-adapter/test/sessions/live/guard.ts) avec un profil jetable, un modèle simulé et une affectation de copie fournie par le test. L’enfant lit un témoin, échoue à créer et modifier des fichiers, puis réussit ces écritures lors des tours développeur.
