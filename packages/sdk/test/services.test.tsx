@@ -4,6 +4,7 @@ import {
   callAppServer,
   AppServer,
   Composer,
+  ChatNavigation,
   Conversation,
   ConversationState,
   definePanel,
@@ -179,4 +180,35 @@ test("a registered panel opens and closes from a component", async () => {
   })
   expect(core.panel("notes-plugin/notes")).toBeNull()
   await close()
+})
+
+test("ChatNavigation.open switches chats, emits the change and refuses a stale source", async () => {
+  const core = testCore()
+  const changes: Array<unknown> = []
+  const plugin = definePlugin({
+    id: "navigator",
+    inject: [Events, ChatNavigation, ConversationState],
+    config: Schema.Struct({}),
+    setup: () =>
+      Effect.gen(function* () {
+        const navigation = yield* ChatNavigation
+        const state = yield* ConversationState
+        yield* on(Conversation.ActiveChanged, (change) =>
+          Effect.sync(() => {
+            changes.push({ change, current: state.current.get().chatId })
+          }),
+        )
+        expect(state.current.get().chatId).toBeNull()
+        expect(yield* navigation.open({ from: null, to: "b" })).toEqual({ _tag: "Supported" })
+        const opened = core.conversation.get()
+        const snapshot = structuredClone(opened)
+        expect((yield* navigation.open({ from: null, to: "c" }))._tag).toBe("Unsupported")
+        expect(core.conversation.get()).toBe(opened)
+        expect(core.conversation.get()).toEqual(snapshot)
+      }),
+  })
+  const { statuses, close } = await core.start(plugin)
+  await close()
+  expect(statuses[0]?.state).toBe("active")
+  expect(changes).toEqual([{ change: { chatId: "b", previous: null }, current: "b" }])
 })
