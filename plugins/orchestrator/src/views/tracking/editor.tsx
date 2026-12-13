@@ -1,32 +1,23 @@
 import type { TrackerTicket } from "@chatgpt-mod/sdk"
-import { Button, Checkbox, Dialog, IconButton, TextArea, TextField } from "@chatgpt-mod/ui"
+import { Checkbox, Dialog, IconButton, TextField } from "@chatgpt-mod/ui"
 import { useEffect, useRef, useState } from "react"
 
-import { type PanelProps, sourceKey, ticketRef } from "../model.ts"
-import { ErrorMessage, line, stack } from "../presentation.tsx"
+import { blank, meta, cycle } from "../../project/catalog.ts"
+import { type PanelProps, ticketRef } from "../model.ts"
+import { ErrorMessage, stack } from "../presentation.tsx"
+import { Relations } from "../project/relations.tsx"
+import { MarkdownComposer } from "./composer.tsx"
+import { useTicketDialog, useLinkVersion } from "./ticket-dialog.ts"
+export { useTicketDialog } from "./ticket-dialog.ts"
+import { Actions, DraftControls } from "./draft.tsx"
 
 interface DialogProps extends PanelProps {
   readonly close: () => void
 }
 
 interface EditProps extends DialogProps {
+  readonly proposal?: string
   readonly initial?: TrackerTicket
-}
-
-export const useTicketDialog = <T,>({ board, view }: PanelProps) => {
-  const [dialog, setDialog] = useState<{ owner: typeof board; target: string; value: T }>()
-  const target = JSON.stringify([view.projectId, sourceKey(view)])
-  const changed = dialog !== undefined && (dialog.owner !== board || dialog.target !== target)
-  useEffect(() => {
-    if (changed) setDialog(undefined)
-  }, [changed])
-  const open = (value: T) => {
-    if (board.view.get() === view) setDialog({ owner: board, target, value })
-  }
-  const close = () => {
-    setDialog(undefined)
-  }
-  return [changed ? undefined : dialog?.value, open, close] as const
 }
 
 const editorTitle = (ticket?: TrackerTicket) =>
@@ -69,23 +60,86 @@ const useSaving = ({ board, view, close }: DialogProps) => {
   return { saving, begin, uncertain: uncertain || warning }
 }
 
-export const Editor = (props: EditProps) => {
-  const { board, view, initial, close } = props
-  const [title, setTitle] = useState(initial?.title ?? "")
-  const [body, setBody] = useState(initial?.body ?? "")
+const useDraft = (props: EditProps) => {
+  const { initial } = props
+  const proposal = props.proposal ?? ""
+  const headline = proposal
+    .split("\n", 1)[0]
+    ?.replace(/^#+\s*/u, "")
+    .slice(0, 120)
+  const [title, setTitle] = useState(initial?.title ?? headline ?? "")
+  const [body, setBody] = useState([initial?.body, proposal].filter(Boolean).join("\n\n"))
   const [closed, setClosed] = useState(initial?.state === "closed")
+  return { title, setTitle, body, setBody, closed, setClosed }
+}
+
+const useEditor = (props: EditProps) => {
+  const { view, initial } = props
+  const { title, setTitle, body, setBody, closed, setClosed } = useDraft(props)
   const { saving, begin, uncertain } = useSaving(props)
-  if (initial?.version === "") return null
-  const disabled = view.busy || saving
+  const [pending, setPending] = useState(false)
+  const [links, setLinks] = useState(() =>
+    initial && view.library ? (meta(view.library.book, initial.id)?.links ?? blank) : blank,
+  )
+  const staleLinks = useLinkVersion(props)
+  const problem = staleLinks
+    ? "Les liens ont changé. Gardez un brouillon et rouvrez le ticket."
+    : view.library
+      ? cycle(view.library.book, initial?.id ?? "", links)
+      : ""
+  const disabled = view.busy || saving || pending
   const { blocked, error, label } = editorStatus(props, uncertain)
-  const locked = disabled || blocked || title.trim() === ""
-  const save = () => {
-    if (locked || !begin()) return
-    if (initial === undefined) board.create(title.trim(), body)
-    else board.update({ ...initial, title: title.trim(), body, state: closed ? "closed" : "open" })
+  const locked = disabled || !!problem || blocked || title.trim() === "" || body.length > 65536
+  return {
+    title,
+    setTitle,
+    body,
+    setBody,
+    closed,
+    setClosed,
+    saving,
+    begin,
+    problem,
+    disabled,
+    locked,
+    error,
+    label,
+    links,
+    setLinks,
+    setPending,
   }
+}
+
+const persist = ({ board, initial, view }: EditProps, fields: ReturnType<typeof useEditor>) => {
+  const { locked, begin, title, body, closed, links } = fields
+
+  if (locked || !begin()) return
+  const extra: [] | [typeof links] = view.library ? [links] : []
+  if (initial === undefined) board.create(title.trim(), body, ...extra)
+  else
+    board.update(
+      { ...initial, title: title.trim(), body, state: closed ? "closed" : "open" },
+      ...extra,
+    )
+}
+
+export type FieldProps = { props: EditProps; fields: ReturnType<typeof useEditor> }
+const TicketFields = ({ props, fields }: FieldProps) => {
+  const { initial, view } = props
+  const {
+    title,
+    setTitle,
+    disabled,
+    body,
+    setBody,
+    links,
+    setLinks,
+    setPending,
+    closed,
+    setClosed,
+  } = fields
   return (
-    <div style={stack}>
+    <>
       <TextField
         label="Titre"
         value={title}
@@ -93,28 +147,69 @@ export const Editor = (props: EditProps) => {
         disabled={disabled}
         maxLength={256}
       />
-      <TextArea
-        label="Description"
-        value={body}
-        onChange={setBody}
+      <MarkdownComposer
+        text={body}
+        change={setBody}
         disabled={disabled}
-        rows={6}
-        maxLength={65536}
+        links={links}
+        attach={setLinks}
+        pending={setPending}
+      />
+      <Relations
+        loadMore={props.board.loadMore}
+        links={links}
+        change={setLinks}
+        view={view}
+        id={initial?.id ?? ""}
+        disabled={disabled}
       />
       {initial !== undefined && (
         <Checkbox checked={closed} onCheckedChange={setClosed} disabled={disabled}>
           Ticket fermé
         </Checkbox>
       )}
-      <ErrorMessage error={error} />
-      <div style={{ ...line, justifyContent: "flex-end" }}>
-        <Button onClick={close} variant="ghost" disabled={saving}>
-          Annuler
-        </Button>
-        <Button color="primary" variant="solid" disabled={locked} onClick={save}>
-          {label}
-        </Button>
-      </div>
+    </>
+  )
+}
+export const Editor = (props: EditProps) => {
+  const { initial } = props
+  const fields = useEditor(props)
+  const { error, problem } = fields
+  const save = () => {
+    persist(props, fields)
+  }
+  if (initial?.version === "") return null
+  return (
+    <div style={stack}>
+      <TicketFields props={props} fields={fields} />
+      {props.board.storage && (
+        <DraftControls
+          db={props.board.storage}
+          view={props.view}
+          initial={initial}
+          value={{
+            title: fields.title,
+            body: fields.body,
+            closed: fields.closed,
+            links: fields.links,
+          }}
+          disabled={fields.disabled}
+          restore={(draft) => {
+            fields.setBody(draft.body)
+            fields.setTitle(draft.title)
+            fields.setLinks(draft.links)
+            fields.setClosed(draft.closed)
+          }}
+        />
+      )}
+      <ErrorMessage
+        error={
+          fields.body.length > 65536
+            ? "Description trop longue. Limite de 65 536 caractères."
+            : problem || error
+        }
+      />
+      <Actions props={props} fields={fields} save={save} />
     </div>
   )
 }
@@ -142,6 +237,7 @@ const EditDialog = ({ board, view, ticket }: TicketProps) => {
         }}
       />
       <Dialog
+        width={740}
         open={initial !== undefined}
         title={<span style={{ overflowWrap: "anywhere" }}>{editorTitle(initial)}</span>}
         description={destination(view)}

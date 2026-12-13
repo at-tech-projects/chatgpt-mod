@@ -10,7 +10,7 @@ Le chat initial garde son historique et ses permissions. La règle est attachée
 
 ## Pourquoi deux contrôles
 
-Le [hook officiel PreToolUse](https://developers.openai.com/codex/hooks/) voit l’identité de session du parent et un identifiant supplémentaire pour l’enfant. La règle n’accepte sur le parent que la création d’un agent avec un message initial fixe. Le premier tour de l’enfant ne reçoit aucun objectif métier. La configuration de la racine demande une sandbox en lecture seule. La consigne de coordination ne tient lieu ni de contrôle d’accès ni de preuve de création.
+Le [hook officiel PreToolUse](https://developers.openai.com/codex/hooks/) voit l’identité de session du parent et un identifiant supplémentaire pour l’enfant. La [racine pilote la discussion et le routage](0037-session-racine-et-routage.md). Parmi les appels locaux contrôlés par ce hook, seul celui qui crée un agent avec un message initial fixe est admis sur la racine. Le premier tour de l’enfant ne reçoit aucun objectif métier. La configuration de la racine demande une sandbox en lecture seule. La consigne de coordination ne tient lieu ni de contrôle d’accès ni de preuve de création.
 
 La sandbox du tour enfant autorise l’écriture dans la copie confirmée. L’adaptateur contrôle à nouveau le parent, la filiation directe, l’état de l’enfant, le hook des deux fils et le reçu du gestionnaire Git. Il ne déduit jamais la propriété du dossier de son seul chemin. Le plugin ne transmet ni commande PowerShell, ni configuration native, ni chemin inscriptible.
 

@@ -13,10 +13,12 @@ La V1 suit des tickets jusqu’à la revue d’un commit local. Une conversation
 
 Voir la [sélection du profil](../../../../packages/codex-adapter/test/profiles/profile-selection.test.ts), les [deux gardes](../../../../packages/codex-adapter/src/sessions/guard-config.ts), les [tests de refus croisé](../../../../packages/codex-adapter/test/sessions/macos-guard.test.ts) et le [refus du mode strict](../../../../packages/codex-adapter/src/sessions/protection.ts). Le statut `guarded` atteste une configuration locale vérifiée pour la session. Il ne garantit pas la maîtrise de tous les clients, de tous les outils ou du texte libre du parent.
 
-## Deux points d’entrée
+## Trois points d’entrée
+
+- **Menu du projet.** La commande Détails du projet ouvre la bibliothèque hors conversation. Le [contrôleur du projet](../../../../plugins/orchestrator/src/tracking/project-data.ts) lit la source et les exécutions connues. Consulter et éditer les tickets ne crée aucune racine.
 
 - **Chat existant.** Le [contrôleur de garde](../../../../plugins/orchestrator/src/tracking/local-guard.ts) crée une racine distincte dans le projet. Il enregistre son identifiant pour le couple projet et chat d’origine. Reprendre depuis l’origine relit l’identité du parent dédié. S’il est déchargé, la reprise encadrée peut le rouvrir. S’il est déjà chargé sans contrôle local confirmé, le plugin bloque. Retrouver ce parent ne vaut pas lancement d’un nouveau ticket.
-- **Nouveau chat.** Si le réglage est actif et le dossier disponible, le [gestionnaire du premier envoi](../../../../plugins/orchestrator/src/tracking/new-chat-start.ts) demande une session encadrée pour ce dossier et le modèle sélectionné. Un refus de création conserve le brouillon. Après création, il essaie d’ouvrir le suivi, puis de créer et lancer le premier ticket dans la source configurée. Un refus ultérieur d’accès au dépôt peut laisser un ticket créé sans tour de travail. Le [test d’entrée](../../../../plugins/orchestrator/test/e2e/new-chat.e2e.test.ts) couvre aussi le réglage désactivé, qui laisse l’envoi à Codex.
+- **Nouveau chat.** Si le réglage est actif et le dossier disponible, le [gestionnaire du premier envoi](../../../../plugins/orchestrator/src/tracking/new-chat-start.ts) demande une session encadrée pour ce dossier et le modèle sélectionné. Un refus de création conserve le brouillon. Après création, il vérifie la garde, soumet le texte et un aperçu du projet à la racine avant la réservation, puis ouvre la conversation avec le suivi. L’[ADR 0037](../../../adr/0037-session-racine-et-routage.md) distingue discussion, édition et lancement. Un refus ultérieur d’accès au dépôt peut laisser un ticket créé sans tour de travail. Le [test d’entrée](../../../../plugins/orchestrator/test/e2e/new-chat.e2e.test.ts) couvre aussi le réglage désactivé, qui laisse l’envoi à Codex.
 
 ## Du ticket à la revue
 
@@ -28,6 +30,6 @@ Voir la [sélection du profil](../../../../packages/codex-adapter/test/profiles/
 
 ## Reprise et restitution
 
-Le journal et les preuves sont conservés séparément du fil de discussion. Le [point de reprise](../../../../plugins/orchestrator/src/tracking/hub.ts) enregistre le tour, le résumé et des références aux tickets et missions avant une demande de compactage. Sa relecture doit confirmer la révision et le contenu. La notification de fin déclenche la réconciliation du suivi.
+Le journal et les preuves sont conservés séparément du fil de discussion. Le [point de reprise](../../../../plugins/orchestrator/src/tracking/checkpoint.ts) enregistre le tour, le résumé et des références aux tickets et missions avant une demande de compactage. Sa relecture doit confirmer la révision et le contenu. La notification de fin déclenche la réconciliation du suivi.
 
 Une branche conserve les commits entre deux enfants. Avec la garde locale, le relais peut archiver l’enfant terminé après vérification de son dernier tour et de ses preuves. Une suppression effective observée peut également déclencher un nettoyage. Dans les deux cas, le retrait de la copie est conditionnel. Une copie sale, verrouillée ou d’identité incertaine est conservée. Une pause, une fermeture de fenêtre ou un déchargement ne prouvent aucune destruction. Voir la [séquence de restitution](../sequences.md) et la [matrice de qualification](../testing.md).

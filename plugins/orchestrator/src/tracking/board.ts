@@ -1,7 +1,14 @@
-import type { TrackerTicket, TrackerSource, SessionProtection, Readable } from "@chatgpt-mod/sdk"
+import type {
+  StorageClient,
+  TrackerTicket,
+  TrackerSource,
+  SessionProtection,
+  Readable,
+} from "@chatgpt-mod/sdk"
 
 import type { Target } from "../agent/target.ts"
 import type { Proof } from "../progress/proof.ts"
+import type { Library, Links } from "../project/catalog.ts"
 
 export type TicketState =
   | "ready"
@@ -57,6 +64,7 @@ export interface TicketProgress {
 }
 
 export interface TrackingView {
+  readonly library?: Library
   readonly projectId: string
   readonly project: string
   readonly source: TrackerSource
@@ -81,8 +89,12 @@ export interface Board {
   readonly openAgent?: (ticketId: string, missionId?: string) => void
   readonly refresh: () => void
   readonly loadMore: () => void
-  readonly create: (title: string, body: string) => void
-  readonly update: (ticket: TrackerTicket) => void
+  readonly projectOnly?: boolean
+  readonly storage?: StorageClient
+  readonly resolveSave?: (ticket: TrackerTicket | null) => void
+  readonly archive?: (ticket: TrackerTicket, hidden: boolean) => void
+  readonly create: (title: string, body: string, links?: Links) => void
+  readonly update: (ticket: TrackerTicket, links?: Links) => void
   readonly configure: (source: TrackerSource, concurrency: number, specialists?: number) => void
   readonly protect: () => void
   readonly localGuard?: {

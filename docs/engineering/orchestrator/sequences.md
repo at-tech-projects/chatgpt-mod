@@ -86,16 +86,22 @@ sequenceDiagram
             P->>F: resumeGuarded
         end
     else Nouveau chat, réglage actif
-        U->>P: Envoyer le premier objectif
+        U->>P: Envoyer le premier message
         P->>F: createGuardedAt avec dossier et modèle
     end
     F->>C: Vérifier la session et sa garde locale
     alt Parent dédié confirmé
         F-->>P: Identité de B
+        opt Premier message depuis Nouveau chat
+            P->>F: Vérifier la garde et envoyer la question à B
+            F->>C: Tour utilisateur de B avec aperçu des tickets
+        end
         P->>F: Ouvrir le suivi de B et vérifier sa protection
         P->>F: Réserver la délégation puis relire la protection
-        opt Premier objectif depuis Nouveau chat
-            P->>F: Créer le ticket puis demander son lancement
+        U->>P: Choisir un ticket ou confirmer son enregistrement
+        opt Lancement explicite
+            U->>P: Lancer le ticket choisi
+            P->>F: Vérifier le repos de B et les conditions du lancement
         end
     else Création refusée
         F-->>P: Aucun lancement

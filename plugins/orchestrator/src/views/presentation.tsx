@@ -203,18 +203,15 @@ export const Status = ({ board, view }: PanelProps) => {
   const { protectedSession, error } = view
   const blocked = !canDelegate(protectedSession)
   const notice = executionBlock(view)
-  const local = protectedSession?.status === "guarded"
+  const offline = protectedSession?.coordinationAvailable === false
   const needsAccess = !blocked && view.worktreesAvailable === false
-  if (!local && !blocked && !needsAccess && error === "") return null
+  if (!offline && !blocked && !needsAccess && error === "") return null
   return (
     <div style={{ ...stack, gap: 8, margin: "6px 4px 8px" }}>
-      {local && (
-        <details style={secondary}>
-          <summary style={{ cursor: "pointer" }}>
-            <span role="status">Contrôle local actif</span>
-          </summary>
-          <div style={{ marginTop: 4 }}>{protectedSession.reason}</div>
-        </details>
+      {offline && (
+        <div role="alert" style={secondary}>
+          Aucun modèle de coordination disponible. Utilisez Actualiser avant de lancer un agent.
+        </div>
       )}
       {blocked && (
         <div style={{ ...between, ...secondary }}>

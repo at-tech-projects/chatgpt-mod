@@ -73,3 +73,4 @@ export {
 } from "./theme/tokens.ts"
 export { toast, Toaster, type ToastOptions, type ToastTone } from "./overlays/toast.tsx"
 export { Tooltip, type TooltipProps } from "./overlays/tooltip.tsx"
+export { MarkdownEditor, type MarkdownEditorProps } from "./markdown/editor.tsx"

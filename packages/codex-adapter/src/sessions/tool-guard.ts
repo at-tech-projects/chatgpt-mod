@@ -66,6 +66,7 @@ const blocked = (
 const guarded = (chatId: string, choice: Result.Result<{ model: string }, SessionError>) => ({
   chatId,
   status: "guarded" as const,
+  coordinationAvailable: choice._tag === "Success",
   reason:
     choice._tag === "Failure"
       ? choice.failure.message

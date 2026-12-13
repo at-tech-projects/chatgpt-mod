@@ -92,6 +92,7 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
       Effect.gen(function* () {
         // The worker can finish before dispatch returns. Publish its identity first.
         context.onAssigned?.(context.current().map(progress))
+        if (context.assertTickets) yield* context.assertTickets([work])
         yield* context.beforeSend(started)
         const latest = yield* context.trees.check(agent.id, key)
         if (checkBase && latest.head !== pinned.base)
@@ -104,6 +105,12 @@ export const schedule = (context: Context, concurrency: number, retryTicket?: st
   Effect.gen(function* () {
     for (const { id, run, problem } of context.current()) {
       if (!problem) yield* isolated(context, id, handoff(context, run))
+    }
+    // A user discussion occupies the same root turn needed for provisioning. Keep the
+    // approved task ready until the root completes, without reserving a spawn receipt.
+    if (context.guarded === true) {
+      const parent = yield* context.sessions.read(context.scope.chatId)
+      if (parent.status.type === "active") return
     }
     const tried = new Set<string>()
     const candidates = context.current().flatMap(({ run }) => run.flow.tasks)

@@ -88,6 +88,9 @@ export const prompt = (run: Run, task: WorkflowTask, guarded = false) => {
     )
     .map((item) => [labels[item.id], item.version, item.result])
   return [
+    guarded
+      ? "Mission de l’agent enfant dans sa copie de travail dédiée. La session parente assure la coordination."
+      : "",
     "Travail local uniquement. Aucun accès réseau, publication, fusion, déploiement ou sous-délégation.",
     brief(task),
     "Réponds de façon concise, sans recopier de journaux ni de sorties volumineuses. Vise moins de 8 000 caractères.",

@@ -7,6 +7,7 @@ import controls from "./controls.css" with { type: "text" }
 import dialog from "./dialog.css" with { type: "text" }
 import display from "./display.css" with { type: "text" }
 import fields from "./fields.css" with { type: "text" }
+import markdown from "./markdown.css" with { type: "text" }
 import overlay from "./overlay.css" with { type: "text" }
 
 const variants: ReadonlyArray<IntentVariant> = keysOf(INTENT_PARTS)
@@ -32,6 +33,7 @@ export const UI_STYLESHEET = [
   intentCss(),
   button,
   fields,
+  markdown,
   overlay,
   controls,
   dialog,

@@ -25,14 +25,25 @@ const Live = ({
   return <AgentView board={board} focus={focus} live={live} onReturn={back} />
 }
 
-export function AgentScreen({ hub, agent, inspect }: { hub: Hub; agent: Tab; inspect: Tab }) {
+export function AgentScreen({
+  hub,
+  agent,
+  inspect,
+  overview,
+}: {
+  hub: Hub
+  agent: Tab
+  inspect: Tab
+  overview: Tab
+}) {
   const chat = useActiveChat()
   const focus = useReadable(hub.focus)
   const current = useTab(agent)
-  const panel = useTab(inspect)
+  const origin = useReadable(hub.fromBoard)
+  const panel = useTab(origin === null ? inspect : overview)
   const entry = useReadable(hub.boards).get(chat ?? "")
   const back = () => {
-    void panel.open({ fullView: false })
+    void panel.open({ fullView: origin === "full" })
   }
   if (!focus || focus.chatId !== chat || entry?.location.projectId !== focus.projectId)
     return <Button onClick={back}>Retour à l’orchestration</Button>

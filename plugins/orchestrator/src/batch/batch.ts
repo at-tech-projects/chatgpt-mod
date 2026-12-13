@@ -93,7 +93,7 @@ const bind = (
   const start = (tickets: readonly TrackerTicket[]) =>
     execute((context) =>
       Effect.gen(function* () {
-        if (context.assertTickets) yield* context.assertTickets(tickets)
+        if (context.assertTickets) yield* context.assertTickets(tickets, "reserve")
         yield* context.add(tickets)
       }),
     )
@@ -120,6 +120,19 @@ const bind = (
   return { read, start, act, reconcile: execute(reconcile) }
 }
 
+const guardDeliveries = (current: BatchContext): BatchContext => {
+  const guarded = {
+    ...current,
+    beforeSend: (run: Work["run"]) =>
+      Effect.gen(function* () {
+        yield* current.beforeSend(run)
+        const item = current.current().find((w) => w.run.flow.runId === run.flow.runId)
+        if (item && current.assertTickets && run.flow.status === "running")
+          yield* current.assertTickets([item], "settle")
+      }),
+  }
+  return { ...guarded, commit: checkedCommit(guarded) }
+}
 export const openBatch = (
   chatId: string,
   source: TrackerSource,
@@ -162,7 +175,7 @@ export const openBatch = (
           usage: storage.usage,
           guarded: level === "guarded",
         }
-        const context = { ...current, commit: checkedCommit(current) }
+        const context = guardDeliveries(current)
         yield* operation(context)
         yield* schedule(context, concurrency, retryTicket)
       }).pipe(Effect.mapError(explain), Semaphore.withPermit(mutex))

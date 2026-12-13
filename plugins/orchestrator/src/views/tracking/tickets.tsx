@@ -12,6 +12,7 @@ import {
 import { useState } from "react"
 
 import {
+  blockReason,
   canStart,
   countLabel,
   executionBlock,
@@ -33,15 +34,22 @@ import {
 } from "../presentation.tsx"
 import { Editor, destination, useTicketDialog } from "./editor.tsx"
 
-export const TicketRow = ({ ticket, progress }: Item) => {
+export const TicketRow = ({ ticket, progress, reason }: Item & { reason?: string }) => {
   const { state, phase } = progress
-  const status = state === "active" && phase !== "" ? phase + " en cours" : stateLabel[state]
+  const status =
+    reason !== undefined && reason !== ""
+      ? reason
+      : ticket.state === "closed" && progress.steps.length === 0
+        ? "Fermé"
+        : state === "active" && phase !== ""
+          ? phase + " en cours"
+          : stateLabel[state]
   return (
     <span
       style={{ ...stack, gridTemplateColumns: "18px minmax(0,1fr)", gap: 8, alignItems: "center" }}
     >
       <span style={{ display: "grid", placeItems: "center" }}>
-        <StepIcon state={state} />
+        <StepIcon state={reason !== undefined && reason !== "" ? "blocked" : state} />
       </span>
       <span style={{ ...stack, gap: 1 }}>
         <span style={truncate}>{ticketLabel(ticket)}</span>
@@ -60,7 +68,7 @@ interface ChooseProps extends DialogProps {
   readonly onInspect?: (() => void) | undefined
 }
 
-const Choose = (props: ChooseProps) => {
+export const Choose = (props: ChooseProps) => {
   const { board, view, batch, onInspect, close } = props
   const [query, search] = useState("")
   const [chosen, setChosen] = useState<readonly TrackerTicket[]>([])
@@ -93,8 +101,13 @@ const Choose = (props: ChooseProps) => {
             setChosen(checked ? chosen.filter((t) => t.id !== ticket.id) : [...chosen, ticket])
           }
           return (
-            <Checkbox key={ticket.id} checked={checked} onCheckedChange={toggle}>
-              {ticketLabel(ticket)}
+            <Checkbox
+              key={ticket.id}
+              checked={checked}
+              disabled={!!blockReason(view, ticket.id)}
+              onCheckedChange={toggle}
+            >
+              {ticketLabel(ticket)} {blockReason(view, ticket.id)}
             </Checkbox>
           )
         })}
@@ -114,9 +127,15 @@ interface LaunchProps extends DialogProps {
 
 const Launch = ({ board, view, chosen, items, clear, close }: LaunchProps) => {
   const stale = chosen.some(
-    (t) => !items.some(({ ticket }) => ticket.id === t.id && ticket.version === t.version),
+    (t) =>
+      !!blockReason(view, t.id) ||
+      !items.some(({ ticket }) => ticket.id === t.id && ticket.version === t.version),
   )
-  const reason = executionBlock(view)
+  const blocked = items.filter((item) => blockReason(view, item.ticket.id) !== "").length
+  const reason =
+    view.protectedSession?.coordinationAvailable === false
+      ? "Actualisez la liste des modèles."
+      : executionBlock(view)
   const launch = () => {
     if (board.view.get() !== view) return
     board.startBatch(chosen.map((t) => t.id))
@@ -127,6 +146,11 @@ const Launch = ({ board, view, chosen, items, clear, close }: LaunchProps) => {
       <div style={secondary}>
         {countLabel(view.concurrency, "tâche simultanée", "tâches simultanées")} au maximum
       </div>
+      {blocked > 0 && (
+        <div role="status">
+          {items.length - blocked} prêts · {blocked} bloqués
+        </div>
+      )}
       {reason !== "" && <span>{reason}</span>}
       {stale && (
         <ErrorMessage error="La sélection a changé. Effacez-la puis vérifiez les tickets." />
@@ -141,7 +165,9 @@ const Launch = ({ board, view, chosen, items, clear, close }: LaunchProps) => {
           disabled={reason !== "" || stale || view.busy || chosen.length === 0}
           onClick={launch}
         >
-          Lancer {countLabel(chosen.length, "ticket", "tickets")}
+          {chosen.length === 0
+            ? "Sélectionner des tickets"
+            : "Lancer " + countLabel(chosen.length, "ticket", "tickets")}
         </Button>
       </div>
     </div>
@@ -183,6 +209,7 @@ export const Add = ({ board, view, onInspect, compact = false }: AddProps) => {
         ))}
       </Menu>
       <Dialog
+        width={mode === "new" ? 740 : 480}
         open={mode !== undefined}
         title={mode === undefined ? "" : modes[mode]}
         onOpenChange={close}

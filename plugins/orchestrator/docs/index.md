@@ -1,30 +1,46 @@
 # Piloter un premier ticket avec Orchestrator
 
-Orchestrator vous aide à confier un changement à des agents dans la copie de Codex avec ChatGPT Mod. Vous décrivez le résultat attendu et vous validez la spécification. Un agent développe ensuite le changement, un autre le teste et un dernier le relit. Le code reste sur une branche locale de votre dépôt. Vous décidez de la suite.
+Vous pouvez préparer un ticket sans ouvrir de chat ou discuter du besoin avant de l’enregistrer. Dans les deux cas, vous décidez quand lancer les agents.
 
-## Lancer le travail depuis Nouveau chat
+## Partir du projet sans créer de chat
 
-Prenons un exemple. Vous voulez que chaque conversation retrouve son brouillon quand vous revenez dessus.
+Dans la barre latérale, ouvrez le menu **…** du projet, puis **Mods › Détails du projet**. Dans **Tickets**, choisissez **Nouveau ticket** ou ouvrez une fiche. Pour passer à la discussion, choisissez **Ouvrir une session de pilotage** dans la fiche. Vérifiez le titre du ticket dans **Suivi** avant de le lancer.
 
-1. Ouvrez **Paramètres › Mods › Orchestrator**. Vérifiez le **Projet** et la **Source**. Pour cet essai, gardez **SQLite local** et le cadrage **Simple**. Si vous modifiez les réglages, cliquez sur **Enregistrer**. Avec **GitHub Issues**, la création du ticket publie une issue dans le dépôt choisi.
-2. Dans **Nouveau chat**, sélectionnez le projet local à la racine d’un dépôt Git qui contient déjà un commit. Activez **Orchestrator** au-dessus du champ de saisie. Le contrôle local est expérimental sur Codex **26.1209.22210**, sous Windows et macOS. Sur Mac, utilisez le [profil de développement adapté](projet.md).
-3. Écrivez « Retrouver mon brouillon » sur la première ligne, puis « Quand je reviens au chat A, je retrouve son texte non envoyé. Le chat B conserve son propre brouillon. » Envoyez le message. La première ligne non vide donne le titre, abrégé au-delà de 80 caractères. Le texte entier sert de description. Incluez les critères dans le texte, car les pièces jointes ne font pas partie du ticket.
-4. Codex ouvre une conversation dédiée et son panneau **Suivi**. Vérifiez **Contrôle local actif**. Orchestrator crée le ticket, puis tente de le lancer. Si une fenêtre demande l’accès au dépôt, vérifiez le dossier. **Autoriser** permet de poursuivre. **Annuler** conserve le ticket déjà créé et vous pourrez choisir **Lancer** plus tard.
-5. Quand **Décision requise** apparaît, lisez la **Preuve** de l’étape **Spécification**. Si le cas du chat B manque, choisissez **Demander une correction**, précisez le critère oublié et cliquez sur **Envoyer**. Quand la proposition couvre les deux cas, choisissez **Valider**. Le développement peut commencer dès qu’une place et la branche sont libres.
+Le [guide des tickets](tickets.md) explique comment joindre une capture, garder un brouillon, définir des prérequis et retrouver un ticket archivé.
 
-**Si le premier envoi ne se passe pas comme prévu**, repérez jusqu’où vous êtes arrivé. Si la session est refusée, le texte reste dans le champ. Vérifiez le projet et la version de Codex avant de réessayer. Si Codex affiche **Session créée.** sans changer de chat, ouvrez la nouvelle conversation dans la barre latérale. Si le suivi manque, ouvrez **Orchestrator** dans cette conversation et vérifiez si le ticket existe avant de le recréer, en particulier sur GitHub.
+## Partir de Nouveau chat
 
-## Préparer plusieurs tickets avant de lancer les agents
+1. Dans **Paramètres › Mods › Orchestrator**, vérifiez le **Projet** et la **Source**. Pour un premier essai, gardez **SQLite local** et le cadrage **Simple**. Cliquez sur **Enregistrer** si vous modifiez les réglages.
+2. Dans **Nouveau chat**, choisissez la racine d’un dépôt Git local qui contient déjà un commit. Activez **Orchestrator** près du projet. Ce choix vaut pour ce nouveau chat uniquement. Le contrôle local est expérimental sur Codex **26.1209.22210** sous Windows et macOS. Sur Mac, vérifiez le [profil de développement](projet.md).
+3. Demandez par exemple « Quels tickets attendent ma décision ? ». L’envoi ouvre la conversation principale avec **Suivi**. Vérifiez le badge **Contrôle local actif**. Le premier message passe en texte simple, sans pièce jointe. Sa première ligne donne le nom du chat. Le premier échange peut utiliser un modèle de coordination différent. Les suivants reprennent le modèle choisi.
 
-L’option de **Nouveau chat** est désactivée au départ et disparaît après le premier envoi accepté. Pour préparer des tickets dans un chat déjà ouvert, ou choisir la capacité de la future session, partez de ce chat.
+La conversation principale a pour consigne de répondre dans votre langue, en citant le titre exact du ticket. Elle donne d’abord le résultat, puis propose une action ou pose une question courte. Demandez les détails techniques si nécessaire. Le code revient aux agents. Le contrôle local limite les outils de la conversation et les écritures dans le dépôt, sans filtrer le texte des réponses.
 
-1. Dans la barre de titre du chat du projet, ouvrez **Orchestrator**, puis **Ajouter › Nouveau ticket**. Donnez un titre, décrivez un résultat vérifiable et créez le ticket. Vous pouvez en préparer plusieurs sans lancer d’agent. Votre chat garde ses permissions.
-2. Lorsque le chat est au repos, dépliez **Session distincte avec contrôle local**. Choisissez la [capacité de la nouvelle session](projet.md) puis **Créer la session encadrée**. Dans cette nouvelle conversation, vérifiez **Contrôle local actif**. Vous y retrouvez les tickets de la même source du projet.
-3. Sélectionnez un ticket et cliquez sur **Lancer**. Pour plusieurs tickets, utilisez **Ajouter › Préparer un lot**, cochez les tickets et confirmez le nombre indiqué sur le bouton de lancement. Chacun aura sa propre décision de spécification.
+## Transformer une réponse en ticket
 
-## Continuer
+Demandez par exemple « Propose un titre et des critères vérifiables pour retrouver mon brouillon ». Attendez la fin de la réponse, puis dépliez la barre au-dessus de la saisie.
 
-- [Voir le parcours en cinq schémas](parcours.md) pour comprendre où travaillent les agents et où retrouver le code.
-- [Configurer le projet](projet.md) pour choisir la source, le nombre de spécialistes et les places disponibles.
-- [Lire un ticket dans Suivi](interface.md) pour retrouver une preuve ou adresser une précision à un agent.
-- [Débloquer un ticket](suivi.md) si une autorisation manque, si une preuve est incomplète ou si un dossier de travail est conservé.
+- **Créer depuis la réponse** préremplit le titre et la description. Relisez-les, puis choisissez **Créer**. Pour partir d’une fiche vide, utilisez **Suivi › Ajouter › Nouveau ticket**.
+- Pour compléter un ticket ouvert, vérifiez le titre proposé ou utilisez **Choisir un ticket**. **Ajouter au ticket** place la réponse à la suite de la description. Ajustez le texte, puis choisissez **Enregistrer**. Pour guider un agent déjà au travail, utilisez [Préciser à l’agent](interface.md).
+
+Avec **GitHub Issues**, vérifiez le dépôt avant **Créer sur GitHub** ou **Enregistrer sur GitHub**. Ces commandes publient vos changements. Un message dans le chat ne crée ni ne modifie de ticket.
+
+## Lancer et valider
+
+1. Une fois la réponse terminée, vérifiez le titre dans la barre dépliée ou dans **Suivi**, puis choisissez **Lancer**. Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
+2. À **Décision requise**, choisissez **Voir la fiche** dans la barre dépliée. Lisez la **Preuve** de l’étape **Spécification**. Si un critère manque, choisissez **Demander une correction**.
+3. **Valider** autorise le développement, puis les tests et la revue. Le code reste sur une branche locale. Vous pouvez continuer à discuter pendant le cycle. L’étape suivante peut attendre la fin d’une réponse sans que vous ayez à relancer le ticket.
+
+## Préparer un lot depuis un chat existant
+
+1. Dans l’en-tête du chat, ouvrez **Orchestrator**, puis **Ajouter › Nouveau ticket**. Vous pouvez préparer plusieurs tickets. Le chat conserve ses permissions.
+2. Quand le chat est au repos, dépliez **Session distincte avec contrôle local**. Choisissez la [capacité de la nouvelle session](projet.md), puis **Créer la session encadrée**. Vérifiez **Contrôle local actif** dans la nouvelle conversation.
+3. Dans **Suivi › Ajouter › Préparer un lot**, cochez les tickets disponibles et vérifiez le nombre indiqué sur le bouton de lancement. Chaque spécification attendra votre décision.
+
+## En cas de doute
+
+- **Session encadrée non créée.** Le texte reste dans le champ. Vérifiez le projet et la version de Codex.
+- **Premier envoi non confirmé.** Ouvrez la session créée depuis la barre latérale et vérifiez son historique avant de renvoyer le brouillon.
+- **Session créée.** Si le chat ne change pas, ouvrez la nouvelle conversation dans la barre latérale.
+
+[Lire le résumé et les preuves](interface.md) · [Débloquer un ticket](suivi.md) · [Suivre le parcours en cinq schémas](parcours.md)

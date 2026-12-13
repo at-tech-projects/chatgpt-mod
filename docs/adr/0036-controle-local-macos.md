@@ -17,7 +17,7 @@ La garde est un objet unique par plateforme dans [la configuration](../../packag
 
 La commande macOS lance `/usr/bin/osascript -l JavaScript`, présent sur tout macOS sans installation. Le script JavaScript for Automation tient dans un seul argument entre apostrophes, sans autre apostrophe ni barre oblique inverse. Le [test local](../../packages/codex-adapter/test/sessions/macos-guard.test.ts) vérifie sa transmission avec zsh et bash. La transmission par sh et fish reste à vérifier. Le script lit le JSON sur l’entrée standard et n’exécute rien de son contenu. Les règles sont celles de Windows.
 
-- Le parent n’est autorisé que pour `spawn_agent` avec le seul champ `message` égal au message fixe.
+- Le parent assure [la discussion et le routage](0037-session-racine-et-routage.md). Pour ses appels d’outils locaux, le hook autorise uniquement `spawn_agent` avec le seul champ `message` égal au message fixe.
 - Un enfant doit porter un `agent_id` distinct de la session. Son dossier doit être exactement `$HOME/.codex/worktrees/<32 caractères hexadécimaux>/<nom>`. Il ne peut pas déléguer à son tour.
 - Toute autre entrée, un JSON invalide ou un appel distant sont refusés avec le motif `codex-mod-delegation-only`.
 

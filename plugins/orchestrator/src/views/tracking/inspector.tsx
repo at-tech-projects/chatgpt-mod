@@ -1,130 +1,31 @@
 import { useReadable } from "@chatgpt-mod/sdk"
-import { Badge, Button, cssVar, Dialog, Icon, IconButton, ListRow, Tabs } from "@chatgpt-mod/ui"
+import { Badge, Button, IconButton, ListRow, Tabs } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
 import { Markdown } from "../markdown.tsx"
 import {
-  agentName,
+  blockReason,
   type BoardProps,
-  type Item,
   itemsFor,
   type PanelProps,
   sourceKey,
-  stateLabel,
   ticketLabel,
 } from "../model.ts"
 import {
   between,
-  ErrorMessage,
   heading,
   line,
   LoadMore,
   muted,
   pane,
-  QueueHelp,
   secondary,
   stack,
   Status,
-  StepIcon,
 } from "../presentation.tsx"
-import { Controls, ticketWarning, wrapButton } from "./actions.tsx"
-import { AgentButton, contributionBadge, TicketTimeline } from "./contributions.tsx"
-import { Edit } from "./editor.tsx"
+import { wrapButton } from "./actions.tsx"
+import { contributionBadge } from "./contributions.tsx"
+import { TicketDetails } from "./ticket-details.tsx"
 import { Add, TicketRow } from "./tickets.tsx"
-
-const TechnicalDetails = ({ ticket, progress }: Item) => {
-  const [open, setOpen] = useState(false)
-  const agent = progress.agentId ?? progress.agent
-  const reports = [...progress.steps, ...(progress.missions ?? [])]
-  const raw = { ...secondary, whiteSpace: "pre-wrap" } as const
-  const show = () => {
-    setOpen(true)
-  }
-  return (
-    <>
-      <IconButton icon="code" label="Détails techniques" aria-haspopup="dialog" onClick={show} />
-      <Dialog title="Détails techniques" open={open} onOpenChange={setOpen}>
-        <div style={{ ...stack, userSelect: "text", overflowWrap: "anywhere" }}>
-          <div>
-            Ticket <code>{ticket.id}</code>
-          </div>
-          {agent !== null && (
-            <div>
-              Agent <code>{agent}</code>
-            </div>
-          )}
-          {progress.detail !== (progress.displayDetail ?? progress.detail) &&
-            !reports.some((step) => step.evidence.includes(progress.detail)) && (
-              <div>{progress.detail}</div>
-            )}
-          {reports.map(({ label, evidence }) =>
-            evidence === "" ? null : (
-              <div key={label}>
-                <strong>{label}</strong>
-                <div style={raw}>{evidence}</div>
-              </div>
-            ),
-          )}
-          {progress.history.length > 0 && (
-            <details>
-              <summary style={{ cursor: "pointer" }}>Historique brut</summary>
-              <div style={raw}>{progress.history.join("\n")}</div>
-            </details>
-          )}
-        </div>
-      </Dialog>
-    </>
-  )
-}
-
-const TicketDetails = (props: PanelProps & Item) => {
-  const { board, view, ticket, progress } = props
-  const { state, detail, steps, phase } = progress
-  const agent = agentName(progress)
-  const color = state === "waiting" ? "caution" : state === "blocked" ? "danger" : "secondary"
-  const extra =
-    detail !== "" && detail !== stateLabel[state] && !steps.some((s) => s.label === phase)
-  return (
-    <section style={{ ...stack, paddingInline: 4, gap: 8 }}>
-      <div style={{ ...line, flexWrap: "nowrap", alignItems: "flex-start", gap: 2 }}>
-        <h3 style={{ ...heading, flex: 1, paddingBlock: 4 }}>{ticketLabel(ticket)}</h3>
-        <TechnicalDetails ticket={ticket} progress={progress} />
-        <Edit board={board} view={view} ticket={ticket} />
-      </div>
-      <div style={{ ...line, ...secondary }}>
-        <span role="status">
-          <Badge color={color} pill>
-            <StepIcon state={state} />{" "}
-            {progress.stopping === true ? "Arrêt en cours" : stateLabel[state]}
-          </Badge>
-        </span>
-        {agent !== null && (
-          <span style={{ ...line, gap: 4 }}>
-            <Icon name="user" size={14} /> {agent}
-          </span>
-        )}
-        <AgentButton {...props} />
-      </div>
-      <ErrorMessage error={ticketWarning(props)} />
-      {ticket.body !== "" && (
-        <details>
-          <summary style={{ ...secondary, cursor: "pointer", paddingBlock: 4 }}>
-            Description
-          </summary>
-          <Markdown text={ticket.body} />
-        </details>
-      )}
-      {steps.length > 0 && <TicketTimeline {...props} />}
-      {extra && <Markdown text={progress.displayDetail ?? detail} />}
-      <QueueHelp view={view} progress={progress} />
-      <div
-        style={{ position: "sticky", bottom: 0, paddingBottom: 8, background: cssVar("surface") }}
-      >
-        <Controls {...props} />
-      </div>
-    </section>
-  )
-}
 
 const Tickets = ({ board, view }: PanelProps) => {
   const items = itemsFor(view)
@@ -142,7 +43,7 @@ const Tickets = ({ board, view }: PanelProps) => {
             <ListRow
               key={item.ticket.id}
               selected={item === current}
-              label={<TicketRow {...item} />}
+              label={<TicketRow {...item} reason={blockReason(view, item.ticket.id)} />}
               meta={contributionBadge(item.progress)}
               onClick={() => {
                 board.select(item.ticket.id)
@@ -159,17 +60,28 @@ const Tickets = ({ board, view }: PanelProps) => {
   )
 }
 
-const History = ({ progress, tickets }: PanelProps["view"]) => {
-  const entries = progress.filter((entry) => entry.history.length > 0)
+const History = (view: PanelProps["view"]) => {
+  const { progress, tickets } = view
+  const tracked = new Set(itemsFor(view).map((item) => item.ticket.id))
+  const entries = progress.filter((entry) => entry.history.length > 0 && tracked.has(entry.id))
   if (entries.length === 0) return <div style={secondary}>Aucune activité pour le moment.</div>
   const labels = new Map(tickets.map((ticket) => [ticket.id, ticketLabel(ticket)]))
   return entries.map(({ id, history, visibleHistory }) => (
     <div key={id} style={{ ...stack, gap: 6 }}>
       <h3 style={heading}>{labels.get(id) ?? "Ticket hors liste"}</h3>
       <ol style={{ ...stack, gap: 6, margin: 0, paddingInlineStart: 20, color: muted }}>
-        {(visibleHistory ?? history).map((event, index) => (
+        {(visibleHistory ?? history).toReversed().map((event, index) => (
           <li key={index}>
-            <Markdown text={event} />
+            {event.length > 160 || event.includes("\n") ? (
+              <details>
+                <summary style={{ cursor: "pointer" }}>
+                  {event.split("\n")[0]?.slice(0, 100)}
+                </summary>
+                <Markdown text={event} />
+              </details>
+            ) : (
+              <Markdown text={event} />
+            )}
           </li>
         ))}
       </ol>
@@ -210,6 +122,21 @@ const Activity = ({ board: { insertSummary: insert }, view }: PanelProps) => {
 
 type InspectorProps = BoardProps & { readonly onOverview?: () => void }
 
+const InspectorTitle = ({ view }: Pick<PanelProps, "view">) => (
+  <div style={{ ...line, gap: 6 }}>
+    <h2 style={heading}>Suivi</h2>
+    {view.protectedSession?.status === "guarded" && (
+      <span
+        role="status"
+        title="La discussion coordonne le travail. Le développement se fait dans une copie dédiée."
+      >
+        <Badge size="sm" icon="lock" pill>
+          Contrôle local actif
+        </Badge>
+      </span>
+    )}
+  </div>
+)
 export const Inspector = ({ board, onOverview }: InspectorProps) => {
   const view = useReadable(board.view)
   return (
@@ -219,7 +146,7 @@ export const Inspector = ({ board, onOverview }: InspectorProps) => {
       aria-label="Inspecteur"
     >
       <header style={{ ...between, marginBottom: 4, paddingInlineStart: 4 }}>
-        <h2 style={heading}>Suivi</h2>
+        <InspectorTitle view={view} />
         <div style={{ ...line, gap: 2 }}>
           <Add board={board} view={view} compact />
           <IconButton
@@ -229,7 +156,7 @@ export const Inspector = ({ board, onOverview }: InspectorProps) => {
             onClick={board.refresh}
           />
           {onOverview !== undefined && (
-            <IconButton icon="sidebar" label="Ouvrir le suivi" onClick={onOverview} />
+            <IconButton icon="board" label="Voir tous les tickets" onClick={onOverview} />
           )}
         </div>
       </header>
@@ -243,7 +170,7 @@ export const Inspector = ({ board, onOverview }: InspectorProps) => {
               <>
                 Tickets{" "}
                 <Badge size="sm" pill>
-                  {view.tickets.length}
+                  {itemsFor(view).length}
                 </Badge>
               </>
             ),

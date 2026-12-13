@@ -152,7 +152,8 @@ export const sync = (resources: Resources) => (run: Run, observed?: SessionTurn)
   })
 
 const dispatchOptions = (task: WorkflowTask, guarded?: boolean) => {
-  if (requiresReadOnly(task)) return { worktree: true, readOnly: true }
+  if (requiresReadOnly(task) || (guarded === true && task.id !== "dev"))
+    return { worktree: true, readOnly: true }
   return guarded === true ? { worktree: true } : undefined
 }
 

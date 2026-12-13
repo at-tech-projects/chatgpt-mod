@@ -9,7 +9,7 @@ import { Effect } from "effect"
 
 import type { DomWatcher } from "../page/dom.ts"
 import { panelKey } from "../surfaces/panel-registry.ts"
-import { chatScope, findScope } from "./native.ts"
+import { chatScope, type ChatScope, findScope } from "./native.ts"
 import { makeNavigation } from "./navigation.tsx"
 import {
   type Ctx,
@@ -22,7 +22,7 @@ import {
   unsupported,
 } from "./state.ts"
 import { EMPTY_VIEW, readStrip, sameView } from "./view.ts"
-import { rememberTabWidth } from "./width.ts"
+import { watchPaneSizes } from "./visibility.ts"
 
 const publish = (ctx: Ctx) => {
   const { native, scope } = ctx.state
@@ -50,7 +50,7 @@ const publish = (ctx: Ctx) => {
 const refresh = (ctx: Ctx) => {
   const native = resolveNative(ctx)
   const scope = native === undefined ? undefined : findScope(ctx.doc, ctx.profile.tabs)
-  if (scope?.raw !== ctx.state.scope?.raw) {
+  if (scope?.raw !== ctx.state.scope?.raw || scope?.id !== ctx.state.scope?.id) {
     ctx.state.unwatch?.()
     ctx.state.scope = scope
     ctx.state.unwatch =
@@ -67,9 +67,11 @@ const refresh = (ctx: Ctx) => {
   publish(ctx)
 }
 
-const setFullView = (ctx: Ctx, on: boolean) =>
+const setFullView = (ctx: Ctx, scope: ChatScope, on: boolean) =>
   Effect.gen(function* () {
     yield* Effect.sleep("60 millis")
+    const displayed = findScope(ctx.doc, ctx.profile.tabs)
+    if (displayed?.raw !== scope.raw || displayed.id !== scope.id) return
     const { layout, layoutToggle } = ctx.profile.tabs
     const current = ctx.doc.querySelector(layout.selector)?.getAttribute(layout.attribute)
     if ((current === layout.full) !== on) {
@@ -88,7 +90,7 @@ const open = (ctx: Ctx, plugin: string, tab: string, options: TabOpenOptions = {
     if (scope === undefined) return unsupported("no chat view to open the tab in")
     const focus = options.focus ?? true
     native.type.openIn(scope.raw, panel, focus)
-    if (focus && options.fullView !== undefined) yield* setFullView(ctx, options.fullView)
+    if (focus && options.fullView !== undefined) yield* setFullView(ctx, scope, options.fullView)
     refresh(ctx)
     return SUPPORTED
   })
@@ -111,11 +113,18 @@ const SEARCH_POLLS = 120
 /** Keeps the published strip in line with the chat on screen and the registered tabs. */
 const follow = (ctx: Ctx, watcher: DomWatcher) =>
   Effect.gen(function* () {
-    refresh(ctx)
-    yield* rememberTabWidth(ctx)
-    yield* watcher.subscribe(() => {
+    const syncPaneSizes =
+      ctx.profile.tabs.paneWidth === "native"
+        ? yield* watchPaneSizes(ctx.doc, ctx.profile.tabs, () => {
+            publish(ctx)
+          })
+        : undefined
+    const sync = () => {
+      syncPaneSizes?.()
       refresh(ctx)
-    })
+    }
+    sync()
+    yield* watcher.subscribe(sync)
     // A plugin registering its tab may have a remembered tab to reopen.
     const stop = ctx.panels.all.subscribe(() => {
       refresh(ctx)

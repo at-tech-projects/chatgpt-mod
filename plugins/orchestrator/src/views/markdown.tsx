@@ -14,14 +14,16 @@ const code = {
 
 // Keep untrusted HTML, links and images as text in the renderer.
 const inline = (line: string) =>
-  line.split(/(`[^`]+`|\*\*[^*]+\*\*)/gu).map((part, index) => {
+  line.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/gu).map((part, index) => {
     if (index % 2 === 0) return part
     return part.startsWith("`") ? (
       <code key={index} style={code}>
         {part.slice(1, -1)}
       </code>
-    ) : (
+    ) : part.startsWith("**") ? (
       <strong key={index}>{part.slice(2, -2)}</strong>
+    ) : (
+      <em key={index}>{part.slice(1, -1)}</em>
     )
   })
 

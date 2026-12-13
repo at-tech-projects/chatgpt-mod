@@ -10,7 +10,7 @@ Ouvrez **Paramètres › Mods › Orchestrator**. Choisissez le **Projet**, puis
 | **Markdown**      | Pouvoir lire chaque ticket dans un fichier.                     | Un fichier par ticket dans le dossier dont le nom finit par `.trackers`, à côté du fichier de configuration du mod. |
 | **GitHub Issues** | Partager les tickets avec les personnes qui ont accès au dépôt. | Dans les issues du dépôt indiqué dans **Dépôt**, au format `propriétaire/dépôt`.                                    |
 
-Pour GitHub, la copie de Codex avec ChatGPT Mod doit pouvoir utiliser GitHub CLI avec un compte autorisé sur ce dépôt. Vérifiez la destination avant de créer, modifier ou fermer un ticket. Changer de source ne transfère aucun ticket. Revenez à la source d’origine pour retrouver sa liste. Les preuves et les validations restent dans le suivi local de la conversation qui a lancé le travail.
+Pour GitHub, la copie de Codex avec ChatGPT Mod doit pouvoir utiliser GitHub CLI avec un compte autorisé sur ce dépôt. Vérifiez la destination avant de créer, modifier ou fermer un ticket. Changer de source ne transfère aucun ticket. Revenez à la source d’origine pour retrouver la liste et ses [relations, pièces jointes et brouillons](tickets.md). Les preuves et les validations restent dans le suivi local de la conversation qui a lancé le travail.
 
 ## Choisir le cadrage et le nombre de places
 
@@ -27,7 +27,7 @@ Avec des spécialistes, un autre agent rassemble toutes les contributions en une
 
 ## Autoriser une conversation et un dépôt
 
-Le contrôle local s’applique à une conversation dédiée. Le chat de départ garde ses permissions. Dans la conversation dédiée, **Contrôle local actif** indique que le parent peut déléguer aux agents. Le parent peut aussi répondre en texte libre. Les agents reçoivent chacun une mission et une copie de travail du dépôt. Certains outils hébergés et les actions depuis d’autres clients Codex échappent à ce contrôle. Fermer le panneau ne change pas les permissions.
+Le contrôle local s’applique à une conversation dédiée. Le chat de départ garde ses permissions. Dans **Suivi**, le badge **Contrôle local actif** confirme que les outils locaux de la conversation principale sont limités à la délégation. Elle peut aussi répondre en texte libre. Si **Aucun modèle de coordination disponible** apparaît, choisissez **Actualiser** avant de lancer un agent. Les agents reçoivent chacun une mission et une copie de travail du dépôt. Certains outils hébergés et les actions depuis d’autres clients Codex échappent à ce contrôle. Fermer le panneau ne change pas les permissions.
 
 Lors du premier lancement, la fenêtre **Autoriser les agents à travailler dans ce dépôt ?** affiche le chemin à vérifier. **Autoriser** mémorise l’accès pour le projet. Cela permet de créer et de retirer des copies de travail et, sous conditions, d’enregistrer un commit local sur la branche d’un ticket. **Annuler** laisse les tickets disponibles. Si vous retirez l’accès plus tard, les branches et les dossiers existants sont conservés.
 
@@ -37,7 +37,7 @@ Lors du premier lancement, la fenêtre **Autoriser les agents à travailler dans
 
 ## Choisir la capacité d’une nouvelle session
 
-Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **Codex** conserve la valeur par défaut. Les autres choix sont **12**, **24** et **48**. Depuis **Nouveau chat**, la capacité reste celle de Codex.
+Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **Codex** conserve la valeur par défaut. Les autres choix sont **12**, **24** et **48**. Depuis **Nouveau chat** ou **Détails du projet › Sessions › Nouvelle session**, la capacité reste celle de Codex.
 
 Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Deux tickets semblables mobilisent seize agents au total. Une capacité de **24** laisse alors une marge pour les reprises, même si vous ne souhaitez que deux **Tâches simultanées**.
 
@@ -45,6 +45,15 @@ Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket
 
 Le mod tente de rétablir le contrôle local de la dernière session encadrée mémorisée. Vérifiez **Contrôle local actif** avant de reprendre un ticket.
 
+Dans **Détails du projet › Sessions**, ouvrez une conversation suivie pour consulter son état. Cette action seule ne rétablit pas ses permissions.
+
 Si vous avez créé la session **depuis un chat existant**, ouvrez d’abord ce chat, puis **Session distincte avec contrôle local › Reprendre la dernière session**. Le raccourci concerne la dernière destination créée depuis ce chat pour ce projet. Si la destination a déjà été ouverte sans contrôle local, relancez la copie de Codex avec ChatGPT Mod et utilisez le raccourci avant d’ouvrir la destination. **Nouveau chat** ne crée pas ce raccourci dans un ancien chat. Si le contrôle reste absent, conservez le suivi et évitez de relancer le même ticket ailleurs sans avoir vérifié son état.
+
+## Examiner les copies de travail
+
+Dans le menu du projet, ouvrez **Mods › Détails du projet › Copies de travail**. Vous y retrouvez les copies gérées pour les sessions connues du projet dans ce profil. Utilisez **Actualiser les copies** pour vérifier leur état.
+
+- **En activité** indique qu’un agent utilise la copie. Si elle est **Conservée** ou **À vérifier**, consultez la session et sauvegardez les fichiers utiles. L’absence d’activité ne suffit pas à autoriser le retrait.
+- Pour une copie **Retirable**, choisissez **Examiner le retrait**. Vérifiez le chemin, puis confirmez avec **Retirer la copie**. Seul le dossier propre est retiré. La branche et ses commits sont conservés. En cas d’échec, actualisez la liste et vérifiez les fichiers et les verrous.
 
 [Revenir au premier ticket](index.md) · [Comprendre une attente ou un refus](suivi.md)

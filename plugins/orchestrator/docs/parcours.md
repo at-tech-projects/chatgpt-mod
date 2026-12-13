@@ -22,7 +22,7 @@ sequenceDiagram
     S-->>U: Afficher le ticket à sélectionner
 ```
 
-Aucun agent ne démarre quand vous sélectionnez le ticket. Avec **Nouveau chat**, l’ordre change. L’envoi ouvre d’abord la session encadrée, puis crée le ticket et demande son lancement. Ce second parcours est décrit dans [le premier essai](index.md).
+Vous pouvez aussi partir de [Détails du projet](tickets.md) sans ouvrir de chat. Dans la fiche, **Ouvrir une session de pilotage** rejoint une conversation du projet ou en crée une. Depuis [Nouveau chat](index.md), discutez d’abord du besoin, puis choisissez ou créez le ticket. Dans les deux cas, le travail commence avec **Lancer**.
 
 ## 2. Quand apparaît le premier worktree ?
 
@@ -50,7 +50,7 @@ Le schéma montre un lancement autorisé. Si vous choisissez **Annuler**, le tic
 
 ## 3. Comment partager les agents entre deux tickets ?
 
-Réglez **Spécialistes du cadrage** sur **4** et **Tâches simultanées** sur **2**, puis lancez les deux tickets en lot. Chaque contribution occupe une place. Un ticket peut avancer pendant que l’autre attend une réponse.
+Réglez **Spécialistes du cadrage** sur **4** et **Tâches simultanées** sur **2**, puis lancez les deux tickets en lot. Ici, aucun des deux ne dépend de l’autre. Si le 143 avait le 142 comme **Prérequis**, il faudrait attendre la fin de la revue du 142 avant de lancer le 143. Chaque contribution occupe une place. Un ticket peut avancer pendant que l’autre attend une réponse.
 
 ```mermaid
 sequenceDiagram

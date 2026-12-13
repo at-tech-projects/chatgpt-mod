@@ -1,5 +1,6 @@
 import { trackerSourceKey, type TrackerTicket } from "@chatgpt-mod/sdk"
 
+import { meta, unmet } from "../project/catalog.ts"
 import {
   canDelegate,
   type Board,
@@ -22,23 +23,38 @@ export interface Item {
   readonly progress: TicketProgress
 }
 
-export const sourceKey = ({ project, source }: TrackingView) =>
-  JSON.stringify([project, trackerSourceKey(source)])
+export const sourceKey = ({ projectId, source }: TrackingView) =>
+  JSON.stringify([projectId, trackerSourceKey(source)])
 
-export const itemsFor = ({ tickets, progress }: TrackingView): Item[] => {
+export const itemsFor = (
+  { tickets, progress, library }: TrackingView,
+  archived = false,
+): Item[] => {
   const byId = new Map(progress.map((entry) => [entry.id, entry]))
-  return tickets.map((ticket) => ({
-    ticket,
-    progress: byId.get(ticket.id) ?? {
-      id: ticket.id,
-      state: ticket.state === "closed" ? "done" : "ready",
-      phase: "",
-      detail: "",
-      agent: null,
-      history: [],
-      steps: [],
-    },
-  }))
+  for (const row of library?.history ?? []) {
+    if (
+      row.progress.state === "done" &&
+      !byId.has(row.progress.id) &&
+      tickets.some((t) => t.id === row.progress.id && t.version === row.progress.ticketVersion)
+    )
+      byId.set(row.progress.id, row.progress)
+  }
+  return tickets
+    .filter(
+      (ticket) => (library ? (meta(library.book, ticket.id)?.hidden ?? false) : false) === archived,
+    )
+    .map((ticket) => ({
+      ticket,
+      progress: byId.get(ticket.id) ?? {
+        id: ticket.id,
+        state: ticket.state === "closed" ? "done" : "ready",
+        phase: "",
+        detail: "",
+        agent: null,
+        history: [],
+        steps: [],
+      },
+    }))
 }
 
 export const stateLabel: Record<TicketState, string> = {
@@ -111,6 +127,26 @@ export const matches = ({ ticket, progress }: Item, query: string) =>
     .join(" ")
     .toLocaleLowerCase("fr")
     .includes(query.trim().toLocaleLowerCase("fr"))
+
+export const blockReason = (view: TrackingView, id: string) => {
+  const lib = view.library
+  if (!lib) return ""
+  if (lib.book.pending) return "Vérifiez la sauvegarde en attente dans Détails du projet."
+  if (meta(lib.book, id)?.hidden === true) return "Ce ticket a été retiré du suivi."
+  const deps = unmet(
+    {
+      ...lib,
+      history: [...lib.history, ...view.progress.map((progress) => ({ progress, chatId: "" }))],
+    },
+    view.tickets,
+    id,
+  )
+  if (deps.length === 0) return ""
+  const titles = deps.map(
+    (key) => view.tickets.find((t) => t.id === key)?.title ?? "ticket indisponible",
+  )
+  return "Bloqué par " + titles.join(", ")
+}
 
 export const canStart = ({ ticket, progress }: Item) =>
   ticket.state === "open" &&

@@ -82,6 +82,7 @@ const guarded = (state: State): Partial<Sessions["Service"]> => {
     chatId,
     status: state.protectedIds.has(chatId) ? ("guarded" as const) : ("blocked" as const),
     reason: "Simulator",
+    ...(state.protectedIds.has(chatId) && { coordinationAvailable: true }),
   })
   return {
     protection: (id) => Effect.sync(() => proof(id)),

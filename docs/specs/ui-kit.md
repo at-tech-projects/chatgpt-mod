@@ -76,6 +76,19 @@ Les contrôles comme `Switch` peuvent gérer leur état initial ou recevoir une 
 
 `SelectOption<V extends string>` décrit une option de `Select`. Fournir une valeur stable `value: V` et un libellé `label: ReactNode`. Les champs `description`, `icon` et `disabled` sont facultatifs. Pour une sélection contrôlée, transmettre `value` et conserver la nouvelle valeur reçue par `onChange(value)`.
 
+## Édition visuelle de Markdown
+
+`MarkdownEditor` reçoit `label: string`, `value: string`, `onChange: (markdown: string) => void` et, en option, `disabled: boolean`, `placeholder: string` et `onFiles: (files: FileList) => void`. Le rappel de changement doit actualiser la valeur contrôlée.
+
+```tsx
+const [body, setBody] = useState("")
+return <MarkdownEditor label="Description" value={body} onChange={setBody} />
+```
+
+Le champ affiche le document dès l’ouverture. Une sélection propose titres, listes, tâches, gras, italique, code, tableau et lien HTTP(S). Échap ferme les commandes. Le collage prend le Markdown ou le texte brut et préserve le texte littéral dans le code. Les fichiers collés ou déposés sont remis à `onFiles` si fourni. Le champ ne stocke et ne transmet aucun fichier. Les références aux images distantes sont inertes et le HTML du presse-papiers est ignoré.
+
+Après édition, la sérialisation peut normaliser les espaces ou les marqueurs. Pour conserver exactement un format source ou des extensions Markdown non prises en charge, utiliser `TextArea`. Le composant repose sur le moteur de rendu de la fenêtre sur les deux plateformes, indépendamment du profil Codex. Voir les [tests du champ](../../packages/ui/test/fields/markdown-editor.test.tsx) et la [décision d’intégration](../adr/0039-edition-markdown.md).
+
 ## Thème
 
 `cssVar("surface")` renvoie `var(--cgm-surface)`. Utiliser `tokenNames` pour parcourir les jetons, `tokenDefault` pour lire leur valeur de repli et `iconNames` pour les noms d’icônes. La feuille du kit définit les valeurs par défaut dans `@layer cgm-defaults`. Le [moteur de thème](../../packages/codex-adapter/src/theme) installe les associations du profil sélectionné. Le [thème du build 26.1209.22210](../../packages/codex-adapter/src/profiles/26-1209/theme.ts) hérite des associations historiques et ajoute ses surcharges. Une version inconnue reçoit le profil historique.

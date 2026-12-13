@@ -31,19 +31,28 @@ export const agentNavigation = Effect.gen(function* () {
   const owner = yield* PluginContext
   const notices = yield* Notifications
   const focus = writable<Target | null>(null)
+  const fromBoard = writable<"split" | "full" | null>(null)
   const show = (board: Board, chatId: string, ticketId: string, missionId?: string) => {
     const target = targetOf(board.view.get(), chatId, ticketId, missionId)
     return Effect.gen(function* () {
       if (current.get().chatId !== chatId) return
       if (!target || !sameAttempt(targetOf(board.view.get(), chatId, ticketId, missionId), target))
         return
+      const layout = tabs.current.get()
+      fromBoard.set(
+        layout.status === "ready" && layout.value.active === owner.id + "/tickets"
+          ? layout.value.fullView
+            ? "full"
+            : "split"
+          : null,
+      )
       focus.set(target)
       const result = yield* tabs.open(owner.id, agentTabId, { fullView: true })
       if (result._tag === "Unsupported")
         yield* notices.show({ tone: "warning", title: "Vue de l’agent indisponible" })
     })
   }
-  return { focus, show }
+  return { focus, show, fromBoard }
 })
 
 const report = Schema.decodeUnknownOption(

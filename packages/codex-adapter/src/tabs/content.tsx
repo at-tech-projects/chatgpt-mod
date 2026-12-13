@@ -22,6 +22,7 @@ const hostIsland =
     tag: "div" | "span",
     style: Readonly<Record<string, string | number>>,
     render: (props: Props) => ReactNode,
+    attributes?: (props: Props) => Record<string, unknown>,
   ) =>
   (props: Props) => {
     const ref = codex.hook("useRef", null)
@@ -45,7 +46,7 @@ const hostIsland =
     codex.hook("useLayoutEffect", () => {
       if (isObject(ref)) roots.get(ref)?.render(render(props))
     })
-    return codex.element(tag, { ref, style })
+    return codex.element(tag, { ref, style, ...attributes?.(props) })
   }
 
 const isIconName = (name: unknown): name is IconName => iconNames.some((icon) => icon === name)
@@ -76,7 +77,16 @@ export const contentIsland = (
   registry: PanelRegistry,
   keyOf: (props: Props) => string | undefined,
 ) =>
-  hostIsland(codex, "div", CONTENT_STYLE, (props) => {
-    const key = keyOf(props)
-    return key === undefined ? null : <Hosted registry={registry} panelKey={key} />
-  })
+  hostIsland(
+    codex,
+    "div",
+    CONTENT_STYLE,
+    (props) => {
+      const key = keyOf(props)
+      return key === undefined ? null : <Hosted registry={registry} panelKey={key} />
+    },
+    (props) => ({
+      "data-chatgpt-mod-tab": keyOf(props),
+      hidden: props["isVisible"] === false,
+    }),
+  )

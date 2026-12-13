@@ -107,8 +107,14 @@ const fixture = (options: Partial<TrackingView> = {}) => {
 const button = (name: string | RegExp) => screen.getByRole("button", { name })
 const click = (name: string | RegExp) => fireEvent.click(button(name))
 const disabled = (name: string) => button(name).hasAttribute("disabled")
-const type = (name: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(name), { target: { value } })
+const type = (name: string, value: string) => {
+  const field = screen.getByLabelText(name)
+  if (name === "Description") {
+    const transfer = new DataTransfer()
+    transfer.setData("text/plain", value)
+    fireEvent.paste(field, { clipboardData: transfer })
+  } else fireEvent.change(field, { target: { value } })
+}
 const add = (name: string) => {
   click("Ajouter")
   fireEvent.click(screen.getByRole("menuitem", { name }))
@@ -293,7 +299,7 @@ test("a draft survives an edit conflict and cannot overwrite a newer ticket", ()
   click("Modifier le ticket")
   type("Description", "Garder les deux versions")
   patch({ tickets: [{ ...first, version: "v2" }] })
-  expect(screen.getByDisplayValue("Garder les deux versions")).toBeDefined()
+  expect(screen.getByText(/Garder les deux versions/u)).toBeDefined()
   expect(disabled("Enregistrer sur GitHub")).toBe(true)
   expect(board.update).not.toHaveBeenCalled()
 })
@@ -338,7 +344,7 @@ test("inspector exposes evidence, scoped decisions, history and opt-in draft ins
   expect(board.insertSummary).not.toHaveBeenCalled()
   click("Insérer dans le brouillon")
   expect(board.insertSummary).toHaveBeenCalledTimes(1)
-  click("Ouvrir le suivi")
+  click("Voir tous les tickets")
   expect(overview).toHaveBeenCalledTimes(1)
 })
 
@@ -380,7 +386,7 @@ test("an uncertain GitHub write keeps the draft and prevents an immediate second
     busy: false,
     error: "Écriture non confirmée. Vérifiez la source avant une nouvelle demande.",
   })
-  expect(screen.getByDisplayValue("Deux appareils")).toBeDefined()
+  expect(screen.getByText("Deux appareils")).toBeDefined()
   expect(disabled("Créer sur GitHub")).toBe(true)
   expect(board.create).toHaveBeenCalledTimes(1)
 })

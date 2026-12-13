@@ -185,11 +185,8 @@ export const codex26_1209: BuildProfile = {
   traffic: { ...codex26_1201.traffic, client: { module: "Dgwo", factory: "V" } },
   tabs: {
     ...codex26_1201.tabs,
-    paneWidth: {
-      separator: '[role="separator"][aria-orientation="vertical"][aria-valuemin="320"]',
-      panel:
-        '[data-app-shell-tab-panel-controller="right"][data-tab-id]:not([inert],[aria-hidden="true"])',
-    },
+    // A separate configuration selects a different ratio for both the strip and its pane.
+    paneWidth: "native",
     navigation: {
       ...codex26_1201.tabs.navigation,
       anchor:
@@ -203,6 +200,7 @@ export const codex26_1209: BuildProfile = {
   sessions: { localGuard },
   watchedAttributes: [
     ...codex26_1201.watchedAttributes,
+    "aria-hidden",
     "data-app-action-sidebar-thread-host-id",
     "data-app-action-sidebar-thread-kind",
     "data-sidebar-archive-thread-id",

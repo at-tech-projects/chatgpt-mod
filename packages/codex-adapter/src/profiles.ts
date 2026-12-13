@@ -148,8 +148,8 @@ export interface ConformanceProfile {
 export interface TabsProfile {
   /** Hint module id and panel id of the app's tab panel controller (found by shape). */
   readonly controller: { readonly module: string; readonly panel: string }
-  /** The shell either stores the split ratio or keeps it by configuration identity. */
-  readonly paneWidth: "stored" | { readonly separator: string; readonly panel: string }
+  /** Use the legacy plugin storage key or share the ordinary right-hand split. */
+  readonly paneWidth: "stored" | "native"
   /** Hint module id of the tab type registry, and a tab kind the app always registers. */
   readonly registry: { readonly module: string; readonly probeKind: string }
   /** An element of the main view: the chat's scope is the nearest store context above it. */
