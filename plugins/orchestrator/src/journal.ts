@@ -119,6 +119,11 @@ export const advance = (run: Run, actions: readonly Action[]) =>
 
 export const active = (run: Run) => assignedTasks(run.flow)[0]
 
+export const steeringTarget = (run: Run, missionId?: string) =>
+  assignedTasks(run.flow).find((task) =>
+    missionId === undefined ? !isMission(task.id) : task.id === missionId && isMission(task.id),
+  )
+
 export const treeKey = (run: Run, taskId: string) =>
   isMission(taskId) ? run.flow.runId + "/" + taskId : run.flow.runId
 

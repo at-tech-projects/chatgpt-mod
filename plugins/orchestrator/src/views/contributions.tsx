@@ -1,23 +1,24 @@
 import { Badge, Button, cssVar } from "@chatgpt-mod/ui"
 import { useId, useState } from "react"
 
-import { agentProgress, canDelegate, type MissionProgress, type TicketProgress } from "../board.ts"
+import {
+  agentProgress,
+  canDelegate,
+  contributionCount,
+  type MissionProgress,
+  type TicketProgress,
+} from "../board.ts"
 import { hasActiveAgent, useTicketActions, wrapButton } from "./actions.tsx"
 import { type Item, type PanelProps, stateLabel } from "./model.ts"
 import { between, line, secondary, stack, StepIcon } from "./presentation.tsx"
 import { specification, StepContent, Timeline } from "./timeline.tsx"
 
-const received = (missions: readonly MissionProgress[]) =>
-  String(missions.filter((mission) => mission.state === "done").length) +
-  "/" +
-  String(missions.length)
-
 export const isContributionCount = ({ detail, missions }: TicketProgress) =>
-  missions !== undefined && detail === received(missions) + " contributions"
+  missions !== undefined && detail === contributionCount(missions) + " contributions"
 
 export const contributionBadge = ({ missions }: TicketProgress) => {
   if (!missions || missions.length === 0) return
-  const count = received(missions)
+  const count = contributionCount(missions)
   const label = "Contributions reçues · " + count
   return (
     <span role="img" aria-label={label} title={label} style={{ flexShrink: 0 }}>
@@ -129,7 +130,7 @@ const Contributions = (props: PanelProps & Item) => {
           toggle(!open)
         }}
       >
-        Contributions reçues <Badge size="sm">{received(missions)}</Badge>
+        Contributions reçues <Badge size="sm">{contributionCount(missions)}</Badge>
       </Button>
       {open && (
         <ul

@@ -17,6 +17,7 @@ import {
   correctionTarget,
   currentTask,
   isMission,
+  steeringTarget,
   requiresReadOnly,
   treeKey,
   jobId,
@@ -185,9 +186,7 @@ const correctable = (run: Run, missionId?: string) => {
 
 const guide = (context: Context, run: Run, note: string, missionId?: string) =>
   Effect.gen(function* () {
-    const task = assignedTasks(run.flow).find((t) =>
-      missionId === undefined ? !isMission(t.id) : t.id === missionId && isMission(t.id),
-    )
+    const task = steeringTarget(run, missionId)
     if (!task || task.assignee === null)
       return yield* Effect.fail("Choisissez la mission à guider.")
     yield* verify(context, run)
