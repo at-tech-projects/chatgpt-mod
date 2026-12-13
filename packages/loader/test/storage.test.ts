@@ -124,8 +124,8 @@ test("cancelling an in-flight write does not release the CAS lock before publica
 
 test("a full conversation keeps legacy and newly retired proofs after quota failure and restart", async () => {
   await using p = await profile()
-  const plugin = "orchestrator"
-  const file = join(p.dir, "plugin-orchestrator.json")
+  const plugin = "test-storage"
+  const file = join(p.dir, `plugin-${plugin}.json`)
   const projectId = "project"
   const parentId = "parent"
   const job = (n: number) => ({
