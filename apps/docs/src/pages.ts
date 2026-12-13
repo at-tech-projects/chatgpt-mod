@@ -79,7 +79,7 @@ const describe = (source: Source): Page => {
 
 const raster = /\.(?:png|jpe?g|gif|webp|avif)$/iu
 const external = /^(?:https?:\/\/|mailto:)/iu
-const repository = "https://github.com/atinseau/chatgpt-mod"
+const repository = "https://github.com/at-tech-projects/chatgpt-mod"
 const invalid = (page: Page, href: string) =>
   new SiteError({ message: `Invalid link in ${page.path}: ${href}` })
 

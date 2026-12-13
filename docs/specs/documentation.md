@@ -39,7 +39,7 @@ La rubrique SDK ouvre la référence et les [tests sans IA](testing-plugins.md).
 2. Lancer `bun run docs:build`. Le générateur résout les liens puis vérifie les destinations du HTML avant d’écrire dans `apps/docs/dist/`. Une erreur indique la page et le lien à corriger. Une génération ne purge pas le dossier. Pour une livraison sans fichiers obsolètes, utiliser un checkout propre.
 3. Servir le contenu de `apps/docs/dist/` à la racine d’une origine HTTP. Chaque route HTML correspond à un `index.html`. Les liens absolus depuis la racine et la lecture de `/search.json` nécessitent un serveur HTTP.
 
-`/llms.txt` regroupe les sources Markdown par usage et indique la version du SDK. `/llms-full.txt` réunit ces mêmes textes pour la lecture hors ligne. Les fichiers Markdown restent accessibles à leur chemin dans le dépôt. Le HTML renvoie les lecteurs vers le dépôt pour les fichiers de code et de recherche. Leur consultation peut nécessiter un accès au dépôt privé.
+`/llms.txt` regroupe les sources Markdown par usage et indique la version du SDK. `/llms-full.txt` réunit ces mêmes textes pour la lecture hors ligne. Les fichiers Markdown restent accessibles à leur chemin dans le dépôt. Le HTML renvoie les lecteurs vers le dépôt pour les fichiers de code et de recherche.
 
 ## Contenu accepté
 
