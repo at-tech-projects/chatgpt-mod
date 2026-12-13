@@ -1,6 +1,6 @@
 import { cssVar, INTENT_COLORS, type TokenName, tokenNames, tokens } from "@chatgpt-mod/ui"
 
-import { Caption, Grid, Row, RowLabel, Section } from "./layout.tsx"
+import { Caption, Grid, Row, RowLabel, Section } from "../layout.tsx"
 
 const COLOR_GROUPS: ReadonlyArray<readonly [string, (name: string) => boolean]> = [
   ["Texte", (name) => name.startsWith("text")],

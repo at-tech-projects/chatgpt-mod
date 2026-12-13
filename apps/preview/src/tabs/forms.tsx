@@ -10,7 +10,7 @@ import {
 } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { Grid, Row, Section } from "./layout.tsx"
+import { Grid, Row, Section } from "../layout.tsx"
 
 const SHELLS = [
   { value: "pwsh", label: "PowerShell" },

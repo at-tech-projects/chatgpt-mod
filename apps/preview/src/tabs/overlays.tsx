@@ -15,7 +15,7 @@ import {
 } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { Row, Section } from "./layout.tsx"
+import { Row, Section } from "../layout.tsx"
 
 const noop = () => {
   // demo action

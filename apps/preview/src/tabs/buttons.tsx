@@ -6,7 +6,7 @@ import {
   type IntentVariant,
 } from "@chatgpt-mod/ui"
 
-import { Row, RowLabel, Section } from "./layout.tsx"
+import { Row, RowLabel, Section } from "../layout.tsx"
 
 const VARIANTS: ReadonlyArray<IntentVariant> = ["solid", "soft", "outline", "ghost"]
 const SIZES: ReadonlyArray<ButtonSize> = ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"]

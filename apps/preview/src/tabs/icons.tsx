@@ -1,7 +1,7 @@
 import { cssVar, Icon, iconNames, SearchField } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { Caption, Grid } from "./layout.tsx"
+import { Caption, Grid } from "../layout.tsx"
 
 /** The icon registry, filterable by name. */
 export const IconsGallery = () => {

@@ -12,7 +12,7 @@ import {
   Switch,
 } from "@chatgpt-mod/ui"
 
-import { Row, Section } from "./layout.tsx"
+import { Row, Section } from "../layout.tsx"
 
 const noop = () => {
   // demo action
