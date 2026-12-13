@@ -3,11 +3,11 @@ import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Effect, Layer } from "effect"
 import { Command } from "effect/cli"
 
-import { cli } from "./cli.ts"
-import { macCli } from "./mac-cli.ts"
-import { MacLayoutLive } from "./mac-layout.ts"
-import { isMacOS } from "./macos.ts"
-import { WindowsLive } from "./windows.ts"
+import { macCli } from "./distributions/macos/cli.ts"
+import { MacLayoutLive } from "./distributions/macos/layout.ts"
+import { isMacOS } from "./distributions/macos/source.ts"
+import { cli } from "./distributions/windows/cli.ts"
+import { WindowsLive } from "./distributions/windows/live.ts"
 
 // Select the command set before resolving any platform-specific configuration.
 const version = { version: "0.1.0" }

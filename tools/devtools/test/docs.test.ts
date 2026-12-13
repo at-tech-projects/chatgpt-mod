@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem, Path, type Scope } from "effect"
 
-import { loadPluginGuides } from "../src/docs.ts"
+import { loadPluginGuides } from "../src/docs/plugin-guides.ts"
 
 const run = <E>(program: Effect.Effect<void, E, BunServices.BunServices | Scope.Scope>) =>
   Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(BunServices.layer)))

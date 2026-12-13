@@ -2,12 +2,12 @@ import { expect, test } from "bun:test"
 
 import { Effect, FileSystem, Option } from "effect"
 
-import { parseAsar, readEntry } from "../src/asar.ts"
-import { doctor } from "../src/doctor.ts"
-import { status, stop } from "../src/inspect.ts"
-import { install } from "../src/install.ts"
-import { launch } from "../src/launch.ts"
-import { processesUnder } from "../src/processes.ts"
+import { parseAsar, readEntry } from "../src/archive/asar.ts"
+import { doctor } from "../src/distributions/windows/doctor.ts"
+import { status, stop } from "../src/distributions/windows/inspect.ts"
+import { install } from "../src/distributions/windows/install.ts"
+import { launch } from "../src/distributions/windows/launch.ts"
+import { processesUnder } from "../src/distributions/windows/processes.ts"
 import { read, scenario } from "./world.ts"
 
 const decoder = new TextDecoder()

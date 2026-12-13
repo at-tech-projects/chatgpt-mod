@@ -96,6 +96,7 @@ const reviewProofs = async (ui: UI, title: string, sha: string) => {
   fireEvent.keyDown(dialog, { key: "Escape" })
 }
 
+// Replaying 24 agents with large durable reports can exceed Bun’s default timeout in CI.
 test("three tickets and 24 guarded agents retain full evidence and exact commits across restart", async () => {
   const sim = createCodexSimulator({
     allowGuardedSession: true,
@@ -224,4 +225,4 @@ test("three tickets and 24 guarded agents retain full evidence and exact commits
   } finally {
     await ui.close()
   }
-})
+}, 20_000)

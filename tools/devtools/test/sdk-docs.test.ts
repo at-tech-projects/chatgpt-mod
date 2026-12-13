@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem } from "effect"
 
-import { checkSdkDocs } from "../src/sdk-docs.ts"
+import { checkSdkDocs } from "../src/docs/sdk-changes.ts"
 
 const source = "packages/sdk/src/testing/new file.ts"
 

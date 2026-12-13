@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { guardSharedConfig } from "../src/main/shared-config.ts"
+import { guardSharedConfig } from "../src/main/persistence/shared-config.ts"
 
 const OFFICIAL = String.raw`C:\Program Files\WindowsApps\OpenAI.Codex_26.1201.5006.0_x64__2p2nqsd0c76g0\app`
 const COPY = String.raw`C:\Users\me\AppData\Local\chatgpt-mod\app-26.1201.5006.0`

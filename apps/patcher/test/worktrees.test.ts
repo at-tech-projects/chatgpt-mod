@@ -4,9 +4,9 @@ import { CONFIG_ENV } from "@chatgpt-mod/protocol"
 import { ConfigProvider, Effect, FileSystem, Path } from "effect"
 import { Command } from "effect/cli"
 
-import { cli } from "../src/cli.ts"
+import { cli } from "../src/distributions/windows/cli.ts"
 import { Layout } from "../src/layout.ts"
-import { changeProject, listProjects } from "../src/worktrees.ts"
+import { changeProject, listProjects } from "../src/worktrees/projects.ts"
 import { scenario } from "./world.ts"
 
 const config = (file?: string) =>

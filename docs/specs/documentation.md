@@ -21,7 +21,7 @@ Une modification de `packages/sdk/src/` ou du manifeste `packages/sdk/package.js
 
 ## Contrat du portail
 
-Le [lecteur du catalogue](../../tools/devtools/src/docs.ts) réutilise la découverte des manifestes et lit uniquement les fichiers. Il ignore les applications et les plugins de démonstration sous `plugins/examples/`. Il refuse les identifiants en double, un guide absent, une page vide et les liens locaux vers des fichiers manquants ou hors du guide. Le rendu contrôle aussi les ancres internes. Aucun site externe n’est interrogé.
+Le [lecteur du catalogue](../../tools/devtools/src/docs/plugin-guides.ts) réutilise la [découverte des manifestes](../../tools/devtools/src/plugins/discovery.ts) et lit uniquement les fichiers. Il ignore les applications et les plugins de démonstration sous `plugins/examples/`. Il refuse les identifiants en double, un guide absent, une page vide et les liens locaux vers des fichiers manquants ou hors du guide. Le rendu contrôle aussi les ancres internes. Aucun site externe n’est interrogé.
 
 Chaque entrée expose `id`, `title`, `path` relatif à la racine du dépôt et `pages`. Chaque page contient `path` relatif au guide, `title` et `text` en Markdown. Le tri est stable par identifiant de plugin, puis `index.md` arrive en tête de ses pages. Aucun bundle du plugin n’est exécuté.
 

@@ -13,7 +13,7 @@ import {
   registration,
   repository,
   runGit,
-} from "../src/main/worktree-git.ts"
+} from "../src/main/worktrees/git.ts"
 import { fixture } from "./worktree-fixture.ts"
 
 const executable = Bun.which("git")

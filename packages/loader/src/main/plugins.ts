@@ -9,7 +9,7 @@ import {
 } from "@chatgpt-mod/protocol"
 import { Effect, Option, Schema } from "effect"
 
-import { listDirectories, readText } from "./files.ts"
+import { listDirectories, readText } from "./persistence/files.ts"
 
 export interface PluginBundle {
   readonly manifest: PluginManifest

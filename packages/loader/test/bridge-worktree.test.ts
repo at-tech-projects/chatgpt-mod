@@ -11,7 +11,7 @@ import {
 import { WorktreeReply as SdkReply, WorktreeRequest as SdkRequest } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
-import { git, runGit } from "../src/main/worktree-git.ts"
+import { git, runGit } from "../src/main/worktrees/git.ts"
 import { readBridge } from "../src/renderer/bridge.ts"
 import { ask, fixture, openWindow, top } from "./bridge-worktree-fixture.ts"
 import { fixture as checkout } from "./worktree-fixture.ts"

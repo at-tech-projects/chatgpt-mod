@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises"
 import type { TrackerRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import { makeTrackerHandler } from "../src/main/tracker.ts"
+import { makeTrackerHandler } from "../src/main/trackers/tracker.ts"
 import { content, create, list, page, saved, target, temporaryTracker } from "./tracker-fixture.ts"
 
 const source = { kind: "github", repo: "Owner/Notes" } as const

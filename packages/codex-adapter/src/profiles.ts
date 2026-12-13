@@ -2,8 +2,8 @@ import type { MenuTarget, MenuTargetKind, SessionSurfaceName } from "@chatgpt-mo
 import type { IconButtonProps } from "@chatgpt-mod/ui"
 
 import type { FidelityProfile } from "./fidelity/types.ts"
-import { codex26_1201 } from "./profile-26-1201.ts"
-import { codex26_1209 } from "./profile-26-1209.ts"
+import { codex26_1201 } from "./profiles/26-1201/index.ts"
+import { codex26_1209 } from "./profiles/26-1209/index.ts"
 
 /** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
 export interface AnchorTarget {
@@ -216,11 +216,26 @@ export interface MenuProfile {
   readonly probe: string
 }
 
+/** What a build lets sessions do, beyond what the shared app-server calls already allow. */
+interface SessionProfile {
+  /**
+   * The build scopes a plugin's worktree access to its own sessions in this window. The adapter
+   * asks only for a build selected by an exact version match and answers restrictively otherwise
+   * (no window, another platform, any doubt: false).
+   */
+  readonly scopedWorktrees: (
+    view: { readonly navigator: { readonly platform: string } } | null,
+  ) => boolean
+}
+
 /** Everything the adapter knows about one family of Codex builds. */
 export interface BuildProfile {
   /** Codex app versions (app.getVersion()) this profile was verified against. */
   readonly name: string
-  /** Source file of the profile, named in conformance reports. */
+  /**
+   * Entry file of the profile, named in conformance reports. A derived profile names its own
+   * entry file and takes the fields it does not override from the profile it extends.
+   */
   readonly source: string
   readonly matches: (appVersion: string) => boolean
   readonly sidebar: {
@@ -245,6 +260,7 @@ export interface BuildProfile {
   readonly sessionSurfaces: Readonly<
     Partial<Record<SessionSurfaceName, (doc: Document, chatId: string) => HTMLElement | null>>
   >
+  readonly sessions: SessionProfile
   /** Projects listed in the sidebar, with the ids of the chats shown under each. */
   readonly sidebarProjects: (doc: Document) => ReadonlyArray<SidebarProjectInfo>
   /** Chat shown in the window, or null. */

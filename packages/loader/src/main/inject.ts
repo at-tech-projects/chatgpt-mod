@@ -1,8 +1,8 @@
 import { HOST_GLOBAL, type HostBoot, PROTOCOL_VERSION } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { settingsSnapshot } from "./config-store.ts"
-import { readText } from "./files.ts"
+import { settingsSnapshot } from "./persistence/config-store.ts"
+import { readText } from "./persistence/files.ts"
 import { discoverPlugins, readModConfig } from "./plugins.ts"
 import type { LoaderSettings } from "./settings.ts"
 

@@ -11,9 +11,10 @@ import { Config, Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Argument, Command } from "effect/cli"
 
 import { BuildMissingError } from "../errors.ts"
+import { fileType } from "../filesystem/paths.ts"
 import { Layout } from "../layout.ts"
 import { type BundleFiles, bundledPlugins, resolveBundle } from "./catalog.ts"
-import { checkDirectory, fileType, readFile, refused } from "./files.ts"
+import { checkDirectory, readFile, refused } from "./files.ts"
 
 /** Check the local distribution before the patcher writes anything. */
 export const installationBuild = Effect.gen(function* () {

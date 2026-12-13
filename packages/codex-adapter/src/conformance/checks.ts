@@ -185,7 +185,7 @@ export const tabsChecks = (
   profile: BuildProfile,
   report: ReturnType<TabsHandle["report"]>,
 ): ReadonlyArray<Check> => {
-  const fix = `${profile.source} (tabs) -> src/profile-26-1201-tabs.ts`
+  const fix = `${profile.source} (tabs)`
   const { tabs } = profile
   return [
     check(

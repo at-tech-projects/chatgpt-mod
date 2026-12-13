@@ -3,10 +3,10 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect } from "effect"
 
-import { FileEntry, parseAsar, readEntry } from "../src/asar.ts"
-import { renderBootstrap, withBootstrap } from "../src/bootstrap.ts"
-import { replaceHeaderHash } from "../src/exe.ts"
-import { patchMainEntry } from "../src/patch-entry.ts"
+import { FileEntry, parseAsar, readEntry } from "../src/archive/asar.ts"
+import { renderBootstrap, withBootstrap } from "../src/archive/bootstrap.ts"
+import { replaceHeaderHash } from "../src/archive/exe.ts"
+import { patchMainEntry } from "../src/archive/patch-entry.ts"
 import { makeAsar, makeExe, sha256 } from "./fixtures.ts"
 
 const decoder = new TextDecoder()

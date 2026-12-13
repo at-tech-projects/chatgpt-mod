@@ -9,11 +9,11 @@ import {
 } from "@chatgpt-mod/protocol"
 import { Effect, FileSystem, Path } from "effect"
 
+import { type PluginWorkspace, pluginWorkspaces } from "../plugins/discovery.ts"
 import { bundle } from "./bundle.ts"
 import { effectImportMetaPlugin } from "./import-meta.ts"
 import { writeRegistry } from "./registry.ts"
 import { pluginEntryPlugin, sharedExports, sharedModulesPlugin } from "./shared-modules.ts"
-import { type PluginWorkspace, pluginWorkspaces } from "./workspaces.ts"
 
 const browser = {
   target: "browser",

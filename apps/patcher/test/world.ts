@@ -2,11 +2,12 @@ import { BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import type { Scope } from "effect"
 
-import { type Layout, LayoutLive } from "../src/layout.ts"
-import { AppProbe } from "../src/probe.ts"
-import { type AppProcess, AppProcesses } from "../src/processes.ts"
-import { LivePipes } from "../src/shared-config.ts"
-import { StoreApp } from "../src/store.ts"
+import { WindowsLayoutLive } from "../src/distributions/windows/layout.ts"
+import { type AppProcess, AppProcesses } from "../src/distributions/windows/processes.ts"
+import { LivePipes } from "../src/distributions/windows/shared-config.ts"
+import { StoreApp } from "../src/distributions/windows/store.ts"
+import type { Layout } from "../src/layout.ts"
+import { AppProbe } from "../src/qualification/probe.ts"
 import { makeAsar, makeExe } from "./fixtures.ts"
 
 export interface World {
@@ -66,7 +67,7 @@ const makeWorld = Effect.gen(function* () {
 
 const services = (world: World) =>
   Layer.mergeAll(
-    LayoutLive.pipe(
+    WindowsLayoutLive.pipe(
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({

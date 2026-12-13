@@ -7,9 +7,10 @@ import {
 } from "@chatgpt-mod/protocol"
 import { Context, Effect, FileSystem, Path, Schema } from "effect"
 
+import { fileType } from "../filesystem/paths.ts"
 import { sha256Hex } from "../hash.ts"
 import { Layout } from "../layout.ts"
-import { checkDirectory, fileType, readFile, refused } from "./files.ts"
+import { checkDirectory, readFile, refused } from "./files.ts"
 
 const LocalId = PluginId.check(
   Schema.isMaxLength(255),

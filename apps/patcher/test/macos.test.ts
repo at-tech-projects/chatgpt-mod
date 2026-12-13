@@ -3,16 +3,16 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect } from "effect"
 
-import { digestOffset, macDigest } from "../src/mac-integrity.ts"
-import { privateKeychainSelected } from "../src/mac-keychain.ts"
-import { macBootstrap } from "../src/mac-layout.ts"
+import { digestOffset, macDigest } from "../src/distributions/macos/integrity.ts"
+import { privateKeychainSelected } from "../src/distributions/macos/keychain.ts"
+import { macBootstrap } from "../src/distributions/macos/layout.ts"
 import {
   copyProcesses,
   injectedCount,
   macEnvironment,
   macUserEnvironment,
-} from "../src/mac-processes.ts"
-import { inspectMacArchive, readMacMetadata } from "../src/macos.ts"
+} from "../src/distributions/macos/processes.ts"
+import { inspectMacArchive, readMacMetadata } from "../src/distributions/macos/source.ts"
 import { makeAsar } from "./fixtures.ts"
 
 const root = "/Users/demo/Library/Application Support/chatgpt-mod"

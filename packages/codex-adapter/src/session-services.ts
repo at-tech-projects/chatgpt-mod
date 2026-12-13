@@ -35,8 +35,7 @@ export const publishSessionServices = (
     const appServer = protectAppServer(server, policy.required)
     yield* provide(SessionSurfaces, surfaces)
     const worktrees = yield* publishProjectServices(bridge)
-    const scoped =
-      exact && profile.name === "26.1209.22210" && doc.defaultView?.navigator.platform === "Win32"
+    const scoped = exact && profile.sessions.scopedWorktrees(doc.defaultView)
     const sessions = yield* recoverGuards(bridge, server, policy, scoped ? worktrees : undefined)
     yield* provide(Sessions, {
       ...sessions,

@@ -37,7 +37,7 @@ Rapport : `%LOCALAPPDATA%\chatgpt-mod\reports\<version de l'app>\conformance.jso
 
 ```text
 Codex 26.1201.41126, profile 26.1201: 24 ok, 0 degraded, 0 broken, 1 skipped
-broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/src/profile-26-1201.ts (anchors["composer.toolbar"])
+broken anchor.composer.toolbar: 0 instance(s) -> update packages/codex-adapter/src/profiles/26-1201/index.ts (anchors["composer.toolbar"])
 ```
 
 | Contrôle                                                            | Vérifie                                                                                                                                                                      | Échec                                      |
