@@ -2,11 +2,11 @@ import { type ReactElement, type ReactNode, use } from "react"
 
 import { Icon, type IconGlyph } from "../display/icon.tsx"
 import type { IconName } from "../display/icons.ts"
+import { formatShortcut } from "../display/kbd.tsx"
 import { focusOnPointer } from "../internal/focus.ts"
 import { MenuContext, MenuRoot, useMenu } from "../internal/menu.tsx"
 import type { Placement } from "../internal/popover.ts"
 import { bindTrigger, type TriggerProps } from "../internal/trigger.ts"
-import { formatShortcut } from "../display/kbd.tsx"
 
 export interface MenuProps {
   /** The element that opens the menu (Button, IconButton…). */

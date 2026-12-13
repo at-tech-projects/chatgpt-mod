@@ -2,13 +2,13 @@ import type { ComponentPropsWithRef, ReactNode } from "react"
 
 import { Icon, type IconGlyph } from "../display/icon.tsx"
 import type { IconName } from "../display/icons.ts"
+import { Spinner } from "../display/spinner.tsx"
 import { cx, flag } from "../internal/cx.ts"
 import { type NativeButtonHost, useKitDefaults, useNativeButton } from "../internal/host.ts"
-import { NativeButton, plainText } from "./native-button.tsx"
-import { Spinner } from "../display/spinner.tsx"
+import { Tooltip } from "../overlays/tooltip.tsx"
 import { UiStyles } from "../styles/index.tsx"
 import type { IntentColor, IntentVariant } from "../theme/intents.ts"
-import { Tooltip } from "../overlays/tooltip.tsx"
+import { NativeButton, plainText } from "./native-button.tsx"
 
 export type ButtonSize = "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"
 

@@ -1,9 +1,9 @@
 import type { MouseEvent, ReactNode } from "react"
 
-import { Icon, type IconGlyph } from "./icon.tsx"
-import type { IconName } from "./icons.ts"
 import { flag } from "../internal/cx.ts"
 import { UiStyles } from "../styles/index.tsx"
+import { Icon, type IconGlyph } from "./icon.tsx"
+import type { IconName } from "./icons.ts"
 
 export interface ListRowProps {
   readonly label: ReactNode

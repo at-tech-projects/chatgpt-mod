@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
-import { Icon } from "./icon.tsx"
 import { UiStyles } from "../styles/index.tsx"
+import { Icon } from "./icon.tsx"
 
 export interface SectionHeaderProps {
   readonly title: ReactNode

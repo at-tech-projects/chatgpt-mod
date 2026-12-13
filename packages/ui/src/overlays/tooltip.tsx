@@ -8,8 +8,8 @@ import {
   type ReactNode,
 } from "react"
 
-import { type Placement, usePopover } from "../internal/popover.ts"
 import { Kbd } from "../display/kbd.tsx"
+import { type Placement, usePopover } from "../internal/popover.ts"
 import { UiStyles } from "../styles/index.tsx"
 
 interface TriggerProps {

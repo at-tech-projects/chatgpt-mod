@@ -1,7 +1,7 @@
-import { type IconName, icons } from "./icons.ts"
 import { cx, withVars } from "../internal/cx.ts"
 import { useIconOverride } from "../internal/host.ts"
 import { UiStyles } from "../styles/index.tsx"
+import { type IconName, icons } from "./icons.ts"
 
 /**
  * A custom glyph: one or more SVG path data strings, stroked on a 20×20 grid by default, or

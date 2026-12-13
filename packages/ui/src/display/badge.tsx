@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
 
-import { Icon, type IconGlyph } from "./icon.tsx"
-import type { IconName } from "./icons.ts"
 import { flag } from "../internal/cx.ts"
 import { UiStyles } from "../styles/index.tsx"
 import type { IntentColor } from "../theme/intents.ts"
+import { Icon, type IconGlyph } from "./icon.tsx"
+import type { IconName } from "./icons.ts"
 
 export interface BadgeProps {
   readonly children: ReactNode
