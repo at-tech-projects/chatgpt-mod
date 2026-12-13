@@ -1,5 +1,5 @@
-import type { FidelityProfile } from "./fidelity/types.ts"
-import type { ConformanceProfile, ReactProfile } from "./profiles.ts"
+import type { FidelityProfile } from "../../fidelity/types.ts"
+import type { ConformanceProfile, ReactProfile } from "../../profiles.ts"
 
 const THREAD_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu
 const localChat = (id: string) => (THREAD_ID.test(id) ? `/local/${id}` : null)

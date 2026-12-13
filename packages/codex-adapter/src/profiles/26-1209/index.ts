@@ -1,6 +1,6 @@
-import { codex26_1201 } from "./profile-26-1201.ts"
-import { newChat26_1209, newChatSetup } from "./profile-26-1209-new-chat.ts"
-import type { BuildProfile } from "./profiles.ts"
+import type { BuildProfile } from "../../profiles.ts"
+import { codex26_1201 } from "../26-1201/index.ts"
+import { newChat26_1209, newChatSetup } from "./new-chat.ts"
 
 const VERSION = "26.1209.22210"
 const SWITCH_STATE = ':is([aria-checked="true"], [aria-checked="false"])'
@@ -131,7 +131,7 @@ const agentSurface = (doc: Document, chatId: string) => {
 export const codex26_1209: BuildProfile = {
   ...codex26_1201,
   name: VERSION,
-  source: "packages/codex-adapter/src/profile-26-1209.ts",
+  source: "packages/codex-adapter/src/profiles/26-1209/index.ts",
   matches: (appVersion) => appVersion === VERSION,
   anchors: {
     ...codex26_1201.anchors,
@@ -189,6 +189,7 @@ export const codex26_1209: BuildProfile = {
   },
   activeChat,
   sessionSurfaces: { agent: agentSurface },
+  sessions: { scopedWorktrees: (view) => view?.navigator.platform === "Win32" },
   watchedAttributes: [
     ...codex26_1201.watchedAttributes,
     "data-app-action-sidebar-thread-host-id",

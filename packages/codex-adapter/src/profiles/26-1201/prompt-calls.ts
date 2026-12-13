@@ -1,4 +1,4 @@
-import type { PromptCall } from "./profiles.ts"
+import type { PromptCall } from "../../profiles.ts"
 
 /** Prompt-carrying RPC calls of Codex 26.1201 (main-process turn coordinator). */
 

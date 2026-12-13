@@ -1,10 +1,10 @@
-import { agentComposer, agentSurface, CLIENT_THREAD } from "./profile-26-1201-composer.ts"
-import { MENUS_26_1201 } from "./profile-26-1201-menus.ts"
-import { TABS_26_1201 } from "./profile-26-1201-tabs.ts"
-import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
-import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "./profiles.ts"
-import { PROMPT_CALLS_26_1201 } from "./prompt-calls-26-1201.ts"
-import { serverRequests26_1201 } from "./server-requests-26-1201.ts"
+import type { AnchorTarget, BuildProfile, SidebarProjectInfo } from "../../profiles.ts"
+import { agentComposer, agentSurface, CLIENT_THREAD } from "./composer.ts"
+import { MENUS_26_1201 } from "./menus.ts"
+import { PROMPT_CALLS_26_1201 } from "./prompt-calls.ts"
+import { serverRequests26_1201 } from "./server-requests.ts"
+import { TABS_26_1201 } from "./tabs.ts"
+import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./ui.ts"
 
 /** Codex 26.1201.x (MSIX 26.1201.5006.0, app 26.1201.41126), inspected on 2026-12-10. */
 
@@ -151,7 +151,7 @@ const INLINE = "display:inline-flex;align-items:center;gap:4px"
 
 export const codex26_1201: BuildProfile = {
   name: "26.1201",
-  source: "packages/codex-adapter/src/profile-26-1201.ts",
+  source: "packages/codex-adapter/src/profiles/26-1201/index.ts",
   matches: (appVersion) => appVersion.startsWith("26.1201."),
   sidebar: SIDEBAR,
   anchors: {
@@ -197,6 +197,7 @@ export const codex26_1201: BuildProfile = {
   ],
   sidebarProjects,
   sessionSurfaces: { agent: agentSurface },
+  sessions: { scopedWorktrees: () => false },
   composer: { editor: '[contenteditable="true"][data-codex-composer]' },
   activeChat: (doc) => {
     const row = doc.querySelector<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')

@@ -16,4 +16,4 @@ Le contrôle local s’applique à l’ouverture d’un fil : le moteur refuse d
 
 ## Conséquences
 
-Le parcours depuis un chat existant reste disponible et inchangé. La capture de l’envoi dépend de deux détails de Codex 26.1209 décrits dans son [profil](../../packages/codex-adapter/src/profile-26-1209-new-chat.ts). Sur un autre build, l’ancre et la prise répondent `Unsupported` et Codex garde son envoi. Les pièces jointes et la mise en forme du message ne sont pas transmises. Avec une source GitHub, l’envoi crée une issue.
+Le parcours depuis un chat existant reste disponible et inchangé. La capture de l’envoi dépend de deux détails de Codex 26.1209 décrits dans son [profil](../../packages/codex-adapter/src/profiles/26-1209/new-chat.ts). Sur un autre build, l’ancre et la prise répondent `Unsupported` et Codex garde son envoi. Les pièces jointes et la mise en forme du message ne sont pas transmises. Avec une source GitHub, l’envoi crée une issue.

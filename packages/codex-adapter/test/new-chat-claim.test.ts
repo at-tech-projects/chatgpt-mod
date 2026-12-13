@@ -6,7 +6,7 @@ import { Effect, Exit, Scope } from "effect"
 
 import type { DomWatcher } from "../src/dom.ts"
 import { makeNewChatClaim } from "../src/new-chat-claim.ts"
-import { newChat26_1209, newChatSetup } from "../src/profile-26-1209-new-chat.ts"
+import { newChat26_1209, newChatSetup } from "../src/profiles/26-1209/new-chat.ts"
 import { attach, Emitter, fiber, FOLDER, newChatScreen } from "./fixtures/new-chat-screen.ts"
 
 beforeAll(() => {

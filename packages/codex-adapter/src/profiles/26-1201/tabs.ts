@@ -1,4 +1,4 @@
-import type { TabsProfile } from "./profiles.ts"
+import type { TabsProfile } from "../../profiles.ts"
 
 /**
  * Codex 26.1201: the app's tabs and main navigation (inspected on 2026-12-11, docs/research/tabs).

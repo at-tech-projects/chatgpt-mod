@@ -1,6 +1,6 @@
-import { fiberOf } from "./codex-react/fiber.ts"
-import { isObject, prop } from "./codex-react/reflect.ts"
-import type { AnchorResolver, NewChatProfile } from "./profiles.ts"
+import { fiberOf } from "../../codex-react/fiber.ts"
+import { isObject, prop } from "../../codex-react/reflect.ts"
+import type { AnchorResolver, NewChatProfile } from "../../profiles.ts"
 
 /** Codex 26.1209 new-chat screen (inspected on 2026-12-13). Thread composers stay mounted, hidden. */
 const ROOT = '[data-codex-composer-root][data-composer-placement="home"]'

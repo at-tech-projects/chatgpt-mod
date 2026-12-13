@@ -1,6 +1,6 @@
 import type { MenuTarget } from "@chatgpt-mod/sdk"
 
-import type { MenuProfile, NativeEntry } from "./profiles.ts"
+import type { MenuProfile, NativeEntry } from "../../profiles.ts"
 
 /**
  * Context menus of Codex 26.1201 (observed live on 2026-12-11, docs/adr/0020):

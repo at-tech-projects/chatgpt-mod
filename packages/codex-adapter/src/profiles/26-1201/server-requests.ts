@@ -1,4 +1,4 @@
-import type { ServerRequest } from "./profiles.ts"
+import type { ServerRequest } from "../../profiles.ts"
 
 /**
  * Codex 26.1201 handles app-server requests to the client (approvals) in its main process and
