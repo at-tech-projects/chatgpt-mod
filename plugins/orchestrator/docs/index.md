@@ -8,7 +8,7 @@ Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. V
 
 1. Installez le plugin avec `codex-mod add orchestrator` depuis le registre local du mod. Relancez la copie moddée de Codex.
 2. Ouvrez un chat du projet et cliquez sur **Orchestrator**. Le panneau **Suivi** s’ouvre à côté du chat. **Ouvrir le suivi** donne une vue plus large.
-3. Dans les paramètres d’Orchestrator, vérifiez le **Projet**. Pour un essai local, gardez **SQLite local** et réglez **Tâches simultanées** sur 1. Cliquez sur **Enregistrer**.
+3. Ouvrez **Paramètres › Mods › Orchestrator** et vérifiez le **Projet**. Pour un essai local, gardez **SQLite local** comme **Source** et réglez **Tâches simultanées** sur 1. Cliquez sur **Enregistrer**.
 4. Cliquez sur **Ajouter** puis **Nouveau ticket**. Donnez-lui le titre « Retrouver mon brouillon » et décrivez le résultat attendu. Par exemple, « Quand je passe du chat A au chat B puis reviens au chat A, je retrouve le texte non envoyé. Le chat B conserve son propre brouillon. »
 5. Dans le chat d’origine au repos, dépliez **Session distincte avec contrôle local**. Lisez les limites puis cliquez sur **Créer la session encadrée**. Vérifiez la mention **Contrôle local actif** dans le nouveau chat. Vous y retrouvez les tickets du projet. Si l’option manque ou que le contrôle échoue, le suivi reste disponible et le lancement est bloqué.
 6. Sélectionnez le ticket et cliquez sur **Lancer**. Si le projet n’a pas encore [accès au dépôt Git](projet.md), vérifiez le dossier affiché dans la fenêtre de confirmation. Autorisez l’accès uniquement si vous reconnaissez le dépôt. Le lancement continue aussitôt et chaque agent reçoit sa propre copie de travail. Vous pouvez aussi annuler et garder le ticket pour plus tard.

@@ -299,7 +299,8 @@ test("switching between three project sources never migrates a ticket or starts 
   try {
     const settings = within(required(ui.core.anchor(Anchors.Settings.Section.id)))
     const source = async (name: string, repo?: string) => {
-      await click(settings.getByRole("radio", { name }))
+      await click(settings.getByRole("combobox", { name: "Source des tickets" }))
+      await click(within(document.body).getByRole("option", { name: new RegExp(`^${name}`, "u") }))
       if (repo !== undefined)
         fireEvent.change(settings.getByLabelText("Dépôt GitHub"), { target: { value: repo } })
       await click(settings.getByRole("button", { name: "Enregistrer" }))

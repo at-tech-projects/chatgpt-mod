@@ -1,79 +1,86 @@
 import { TrackerSource, useReadable } from "@chatgpt-mod/sdk"
-import { Button, cssVar, Icon, IconButton, SegmentedControl, TextField } from "@chatgpt-mod/ui"
+import {
+  Button,
+  cssVar,
+  IconButton,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  SettingsRow,
+  SettingsSection,
+  TextField,
+} from "@chatgpt-mod/ui"
 import { Schema } from "effect"
-import { useId, useState } from "react"
+import { useState } from "react"
 
 import { SpecialistCount } from "../journal.ts"
 import { type BoardProps, type PanelProps, sourceKey } from "./model.ts"
-import {
-  between,
-  border,
-  ErrorMessage,
-  heading,
-  line,
-  muted,
-  stack,
-  surface,
-} from "./presentation.tsx"
+import { ErrorMessage, line, muted, stack, surface } from "./presentation.tsx"
 
-const sources = [
-  ["sqlite", "SQLite local", "Les tickets restent sur cet ordinateur."],
-  ["markdown", "Markdown", "Un fichier par ticket dans un dossier local."],
-  ["github", "GitHub Issues", "Suivre les tickets d’un dépôt GitHub."],
-] as const
+type Kind = TrackerSource["kind"]
 
-const title = { ...heading, fontSize: cssVar("heading-sm") }
-const hint = { color: muted, fontSize: cssVar("text-sm") }
+const sources: ReadonlyArray<SelectOption<Kind> & { readonly description: string }> = [
+  {
+    value: "sqlite",
+    label: "SQLite local",
+    description: "Les tickets restent sur cet ordinateur.",
+  },
+  {
+    value: "markdown",
+    label: "Markdown",
+    description: "Un fichier par ticket dans un dossier local.",
+  },
+  { value: "github", label: "GitHub Issues", description: "Suivre les tickets d’un dépôt GitHub." },
+]
 const validSource = Schema.is(TrackerSource)
 
 interface SourceProps {
-  readonly kind: TrackerSource["kind"]
-  readonly choose: (kind: TrackerSource["kind"]) => void
+  readonly kind: Kind
+  readonly choose: (kind: Kind) => void
+  readonly repo: string
+  readonly setRepo: (repo: string) => void
+  readonly valid: boolean
   readonly disabled: boolean
 }
 
-const SourceOptions = ({ kind, choose, disabled }: SourceProps) => {
-  const name = useId()
-  return (
-    <fieldset disabled={disabled} style={{ border: 0, minWidth: 0, margin: 0, padding: 0 }}>
-      <legend style={{ ...title, padding: 0, marginBottom: 4 }}>Source des tickets</legend>
-      {sources.map(([value, label, detail]) => (
-        <label
-          key={value}
-          style={{
-            display: "flex",
-            gap: 16,
-            paddingBlock: 12,
-            borderBottom: border,
-            cursor: disabled ? "default" : "pointer",
-          }}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={value}
-            checked={value === kind}
-            onChange={() => {
-              choose(value)
-            }}
-            aria-label={label}
-            style={{
-              margin: "3px 0 0",
-              width: 18,
-              height: 18,
-              accentColor: cssVar("text"),
-              flexShrink: 0,
-            }}
+const Source = ({ kind, choose, repo, setRepo, valid, disabled }: SourceProps) => (
+  <SettingsSection
+    title="Tickets"
+    description="Le journal des agents et les validations restent sur cet ordinateur."
+  >
+    <SettingsRow
+      label="Source"
+      description={sources.find((source) => source.value === kind)?.description}
+      control={
+        <Select
+          label="Source des tickets"
+          value={kind}
+          onChange={choose}
+          options={sources}
+          disabled={disabled}
+        />
+      }
+    />
+    {kind === "github" && (
+      <SettingsRow
+        label="Dépôt"
+        description="Au format propriétaire/dépôt."
+        control={
+          <TextField
+            aria-label="Dépôt GitHub"
+            size="sm"
+            placeholder="propriétaire/dépôt"
+            disabled={disabled}
+            value={repo}
+            onChange={setRepo}
+            maxLength={140}
+            error={valid || repo === "" ? undefined : "Utilisez le format propriétaire/dépôt."}
           />
-          <span style={{ display: "grid", gap: 2 }}>
-            <span style={{ fontWeight: cssVar("font-weight-medium") }}>{label}</span>
-            <span style={hint}>{detail}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  )
-}
+        }
+      />
+    )}
+  </SettingsSection>
+)
 
 interface CountProps {
   readonly value: number
@@ -82,95 +89,101 @@ interface CountProps {
 }
 
 const Framing = ({ value, change, disabled }: CountProps) => (
-  <section style={{ ...stack, gap: 6 }}>
-    <div style={between}>
-      <h3 style={title}>Spécialistes du cadrage</h3>
-      <SegmentedControl
-        label="Spécialistes du cadrage"
-        value={String(value)}
-        onChange={(option) => {
-          change(Number(option))
-        }}
-        options={SpecialistCount.literals.map((count) => ({
-          value: String(count),
-          label: count === 0 ? "Simple" : count,
-          "aria-label": count === 0 ? "Simple" : `${count} spécialistes`,
-          disabled,
-        }))}
-      />
-    </div>
-    <div style={hint}>
-      {value === 0
-        ? "Un seul agent prépare la spécification des nouveaux tickets."
-        : `Pour les nouveaux tickets, ${value} spécialistes travaillent en parallèle selon les places disponibles. Un autre agent rédige la synthèse.`}
-    </div>
-  </section>
+  <SegmentedControl
+    label="Spécialistes du cadrage"
+    value={String(value)}
+    onChange={(option) => {
+      change(Number(option))
+    }}
+    options={SpecialistCount.literals.map((count) => ({
+      value: String(count),
+      label: count === 0 ? "Simple" : count,
+      "aria-label": count === 0 ? "Simple" : `${count} spécialistes`,
+      disabled,
+    }))}
+  />
 )
 
-const amount = {
-  minWidth: 40,
-  textAlign: "center",
-  borderInline: border,
-  fontVariantNumeric: "tabular-nums",
-} as const
+const framing = (value: number) =>
+  value === 0
+    ? "Un seul agent prépare la spécification des nouveaux tickets."
+    : `${value} spécialistes analysent chaque nouveau ticket en parallèle, selon les places libres. Un autre agent rédige la synthèse.`
 
-const Budget = ({ value, change, disabled }: CountProps) => (
-  <section style={{ ...stack, gap: 10 }}>
-    <h3 style={title}>Exécution</h3>
-    <div style={{ ...between, borderBottom: border, paddingBlock: "4px 12px" }}>
-      Tâches simultanées
-      <div
-        role="group"
-        aria-label="Tâches simultanées"
-        style={{
-          ...line,
-          gap: 0,
-          border,
-          borderRadius: cssVar("radius-md"),
-          background: cssVar("fill-soft"),
-        }}
-      >
-        <IconButton
-          icon="minus"
-          label="Réduire le nombre de tâches"
-          disabled={disabled || value <= 1}
-          onClick={() => {
-            change(value - 1)
-          }}
-          pill={false}
-        />
-        <output style={amount}>{value}</output>
-        <IconButton
-          icon="plus"
-          label="Augmenter le nombre de tâches"
-          disabled={disabled || value >= 12}
-          onClick={() => {
-            change(value + 1)
-          }}
-          pill={false}
-        />
-      </div>
-    </div>
-    <div style={{ ...line, ...hint }}>
-      <Icon name="lock" size={16} />
-      <span style={{ flex: 1 }}>Le parent doit être protégé pour déléguer.</span>
-    </div>
-  </section>
+/** Same track as the segmented control next to it, so the two rows line up. */
+const Stepper = ({ value, change, disabled }: CountProps) => (
+  <div
+    role="group"
+    aria-label="Tâches simultanées"
+    style={{
+      ...line,
+      flexWrap: "nowrap",
+      gap: 2,
+      padding: 2,
+      borderRadius: cssVar("control-radius-lg"),
+      background: cssVar("segmented-bg"),
+    }}
+  >
+    <IconButton
+      icon="minus"
+      label="Réduire le nombre de tâches"
+      disabled={disabled || value <= 1}
+      onClick={() => {
+        change(value - 1)
+      }}
+    />
+    <output style={{ minWidth: 24, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>
+      {value}
+    </output>
+    <IconButton
+      icon="plus"
+      label="Augmenter le nombre de tâches"
+      disabled={disabled || value >= 12}
+      onClick={() => {
+        change(value + 1)
+      }}
+    />
+  </div>
+)
+
+interface AgentsProps {
+  readonly count: CountProps
+  readonly budget: CountProps
+}
+
+const Agents = ({ count, budget }: AgentsProps) => (
+  <SettingsSection title="Agents">
+    <SettingsRow
+      label="Spécialistes du cadrage"
+      description={framing(count.value)}
+      control={<Framing {...count} />}
+    />
+    <SettingsRow
+      label="Tâches simultanées"
+      description="Le parent doit être protégé pour déléguer."
+      control={<Stepper {...budget} />}
+    />
+  </SettingsSection>
 )
 
 interface ActionsProps {
-  readonly disabled: boolean
+  readonly busy: boolean
+  readonly changed: boolean
   readonly valid: boolean
   readonly reset: () => void
   readonly save: () => void
 }
 
-const Actions = ({ disabled, valid, reset, save }: ActionsProps) => (
+const Actions = ({ busy, changed, valid, reset, save }: ActionsProps) => (
   <div style={{ ...line, justifyContent: "flex-end" }}>
-    <Button size="lg" variant="outline" disabled={disabled} onClick={reset}>
+    {changed && (
+      <span role="status" style={{ marginInlineEnd: "auto", color: muted }}>
+        Modifications non enregistrées
+      </span>
+    )}
+    <Button variant="outline" disabled={busy || !changed} onClick={reset}>
       Annuler
     </Button>
-    <Button size="lg" color="primary" variant="solid" disabled={disabled || !valid} onClick={save}>
+    <Button color="primary" variant="solid" disabled={busy || !changed || !valid} onClick={save}>
       Enregistrer
     </Button>
   </div>
@@ -195,26 +208,14 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
     else board.configure(next, value, count)
   }
   return (
-    <div style={{ ...surface, ...stack, fontSize: cssVar("text-base"), gap: 28, paddingBlock: 16 }}>
-      <div style={stack}>
-        <SourceOptions kind={kind} choose={choose} disabled={busy} />
-        {kind === "github" && (
-          <TextField
-            label="Dépôt GitHub"
-            placeholder="propriétaire/dépôt"
-            disabled={busy}
-            value={repo}
-            onChange={setRepo}
-            maxLength={140}
-            error={valid || repo === "" ? undefined : "Utilisez le format propriétaire/dépôt."}
-          />
-        )}
-        <div style={hint}>Le journal des agents et les validations restent sur cet ordinateur.</div>
-      </div>
-      <Framing value={count} change={setCount} disabled={busy} />
-      <Budget value={value} change={change} disabled={busy} />
+    <div style={{ ...surface, ...stack, gap: 32 }}>
+      <Source {...{ kind, choose, repo, setRepo, valid }} disabled={busy} />
+      <Agents
+        count={{ value: count, change: setCount, disabled: busy }}
+        budget={{ value, change, disabled: busy }}
+      />
       <ErrorMessage error={view.error} />
-      <Actions disabled={busy || !changed} valid={valid} reset={reset} save={save} />
+      <Actions busy={busy} changed={changed} valid={valid} reset={reset} save={save} />
     </div>
   )
 }

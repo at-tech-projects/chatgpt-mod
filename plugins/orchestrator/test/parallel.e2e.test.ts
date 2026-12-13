@@ -119,7 +119,8 @@ test("a project source cannot hide active assignments and can be changed after t
   const { ui, sim } = await start(2)
   try {
     const settings = within(required(ui.core.anchor(Anchors.Settings.Section.id)))
-    await click(settings.getByRole("radio", { name: "Markdown" }))
+    await click(settings.getByRole("combobox", { name: "Source des tickets" }))
+    await click(within(document.body).getByRole("option", { name: /^Markdown/u }))
     const save = () => click(settings.getByRole("button", { name: "Enregistrer" }))
     await save()
     expect(settings.getByText(/Un suivi du projet est actif/u).textContent).toContain(

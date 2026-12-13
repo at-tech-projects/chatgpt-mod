@@ -4,7 +4,6 @@ import { type CSSProperties, useState } from "react"
 import { canDelegate, type TicketProgress, type TicketState, type TrackingView } from "../board.ts"
 import { executionBlock, type PanelProps } from "./model.ts"
 
-export const border = "1px solid " + cssVar("border-strong")
 export const muted = cssVar("text-secondary")
 export const secondary = { color: muted, fontSize: cssVar("text-xs") }
 export const heading = {

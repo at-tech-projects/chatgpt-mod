@@ -60,7 +60,8 @@ const open = async (
   const button = (name: string) => within(inspect).getByRole("button", { name })
   const settings = within(required(core.anchor(Anchors.Settings.Section.id)))
   const choose = async (name: string) => {
-    await click(settings.getByRole("radio", { name }))
+    await click(settings.getByRole("combobox", { name: "Source des tickets" }))
+    await click(within(document.body).getByRole("option", { name: new RegExp(`^${name}`, "u") }))
     await click(settings.getByRole("button", { name: "Enregistrer" }))
   }
   return { core, close, events, inspect, settings, choose, button }

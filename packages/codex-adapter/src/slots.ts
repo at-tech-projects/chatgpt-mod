@@ -15,7 +15,7 @@ import {
 
 /**
  * Anchors of the Mods settings page: each component gets a section labelled with its plugin, and
- * renders only while the directory says its page is open (docs/adr/0029).
+ * renders only while the directory says its page is open (docs/adr/0031).
  */
 const FRAMED = new Set(["settings.section"])
 
@@ -98,20 +98,23 @@ const dropInstance = (state: AnchorState, key: string) => {
 
 /** Removes one mounted component everywhere; true when the anchor has no component left. */
 const unmount = (state: AnchorState, entry: Mount) => {
-  for (const key of [...entry.roots.keys()]) dropRoot(entry, key)
+  for (const key of entry.roots.keys()) dropRoot(entry, key)
   state.mounts.delete(entry)
   if (state.mounts.size > 0) return false
   for (const key of state.hosts.keys()) dropInstance(state, key)
   return true
 }
 
-/** Brings the instances of one anchor in line with the page: add, move back, remove. */
+/**
+ * Brings the instances of one anchor in line with the page: add, move back, remove. Without a
+ * Mods directory (tests of other surfaces), settings sections all render.
+ */
 const sync = (
   doc: Document,
   profile: BuildProfile,
   anchorId: string,
   state: AnchorState,
-  live: (owner: Owner) => boolean,
+  mods: ModsDirectory | undefined,
 ) => {
   const targets = state.mounts.size === 0 ? [] : state.resolve(doc)
   const keys = new Set(targets.map((target) => target.key))
@@ -125,11 +128,21 @@ const sync = (
     }
     placeHost(host, target)
     for (const mount of state.mounts) {
-      if (!FRAMED.has(anchorId) || live(mount.owner)) renderInto(doc, anchorId, host, mount, target)
-      else dropRoot(mount, target.key)
+      const hidden = FRAMED.has(anchorId) && mods?.isLive(mount.owner.id) === false
+      if (hidden) dropRoot(mount, target.key)
+      else renderInto(doc, anchorId, host, mount, target)
     }
   }
 }
+
+/** Renders again as soon as a mod's settings page opens or closes. */
+const followMods = (mods: ModsDirectory | undefined, refresh: () => void) =>
+  mods === undefined
+    ? Effect.void
+    : Effect.acquireRelease(
+        Effect.sync(() => mods.subscribe(refresh)),
+        (unsubscribe) => Effect.sync(unsubscribe),
+      )
 
 /**
  * Slots for a Codex build. Each anchor instance (one per project row, per message…) gets a host
@@ -141,20 +154,16 @@ export const makeSlots = (
   doc: Document,
   profile: BuildProfile,
   watcher: DomWatcher,
-  mods: ModsDirectory,
+  mods?: ModsDirectory,
 ) =>
   Effect.gen(function* () {
     yield* addStyle(doc, ABOVE_STYLE)
     const anchors = new Map<string, AnchorState>()
-    const live = (owner: Owner) => mods.isLive(owner.id)
     const refresh = () => {
-      for (const [anchorId, state] of anchors) sync(doc, profile, anchorId, state, live)
+      for (const [anchorId, state] of anchors) sync(doc, profile, anchorId, state, mods)
     }
     yield* watcher.subscribe(refresh)
-    yield* Effect.acquireRelease(
-      Effect.sync(() => mods.subscribe(refresh)),
-      (unsubscribe) => Effect.sync(unsubscribe),
-    )
+    yield* followMods(mods, refresh)
 
     const mount: Slots["Service"]["mount"] = (anchorId, component, owner) => {
       const resolve = profile.anchors[anchorId]
@@ -174,14 +183,14 @@ export const makeSlots = (
           anchors.set(anchorId, state)
           const entry: Mount = { component, owner, roots: new Map() }
           state.mounts.add(entry)
-          const unlist = FRAMED.has(anchorId) ? mods.register(owner) : () => undefined
-          sync(doc, profile, anchorId, state, live)
+          const unlist = FRAMED.has(anchorId) ? mods?.register(owner) : undefined
+          sync(doc, profile, anchorId, state, mods)
           return { state, entry, unlist }
         }),
         ({ state, entry, unlist }) =>
           Effect.sync(() => {
             if (unmount(state, entry)) anchors.delete(anchorId)
-            unlist()
+            unlist?.()
           }),
       ).pipe(Effect.as({ _tag: "Mounted" } as const))
     }

@@ -124,8 +124,10 @@ const withSettings = definePlugin({
 
 const modsButton = () =>
   document.querySelector<HTMLButtonElement>("[data-chatgpt-mod-settings-nav] button")
+const modRow = (id: string) => document.querySelector<HTMLButtonElement>(`[data-mod-id="${id}"]`)
+const pageTitle = () => text("[data-chatgpt-mod-settings-header] h1")
 
-test("the Settings page gets a Mods entry showing a section per plugin, saved through the bridge", async () => {
+test("the Mods page lists plugins and mounts a plugin's settings only on its page", async () => {
   document.body.innerHTML = settingsPage
   const { bridge, invoked, emit } = fakeBridge()
   const { close } = await startCore([withSettings], {
@@ -138,9 +140,11 @@ test("the Settings page gets a Mods entry showing a section per plugin, saved th
       modsButton()?.click()
     })
     await waitFor(() => {
-      expect(document.querySelector("#chatgpt-mod-setting-greeting")).not.toBeNull()
+      expect(modRow("with-settings")?.textContent).toContain("With settings")
+      expect(document.querySelector("#chatgpt-mod-setting-autoApprove")).not.toBeNull()
     })
-    // The core's own section comes first, with the global auto-approval switch.
+    // The list shows the core's own section with the global auto-approval switch, and no
+    // plugin component until its page opens.
     expect(
       document
         .querySelector(
@@ -148,11 +152,25 @@ test("the Settings page gets a Mods entry showing a section per plugin, saved th
         )
         ?.getAttribute("aria-checked"),
     ).toBe("true")
+    expect(document.querySelector("#chatgpt-mod-setting-greeting")).toBeNull()
+    expect(pageTitle()).toBe("Mods")
+    // One mod: no search field until the list gets long (mods-page.test.tsx).
+    expect(document.querySelector('input[type="search"]')).toBeNull()
     expect(document.querySelector("#native-content[data-chatgpt-mod-replaced]") !== null).toBe(true)
     expect(document.querySelector('[aria-label="Compte"]')?.hasAttribute("aria-current")).toBe(
       false,
     )
-    expect(text('[data-chatgpt-mod-section="with-settings"] h2')).toBe("With settings")
+    act(() => {
+      modRow("with-settings")?.click()
+    })
+    await waitFor(() => {
+      expect(document.querySelector("#chatgpt-mod-setting-greeting")).not.toBeNull()
+    })
+    expect(pageTitle()).toBe("With settings")
+    expect(modRow("with-settings")).toBeNull()
+    expect(
+      document.querySelector<HTMLElement>("[data-chatgpt-mod-settings-page]")?.dataset["view"],
+    ).toBe("detail")
     const field = document.querySelector<HTMLInputElement>("#chatgpt-mod-setting-greeting")
     expect(field?.value).toBe("Salut")
     act(() => {
@@ -174,6 +192,14 @@ test("the Settings page gets a Mods entry showing a section per plugin, saved th
         "Hello",
       )
     })
+    act(() => {
+      document.querySelector<HTMLButtonElement>('[aria-label="Retour aux mods"]')?.click()
+    })
+    await waitFor(() => {
+      expect(document.querySelector("#chatgpt-mod-setting-greeting")).toBeNull()
+    })
+    expect(pageTitle()).toBe("Mods")
+    expect(document.activeElement).toBe(modRow("with-settings"))
     act(() => {
       document.querySelector<HTMLButtonElement>('[aria-label="Général"]')?.click()
     })

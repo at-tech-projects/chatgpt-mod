@@ -1,6 +1,6 @@
 # 0013 — Réglages persistés dans config.json et page « Mods » des Paramètres
 
-- Statut : accepté
+- Statut : accepté ; présentation de la page remplacée par [0031](0031-page-mods-en-liste.md)
 - Date : 2026-12-10
 
 ## Contexte

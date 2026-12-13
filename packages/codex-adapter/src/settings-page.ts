@@ -1,11 +1,16 @@
 import { Effect } from "effect"
+import { createElement } from "react"
+import { createRoot } from "react-dom/client"
 
-import type { DomWatcher } from "./dom.ts"
+import { addStyle, type DomWatcher } from "./dom.ts"
+import { makeModsDirectory, type ModsDirectory } from "./mods-directory.ts"
+import { modsPageStyle } from "./mods-page-style.ts"
+import { ModsPage } from "./mods-page.tsx"
 import type { BuildProfile, SettingsPageProfile } from "./profiles.ts"
+import { CORE_ID } from "./settings.ts"
 
 /** Hides the native content of the Settings panel while the "Mods" page is shown. */
 export const REPLACED_ATTRIBUTE = "data-chatgpt-mod-replaced"
-const EMPTY_TEXT = "Aucun plugin n’ajoute de réglages pour l’instant."
 
 const element = <K extends keyof HTMLElementTagNameMap>(
   doc: Document,
@@ -32,28 +37,23 @@ const buildNav = (doc: Document) => {
   return { group, button }
 }
 
+/** Header (React), settings content (anchor host) and list of mods (React portal). */
 const buildPage = (doc: Document, profile: BuildProfile) => {
   const page = element(doc, "div", {
     "data-chatgpt-mod-settings-page": "",
+    "data-view": "index",
     style: "flex:1;min-height:0;overflow-y:auto;padding:32px 0",
   })
   const column = element(doc, "div", {
     class: profile.settingsPage.columnClass,
-    style: "display:flex;flex-direction:column;gap:24px",
+    style: "display:flex;flex-direction:column",
   })
-  const title = element(doc, "h1", { class: profile.settingsPage.titleClass })
-  title.textContent = "Mods"
-  const intro = element(doc, "p", { style: "color:var(--color-text-secondary);margin:0" })
-  intro.textContent = "Réglages des plugins chatgpt-mod, enregistrés dans config.json."
+  const header = element(doc, "div", { "data-chatgpt-mod-settings-header": "" })
   const content = element(doc, "div", { "data-chatgpt-mod-settings-content": "" })
-  const empty = element(doc, "p", {
-    "data-chatgpt-mod-settings-empty": "",
-    style: "color:var(--color-text-tertiary)",
-  })
-  empty.textContent = EMPTY_TEXT
-  column.append(title, intro, content, empty)
+  const list = element(doc, "div", { "data-chatgpt-mod-settings-list": "" })
+  column.append(header, content, list)
   page.append(column)
-  return { page, content, empty }
+  return { page, column, header, content, list }
 }
 
 type Nav = ReturnType<typeof buildNav>
@@ -83,7 +83,6 @@ const makeReplacement = (doc: Document, settings: SettingsPageProfile, page: Pag
       item.removeAttribute("aria-current")
       item.classList.remove(...settings.selectedClasses)
     }
-    page.empty.hidden = page.content.childElementCount > 0
   }
   return { restore, showPage }
 }
@@ -122,14 +121,54 @@ const makeView = (doc: Document, profile: BuildProfile, nav: Nav, page: Page) =>
 }
 
 /**
+ * Renders the page's own React tree until the scope closes. Each visit gets a fresh tree, so the
+ * search and the scroll position of a previous visit do not linger.
+ */
+const mountPage = (profile: BuildProfile, page: Page, mods: ModsDirectory) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const root = createRoot(page.header)
+      let visit = 0
+      const render = () => {
+        root.render(
+          createElement(ModsPage, {
+            key: String(visit),
+            mods,
+            titleClass: profile.settingsPage.titleClass,
+            scroller: page.page,
+            column: page.column,
+            list: page.list,
+          }),
+        )
+      }
+      render()
+      const revisit = () => {
+        visit += 1
+        mods.open(null)
+        render()
+      }
+      return { root, revisit }
+    }),
+    ({ root }) =>
+      Effect.sync(() => {
+        root.unmount()
+      }),
+  )
+
+/**
  * Adds a "Mods" entry to the navigation of the official Settings page. Selecting it replaces the
- * Settings content by a page whose content column hosts the Anchors.Settings.Section anchor;
- * selecting any native entry gives the content back.
+ * Settings content by the list of mods (docs/adr/0031); a mod's page hosts its
+ * Anchors.Settings.Section components. Selecting any native entry gives the content back.
+ * Returns the directory of mods, which tells the slots what to render.
  */
 export const makeSettingsPage = (doc: Document, profile: BuildProfile, watcher: DomWatcher) =>
   Effect.gen(function* () {
+    const mods = makeModsDirectory(CORE_ID)
+    yield* addStyle(doc, modsPageStyle(mods.coreId))
     const nav = buildNav(doc)
-    const view = makeView(doc, profile, nav, buildPage(doc, profile))
+    const page = buildPage(doc, profile)
+    const view = makeView(doc, profile, nav, page)
+    const { revisit } = yield* mountPage(profile, page, mods)
     let open = false
     const sync = () => {
       open = view.sync(open) && open
@@ -138,9 +177,11 @@ export const makeSettingsPage = (doc: Document, profile: BuildProfile, watcher: 
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest(profile.settingsPage.navItem) === null || target === null) return
       open = false
+      mods.open(null)
       sync()
     }
     nav.button.addEventListener("click", () => {
+      revisit()
       open = true
       sync()
     })
@@ -156,4 +197,5 @@ export const makeSettingsPage = (doc: Document, profile: BuildProfile, watcher: 
     )
     yield* watcher.subscribe(sync)
     sync()
+    return mods
   })

@@ -68,16 +68,18 @@ Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/s
 
 `mount(anchor, Component)` renvoie `{ _tag: "Mounted" }` ou `{ _tag: "Unsupported", reason }`. Les ancres à props sont rendues une fois par instance.
 
-| Ancre                            | Props                                 | Emplacement (26.1201)                                       |
-| -------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
-| `Anchors.App.Overlay`            | —                                     | calque au-dessus de la fenêtre                              |
-| `Anchors.Window.TitleBar`        | —                                     | contrôles de fin de l'en-tête de l'écran (chat, page)       |
-| `Anchors.Window.CaptionBar`      | —                                     | fin de la barre de la fenêtre, avant les boutons système    |
-| `Anchors.Sidebar.ProjectsHeader` | —                                     | au-dessus de la liste des projets                           |
-| `Anchors.Sidebar.ProjectRow`     | `{ projectId }`                       | fin du libellé de chaque projet                             |
-| `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche en mode multiligne uniquement   |
-| `Anchors.Message.Actions`        | `{ messageId, chatId, turnId, role }` | fin de la barre d'actions de chaque message                 |
-| `Anchors.Settings.Section`       | —                                     | page « Mods » des Paramètres, une section titrée par plugin |
+| Ancre                            | Props                                 | Emplacement (26.1201)                                     |
+| -------------------------------- | ------------------------------------- | --------------------------------------------------------- |
+| `Anchors.App.Overlay`            | —                                     | calque au-dessus de la fenêtre                            |
+| `Anchors.Window.TitleBar`        | —                                     | contrôles de fin de l'en-tête de l'écran (chat, page)     |
+| `Anchors.Window.CaptionBar`      | —                                     | fin de la barre de la fenêtre, avant les boutons système  |
+| `Anchors.Sidebar.ProjectsHeader` | —                                     | au-dessus de la liste des projets                         |
+| `Anchors.Sidebar.ProjectRow`     | `{ projectId }`                       | fin du libellé de chaque projet                           |
+| `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche en mode multiligne uniquement |
+| `Anchors.Message.Actions`        | `{ messageId, chatId, turnId, role }` | fin de la barre d'actions de chaque message               |
+| `Anchors.Settings.Section`       | —                                     | page du plugin dans « Mods », ouverte depuis la liste     |
+
+La page « Mods » des Paramètres liste les plugins qui montent `Anchors.Settings.Section`, triés par nom, avec une recherche à partir de 8 mods. Chaque plugin y a sa page, titrée par son nom. Le cœur ne dessine ni cadre ni titre autour du composant : `settingsSection([...])` rend des lignes séparées comme les réglages de Codex, et un plugin riche compose `SettingsSection` et `SettingsRow` du kit. Le composant n’est monté que pendant que sa page est ouverte. Il démarre à l’ouverture et s’arrête au retour à la liste, donc le travail permanent reste dans `setup`. Le kit de test monte la section directement, sans liste ni page. Détails : [ADR 0031](../adr/0031-page-mods-en-liste.md).
 
 ## Services et hooks
 

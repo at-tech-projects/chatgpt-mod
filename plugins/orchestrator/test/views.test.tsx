@@ -8,7 +8,7 @@ import type { Board, TrackingView, TicketProgress } from "../src/board.ts"
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
 const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react")
-const { Inspector, Overview, Summary, TrackerSettings } = await import("../src/views/index.tsx")
+const { Inspector, Overview, Summary } = await import("../src/views/index.tsx")
 afterEach(cleanup)
 afterAll(() => GlobalRegistrator.unregister())
 
@@ -378,26 +378,6 @@ test("steering names the child and refuses a superseded attempt", () => {
   click("Arrêter")
   click("Confirmer l’arrêt")
   expect(board.act).toHaveBeenCalledWith("143", "stop")
-})
-
-test("project settings validate the repository, clamp the budget, cancel and reset on project changes", () => {
-  const { board, patch } = fixture({ concurrency: 11 })
-  render(<TrackerSettings board={board} />)
-  fireEvent.click(screen.getByRole("radio", { name: "GitHub Issues" }))
-  type("Dépôt GitHub", "invalide")
-  expect(disabled("Enregistrer")).toBe(true)
-  type("Dépôt GitHub", "atlas/mobile")
-  click("Augmenter le nombre de tâches")
-  expect(disabled("Augmenter le nombre de tâches")).toBe(true)
-  click("Enregistrer")
-  expect(board.configure).toHaveBeenCalledWith({ kind: "github", repo: "atlas/mobile" }, 12)
-  click("Annuler")
-  expect(screen.queryByLabelText("Dépôt GitHub")).toBeNull()
-  patch({ project: "Second", concurrency: 1 })
-  expect(disabled("Réduire le nombre de tâches")).toBe(true)
-  fireEvent.click(screen.getByRole("radio", { name: "Markdown" }))
-  click("Enregistrer")
-  expect(board.configure).toHaveBeenCalledWith({ kind: "markdown" }, 1)
 })
 
 test("an uncertain GitHub write keeps the draft and prevents an immediate second submission", () => {

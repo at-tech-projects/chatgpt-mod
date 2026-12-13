@@ -2,7 +2,7 @@
 
 ## Choisir où conserver les tickets
 
-Dans les paramètres d’Orchestrator, sélectionnez **Projet**, puis la **Source des tickets** et **Enregistrer**. Si le projet manque, ouvrez d’abord **Orchestrator** dans une conversation de ce projet.
+Ouvrez **Paramètres**, puis **Mods** et **Orchestrator** dans la liste. Choisissez le **Projet**, puis la **Source** dans la section **Tickets**, et cliquez sur **Enregistrer**. Pour **GitHub Issues**, saisissez le dépôt dans **Dépôt** au format `propriétaire/dépôt`. Tant que vous n’avez pas enregistré, la page affiche **Modifications non enregistrées**. **Annuler** rétablit les valeurs enregistrées. Si le projet manque, ouvrez d’abord **Orchestrator** dans une conversation de ce projet.
 
 | Source            | Quand la choisir                                       | Où vont les modifications                                          |
 | ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
@@ -16,7 +16,7 @@ Les sources locales se trouvent à côté du fichier de configuration du mod, da
 
 ## Choisir le cadrage des nouveaux tickets
 
-Dans les paramètres d’Orchestrator, sélectionnez le **Projet**, puis faites votre choix sous **Spécialistes du cadrage** et cliquez sur **Enregistrer**.
+Sur la page **Orchestrator** des paramètres, sélectionnez le **Projet**. Dans la section **Agents**, faites votre choix sous **Spécialistes du cadrage**, puis cliquez sur **Enregistrer**.
 
 - **Simple** est le réglage par défaut, y compris pour les projets existants. Un seul agent prépare la spécification.
 - **2** spécialistes étudient le périmètre et les critères de validation.

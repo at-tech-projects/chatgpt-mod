@@ -1,5 +1,5 @@
 import { useProjects, useReadable } from "@chatgpt-mod/sdk"
-import { Select } from "@chatgpt-mod/ui"
+import { cssVar, Select, SettingsRow } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 import { useState, useEffect } from "react"
 
@@ -7,6 +7,9 @@ import type { Board } from "./board.ts"
 import type { Hub } from "./hub.ts"
 import { TrackerSettings } from "./views/index.tsx"
 
+const note = { margin: 0, color: cssVar("text-secondary"), fontSize: cssVar("text-sm") }
+
+/** Orchestrator's page in Mods: the project first, then that project's settings. */
 export const Preferences = ({ hub }: { hub: Hub }) => {
   const projects = useProjects()
   const boards = useReadable(hub.boards)
@@ -17,23 +20,31 @@ export const Preferences = ({ hub }: { hub: Hub }) => {
   for (const entry of boards.values()) options.set(entry.location.projectId, entry.location.name)
   const id = options.has(picked) ? picked : options.keys().next().value
   if (id === undefined)
-    return <p>Ouvrez le suivi dans une conversation du projet pour le configurer.</p>
+    return (
+      <p style={note}>
+        Aucun projet à configurer. Ouvrez Orchestrator dans une conversation d’un projet.
+      </p>
+    )
   const name = options.get(id) ?? id
   return (
-    <section style={{ maxWidth: 760 }}>
-      <div
-        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}
-      >
-        Projet
-        <Select
+    <div style={{ display: "grid", gap: 32 }}>
+      {/* Alone in its block: the scope of the page, without the separator of a list row. */}
+      <div>
+        <SettingsRow
           label="Projet"
-          value={id}
-          onChange={setPicked}
-          options={[...options].map(([value, label]) => ({ value, label }))}
+          description="Les réglages ci-dessous ne concernent que ce projet."
+          control={
+            <Select
+              label="Projet"
+              value={id}
+              onChange={setPicked}
+              options={[...options].map(([value, label]) => ({ value, label }))}
+            />
+          }
         />
       </div>
       <ProjectSettings key={id} id={id} name={name} hub={hub} />
-    </section>
+    </div>
   )
 }
 
@@ -54,5 +65,11 @@ const ProjectSettings = ({ id, name, hub }: { id: string; name: string; hub: Hub
       current = false
     }
   }, [id, hub, name])
-  return board ? <TrackerSettings board={board} /> : <p role="status">Chargement du projet…</p>
+  return board ? (
+    <TrackerSettings board={board} />
+  ) : (
+    <p role="status" style={note}>
+      Chargement du projet…
+    </p>
+  )
 }
