@@ -15,11 +15,11 @@ import { createdChild } from "@chatgpt-mod/shared"
 import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 
 import { DispatchReceipt, SaveDispatch } from "../coordination-models.ts"
-import { sessionFlags } from "./guard-config.ts"
-import { guardableRoot } from "./protection.ts"
-import { makeSessions } from "./host.ts"
 import { makeStorage } from "../storage.ts"
 import type { CoreBridge } from "../traffic.ts"
+import { sessionFlags } from "./guard-config.ts"
+import { makeSessions } from "./host.ts"
+import { guardableRoot } from "./protection.ts"
 
 type Service = Sessions["Service"]
 const Parent = Schema.Struct({

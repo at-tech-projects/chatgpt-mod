@@ -1,8 +1,8 @@
 import { SessionError, type Sessions, type SessionThread } from "@chatgpt-mod/sdk"
 import { Effect, Schedule, Schema } from "effect"
 
-import { Empty, encodeMode, Id, ThreadPatch, TurnPatch } from "./protocol.ts"
 import type { Request } from "./host.ts"
+import { Empty, encodeMode, Id, ThreadPatch, TurnPatch } from "./protocol.ts"
 
 const Updated = Schema.Struct({ status: Schema.Literals(["applied", "targetUnavailable"]) })
 const clean = Id.check(Schema.isTrimmed(), Schema.isPattern(/^[^\p{Cc}]+$/u))

@@ -6,8 +6,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { toolGuard } from "./tool-guard.ts"
 import type { Thread } from "./protocol.ts"
+import type { toolGuard } from "./tool-guard.ts"
 
 export const managedWorktree = /[\\/]\.codex[\\/]worktrees[\\/][a-f0-9]{32}[\\/][^\\/]+[\\/]?$/iu
 export const guardableRoot = (t: SessionThread | typeof Thread.Type) =>

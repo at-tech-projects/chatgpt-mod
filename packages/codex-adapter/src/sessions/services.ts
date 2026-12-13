@@ -12,12 +12,12 @@ import { Effect } from "effect"
 
 import { protectAppServer } from "../delegation-policy.ts"
 import type { DomWatcher } from "../dom.ts"
-import { recoverGuards } from "./guard-recovery.ts"
 import type { BuildProfile } from "../profiles.ts"
 import { publishProjectServices } from "../project-services.ts"
+import { resolveThreadProject } from "../workspace.ts"
+import { recoverGuards } from "./guard-recovery.ts"
 import { makeSessionSurfaces } from "./surfaces.tsx"
 import { makeSessionWorkflow } from "./workflow.ts"
-import { resolveThreadProject } from "../workspace.ts"
 
 export const publishSessionServices = (
   doc: Document,

@@ -21,8 +21,8 @@ import {
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect, Schedule, Schema } from "effect"
 
-import { makeSessionWorkflow } from "../src/sessions/workflow.ts"
 import { makeSessions } from "../src/sessions/host.ts"
+import { makeSessionWorkflow } from "../src/sessions/workflow.ts"
 import { verifyParentHooks } from "./parent-hooks.ts"
 import { verifyThreadGuard } from "./session-guard-live.ts"
 import { prompts } from "./session-live-provider.ts"
