@@ -42,7 +42,8 @@ const config: KnipConfig = ({ production }) => ({
   treatTagHintsAsErrors: true,
   workspaces: {
     ".": { entry: [], project: ["*.config.ts"] },
-    "apps/patcher": workspace(["src/main.ts"]),
+    "apps/docs": workspace(["src/main.ts", "src/client.ts"]),
+    "apps/patcher": workspace([]),
     "apps/preview": workspace([]),
     "packages/cdp": workspace([]),
     "packages/codex-adapter": workspace([]),
@@ -55,8 +56,7 @@ const config: KnipConfig = ({ production }) => ({
     "packages/runtime": workspace([]),
     "packages/sdk": workspace([], { publicApi: true }),
     "packages/ui": workspace([], { publicApi: true }),
-    "plugins/*": workspace([]),
-    "plugins/examples/*": workspace([]),
+    "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts}"] },
     "tools/devtools": workspace(["src/main.ts"]),
     // page.tsx is bundled by build.ts for the headless browser.
     "tools/visual": workspace(["src/main.ts", "src/page.tsx"]),

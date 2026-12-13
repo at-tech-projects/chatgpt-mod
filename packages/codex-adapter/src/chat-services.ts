@@ -2,6 +2,7 @@ import type { Events, Notifications } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { makeApprovals } from "./approvals.ts"
+import { makeChatNavigation } from "./chat-navigation.ts"
 import { makeConversation } from "./conversation.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
@@ -26,7 +27,7 @@ export const makeChatServices = (
   profile: BuildProfile,
   watcher: DomWatcher,
   wires: { readonly traffic: Traffic; readonly rpc: RpcCalls },
-  core: CoreParts,
+  core: CoreParts & { readonly exact: boolean },
 ) =>
   Effect.gen(function* () {
     const doc = view.document
@@ -50,5 +51,6 @@ export const makeChatServices = (
       autoApprove: core.autoApprove,
       canAnswer: profile.traffic.sender(view) !== null,
     })
-    return { workspace, conversation, approvals }
+    const chatNavigation = makeChatNavigation(doc, profile, core.exact, conversation)
+    return { workspace, conversation, approvals, chatNavigation }
   })

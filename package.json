@@ -2,6 +2,9 @@
   "name": "chatgpt-mod",
   "version": "0.0.0",
   "private": true,
+  "bin": {
+    "codex-mod": "apps/patcher/src/main.ts"
+  },
   "workspaces": [
     "apps/*",
     "packages/*",
@@ -14,7 +17,12 @@
     "build": "bun run tools/devtools/src/main.ts build",
     "dev": "bun run tools/devtools/src/main.ts dev",
     "devtools": "bun run tools/devtools/src/main.ts",
+    "docs:catalog": "bun run tools/devtools/src/main.ts docs-catalog",
+    "docs:check": "bun run tools/devtools/src/main.ts docs-check",
+    "docs:build": "bun run apps/docs/src/main.ts build",
+    "docs:dev": "bun run apps/docs/src/main.ts dev",
     "chatgpt-mod": "bun run apps/patcher/src/main.ts",
+    "codex-mod": "bun run apps/patcher/src/main.ts",
     "typecheck": "tsc -b",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --fix",
@@ -25,10 +33,14 @@
     "knip:production": "bun --bun knip-bun --production --strict",
     "test": "bun test --parallel",
     "test:live": "CHATGPT_MOD_LIVE=1 bun test apps/patcher/test/live.test.ts",
+    "test:session-live": "CHATGPT_MOD_SESSION_LIVE=1 bun test packages/codex-adapter/test/session-live.test.ts",
+    "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts plugins/orchestrator/test/orchestrator.e2e.test.ts plugins/orchestrator/test/recovery.e2e.test.ts plugins/orchestrator/test/parallel.e2e.test.ts plugins/orchestrator/test/load.e2e.test.ts plugins/orchestrator/test/worktree-access.e2e.test.ts",
+    "test:session-store": "bun test apps/patcher/test/live.test.ts",
     "test:visual": "bun run tools/visual/src/main.ts check",
     "visual:update": "bun run tools/visual/src/main.ts update",
     "visual:snapshot": "bun run tools/visual/src/main.ts snapshot-theme",
-    "check": "bun run --parallel --no-exit-on-error format:check typecheck lint knip:all knip:production test",
+    "check": "bun run --parallel --no-exit-on-error docs:check format:check typecheck lint knip:all knip:production test",
+    "check:codex": "bun run check && bun run test:visual && bun run test:live && bun run test:session-store",
     "prepare": "effect-tsgo patch --typescript --oxlint",
     "hooks:install": "lefthook install"
   },

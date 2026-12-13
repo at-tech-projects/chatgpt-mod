@@ -46,6 +46,14 @@ export const BRIDGE_PREFIX = "chatgpt-mod:"
 
 /** Renderer → main requests and main → renderer events of the bridge. */
 export const BridgeChannels = {
+  /** invoke(StorageRequest) → StorageReply, private versioned data per plugin. */
+  storage: "chatgpt-mod:storage",
+  /** invoke(TrackerRequest) → TrackerReply, scoped to a plugin, project and source. */
+  tracker: "chatgpt-mod:tracker",
+  /** invoke(WorktreeRequest) → WorktreeReply, scoped to an explicitly authorized project. */
+  worktree: "chatgpt-mod:worktree",
+  /** invoke(WorktreeAccessRequest) → WorktreeAccessReply, explicit native confirmation. */
+  worktreeAccess: "chatgpt-mod:worktree-access",
   /** invoke(SettingsWrite) → void: persists one plugin setting in config.json. */
   settingsWrite: "chatgpt-mod:settings-write",
   /** event(SettingsChanged): a setting changed (sent to every app window). */

@@ -1,5 +1,5 @@
 import type { ChatItem, ChatScoped, TurnInfo } from "@chatgpt-mod/sdk"
-import type { Schema } from "effect"
+import { Schema } from "effect"
 
 import type { Turn } from "./protocol.ts"
 
@@ -22,12 +22,34 @@ export const inputText = (input: ReadonlyArray<Fields>) =>
     .map((part) => text(part, "text") ?? "")
     .join("\n")
 
+const singleAction = Schema.is(
+  Schema.Tuple([
+    Schema.Struct({
+      type: Schema.Literals(["unknown", "read", "listFiles", "search"]),
+      command: Schema.NonEmptyString.check(Schema.isTrimmed()),
+    }),
+  ]),
+)
+
+// The host path can have single or doubled separators. Require the same width throughout.
+const pwsh = /^[A-Za-z]:(\\{1,2})(?:[\p{L}\p{N}_.() -]*[\p{L}\p{N}_()-]\1)*pwsh\.exe$/u
+const wrapper = /^"([^"]+)" -Command '([^'\p{Cc}\u2028\u2029]+)'$/u
+
+const logicalInput = (raw: string, actions: unknown) => {
+  if (!singleAction(actions)) return {}
+  const [, host, input] = wrapper.exec(raw) ?? []
+  if (host === undefined || !pwsh.test(host) || input !== actions[0].command) return {}
+  return { logicalCommand: input }
+}
+
 const command = (item: Fields, id: string): ChatItem => {
   const exitCode = item["exitCode"]
+  const raw = text(item, "command") ?? ""
   return {
     kind: "command",
     id,
-    command: text(item, "command") ?? "",
+    command: raw,
+    ...logicalInput(raw, item["commandActions"]),
     status: text(item, "status") ?? "unknown",
     exitCode: typeof exitCode === "number" ? exitCode : null,
     output: text(item, "aggregatedOutput"),

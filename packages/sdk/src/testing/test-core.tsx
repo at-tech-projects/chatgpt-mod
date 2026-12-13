@@ -15,6 +15,7 @@ import {
   AppServer,
   Approvals,
   AppWindow,
+  ChatNavigation,
   Composer,
   ContextMenu,
   ConversationState,
@@ -35,23 +36,23 @@ import {
   visibility,
   Workspace,
 } from "../index.ts"
-import { chatControls, testApprovals } from "./chat-controls.ts"
+import { chatControls, fakeChatNavigation, testApprovals } from "./chat-controls.ts"
 import { fakeTabs } from "./fake-tabs.tsx"
 import {
   elementPanels,
   fakeAgentSettings,
   fakeAppServer,
   fakeComposer,
-  fakeConversation,
   fakeNotifications,
   fakeWorkspace,
 } from "./fakes.tsx"
 import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
+import { fakeSessions, type TestSessionOptions } from "./session-services.ts"
 
-interface TestCoreOptions {
+interface TestCoreOptions extends TestSessionOptions {
   /** Sidebar content seen by filters. */
   readonly sidebar?: ReadonlyArray<SidebarTree>
-  /** Anchor ids (and "tabs" for the Tabs service) to report as unsupported, to test degradation. */
+  /** Anchor ids or services ("tabs", "chatNavigation", "agent") to report as unsupported. */
   readonly unsupported?: ReadonlyArray<string>
   /** Props of each instance of anchors that have props (project rows, messages…). */
   readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
@@ -147,7 +148,7 @@ const makeState = (root: HTMLElement, options: TestCoreOptions) => {
     filters: new Set<SidebarFilter>(),
     stored: new Map<string, string>(),
     events: makeEventBus(),
-    conversation: fakeConversation(),
+    ...fakeSessions(root, options),
     composer: fakeComposer(),
     workspace: fakeWorkspace(),
     agent: fakeAgentSettings(),
@@ -182,11 +183,20 @@ const corePlugin = (
         provide(Settings, memorySettings(state.stored)),
         provide(Events, state.events),
         provide(ConversationState, { current: state.conversation }),
+        provide(
+          ChatNavigation,
+          fakeChatNavigation(
+            state.conversation,
+            state.events,
+            options.unsupported?.includes("chatNavigation") !== true,
+          ),
+        ),
         provide(Approvals, state.approvals.engine.service),
         provide(Composer, state.composer.service),
         provide(Workspace, state.workspace),
         provide(AgentSettings, state.agent.service),
         provide(AppServer, fakeAppServer(options.appServer ?? {})),
+        state.publishSessions,
         provide(Panels, state.panels),
         provide(Tabs, state.tabs.service),
         provide(Notifications, state.notifications.service),
@@ -225,6 +235,7 @@ export const testCore = (options: TestCoreOptions = {}) => {
       const started = await startHost([core, ...plugins])
       return { statuses: started.statuses.slice(1), close: started.close }
     },
+    dispose: root.remove.bind(root),
     /** Element hosting what is mounted on `anchorId`, or null. */
     anchor: (anchorId: string) => query(`[data-anchor="${anchorId}"]`),
     /** Every instance mounted on `anchorId` (one per entry of `instances`). */
@@ -243,6 +254,7 @@ export const testCore = (options: TestCoreOptions = {}) => {
     /** Draft of the composer, and `submit(text)` to get the prompt after transforms. */
     composer: { draft: state.composer.draft, submit: state.composer.submit },
     workspace: state.workspace,
+    ...state.controls,
     /** Agent settings: `current` and `models` are settable, `updates` records requests. */
     agent: {
       current: state.agent.current,

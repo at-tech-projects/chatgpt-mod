@@ -1,16 +1,24 @@
 import { GALLERY_TAB_IDS } from "@chatgpt-mod/preview/gallery"
+import { Effect, FileSystem, Path, Schema } from "effect"
 
-export interface Scenario {
+export class VisualRegression extends Schema.TaggedError<
+  VisualRegression,
+  { readonly brand: unique symbol }
+>()("VisualRegression", { message: Schema.String }) {}
+
+const themes = ["dark", "light"] as const
+
+export type Scenario = {
   readonly name: string
-  readonly tab: string
-  readonly theme: "dark" | "light"
-  /** Script run in the page before the capture (opening a menu…). */
-  readonly action?: string
-}
+  readonly theme: (typeof themes)[number]
+} & (
+  | { readonly tab: string; readonly action?: string; readonly plugin?: never }
+  | { readonly plugin: { readonly name: string; readonly entry: string } }
+)
 
 /** Every gallery tab in both themes, plus the open states of the floating layers. */
-export const SCENARIOS: ReadonlyArray<Scenario> = [
-  ...(["dark", "light"] as const).flatMap((theme) =>
+const gallery: ReadonlyArray<Scenario> = [
+  ...themes.flatMap((theme) =>
     GALLERY_TAB_IDS.map((tab) => ({ name: `${tab}-${theme}`, tab, theme })),
   ),
   {
@@ -32,3 +40,42 @@ export const SCENARIOS: ReadonlyArray<Scenario> = [
     action: 'document.querySelector(".cgm-button[data-uniform]").focus()',
   },
 ]
+
+const patterns = ["plugins/*/test/*.visual.ts", "plugins/examples/*/test/*.visual.ts"]
+
+/** Only repository test entries, never the plugins installed on the user's machine. */
+export const selectScenarios = (repo: string, only: string | undefined) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path
+    const fs = yield* FileSystem.FileSystem
+    const cwd = yield* fs.realPath(repo)
+    const files = yield* Effect.try({
+      try: () =>
+        patterns
+          .flatMap((pattern) => Array.from(new Bun.Glob(pattern).scanSync({ cwd })))
+          .toSorted(),
+      catch: (cause) => new VisualRegression({ message: String(cause) }),
+    })
+    const scenarios = [...gallery]
+    const names = new Set<string>()
+    for (const file of files) {
+      const entry = path.join(cwd, file)
+      if (path.relative(entry, yield* fs.realPath(entry)) !== "") {
+        return yield* new VisualRegression({ message: `linked visual entry: ${file}` })
+      }
+      const folder = path.basename(path.dirname(path.dirname(file)))
+      const name = `plugin-${folder}-${path.basename(file, ".visual.ts")}`
+      if (names.has(name.toLowerCase())) {
+        return yield* new VisualRegression({ message: `duplicate visual scenario: ${name}` })
+      }
+      names.add(name.toLowerCase())
+      const plugin = { name, entry }
+      for (const theme of themes) scenarios.push({ name: `${name}-${theme}`, theme, plugin })
+    }
+    if (only === undefined) return scenarios
+    const selected = scenarios.filter((item) => item.name.includes(only))
+    if (only.trim() === "" || selected.length === 0) {
+      return yield* new VisualRegression({ message: `no visual scenario matching --only ${only}` })
+    }
+    return selected
+  })

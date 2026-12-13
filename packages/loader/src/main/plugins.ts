@@ -55,9 +55,18 @@ export const discoverPlugins = (pluginsDir: string, config: ModConfig) =>
   listDirectories(pluginsDir).pipe(
     Effect.orElseSucceed((): ReadonlyArray<string> => []),
     Effect.flatMap((names) => Effect.forEach(names, (name) => readBundle(join(pluginsDir, name)))),
-    Effect.map((found) =>
-      found
-        .flatMap((bundle) => (Option.isSome(bundle) ? [bundle.value] : []))
-        .filter((bundle) => config.plugins[bundle.manifest.id]?.enabled !== false),
+    Effect.flatMap((found) =>
+      Effect.gen(function* () {
+        const bundles = found.flatMap((bundle) => (Option.isSome(bundle) ? [bundle.value] : []))
+        const enabled: Array<PluginBundle> = []
+        for (const [id, group] of Map.groupBy(bundles, (bundle) => bundle.manifest.id)) {
+          if (group.length > 1) {
+            yield* Effect.logWarning(`[chatgpt-mod] skipping duplicate plugin id: ${id}`)
+          } else if (config.plugins[id]?.enabled !== false) {
+            enabled.push(...group)
+          }
+        }
+        return enabled
+      }),
     ),
   )

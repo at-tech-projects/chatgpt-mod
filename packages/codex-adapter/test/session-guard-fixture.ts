@@ -1,0 +1,142 @@
+import type { AppServer, Worktrees } from "@chatgpt-mod/sdk"
+import { Effect, Schema } from "effect"
+
+import { makeSessions } from "../src/sessions.ts"
+import { child, thread } from "./session-threads.ts"
+
+export const userModel = "gpt-6.3-astra"
+export const source = { ...thread, id: "origin", sessionId: "origin", model: userModel }
+export const parent = { ...thread, sessionId: thread.id, model: userModel }
+export const v2 = { model: userModel, hidden: false, multiAgentVersion: "v2" }
+export const v1 = { id: "picker-id", model: "coordinator", hidden: false, multiAgentVersion: "v1" }
+export const turn = {
+  id: "T",
+  rootTurnId: null,
+  status: "inProgress",
+  itemsView: "full",
+  error: null,
+  startedAt: 1,
+  completedAt: null,
+  durationMs: null,
+  items: [],
+}
+export const tree = "C:\\Home\\.codex\\worktrees\\" + "a".repeat(32) + "\\project"
+export const agent = { ...child, cwd: tree, status: thread.status, canAcceptDirectInput: true }
+const selection = Schema.decodeUnknownSync(Schema.Struct({ threadId: Schema.String }))
+const settings = Schema.decodeUnknownSync(Schema.Struct({ model: Schema.String }))
+const page = Schema.decodeUnknownSync(Schema.Struct({ cursor: Schema.optionalKey(Schema.String) }))
+const hookFlags = Schema.decodeUnknownSync(
+  Schema.Struct({
+    config: Schema.Struct({
+      hooks: Schema.Struct({
+        PreToolUse: Schema.Tuple([
+          Schema.Struct({ hooks: Schema.Tuple([Schema.Struct({ command: Schema.String })]) }),
+        ]),
+        state: Schema.Record(Schema.String, Schema.Struct({ trusted_hash: Schema.String })),
+      }),
+    }),
+  }),
+)
+
+export const fixture = (sourceCwd = source.cwd) => {
+  const sends: string[] = []
+  const calls: [string, unknown][] = []
+  const state = {
+    onRequest: undefined as ((method: string) => void) | undefined,
+    hook: {} as Record<string, unknown>,
+    cwd: tree,
+    allowed: true,
+    copies: 1,
+    parent: { ...parent },
+    agent: { ...agent },
+    cold: false,
+    catalog: new Map<string, unknown>([["", { data: [v2, v1], nextCursor: null }]]),
+    titleReply: {} as unknown,
+    turnReply: { turn } as unknown,
+    concurrentModel: undefined as string | undefined,
+  }
+  const sent = (method: string) => calls.filter(([name]) => name === method).map(([, p]) => p)
+  const selectedThread = (params: unknown) => {
+    const { threadId } = selection(params)
+    const current = state.cold ? { ...state.parent, status: { type: "notLoaded" } } : state.parent
+    const selected = [{ ...source, cwd: sourceCwd }, current, state.agent].find(
+      (item) => item.id === threadId,
+    )
+    if (!selected) throw new Error("Unknown thread")
+    return selected
+  }
+  const start = (params: unknown) => {
+    const { threadId } = selection(params)
+    if (threadId === parent.id) state.parent.model = state.concurrentModel ?? settings(params).model
+    sends.push(threadId)
+    return state.turnReply
+  }
+  const host: Worktrees["Service"] = {
+    execute: () =>
+      Effect.succeed(
+        state.allowed
+          ? { _tag: "Ready", cwd: state.cwd, branch: "test", head: "abc1234" }
+          : { _tag: "Error", code: "PermissionDenied" },
+      ),
+  }
+  const open = (params: unknown) => {
+    state.cold = false
+    const {
+      config: { hooks },
+    } = hookFlags(params)
+    const [key] = Object.keys(hooks.state)
+    if (key === undefined) throw new Error("Missing session-local policy")
+    state.hook = {
+      key,
+      eventName: "preToolUse",
+      source: "sessionFlags",
+      handlerType: "command",
+      async: false,
+      enabled: true,
+      matcher: ".*",
+      trustStatus: "trusted",
+      pluginId: null,
+      environmentId: null,
+      currentHash: hooks.state[key]?.trusted_hash,
+      command: hooks.PreToolUse[0].hooks[0].command,
+    }
+    return {
+      thread: state.parent,
+      approvalPolicy: "never",
+      sandbox: { type: "readOnly", networkAccess: false },
+    }
+  }
+  const server: AppServer["Service"] = {
+    request: (method, params) =>
+      Effect.sync(() => {
+        calls.push([method, params])
+        state.onRequest?.(method)
+        if (method === "model/list") return state.catalog.get(page(params).cursor ?? "")
+        if (method === "thread/name/set") return state.titleReply
+        if (method === "turn/start") return start(params)
+        if (method === "thread/settings/update") {
+          state.parent.model = settings(params).model
+          return {}
+        }
+        if (method === "thread/start" || method === "thread/resume") return open(params)
+        const selected = selectedThread(params)
+        if (method === "thread/read") return { thread: selected }
+        if (method === "hooks/list")
+          return {
+            data: [
+              {
+                cwd: selected.cwd,
+                errors: [],
+                warnings: [],
+                hooks: Array.from({ length: state.copies }, () => state.hook),
+              },
+            ],
+          }
+        sends.push(method)
+        throw new Error("Unexpected request " + method)
+      }),
+    notifications: () => Effect.void,
+    interceptRequests: () => Effect.die("Unexpected interceptor"),
+  }
+  return { service: makeSessions(server, undefined, host), state, sends, sent }
+}

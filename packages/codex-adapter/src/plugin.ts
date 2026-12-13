@@ -3,6 +3,7 @@ import {
   AppServer,
   Approvals,
   AppWindow,
+  ChatNavigation,
   Composer,
   ContextMenu,
   ConversationState,
@@ -91,6 +92,8 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         const watcher = ui.watcher
         const settings = yield* makeSettings(window, env.bridge, config.settings)
         const codex = yield* makeCodexServices(window, profile, watcher, env.bridge, {
+          exact,
+          modules: ui.codexUi._tag === "Available" ? ui.codexUi.ui.react.modules : undefined,
           events,
           notifications: ui.notifications,
           autoApprove: autoApproveOf(settings),
@@ -98,6 +101,8 @@ export const makeCodexAdapter = (env: AdapterEnvironment) =>
         const native = yield* makeNativeServices(document, profile, watcher, env.bridge)
         const build = { appVersion: config.appVersion, core: config.core, ...selected }
         yield* installProbes(env, build, {
+          events,
+          slots: ui.slots,
           theme,
           watcher,
           codex,
@@ -129,7 +134,8 @@ const publish = ({ events, ui, settings, codex, native }: CoreParts) =>
     provide(Notifications, ui.notifications),
     provide(Settings, settings),
     provide(AppServer, codex.appServer),
-    provide(ConversationState, codex.conversation),
+    provide(ConversationState, { current: codex.conversation.current }),
+    provide(ChatNavigation, codex.chatNavigation),
     provide(Approvals, codex.approvals),
     provide(Composer, codex.composer),
     provide(Workspace, codex.workspace),

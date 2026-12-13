@@ -25,8 +25,9 @@ Un texte sans chemin de copie n'est jamais réécrit. Le chemin du fichier passe
 
 ## Conséquences
 
-- L'app officielle et le CLI ne dépendent jamais d'une copie : la supprimer, la mettre à jour ou la laisser planter ne casse rien. Mesuré en direct : les deux écritures de la copie au démarrage sont rendues à l'app officielle en 270 ms et 100 ms.
-- Pendant ces quelques centaines de millisecondes, le fichier nomme la copie ; un `codex` qui démarrerait exactement à ce moment lancerait `node_repl` depuis la copie. Fenêtre jugée acceptable face à l'interception des requêtes internes.
+> **Limite constatée le 12 décembre 2026.** Un processus officiel peut garder en mémoire le chemin d’un auxiliaire de la copie après réparation du fichier. La [qualification proposée](../specs/compatibility.md) exige de vérifier chaque écriture et le chemin effectivement utilisé par le lecteur.
+
+- Au démarrage, les deux écritures observées ont été corrigées en 270 ms et 100 ms. Pendant cet intervalle, une relecture peut suffire à lancer `node_repl` depuis la copie. La réparation du fichier ne garantit donc pas à elle seule qu’une ancienne copie peut être supprimée.
 - Dans la copie, `node_repl` lancé depuis la configuration utilise les binaires officiels (même version) et le canal de computer-use de l'app officielle. Computer-use dans la copie dépend donc de l'app officielle ; c'est le prix d'un fichier partagé qui ne nomme qu'une install.
 - Si le Store retire l'ancienne version pendant qu'une copie tourne sans repatch, le fichier peut nommer l'ancien dossier officiel ; l'app officielle le réécrit à son démarrage, comme sans chatgpt-mod.
 

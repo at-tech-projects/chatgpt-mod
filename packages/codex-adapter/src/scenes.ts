@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { type AppRouter, routerAbove } from "./codex-react/fiber.ts"
+import { appContext, type AppRouter } from "./codex-react/fiber.ts"
 import { addStyle } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 
@@ -47,10 +47,7 @@ const navigate = (router: () => AppRouter | undefined, path: string) =>
  * app's own router (found in its React contexts); never clicks anything that changes data.
  */
 export const makeScenes = (doc: Document, profile: BuildProfile) => {
-  const router = (): AppRouter | undefined => {
-    const element = doc.querySelector(profile.react.contextElement)
-    return element === null ? undefined : routerAbove(element)
-  }
+  const router = () => appContext(doc, profile.react.contextElement)?.router
   const homeHasContent = () =>
     doc.querySelector(profile.composer.editor) !== null || profile.sidebarProjects(doc).length > 0
   return {

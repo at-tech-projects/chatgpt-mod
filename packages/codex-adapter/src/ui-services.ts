@@ -31,14 +31,15 @@ export const makeUiServices = (
       doc,
       `[${HIDDEN_ATTRIBUTE}], [${REPLACED_ATTRIBUTE}] { display: none !important; }`,
     )
-    // Before the slots: the settings section anchor lives in the page it creates.
-    yield* makeSettingsPage(doc, profile, watcher)
+    // Before the slots: the settings section anchor lives in the page it creates, and the slots
+    // render settings sections only for the page that is open in its directory.
+    const mods = yield* makeSettingsPage(doc, profile, watcher)
     yield* mountToaster(doc)
     const surfaces = yield* makeSurfaces(doc, profile, watcher, { bridge, windowPanel })
     return {
       notifications,
       watcher,
-      slots: yield* makeSlots(doc, profile, watcher),
+      slots: yield* makeSlots(doc, profile, watcher, mods),
       sidebar: yield* makeSidebar(doc, profile, watcher),
       ...surfaces,
     } satisfies UiServices

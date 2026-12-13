@@ -7,6 +7,7 @@ import type { TabsProfile } from "./profiles.ts"
  */
 export const TABS_26_1201: TabsProfile = {
   controller: { module: "ZU27", panel: "right" },
+  paneWidth: "stored",
   registry: { module: "EpL9", probeKind: "unrestored-route" },
   scopeElement: "[data-app-shell-main-surface]",
   scopeKey: "clientThreadId",

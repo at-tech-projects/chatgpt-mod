@@ -59,7 +59,7 @@ export const resolveNative = (ctx: Ctx, force = false): Native | undefined => {
     return undefined
   }
   const registry = findRegistry(codex.modules, ctx.profile.tabs)
-  const type = makePluginTabType(codex, controller, ctx.panels, registry)
+  const type = makePluginTabType(codex, controller, ctx, registry)
   state.native = { controller, registry: registry !== undefined, type }
   return state.native
 }

@@ -48,7 +48,7 @@ export interface TabsView {
 export interface TabOpenOptions {
   /** Select the tab and show the tab panel (default true). */
   readonly focus?: boolean
-  /** Switch to full view once open (default false). */
+  /** Set full view on focus. Explicit false returns to split view. Omit to keep the layout. */
   readonly fullView?: boolean
 }
 

@@ -16,6 +16,7 @@ export const fixture = (name: string) =>
 export const startCore = async (
   plugins: ReadonlyArray<Plugin>,
   env: Partial<AdapterEnvironment> & {
+    readonly appVersion?: string
     readonly settings?: Readonly<Record<string, Readonly<Record<string, string>>>>
     /** Core options (config.json plugins["codex-adapter"].config). */
     readonly core?: unknown
@@ -34,7 +35,11 @@ export const startCore = async (
         host.load(
           plugin,
           plugin === adapter
-            ? { appVersion: VERIFIED, settings: env.settings ?? {}, core: env.core }
+            ? {
+                appVersion: env.appVersion ?? VERIFIED,
+                settings: env.settings ?? {},
+                core: env.core,
+              }
             : {},
         ),
       ),

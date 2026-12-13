@@ -40,6 +40,8 @@ export const Anchors = {
     ProjectRow: anchor<{ readonly projectId: string }>("sidebar.project-row"),
   },
   Composer: {
+    /** Full-width block above the current thread's native composer. */
+    Above: anchor("composer.above"),
     /** Next to the composer's leading buttons (attachments, permissions). */
     Toolbar: anchor("composer.toolbar"),
   },
@@ -48,7 +50,10 @@ export const Anchors = {
     Actions: anchor<MessageActionProps>("message.actions"),
   },
   Settings: {
-    /** A section of the "Mods" page added to the official Settings, titled with the plugin name. */
+    /**
+     * The plugin's page in "Mods", added to the official Settings: listed by plugin name and
+     * mounted only while the user has it open (docs/adr/0031).
+     */
     Section: anchor("settings.section"),
   },
 } as const

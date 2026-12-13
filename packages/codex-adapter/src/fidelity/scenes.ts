@@ -5,20 +5,32 @@ import type { BuildProfile } from "../profiles.ts"
 import { firstVisible } from "./pair.ts"
 import { type ButtonSample, buttonProps } from "./samples.tsx"
 
-/** Opens a native popover menu of the app with its own invoker, closed when the scope ends. */
+const press = (element: HTMLElement, key: string) => {
+  element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+}
+
+/** Open and close only the app menu owned by the measured trigger. */
 export const openMenu = (doc: Document, profile: BuildProfile) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const trigger = firstVisible(doc, profile.fidelity.menuTrigger)
       if (!(trigger instanceof HTMLElement)) return null
-      trigger.click()
+      const keyboard = profile.fidelity.menuInteraction === "keyboard"
+      if (keyboard) {
+        if (trigger.getAttribute("aria-expanded") !== "false") return null
+        press(trigger, "ArrowDown")
+      } else trigger.click()
       yield* Effect.sleep("200 millis")
-      const id = trigger.getAttribute("commandfor")
-      return id === null ? null : doc.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)
+      const id = trigger.getAttribute(keyboard ? "aria-controls" : "commandfor")
+      const menu = id === null ? null : doc.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`)
+      if (keyboard && menu?.getAttribute("aria-labelledby") !== trigger.id) return null
+      return menu
     }),
     (menu) =>
       Effect.sync(() => {
-        if (menu?.matches(":popover-open") === true) menu.hidePopover()
+        if (menu === null) return
+        if (profile.fidelity.menuInteraction === "keyboard") press(menu, "Escape")
+        else if (menu.matches(":popover-open")) menu.hidePopover()
       }),
   )
 

@@ -13,7 +13,7 @@ export type MountResult =
 /** Props handed by the core to a mounted component, as declared by its anchor. */
 export type AnchorProps = Readonly<Record<string, unknown>>
 
-/** Plugin that owns a mounted component (the core titles settings sections with its name). */
+/** Plugin that owns a mounted component (the core lists and titles settings pages with its name). */
 export interface Owner {
   readonly id: string
   readonly name: string

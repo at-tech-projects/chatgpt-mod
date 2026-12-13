@@ -76,7 +76,7 @@ Fichiers de l'adaptateur : `profile-26-1201.ts` (sélecteurs, ancres, canaux), `
 
 Captures dans [docs/assets/hooks](../assets/hooks) :
 
-- `settings-section.png` : page « Mods » des Paramètres, section générée, valeurs écrites dans `config.json` ;
+- `settings-section.png` : section générée dans la page « Mods », valeurs écrites dans `config.json` (présentation antérieure à l’[ADR 0031](../adr/0031-page-mods-en-liste.md), qui donne une page à chaque mod) ;
 - `composer-toolbar.png` : bouton du composer qui insère du texte, pastilles des projets ;
 - `prompt-transform-events.png` : journal des tours (événements), boutons « Approfondir » sous les réponses, `::date` remplacé dans le message envoyé ;
 - `agent-settings-titlebar.png` : modèle et effort dans la barre de titre ; effort changé par le plugin, repris par le sélecteur de l'app ;

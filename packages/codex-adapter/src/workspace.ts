@@ -3,6 +3,7 @@ import {
   type Chat,
   type Loadable,
   type Project,
+  type SessionThread,
   type Workspace,
   writable,
 } from "@chatgpt-mod/sdk"
@@ -60,6 +61,25 @@ const normal = (path: string) => path.replaceAll("\\", "/").toLowerCase().replac
 
 const within = (cwd: string, root: string) =>
   normal(cwd) === normal(root) || normal(cwd).startsWith(`${normal(root)}/`)
+
+/** Some local threads omit projectId in thread/read while the workspace knows their folder. */
+export const resolveThreadProject = (
+  thread: SessionThread,
+  workspace: Workspace["Service"],
+): SessionThread => {
+  if (thread.projectId !== null && thread.projectId !== undefined) return thread
+  const chats = workspace.chats.get()
+  const listed =
+    chats.status === "ready" ? chats.value.find((item) => item.id === thread.id) : undefined
+  if (listed && normal(listed.cwd) !== normal(thread.cwd)) return thread
+  const projects = workspace.projects.get()
+  const candidates =
+    projects.status === "ready"
+      ? projects.value.filter((project) => project.roots.some((root) => within(thread.cwd, root)))
+      : []
+  const projectId = listed?.projectId ?? (candidates.length === 1 ? candidates[0]?.id : undefined)
+  return projectId === undefined ? thread : { ...thread, projectId }
+}
 
 /** Project of a chat: where the sidebar lists it, else the app-server project, else by folder. */
 const toChat = (

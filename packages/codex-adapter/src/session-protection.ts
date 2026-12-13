@@ -1,0 +1,50 @@
+import {
+  type SessionProtection,
+  type Sessions,
+  type SessionThread,
+  withSessionProtection,
+} from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+import type { toolGuard } from "./session-tool-guard.ts"
+import type { Thread } from "./sessions-protocol.ts"
+
+export const managedWorktree = /[\\/]\.codex[\\/]worktrees[\\/][a-f0-9]{32}[\\/][^\\/]+[\\/]?$/iu
+export const guardableRoot = (t: SessionThread | typeof Thread.Type) =>
+  t.parentThreadId === null &&
+  t.id === t.sessionId &&
+  !t.ephemeral &&
+  t.forkedFromId === null &&
+  (t.attachedToThreadId === undefined || t.attachedToThreadId === null) &&
+  /^[a-z]:[\\/]/iu.test(t.cwd) &&
+  !managedWorktree.test(t.cwd)
+
+export const unchangedRoot = (before: SessionThread, after: SessionThread) =>
+  guardableRoot(after) &&
+  after.id === before.id &&
+  after.cwd === before.cwd &&
+  after.model === before.model &&
+  after.status.type === before.status.type
+
+type Operations = Pick<Sessions["Service"], "protection" | "createProtected" | "spawnChild">
+
+const blocked = (reason: string) => (chatId: string) =>
+  Effect.succeed<SessionProtection>({ status: "blocked", chatId, reason })
+
+// ADR 0026. Local hooks cannot certify a per-thread policy across all clients and tools.
+const unsupported: Operations = {
+  protection: blocked("Codex peut encore autoriser l’agent principal à modifier vos fichiers."),
+  createProtected: blocked(
+    "Aucun chat créé. Cette version ne peut pas réserver les modifications aux sous-agents.",
+  ),
+}
+
+export const protectSessions = (
+  sessions: Omit<Sessions["Service"], keyof Operations>,
+  guard?: ReturnType<typeof toolGuard>,
+) =>
+  withSessionProtection(
+    { ...sessions, ...unsupported, ...guard?.operations },
+    undefined,
+    guard?.provision,
+  )

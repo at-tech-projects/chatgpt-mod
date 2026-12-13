@@ -93,6 +93,10 @@ Toutes les props optionnelles acceptent `undefined` (`exactOptionalPropertyTypes
 
 Retirés par rapport au squelette : `colorTokens`, `ColorToken`, l'ancien `cssVar(token, fallback)` sur les variables Codex et la prop `tone` de `Button` (remplacée par `color` + `variant`).
 
+### Déplier une ligne
+
+Utilisez un `IconButton` avec un libellé précis, `aria-expanded` et `aria-controls` relié à un identifiant React stable. Gardez le conteneur dans la page avec `hidden` lorsqu’il est fermé. Le chevron indique le sens, sans pastille supplémentaire sur la ligne sélectionnée. Le bouton conserve sa cible, son retour à la pression et son contour de focus. Les déclencheurs de menus avec `aria-haspopup` conservent leur fond d’ouverture.
+
 ## Jetons et profils de thème
 
 - 322 jetons `--cgm-*` : couleurs (texte, surfaces, bordures, anneau, remplissages, champs, infobulle, menu, interrupteur, case, contrôle segmenté, code), intentions (`<couleur>-<variante>-<partie>` et `<couleur>-text`), typographie, espacement, rayons, `corner-shape`, tailles/gouttières/icônes/rayons de contrôles, métriques de menus, infobulles, popovers et dialogues, ombres et mouvement. Table complète et valeurs : [tokens.md](../research/ui-kit/tokens.md).

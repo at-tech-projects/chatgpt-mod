@@ -17,6 +17,8 @@ export interface ListRowProps {
   readonly revealActions?: boolean | undefined
   /** Current item (aria-current), highlighted like the active chat or settings page. */
   readonly selected?: boolean | undefined
+  /** Strong text for a group heading without marking it as selected. */
+  readonly emphasis?: boolean | undefined
   readonly density?: "default" | "compact" | undefined
   readonly disabled?: boolean | undefined
   /** Makes the row a button. */
@@ -48,6 +50,7 @@ export const ListRow = (props: ListRowProps) => {
   const common = {
     className: "cgm-row",
     "data-density": props.density,
+    "data-emphasis": flag(props.emphasis),
     "data-disabled": flag(props.disabled),
     "aria-current": props.selected === true ? ("true" as const) : undefined,
   }

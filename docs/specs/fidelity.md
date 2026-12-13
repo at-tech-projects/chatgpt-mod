@@ -4,14 +4,16 @@ Décisions : [0015 conformité et fidélité par build](../adr/0015-conformite-e
 
 ## La réponse courte
 
+Les captures vérifient le kit sur un thème figé. Les contrôles automatiques d’un nouveau build exécutent la conformité seule. La [proposition de qualification des mises à jour](compatibility.md) détaille les angles morts et les futurs scénarios d’injection.
+
 Le kit n'est pas le code de Codex : ses composants sont réimplémentés sur 322 jetons qui, eux, suivent Codex en direct. Dans Codex, le cœur lui fournit en plus les **glyphes de Codex** (51 icônes) et la **forme par défaut de ses boutons**, et peut, en option, rendre le `Button` du kit avec le vrai `Button` de Codex. Trois contrôles disent où on en est, chacun pour une question différente :
 
-| Question                                        | Outil                               | Où ça tourne                       | Quand                                                            |
-| ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| Le cœur marche-t-il encore sur ce build Codex ? | conformité (`doctor`)               | copie live                         | automatiquement après une nouvelle version Store ; à la demande  |
-| De combien le kit s'écarte-t-il de Codex ?      | fidélité mesurée (`doctor`)         | copie live, thèmes sombre et clair | nouvelle version Store ; après un changement du kit ou du profil |
-| Avons-nous changé le rendu du kit ?             | régression visuelle (`test:visual`) | Chromium headless, sans Codex      | avant de commiter un changement du kit ; en CI Windows           |
-| Le comportement et les contrats tiennent-ils ?  | `bun run check`                     | Bun, Happy DOM                     | toujours                                                         |
+| Question                                        | Outil                               | Où ça tourne                       | Quand                                                              |
+| ----------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| Le cœur marche-t-il encore sur ce build Codex ? | conformité (`doctor`)               | copie live                         | à l’installation d’un nouveau build par le patcher ou à la demande |
+| De combien le kit s'écarte-t-il de Codex ?      | fidélité mesurée (`doctor`)         | copie live, thèmes sombre et clair | à la demande avec `doctor` complet                                 |
+| Avons-nous changé le rendu du kit ?             | régression visuelle (`test:visual`) | Chromium headless, sans Codex      | à la demande, hors de `check`                                      |
+| Le comportement et les contrats tiennent-ils ?  | `bun run check`                     | Bun, Happy DOM                     | toujours                                                           |
 
 ## Commandes
 
@@ -20,7 +22,7 @@ bun run chatgpt-mod doctor                     # lance la copie (port 9339), con
 bun run chatgpt-mod doctor --skip-fidelity     # conformité seule
 bun run chatgpt-mod doctor --attach --port 9343 # copie déjà lancée avec --debug-port, laissée ouverte
 bun run chatgpt-mod doctor --dev --port 9343   # loader et plugins de dist/ (développement)
-bun run test:visual                            # captures de la galerie comparées aux références
+bun run test:visual                            # galerie et scénarios hors ligne des plugins
 bun run visual:update                          # réécrit les références (changement voulu)
 bun run visual:snapshot --port 9343            # refige le thème Codex depuis une copie lancée
 ```
@@ -80,7 +82,15 @@ Tolérances : 0,5 px ; 3/255 par canal de couleur (couleurs converties en sRGB p
 
 `tools/visual` : la galerie de la preview, sept onglets × deux thèmes + menu, liste et infobulle ouverts (17 scénarios), rendue avec le thème Codex figé dans un Chromium headless (Edge, sinon Chrome, sinon `CHATGPT_MOD_BROWSER`). Références : `tools/visual/references/*.png` ; en cas d'écart, `tools/visual/.output/<scénario>.actual.png` et `.diff.png` (pixels changés en rouge, [exemple](../assets/fidelity/visual-diff-example.png)). Seuils : 24/255 par canal, 0,1 % des pixels.
 
-Ajouter un état : un scénario dans `tools/visual/src/scenarios.ts` (onglet, thème, script d'action), puis `bun run visual:update --only <nom>`.
+Pour ajouter un état de la galerie, déclarer un scénario dans `tools/visual/src/scenarios.ts` (onglet, thème, script d’action). La hauteur de la galerie suit le contenu.
+
+### Scénarios hors ligne des plugins
+
+Le runner découvre les fichiers `plugins/*/test/<nom>.visual.ts` et `plugins/examples/*/test/<nom>.visual.ts` du dépôt. Chaque fichier est une entrée navigateur autonome, compilée en développement pour `React.act` et `testCore`. Utiliser des données synthétiques, sans réseau ni import de `bun:test`. Le scénario monte son interface dans le corps de la page et attend ses interactions avec `await` au niveau du module.
+
+Le navigateur applique le thème figé avant le module et conserve une fenêtre de **960 × 800**. La page signale `__visualReady` après la fin du module, le chargement des polices et deux trames. Une attente expirée, une page vide ou un filtre sans correspondance font échouer la commande.
+
+Chaque entrée produit les références `plugin-<dossier>-<nom>-light.png` et `plugin-<dossier>-<nom>-dark.png`, où `<dossier>` est le nom du dossier du plugin. Pour cibler ces deux captures, passer `--only plugin-<dossier>-<nom>` à `bun run test:visual` ou, pour une évolution volontaire, à `bun run visual:update`. Le filtre cherche une sous-chaîne.
 
 ## Ce que fait chaque mécanisme quand Codex change
 

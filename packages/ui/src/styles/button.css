@@ -209,6 +209,19 @@
   opacity: 1;
 }
 
+/* An inline disclosure already indicates its state with the chevron. Keep popup triggers filled. */
+.cgm-button[data-variant="ghost"][data-uniform][aria-controls][aria-expanded]:not(
+    [aria-haspopup]
+  )::before {
+  content: none;
+}
+.cgm-button[data-variant="ghost"][data-uniform][aria-controls][aria-expanded]:not(
+    [aria-haspopup]
+  ):active:not(:disabled) {
+  opacity: 0.6;
+  transition: none;
+}
+
 .cgm-button:active:not(:disabled)::before,
 .cgm-button:active:not(:disabled)::after {
   transform: scale(var(--_b-scale));

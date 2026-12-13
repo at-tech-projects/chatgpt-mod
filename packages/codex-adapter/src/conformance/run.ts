@@ -1,9 +1,11 @@
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { CodexUiReport, CodexUiStatus } from "../codex-react/index.ts"
+import { BUTTON_MATRIX } from "../fidelity/samples.tsx"
 import type { BuildProfile } from "../profiles.ts"
 import type { Scenes } from "../scenes.ts"
 import type { TabsHandle } from "../tabs/service.ts"
+import { openMods, Witness, witnessChecks } from "./behavior.ts"
 import {
   anchorCheck,
   chatChecks,
@@ -30,13 +32,15 @@ export interface ConformanceContext {
   }
   readonly bridge: boolean
   readonly observed: Observed
+  /** Only provided by a driver exercising the isolated witness. */
+  readonly witness?: Witness
   /** Approval requests decoded since the core started. */
   readonly approvals: () => number
   /** Sends the profile's read-only request; error message or null. */
   readonly request: Effect.Effect<string | null>
   readonly codex: CodexUiStatus
   readonly codexReport: CodexUiReport
-  readonly scenes: Scenes
+  readonly scenes: Pick<Scenes, "ready" | "home" | "settings">
   readonly tabs: TabsHandle["report"]
   /** Checks of the native capabilities (menus, windows, shortcuts), run on the home screen. */
   readonly native: Effect.Effect<ReadonlyArray<Check>>
@@ -58,15 +62,12 @@ const settingsScreen = (ctx: ConformanceContext) =>
     if (!(yield* ctx.scenes.settings)) {
       return [check("router", false, "app router not found", `${ctx.profile.source} (react)`)]
     }
-    const checks = [
-      check("router", true, "app router", ""),
-      ...settingsChecks(ctx.doc, ctx.profile),
-    ]
-    ctx.doc.querySelector<HTMLElement>("[data-chatgpt-mod-settings-nav] button")?.click()
-    yield* Effect.sleep("300 millis")
+    const activation = yield* openMods(ctx.doc, ctx.profile)
     const anchors = ctx.profile.conformance.settings
     return [
-      ...checks,
+      check("router", true, "app router", ""),
+      ...settingsChecks(ctx.doc, ctx.profile),
+      activation,
       ...anchors.map((anchor) => anchorCheck(ctx.doc, ctx.profile, anchor, "broken")),
     ]
   })
@@ -100,6 +101,32 @@ const buildChecks = (ctx: ConformanceContext) => [
   ),
 ]
 
+const fidelityPlan = (profile: BuildProfile) => [
+  ...BUTTON_MATRIX.map(({ id }) => ({ id, scene: "home", parts: ["button"] })),
+  ...profile.fidelity.references.map(({ id, scene, parts }) => ({
+    id,
+    scene,
+    parts: parts.map((part) => part.name),
+  })),
+]
+
+// Reject malformed or unredacted input before it can reach the checks or the archived report.
+const decodeWitness = Schema.decodeUnknownOption(Witness, { onExcessProperty: "error" })
+const contextualChecks = ({ profile, witness: input }: ConformanceContext) => {
+  const witness = Option.getOrUndefined(decodeWitness(input))
+  const evidence = witnessChecks(witness, profile)
+  const checks =
+    input !== undefined && witness === undefined
+      ? evidence.map(({ id }) => check(id, false, "invalid witness", "isolated campaign"))
+      : [...evidence]
+  for (const [anchor, reason] of Object.entries(profile.conformance.contextual)) {
+    const id = `anchor.${anchor}`
+    if (!checks.some((item) => item.id === id))
+      checks.push({ id, status: "skipped", detail: reason })
+  }
+  return { witness, checks }
+}
+
 /**
  * Live contract check of the adapter on the running build: theme variables, anchors on the home
  * and Settings screens, traffic decoders, the app's React and icons. Leaves the app on home.
@@ -123,16 +150,14 @@ export const runConformance = (ctx: ConformanceContext) =>
     const native = yield* ctx.native
     const settings = yield* settingsScreen(ctx)
     yield* ctx.scenes.home
-    const contextual = Object.entries(profile.conformance.contextual).map(
-      ([anchor, reason]): Check => ({ id: `anchor.${anchor}`, status: "skipped", detail: reason }),
-    )
+    const contextual = contextualChecks(ctx)
     const checks: ReadonlyArray<Check> = [
       ...buildChecks(ctx),
       ...trafficChecks(doc.defaultView ?? window, profile, ctx.observed, ctx.bridge, request),
       ...home,
       ...native,
       ...settings,
-      ...contextual,
+      ...contextual.checks,
       ...reactChecks(profile, ctx.codex, ctx.codexReport),
     ]
     const generatedAt = DateTime.formatIso(yield* DateTime.now)
@@ -142,6 +167,8 @@ export const runConformance = (ctx: ConformanceContext) =>
       profile: profile.name,
       exact: ctx.exact,
       generatedAt,
+      fidelityPlan: fidelityPlan(profile),
+      witness: contextual.witness,
       ok: checks.every((item) => item.status !== "broken"),
       ...summarize(ctx, checks),
       checks,

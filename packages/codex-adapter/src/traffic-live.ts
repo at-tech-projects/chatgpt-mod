@@ -1,7 +1,10 @@
 import { AppServerError } from "@chatgpt-mod/sdk"
 import { Deferred, Effect, Exit, Option } from "effect"
 
+import type { ModuleCache } from "./codex-react/modules.ts"
+import { method as boundMethod } from "./codex-react/reflect.ts"
 import type { BuildProfile } from "./profiles.ts"
+import { findScope } from "./tabs/native.ts"
 import { makeRespond } from "./traffic-respond.ts"
 import {
   type CoreBridge,
@@ -13,6 +16,7 @@ import {
   type Traffic,
 } from "./traffic.ts"
 
+export type { ModuleCache } from "./codex-react/modules.ts"
 export type { CoreBridge, Traffic } from "./traffic.ts"
 
 const REQUEST_TIMEOUT = "20 seconds"
@@ -81,6 +85,32 @@ const onOutgoing = (hostId: string, channels: Channels) => (event: Event) => {
   remember(channels.appPending, id, message.request.method)
   channels.sent.notify(message.request.method, message.request.params)
 }
+
+// Resolve the current scope per call. Never replay a failed write on the legacy channel.
+const clientRequest =
+  (
+    doc: Document,
+    profile: BuildProfile,
+    client: NonNullable<BuildProfile["traffic"]["client"]>,
+    modules: ModuleCache | undefined,
+  ): Traffic["request"] =>
+  (name, params) =>
+    Effect.tryPromise({
+      try: async () => {
+        const scope = findScope(doc, profile.tabs)
+        const factory = boundMethod(modules?.exports(client.module), client.factory)
+        const manager = scope && factory?.(scope.raw, profile.traffic.hostId)
+        const send = boundMethod(manager, profile.rpc.request)
+        if (!send) throw new Error("Missing local Codex client")
+        return await send(name, params)
+      },
+      catch: () => new AppServerError({ method: name, message: "Local Codex request failed" }),
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: REQUEST_TIMEOUT,
+        orElse: () => Effect.fail(new AppServerError({ method: name, message: "no response" })),
+      }),
+    )
 
 const makeRequest = (view: Window, profile: BuildProfile, ours: Channels["ours"]) => {
   let counter = 0
@@ -165,7 +195,12 @@ const makeIntercept = (
  * "message" events, messages the page sends are announced by a window event, and requests are
  * sent with the page's own sender. Interception goes through the preload bridge.
  */
-export const makeTraffic = (view: Window, profile: BuildProfile, bridge: CoreBridge | undefined) =>
+export const makeTraffic = (
+  view: Window,
+  profile: BuildProfile,
+  bridge: CoreBridge | undefined,
+  modules: ModuleCache | undefined,
+) =>
   Effect.gen(function* () {
     const channels: Channels = {
       notifications: listenerSet(),
@@ -193,7 +228,9 @@ export const makeTraffic = (view: Window, profile: BuildProfile, bridge: CoreBri
       serverRequests: channels.serverRequests.add,
       sent: channels.sent.add,
       results: channels.results.add,
-      request: makeRequest(view, profile, channels.ours),
+      request: profile.traffic.client
+        ? clientRequest(view.document, profile, profile.traffic.client, modules)
+        : makeRequest(view, profile, channels.ours),
       intercept: makeIntercept(profile, bridge),
       respond: makeRespond(view, profile),
     } satisfies Traffic

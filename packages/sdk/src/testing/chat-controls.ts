@@ -3,8 +3,8 @@ import { act } from "react"
 
 import { makeApprovalEngine } from "../approval-engine.ts"
 import type { ApprovalRequest } from "../approvals.ts"
-import { Conversation, type ConversationSnapshot } from "../conversation.ts"
-import type { EventType } from "../events.ts"
+import { type ChatNavigation, Conversation, type ConversationSnapshot } from "../conversation.ts"
+import type { Events, EventType } from "../events.ts"
 import type { Writable } from "../readable.ts"
 
 type Emit = <A>(event: EventType<A>, payload: A) => void
@@ -15,6 +15,21 @@ export const testApprovals = (timeout: number) => {
   const engine = makeApprovalEngine({ timeout, autoApprove: () => switches.autoApprove })
   return { engine, switches }
 }
+
+export const fakeChatNavigation = (
+  conversation: Writable<ConversationSnapshot>,
+  events: Events["Service"],
+  supported: boolean,
+): ChatNavigation["Service"] => ({
+  open: ({ from, to }) =>
+    Effect.gen(function* () {
+      if (!supported || from !== conversation.get().chatId || from === to || !to.trim())
+        return { _tag: "Unsupported", reason: "Chat navigation unavailable" } as const
+      conversation.set({ chatId: to, running: false, lastTurn: null, items: [] })
+      yield* events.emit(Conversation.ActiveChanged, { chatId: to, previous: from })
+      return { _tag: "Supported" } as const
+    }),
+})
 
 /** Test controls for the chat on screen and the approval requests. */
 export const chatControls = (

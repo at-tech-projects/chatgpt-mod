@@ -16,6 +16,8 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { waitFor } from "@testing-library/react"
 import { Effect, Schema } from "effect"
 
+import { selectProfile } from "../src/profiles.ts"
+import { makeTraffic } from "../src/traffic-live.ts"
 import { fakeBridge, fixture, receive, startCore } from "./harness.ts"
 
 let codex = ""
@@ -50,6 +52,54 @@ const appServer = (results: Readonly<Record<string, unknown>>) => {
   })
   return requests
 }
+
+test("26.1209 resolves the local client per scope and never replays a rejected write", async () => {
+  const legacy = appServer({})
+  const { profile } = selectProfile("26.1209.22210")
+  const target = document.createElement("main")
+  target.dataset["appShellMainSurface"] = ""
+  document.body.append(target)
+  const show = (clientThreadId: string) => {
+    const value = { value: { clientThreadId }, get: () => null, watch: () => null }
+    Reflect.set(target, "__reactFiber$test", { tag: 10, memoizedProps: { value } })
+    return value
+  }
+  const calls: unknown[] = []
+  const client = {
+    V: (scope: unknown, host: string) => ({
+      sendRequest: (method: string, params: unknown) => {
+        calls.push([scope, host, method, params])
+        if (method === "turn/start") return Promise.reject(new Error("private details"))
+        return Promise.resolve({ data: [] })
+      },
+    }),
+  }
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const traffic = yield* makeTraffic(window, profile, undefined, {
+          ids: () => ["Dgwo"],
+          exports: (id) => (id === "Dgwo" ? client : undefined),
+        })
+        const first = show("one")
+        expect(yield* traffic.request("thread/list", {})).toEqual({ data: [] })
+        const second = show("two")
+        const error = yield* Effect.flip(
+          Effect.asVoid(traffic.request("turn/start", { threadId: "two" })),
+        )
+        expect(error.method).toBe("turn/start")
+        expect(error.message).not.toContain("private details")
+        target.remove()
+        yield* Effect.flip(Effect.asVoid(traffic.request("thread/read", {})))
+        expect(calls).toEqual([
+          [first, "local", "thread/list", {}],
+          [second, "local", "turn/start", { threadId: "two" }],
+        ])
+        expect(legacy).toEqual([])
+      }),
+    ),
+  )
+})
 
 const thread = (id: string, name: string) => ({
   id,

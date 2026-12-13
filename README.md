@@ -1,8 +1,22 @@
 # chatgpt-mod
 
-Framework de mods pour l'app desktop Codex/ChatGPT sur Windows, dans l'esprit « tout est plugin » de DeepSeek Harness. Les plugins sont de petits composants React et des services Effect ; le cœur se charge de tout ce qui dépend du build de l'app.
+Framework de mods pour l'app desktop Codex/ChatGPT sur Windows, dans l'esprit « tout est plugin » de DeepSeek Harness. Les plugins utilisent React et les services Effect. Le cœur prend en charge les différences entre builds de Codex.
 
-![project-filter dans la copie patchée](docs/assets/live-project-filter.png)
+![Suivi de six tickets dans Orchestrator sur le cœur de test](tools/visual/references/plugin-orchestrator-tracking-list-dark.png)
+
+## Utiliser un plugin officiel
+
+Le [guide d’Orchestrator](plugins/orchestrator/docs/index.md) explique comment préparer un projet, lancer plusieurs tickets et comprendre une attente. Le [catalogue](docs/specs/documentation.md) rassemble automatiquement les guides à partir des dossiers des plugins.
+
+## Développer un plugin pour les sessions Codex
+
+- [Portail de documentation](apps/docs/) avec recherche locale, pages du SDK et guides de plugins. Lancer `bun run docs:dev` ou générer les pages avec `bun run docs:build`. Voir la [feuille de route](docs/roadmap.md).
+- [Simuler Codex sans IA](docs/specs/testing-plugins.md) avec le SDK de test et lancer les [scénarios Orchestrator](docs/specs/orchestrator-testing.md) avec `bun run test:e2e`.
+- [Sessions et agents](docs/specs/session-control.md) couvre les tours, la filiation, les objectifs, la file, les plans et les revues du serveur Codex.
+- Le [moteur de workflow](docs/specs/workflows.md), le [stockage versionné](docs/specs/storage.md) et les [vues React par conversation](docs/specs/session-surfaces.md) peuvent s’utiliser indépendamment.
+- [Orchestrator V1](docs/specs/orchestrator-v1.md) ajoute les tickets par projet, l’inspecteur du chat et le suivi en onglet. Le [diagramme de séquence](docs/specs/orchestrator-sequences.md) distingue les services du cœur, les choix du plugin et les capacités disponibles dans Codex. Le chat initial conserve ses permissions. Sur Windows, le profil `26.1209.22210` propose un [contrôle local expérimental](docs/specs/parent-hooks.md) dans une conversation dédiée, avec un enfant natif par tâche et des worktrees autorisés. Le mode strict reste bloqué sur le moteur officiel.
+- [Installation depuis le registre local](docs/specs/registry.md) explique la commande `codex-mod add <plugin_name>`. Le code chargé dans la page doit être de confiance.
+- [Qualification des mises à jour](docs/specs/compatibility.md) distingue les tests disponibles des contrôles à ajouter avant d’activer les plugins sur un nouveau build.
 
 ## Démarrage rapide
 
@@ -11,6 +25,7 @@ Prérequis : Windows, l'app Codex installée depuis le Microsoft Store, Bun 1.4.
 ```powershell
 bun install
 bun run build                                   # dist/ : loader, hôte renderer, plugins
+bun run codex-mod add orchestrator              # facultatif, depuis le registre local signé
 bun run chatgpt-mod install                     # copie patchée dans %LOCALAPPDATA%\chatgpt-mod
 bun run chatgpt-mod launch                      # lance la copie (profil séparé)
 bun run chatgpt-mod stop                        # arrête la copie, jamais l'app officielle
@@ -18,7 +33,9 @@ bun run chatgpt-mod repair-config               # rend ~/.codex/config.toml à l
 bun run chatgpt-mod prune [--yes]               # anciennes copies et dossiers de test inutilisés (aperçu sans --yes)
 ```
 
-L'app officielle n'est jamais modifiée : la copie tourne à côté, connectée, avec les mêmes données Codex (`~/.codex`). Après une mise à jour Store, `launch` repatche tout seul et contrôle le nouveau build (`doctor`) : le rapport dit ce qui marche encore et quel profil mettre à jour.
+Pour utiliser `codex-mod add orchestrator` depuis n’importe quel dossier, [lier la CLI locale](docs/specs/registry.md) avec `bun link --ignore-scripts` après le build.
+
+La copie utilise un profil de fenêtre séparé et partage les données Codex par défaut. L’installation Store reste en lecture seule. La garde de configuration corrige les chemins après écriture avec une [limite de concurrence connue](docs/adr/0024-config-codex-partagee.md). Après une mise à jour, `launch` repatche et exécute un diagnostic informatif. Le remplacement de la zone agent est indisponible sur un profil de repli.
 
 ## Fidélité à Codex
 
@@ -31,21 +48,29 @@ bun run chatgpt-mod launch --dev --debug-port 9333   # charge loader et plugins 
 bun run dev -- --port 9333                           # rebuild + rechargement de la fenêtre
 bun run devtools status --port 9333                  # état des plugins et des ancres
 bun run devtools shot --port 9333 capture.png
-bun run check                                        # format, types, lint, knip ×2, tests
+bun run docs:dev                                     # portail React local
+bun run docs:build                                   # site statique, recherche et index pour les agents
+bun run test:e2e                                     # plugins dans le simulateur sans IA
+bun run docs:catalog                                 # guides des plugins officiels en JSON
+bun run docs:check                                   # guides, liens locaux et changements du SDK
+bun run check                                        # documentation, format, types, lint, knip ×2, tests
+bun run check:codex                                  # check, captures, patch en mémoire et serveur Store
 bun run test:live                                    # patch en mémoire de l'app réelle (lecture seule)
+bun run test:session-live                            # CLI Codex local, profil jetable et modèle simulé
+bun run test:session-store                           # même parcours sur le CLI du paquet Store
 bun run chatgpt-mod doctor                           # conformité du cœur et fidélité du kit sur ce build Codex
-bun run test:visual                                  # régression visuelle du kit (Edge ou Chrome headless)
+bun run test:visual                                  # captures du kit et des plugins (Edge ou Chrome headless)
 ```
 
 ## Écrire un plugin
 
-Voir [plugins/project-filter](plugins/project-filter/src/index.tsx) et la [spec de l'API plugin](docs/specs/plugin-api.md). Un plugin déclare les services qu'il utilise, monte un composant React sur une ancre (`Anchors.Sidebar.ProjectsHeader`…) et passe par les hooks du SDK. Il ne touche jamais au DOM de Codex : c'est la [règle d'or](docs/adr/0006-regle-d-or.md).
+Voir [l’exemple de badges de projet](plugins/examples/project-badges/src/index.tsx) et la [spec de l'API plugin](docs/specs/plugin-api.md). Un plugin déclare les services qu'il utilise, monte un composant React sur une ancre (`Anchors.Sidebar.ProjectRow` par exemple) et passe par les hooks du SDK. Le cœur gère le DOM de Codex conformément à la [règle d'or](docs/adr/0006-regle-d-or.md).
 
 ## Organisation
 
 | Dossier                  | Contenu                                                         |
 | ------------------------ | --------------------------------------------------------------- |
-| `apps/patcher`           | CLI `chatgpt-mod` : détection, copie, patch ASAR/exe, lancement |
+| `apps/patcher`           | CLI `codex-mod` pour le patch, le registre et le diagnostic     |
 | `apps/preview`           | Plugin de preview du design system (Ctrl+Alt+Maj+D)             |
 | `packages/runtime`       | Noyau de plugins (inject, provide, scopes, rechargement)        |
 | `packages/sdk`           | API publique des plugins : ancres, services, hooks, kit de test |
@@ -54,10 +79,10 @@ Voir [plugins/project-filter](plugins/project-filter/src/index.tsx) et la [spec 
 | `packages/loader`        | Loader du main process et hôte renderer                         |
 | `packages/protocol`      | Contrat partagé (constantes, schémas)                           |
 | `packages/cdp`           | Client CDP partagé (devtools, doctor, suite visuelle)           |
-| `plugins/project-filter` | Filtre des projets et chats de la sidebar                       |
 | `plugins/examples`       | Un petit plugin d'exemple par capacité du cœur                  |
+| `plugins/orchestrator`   | Plugin pilote du suivi de tâches et de la délégation par chat   |
 | `tools/devtools`         | Build et commandes CDP de développement                         |
-| `tools/visual`           | Régression visuelle du kit (thème Codex figé, références PNG)   |
+| `tools/visual`           | Captures du kit et des plugins sur un thème Codex figé          |
 | `docs/adr`, `docs/specs` | Décisions et spécifications                                     |
 
 Ce dépôt reprend et restructure le prototype du 2026-12-10 (`Documents/Codex/2026-12-10/est-il/outputs/chatgpt-mods`).

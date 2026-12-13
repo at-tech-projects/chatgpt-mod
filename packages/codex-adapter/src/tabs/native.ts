@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { providersAbove, routerAbove } from "../codex-react/fiber.ts"
+import { appContext, providersAbove } from "../codex-react/fiber.ts"
 import type { ModuleCache } from "../codex-react/modules.ts"
 import { isObject, keysOf, method, prop } from "../codex-react/reflect.ts"
 import type { BuildProfile, TabsProfile } from "../profiles.ts"
@@ -147,8 +147,7 @@ export const findScope = (doc: Document, profile: TabsProfile) => {
 /** The chat view's scope; off a chat view (Settings, other pages) the app goes home first. */
 export const chatScope = (doc: Document, profile: BuildProfile) =>
   Effect.gen(function* () {
-    const element = doc.querySelector(profile.react.contextElement)
-    const router = element === null ? undefined : routerAbove(element)
+    const router = appContext(doc, profile.react.contextElement)?.router
     if (findScope(doc, profile.tabs) === undefined && router !== undefined) {
       yield* Effect.promise(() => router.navigate(profile.react.routes.home))
       for (let poll = 0; poll < 12 && findScope(doc, profile.tabs) === undefined; poll += 1) {

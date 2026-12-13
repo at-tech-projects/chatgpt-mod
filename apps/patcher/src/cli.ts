@@ -7,13 +7,15 @@ import { install } from "./install.ts"
 import { launch } from "./launch.ts"
 import { Layout } from "./layout.ts"
 import {
+  detect,
   pruneCommand,
   repairConfigCommand,
   statusCommand,
   stopCommand,
+  worktreesCommand,
 } from "./maintenance-commands.ts"
 import { readManifest } from "./manifest.ts"
-import { StoreApp } from "./store.ts"
+import { addCommand } from "./registry/index.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
 
@@ -21,12 +23,6 @@ const dev = Flag.Boolean("dev").pipe(
   Flag.withDescription("Load the loader and plugins from this repository's dist/"),
   Flag.withDefault(false),
 )
-
-const detect = Command.make("detect", {}, () =>
-  Effect.gen(function* () {
-    yield* print(yield* (yield* StoreApp).detect)
-  }),
-).pipe(Command.withDescription("Find the Microsoft Store install of Codex and its version"))
 
 /** Install, then check the build when it is new (another Store version than the last install). */
 const installAndCheck = (options: { readonly force: boolean; readonly skipDoctor: boolean }) =>
@@ -93,6 +89,10 @@ const doctorCommand = Command.make(
       Flag.withDescription("Only check the adapter, do not measure the UI kit against the app"),
       Flag.withDefault(false),
     ),
+    strict: Flag.Boolean("strict").pipe(
+      Flag.withDescription("Require complete qualification on an isolated --attach target"),
+      Flag.withDefault(false),
+    ),
   },
   (options) =>
     Effect.gen(function* () {
@@ -100,7 +100,9 @@ const doctorCommand = Command.make(
       yield* print(report)
       if (!report.ok) {
         return yield* new DoctorError({
-          message: `the core is broken on this build: see ${report.reports}`,
+          message: options.strict
+            ? `this build did not meet the qualification requirements: see ${report.reports}`
+            : `the core is broken on this build: see ${report.reports}`,
         })
       }
     }),
@@ -110,9 +112,11 @@ const doctorCommand = Command.make(
   ),
 )
 
-export const cli = Command.make("chatgpt-mod").pipe(
+export const cli = Command.make("codex-mod").pipe(
   Command.withDescription("Patch, run and inspect the modded copy of the Codex desktop app"),
   Command.withSubcommands([
+    addCommand,
+    worktreesCommand,
     detect,
     installCommand,
     statusCommand,

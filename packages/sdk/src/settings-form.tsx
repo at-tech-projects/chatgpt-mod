@@ -8,15 +8,28 @@ import { mount } from "./slots.tsx"
 /** Settings of any value type are listed together; each row decodes its own value. */
 type AnySetting = Setting<unknown>
 
-const row: CSSProperties = {
+/** Rows of the Codex Settings page: no frame, a hairline between rows. */
+const row = (last: boolean): CSSProperties => ({
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
   gap: 24,
-  padding: "12px 16px",
+  padding: "12px 0",
+  borderBottom: last ? undefined : "1px solid var(--color-border, currentColor)",
+  fontSize: "var(--text-sm, 13px)",
+  lineHeight: "var(--text-sm--line-height, 18px)",
+})
+const label: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  minWidth: 0,
+  fontWeight: "var(--font-weight-medium, 500)",
 }
-const label: CSSProperties = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }
-const hint: CSSProperties = { color: "var(--color-text-secondary)", fontSize: 13 }
+const hint: CSSProperties = {
+  color: "var(--color-text-secondary)",
+  fontWeight: "var(--font-weight-normal, 400)",
+}
 const field: CSSProperties = {
   font: "inherit",
   color: "inherit",
@@ -122,15 +135,15 @@ const Control = (props: ControlProps) => {
   return <FieldControl {...props} />
 }
 
-/** Generated form: one row per setting, labelled from its `ui` metadata. */
+/** Generated form: one row per setting, labelled from its `ui` metadata, like Codex's rows. */
 export const SettingsForm = ({ settings }: { readonly settings: ReadonlyArray<AnySetting> }) => (
   <div>
-    {settings.map((setting) => {
+    {settings.map((setting, index) => {
       const id = `chatgpt-mod-setting-${setting.key}`
       const description = setting.ui?.description
       const describedBy = description === undefined ? undefined : `${id}-description`
       return (
-        <div key={setting.key} style={row}>
+        <div key={setting.key} style={row(index === settings.length - 1)}>
           <div style={label}>
             <label htmlFor={id}>{setting.ui?.label ?? setting.key}</label>
             {describedBy === undefined ? null : (
@@ -147,8 +160,8 @@ export const SettingsForm = ({ settings }: { readonly settings: ReadonlyArray<An
 )
 
 /**
- * Adds a section, titled with the plugin name, to the official Settings page with one control
- * per setting (inject `Slots` and `Settings`).
+ * Gives the plugin a page in the Mods settings page, titled with its name, with one control per
+ * setting (inject `Slots` and `Settings`).
  */
 export const settingsSection = (settings: ReadonlyArray<AnySetting>) =>
   mount(Anchors.Settings.Section, () => <SettingsForm settings={settings} />).pipe(

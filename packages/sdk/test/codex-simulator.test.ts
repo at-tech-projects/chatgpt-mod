@@ -1,0 +1,229 @@
+import { afterAll, expect, test } from "bun:test"
+
+import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { Effect, Schema } from "effect"
+
+GlobalRegistrator.register()
+const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
+const {
+  definePlugin,
+  openAgentJobs,
+  openAgentWorktrees,
+  PluginContext,
+  Sessions,
+  Storage,
+  Worktrees,
+} = await import("@chatgpt-mod/sdk")
+afterAll(async () => {
+  await GlobalRegistrator.unregister()
+})
+
+test("the simulator defaults to an ordinary chat and creates no child or checkout", async () => {
+  const sim = createCodexSimulator()
+  const host = await sim.spawn()
+  try {
+    const sessions = host.core.sessions.service
+    expect(sessions.spawnChild).toBeUndefined()
+    expect(sessions.startReadOnlyWorktreeTurn).toBeUndefined()
+    expect((await Effect.runPromise(sessions.createProtected("chat"))).status).toBe("blocked")
+    expect(sim.server.created).toEqual([])
+    expect(sim.trees.active()).toEqual([])
+    expect(sim.server.turns).toEqual([])
+  } finally {
+    await host.close()
+  }
+  expect(document.body.childElementCount).toBe(0)
+})
+
+test("a guarded session refuses excess threads until a cold resume, scoped to this parent", async () => {
+  const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
+  const host = await sim.spawn()
+  try {
+    const sessions = host.core.sessions.service
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          if (!sessions.createGuarded || !sessions.resumeGuarded) throw new Error("Missing guard")
+          const { chatId } = yield* sessions.createGuarded("chat", { maxConcurrentThreads: 1 })
+          yield* sessions.requireDelegation(chatId)
+          yield* sessions.protection(chatId)
+          yield* sessions.requestAgent(chatId)
+          yield* sessions.requestAgent(chatId)
+          expect(sim.server.created).toHaveLength(2)
+          expect(sim.server.thread(chatId).turns.at(-1)?.items.at(-1)).toMatchObject({
+            kind: "agent-call",
+            status: "failed",
+            receiverThreadIds: [],
+          })
+          sim.server.unload(chatId)
+          yield* sessions.resumeGuarded(chatId)
+          yield* sessions.requestAgent(chatId)
+          expect(sim.server.created).toHaveLength(3)
+          expect(sim.server.threadCapacity("chat")).toBeUndefined()
+        }),
+      ),
+    )
+  } finally {
+    await host.close()
+  }
+})
+
+for (const mode of ["guarded", "protected"] as const) {
+  test(`a ${mode} parent can assign a read-only checkout without weakening the next developer turn`, async () => {
+    const sim = createCodexSimulator({
+      allowWorktrees: true,
+      allowProtectedSession: mode === "protected",
+      allowGuardedSession: mode === "guarded",
+    })
+    const host = await sim.spawn()
+    const sessions = host.core.sessions.service
+    const read = { worktree: true, readOnly: true }
+    try {
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const create = mode === "guarded" ? sessions.createGuarded : sessions.createProtected
+          if (!create) throw new Error("Missing session capability")
+          const { chatId } = yield* create("chat")
+          const scope = { projectId: "project", chatId }
+          yield* sessions.requireDelegation(chatId)
+          expect((yield* sessions.protection(chatId)).status).toBe(mode)
+          const jobs = yield* openAgentJobs(scope)
+          const trees = yield* openAgentWorktrees(scope)
+          const { id } = yield* jobs.spawnAgent("specialist")
+          const checkout = yield* trees.acquire(id, "analysis")
+          const { startReadOnlyWorktreeTurn, ...legacy } = sessions
+          expect(startReadOnlyWorktreeTurn).toBeDefined()
+          const unsupported = yield* openAgentJobs(scope).pipe(
+            Effect.provideService(Sessions, legacy),
+          )
+          expect(
+            yield* Effect.flip(unsupported.dispatch("plan", id, "inspect", read)),
+          ).toMatchObject({
+            reason: "Unavailable",
+          })
+          expect(yield* jobs.read("plan")).toBeUndefined()
+          const plan = jobs.dispatch("plan", id, "inspect", read)
+          const receipt = yield* plan
+          expect(receipt.readOnly).toBe(true)
+          expect(yield* plan).toEqual(receipt)
+          expect(sim.server.turns).toMatchObject([
+            { threadId: id, cwd: checkout.cwd, readOnly: true },
+          ])
+          yield* jobs.steer("plan", "focus")
+          expect(sim.server.steering[0]?.readOnly).toBe(true)
+          expect(() => {
+            sim.trees.dirty(id)
+          }).toThrow("Read-only")
+          expect(() => {
+            sim.trees.commit(id, "1234567")
+          }).toThrow("Read-only")
+          const { turn } = sim.server.finish(id, "done")
+          yield* jobs.observe("plan", id, turn)
+          expect((yield* jobs.read("plan"))?.readOnly).toBe(true)
+          const developer = mode === "guarded" ? { worktree: true } : undefined
+          yield* jobs.dispatch("develop", id, "write", developer)
+          expect(sim.server.turns[1]).toMatchObject({
+            threadId: id,
+            cwd: checkout.cwd,
+            readOnly: false,
+          })
+          sim.trees.dirty(id)
+          sim.server.finish(id, "done")
+          yield* Effect.flip(jobs.dispatch("dirty", id, "inspect", read))
+          sim.trees.dirty(id, false)
+          sim.server.loseNextReply("startTurn")
+          const lost = jobs.dispatch("lost", id, "inspect", read)
+          yield* Effect.flip(lost)
+          yield* Effect.flip(lost)
+          expect(() => {
+            sim.trees.dirty(id)
+          }).toThrow("Read-only")
+          expect(sim.server.turns).toHaveLength(3)
+        }).pipe(
+          Effect.provideService(Sessions, sessions),
+          Effect.provideService(Worktrees, host.core.worktrees),
+          Effect.provideService(Storage, host.core.storage),
+          Effect.provideService(PluginContext, {
+            id: "demo",
+            name: "Demo",
+            publish: () => Effect.void,
+          }),
+          Effect.scoped,
+        ),
+      )
+    } finally {
+      await host.close()
+    }
+  })
+}
+
+test("an unrelated plugin receives only real host events while loaded, and the next host can read the prior turn", async () => {
+  const sim = createCodexSimulator({ chatId: "draft" })
+  const history: string[] = []
+  const plugin = definePlugin({
+    id: "collector",
+    name: "Collector",
+    inject: [Sessions],
+    config: Schema.Struct({}),
+    setup: () =>
+      Effect.gen(function* () {
+        const sessions = yield* Sessions
+        yield* sessions.onEvent((event) => {
+          if (event.kind === "turn-completed") history.push(event.turn.id)
+        })
+      }),
+  })
+  const first = await sim.spawn(plugin)
+  try {
+    expect(first.statuses[0]?.state).toBe("active")
+    const sessions = first.core.sessions.service
+    const turn = await Effect.runPromise(sessions.startTurn("draft", "Read this note"))
+    expect(sim.server.thread("draft").status.type).toBe("active")
+    await Effect.runPromise(Effect.flip(sessions.steerTurn("draft", "another", "wrong")))
+    await Effect.runPromise(sessions.steerTurn("draft", turn.id, "use French"))
+    expect(sim.server.steering.map((entry) => entry.text)).toEqual(["use French"])
+    await first.finish("draft", "Première réponse")
+    expect(history).toEqual([turn.id])
+    expect(() => sim.server.finish("draft", "duplicate")).toThrow()
+  } finally {
+    await first.close()
+  }
+  const next = await sim.spawn()
+  try {
+    const sessions = next.core.sessions.service
+    const previous = await Effect.runPromise(sessions.listTurns("draft"))
+    expect(previous.data[0]?.status).toBe("completed")
+    await Effect.runPromise(sessions.startTurn("draft", "another"))
+    await next.finish("draft", "finished")
+    expect(history).toHaveLength(1)
+    expect(sim.server.turns).toHaveLength(2)
+  } finally {
+    await next.close()
+  }
+})
+
+test("simulated branches are exclusive, retain revisions and cannot be freed while dirty", () => {
+  const { trees } = createCodexSimulator()
+  const request = {
+    _tag: "Acquire",
+    plugin: "collector",
+    projectId: "project",
+    chatId: "chat",
+    agentId: "worker",
+    key: "index",
+  } as const
+  const run = (patch: { _tag?: "Acquire" | "Release"; agentId?: string; chatId?: string }) =>
+    Effect.runSync(trees.service.execute({ ...request, ...patch }))
+  expect(run({})).toEqual({ _tag: "Error", code: "PermissionDenied" })
+  trees.authorize(true)
+  expect(run({})._tag).toBe("Ready")
+  expect(run({ agentId: "other" })).toEqual({ _tag: "Error", code: "Conflict" })
+  trees.dirty("worker")
+  expect(run({ _tag: "Release" })).toEqual({ _tag: "Error", code: "Dirty" })
+  trees.commit("worker", "1234567")
+  expect(run({ _tag: "Release", chatId: "alien" })).toEqual({ _tag: "Error", code: "Conflict" })
+  expect(run({ _tag: "Release" })._tag).toBe("Released")
+  expect(run({ agentId: "other" })._tag).toBe("Ready")
+  expect(trees.head("other")).toBe("1234567")
+  expect(trees.released).toEqual(["worker"])
+})

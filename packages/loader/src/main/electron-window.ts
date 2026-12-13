@@ -1,5 +1,5 @@
 import type { WindowAction, WindowState, WindowTarget } from "@chatgpt-mod/protocol"
-import { BrowserWindow, type WebContents } from "electron"
+import { BrowserWindow, type Rectangle, type WebContents } from "electron"
 
 import { openWindow, type WindowRequest } from "./electron.ts"
 
@@ -11,6 +11,7 @@ import { openWindow, type WindowRequest } from "./electron.ts"
 type Notify = (window: BrowserWindow, key: string | undefined, state: WindowState | null) => void
 
 const panels = new Map<string, BrowserWindow>()
+const panelSizes = new Map<string, Pick<WindowRequest, "width" | "height">>()
 const watched = new WeakSet<BrowserWindow>()
 
 const livePanel = (key: string) => {
@@ -49,6 +50,12 @@ const focus = (window: BrowserWindow) => {
   window.focus()
 }
 
+const setBounds = (window: BrowserWindow, bounds: Partial<Rectangle>) => {
+  const sizing = bounds.width !== undefined || bounds.height !== undefined
+  if (sizing && window.isMaximized() && !window.isFullScreen()) window.unmaximize()
+  window.setBounds(bounds)
+}
+
 export const applyAction = (window: BrowserWindow, action: WindowAction) => {
   switch (action.type) {
     case "minimize":
@@ -76,7 +83,7 @@ export const applyAction = (window: BrowserWindow, action: WindowAction) => {
       window.setAlwaysOnTop(action.value)
       break
     case "set-bounds":
-      window.setBounds(action.bounds)
+      setBounds(window, action.bounds)
       break
   }
 }
@@ -116,9 +123,20 @@ export const openPanelWindow = (
     applyAction(open, { type: "focus" })
     return Promise.resolve()
   }
-  const { window, loaded } = openWindow(opener, request)
+  const { window, loaded } = openWindow(opener, { ...request, ...panelSizes.get(key) })
   panels.set(key, window)
   watchWindow(window, notify)
+  window.on("resized", () => {
+    if (
+      window.isDestroyed() ||
+      window.isMaximized() ||
+      window.isFullScreen() ||
+      window.isMinimized()
+    )
+      return
+    const { width, height } = window.getNormalBounds()
+    panelSizes.set(key, { width, height })
+  })
   window.once("closed", () => {
     if (panels.get(key) === window) panels.delete(key)
   })

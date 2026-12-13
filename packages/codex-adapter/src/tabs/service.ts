@@ -7,10 +7,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { CodexUiStatus } from "../codex-react/index.ts"
 import type { DomWatcher } from "../dom.ts"
-import { panelKey, type PanelRegistry } from "../panel-registry.ts"
-import type { BuildProfile } from "../profiles.ts"
+import { panelKey } from "../panel-registry.ts"
 import { chatScope, findScope } from "./native.ts"
 import { makeNavigation } from "./navigation.tsx"
 import {
@@ -24,6 +22,7 @@ import {
   unsupported,
 } from "./state.ts"
 import { EMPTY_VIEW, readStrip, sameView } from "./view.ts"
+import { rememberTabWidth } from "./width.ts"
 
 const publish = (ctx: Ctx) => {
   const { native, scope } = ctx.state
@@ -89,7 +88,7 @@ const open = (ctx: Ctx, plugin: string, tab: string, options: TabOpenOptions = {
     if (scope === undefined) return unsupported("no chat view to open the tab in")
     const focus = options.focus ?? true
     native.type.openIn(scope.raw, panel, focus)
-    if (focus && options.fullView === true) yield* setFullView(ctx, true)
+    if (focus && options.fullView !== undefined) yield* setFullView(ctx, options.fullView)
     refresh(ctx)
     return SUPPORTED
   })
@@ -113,6 +112,7 @@ const SEARCH_POLLS = 120
 const follow = (ctx: Ctx, watcher: DomWatcher) =>
   Effect.gen(function* () {
     refresh(ctx)
+    yield* rememberTabWidth(ctx)
     yield* watcher.subscribe(() => {
       refresh(ctx)
     })
@@ -152,10 +152,10 @@ const reportOf = (ctx: Ctx, windowPanel: string | null, placed: () => boolean) =
  */
 export const makeTabs = (
   doc: Document,
-  profile: BuildProfile,
+  profile: Ctx["profile"],
   watcher: DomWatcher,
-  codexUi: CodexUiStatus,
-  panels: PanelRegistry,
+  codexUi: Ctx["codexUi"],
+  panels: Ctx["panels"],
   windowPanel: string | null,
 ) =>
   Effect.gen(function* () {

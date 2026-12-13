@@ -1,0 +1,76 @@
+{
+  "source": "replayed",
+  "testChat": "A",
+  "header": {
+    "mounted": {
+      "hosts": 1,
+      "beforeList": true,
+      "buttons": 1,
+      "focusable": true
+    },
+    "rendered": {
+      "hosts": 1,
+      "beforeList": true,
+      "buttons": 1,
+      "focusable": true
+    },
+    "absent": {
+      "hosts": 0,
+      "beforeList": false,
+      "buttons": 0,
+      "focusable": false
+    },
+    "restored": {
+      "hosts": 1,
+      "beforeList": true,
+      "buttons": 1,
+      "focusable": true
+    },
+    "unloaded": {
+      "hosts": 0,
+      "beforeList": false,
+      "buttons": 0,
+      "focusable": false
+    },
+    "nativeRestored": true,
+    "actions": [0, 1, 2, 2]
+  },
+  "message": {
+    "chat": "A",
+    "id": "M",
+    "hosts": 1,
+    "actions": [0, 1],
+    "remaining": 0
+  },
+  "agent": {
+    "chat": "A",
+    "views": [0, 1, 0],
+    "nativeVisible": [true, false, true]
+  },
+  "turns": [
+    {
+      "chat": "A",
+      "turn": 1,
+      "active": true,
+      "origin": "user"
+    },
+    {
+      "chat": "A",
+      "turn": 2,
+      "active": false,
+      "origin": "user"
+    },
+    {
+      "chat": "B",
+      "turn": 3,
+      "active": true,
+      "origin": "user"
+    },
+    {
+      "chat": "child",
+      "turn": 4,
+      "active": false,
+      "origin": "auxiliary"
+    }
+  ]
+}

@@ -71,3 +71,17 @@ test("a missing configuration file enables every compatible plugin", async () =>
   await Effect.runPromise(injectInto(page, settings))
   expect(scripts.slice(2)).toEqual(['run("first")', 'run("second")', 'run("disabled")'])
 })
+
+test("duplicate ids run neither bundle and leave unrelated plugins active", async () => {
+  const settings = await fixture({ plugins: { disabled: { enabled: false } } })
+  const dir = join(settings.pluginsDir, "other")
+  await mkdir(dir)
+  await writeFile(
+    join(dir, "plugin.json"),
+    JSON.stringify({ id: "first", name: "Other", version: "2.0.0", protocol: 1 }),
+  )
+  await writeFile(join(dir, "renderer.js"), "other()")
+  const { page, scripts } = recordingPage()
+  await Effect.runPromise(injectInto(page, settings))
+  expect(scripts.slice(2)).toEqual(['run("second")'])
+})

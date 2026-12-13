@@ -1,4 +1,4 @@
-import { BRIDGE_GLOBAL, BRIDGE_PREFIX } from "@chatgpt-mod/protocol"
+import { BRIDGE_GLOBAL, BRIDGE_PREFIX, BridgeChannels } from "@chatgpt-mod/protocol"
 import { contextBridge, ipcRenderer } from "electron"
 
 /**
@@ -88,6 +88,9 @@ const register = (
 
 const bridge = {
   version: 1,
+  tracker: BridgeChannels.tracker,
+  worktree: BridgeChannels.worktree,
+  worktreeAccess: BridgeChannels.worktreeAccess,
   invoke: (channel: string, payload: unknown): Promise<unknown> =>
     ipcRenderer.invoke(owned(channel), payload),
   on: (channel: string, listener: (payload: unknown) => void) => {

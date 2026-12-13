@@ -17,7 +17,7 @@ export const addStyle = (doc: Document, css: string) =>
       }),
   )
 
-/** Notifies subscribers once per animation frame after the DOM tree (or a watched attribute) changed. */
+/** Coalesce DOM mutations, including when Chromium suspends animation frames. */
 export interface DomWatcher {
   readonly subscribe: (listener: () => void) => Effect.Effect<void, never, Scope.Scope>
 }
@@ -25,29 +25,42 @@ export interface DomWatcher {
 export const watchDom = (doc: Document, attributes: ReadonlyArray<string> = []) =>
   Effect.gen(function* () {
     const listeners = new Set<() => void>()
-    const view = doc.defaultView
-    let frame: number | undefined
-    const flush = () => {
-      frame = undefined
-      for (const listener of listeners) listener()
-    }
     yield* Effect.acquireRelease(
       Effect.sync(() => {
+        const view = doc.defaultView
+        let cancel: (() => void) | undefined
+        const flush = () => {
+          cancel?.()
+          cancel = undefined
+          for (const listener of listeners) listener()
+        }
         const observer = new MutationObserver(() => {
-          if (frame === undefined && view !== null) frame = view.requestAnimationFrame(flush)
+          if (cancel !== undefined || view === null) return
+          if (doc.hidden) {
+            const timer = view.setTimeout(flush, 50)
+            cancel = () => {
+              view.clearTimeout(timer)
+            }
+          } else {
+            const frame = view.requestAnimationFrame(flush)
+            cancel = () => {
+              view.cancelAnimationFrame(frame)
+            }
+          }
         })
+        doc.addEventListener("visibilitychange", flush)
         observer.observe(doc.documentElement, {
           childList: true,
           subtree: true,
           ...(attributes.length === 0 ? {} : { attributeFilter: [...attributes] }),
         })
-        return observer
-      }),
-      (observer) =>
-        Effect.sync(() => {
+        return () => {
           observer.disconnect()
-          if (frame !== undefined) view?.cancelAnimationFrame(frame)
-        }),
+          doc.removeEventListener("visibilitychange", flush)
+          cancel?.()
+        }
+      }),
+      (dispose) => Effect.sync(dispose),
     )
     const watcher: DomWatcher = {
       subscribe: (listener) =>
