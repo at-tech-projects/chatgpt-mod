@@ -1,5 +1,5 @@
 import { BridgeChannels, SettingsWrite } from "@chatgpt-mod/protocol"
-import { Effect, Schema, Semaphore } from "effect"
+import { Effect, Schema } from "effect"
 
 import { type BridgeRunner, broadcast, handleBridge } from "../electron.ts"
 import { writeSetting } from "./config-store.ts"
@@ -12,15 +12,11 @@ export const installStorageBridge = (configFile: string, run: BridgeRunner) => {
   handleBridge(BridgeChannels.storage, (payload) => run(storage(payload)))
 }
 
-export const installSettingsBridge = (
-  configFile: string,
-  writes: Semaphore.Semaphore,
-  run: BridgeRunner,
-) => {
+export const installSettingsBridge = (configFile: string, run: BridgeRunner) => {
   handleBridge(BridgeChannels.settingsWrite, (payload) =>
     run(
       decodeSetting(payload).pipe(
-        Effect.tap((write) => Semaphore.withPermit(writes)(writeSetting(configFile, write))),
+        Effect.tap((write) => writeSetting(configFile, write)),
         Effect.tap((write) =>
           Effect.sync(() => {
             broadcast(BridgeChannels.settingsChanged, write)

@@ -4,6 +4,7 @@ import { Effect, FileSystem, Option } from "effect"
 
 import { parseAsar, readEntry } from "../src/archive/asar.ts"
 import { doctor } from "../src/distributions/windows/doctor.ts"
+import { assertOutsideOfficial, isOfficialPath } from "../src/distributions/windows/guard.ts"
 import { status, stop } from "../src/distributions/windows/inspect.ts"
 import { install } from "../src/distributions/windows/install.ts"
 import { launch } from "../src/distributions/windows/launch.ts"
@@ -204,6 +205,25 @@ test("Windows dev launch and its automatic doctor never repair the user's Codex 
       expect(yield* fs.exists(file + ".chatgpt-mod.bak")).toBe(false)
       expect(world.started).toHaveLength(2)
       for (const { env } of world.started) expect(env).toHaveProperty("CODEX_HOME")
+    }),
+  )
+})
+
+test("write destinations are refused when they resolve into the official install", async () => {
+  expect(isOfficialPath("C:/Program Files/WindowsApps/X/app")).toBe(true)
+  expect(isOfficialPath("c:\\store\\app\\x", "C:/Store/app")).toBe(true)
+  expect(isOfficialPath("c:/store/app-copy", "C:/Store/app")).toBe(false)
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const store = `${world.root}/WindowsApps/OpenAI.Codex_1.0.0.0`
+      const link = `${world.root}/link`
+      yield* fs.symlink(store, link)
+      const direct = yield* Effect.flip(assertOutsideOfficial([`${store}/app/new`], store))
+      const linked = yield* Effect.flip(assertOutsideOfficial([`${link}/new/deeper`], store))
+      expect(direct._tag).toBe("ProcessError")
+      expect(linked._tag).toBe("ProcessError")
+      yield* assertOutsideOfficial([`${world.root}/local/chatgpt-mod/app`], store)
     }),
   )
 })

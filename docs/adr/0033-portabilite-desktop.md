@@ -34,7 +34,9 @@ Le développement interactif utilise un trousseau persistant créé à la demand
 
 ## Rétention des copies
 
-Une modification du renderer ou d’un plugin réutilise le bundle signé. Une nouvelle empreinte produit une copie distincte. La suppression des versions précédentes attend l’injection d’au moins un plugin dans la fenêtre principale et la vérification du PID. Le nettoyage contrôle l’identité de signature, exclut les dossiers occupés et inventorie les fichiers sans suivre les liens. Il retire les fichiers listés puis les dossiers vides. Les profils automatisés portent un marqueur lié à la racine du patcher. Le profil de développement persistant reste hors du nettoyage.
+Une modification du renderer ou d’un plugin réutilise le bundle signé. Une nouvelle empreinte produit une copie distincte. La suppression des versions précédentes attend l’injection d’au moins un plugin dans la fenêtre principale et la vérification du PID. Le nettoyage contrôle l’identité de signature, exclut les dossiers occupés et inventorie les fichiers sans suivre les liens. Il retire les fichiers listés puis les dossiers vides. La commande manuelle `prune --yes` retire seulement les profils automatisés inactifs. Elle ne retire jamais les bundles retirés et les liste avec la raison de leur conservation, car seule la preuve de démarrage du lancement autorise leur suppression. Son résumé JSON garde `bytes` pour le total listé et ajoute `removedBytes` (effectivement supprimé) et `keptBytes` (conservé). Les profils automatisés portent un marqueur lié à la racine du patcher.
+
+Sur Windows, `install` et `stop` valident les destinations configurées, leurs ancêtres existants (liens résolus) et le dossier du Store avant d'écrire. `stop` exclut les exécutables du Store et relit le chemin de chaque PID juste avant l'arrêt. Un refus est une erreur typée sans écriture. Le profil de développement persistant reste hors du nettoyage.
 
 ## Résultats et limites
 

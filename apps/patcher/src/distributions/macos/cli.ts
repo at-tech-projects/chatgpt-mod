@@ -5,7 +5,7 @@ import { addCommand } from "../../registry/index.ts"
 import { installMac, macStatus, prepareMac, verifyInstalledMac } from "./copy.ts"
 import { MacCopyError } from "./layout.ts"
 import { requireStopped, runningMac, setupDevKeychain, startMac, stopMac } from "./processes.ts"
-import { pruneMacAutomation, pruneMacBundles } from "./prune.ts"
+import { pruneMacAutomation, pruneMacBundles, pruneMacReport } from "./prune.ts"
 import { detectMac } from "./source.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
@@ -95,20 +95,11 @@ export const macCli = Command.make("codex-mod").pipe(
         yield* requireStopped
         const plan = yield* prepareMac
         yield* verifyInstalledMac(plan)
-        const candidates = [
-          ...(yield* pruneMacBundles(plan.bundle, yes)),
-          ...(yield* pruneMacAutomation(yes)),
-        ]
-        yield* print({
-          applied: yes,
-          keep: plan.bundle,
-          candidates,
-          bytes: candidates.reduce((sum, c) => sum + c.bytes, 0),
-        })
+        yield* print(yield* pruneMacReport(plan.bundle, yes))
       }),
     ).pipe(
       Command.withDescription(
-        "Preview retired bundles and disposable profiles. Pass --yes to remove them.",
+        "List retired bundles and disposable profiles. --yes removes only the disposable profiles. Retired bundles stay until launch confirms a verified start.",
       ),
     ),
   ]),

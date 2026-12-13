@@ -2,6 +2,7 @@ import { Effect, FileSystem, Option } from "effect"
 
 import { ProcessError } from "../../errors.ts"
 import { Layout } from "../../layout.ts"
+import { assertOutsideOfficial, isOfficialPath } from "./guard.ts"
 import { readManifest } from "./manifest.ts"
 import { AppProcesses, processesUnder } from "./processes.ts"
 import { repairCodexConfigQuietly } from "./shared-config.ts"
@@ -35,13 +36,23 @@ export const status = Effect.gen(function* () {
 export const stop = Effect.gen(function* () {
   const layout = yield* Layout
   const processes = yield* AppProcesses
-  if (layout.root.toLowerCase().includes("windowsapps")) {
-    return yield* new ProcessError({ message: "refusing to stop processes under WindowsApps" })
-  }
-  const running = processesUnder(layout.root, yield* processes.list)
-  yield* processes.stop(running.map((process) => process.id))
+  yield* assertOutsideOfficial([layout.root]).pipe(
+    Effect.mapError(
+      () => new ProcessError({ message: "refusing to stop processes under WindowsApps" }),
+    ),
+  )
+  const store = yield* (yield* StoreApp).detect.pipe(Effect.option)
+  const official = (path: string) =>
+    isOfficialPath(path, Option.isSome(store) ? store.value.location : undefined)
+  const running = processesUnder(layout.root, yield* processes.list).filter(
+    (process) => !official(process.path),
+  )
+  // Re-read executable paths right before stopping so a reused PID is never targeted.
+  const current = new Map((yield* processes.list).map((process) => [process.id, process.path]))
+  const targets = running.filter((process) => current.get(process.id) === process.path)
+  yield* processes.stop(targets.map((process) => process.id))
   // Let the stopped copies close their pipes before telling which one is the official app's.
-  if (running.length > 0) yield* Effect.sleep("500 millis")
+  if (targets.length > 0) yield* Effect.sleep("500 millis")
   yield* repairCodexConfigQuietly
-  return running.map((process) => process.id)
+  return targets.map((process) => process.id)
 })

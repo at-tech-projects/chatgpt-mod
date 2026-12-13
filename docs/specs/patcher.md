@@ -57,6 +57,8 @@ Dans Orchestrator, le premier clic sur **Lancer** propose le dépôt du chat enc
 
 `codex-mod worktrees` et `codex-mod worktrees list` affichent uniquement les associations de projets, sans créer de fichier. `codex-mod worktrees allow <project-id> <absolute-root>` autorise explicitement une racine Git locale existante dans `worktreeProjects` du fichier de configuration du mod (`CHATGPT_MOD_CONFIG` ou `%APPDATA%\chatgpt-mod\config.json`). Utiliser l’identifiant exact du projet et mettre le chemin entre guillemets s’il contient des espaces. La commande inspecte les métadonnées sans lancer Git et refuse les liens, jonctions, dépôts nus et redirections. Répéter la même autorisation est sans effet. Pour changer de racine, lancer d’abord `codex-mod worktrees revoke <project-id>`. La révocation conserve le dépôt, les branches et les worktrees existants. Ces commandes ne modifient jamais `config.toml`. Voir l’[ADR 0027](../adr/0027-projets-et-worktrees.md).
 
+Les commandes qui modifient ces associations et les écritures de réglages du loader réservent le même fichier temporaire. Si une publication est déjà en cours ou si la configuration a changé entre-temps, l’écriture échoue sans écraser la configuration courante. Réessayer l’action après la fin de l’autre écriture. Un réglage appliqué après une révocation conserve cette révocation. Voir l’[ADR 0030](../adr/0030-acces-depot.md).
+
 ## Emplacements
 
 | Chemin                                            | Contenu                                                                                        |

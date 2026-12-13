@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, readFile, rm, rmdir, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, realpath, rename, rm, rmdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -12,14 +12,18 @@ const roots: Array<string> = []
 afterEach(async () => {
   await Promise.all(
     roots.splice(0).map(async (root) => {
-      await rm(join(root, "config.json"), { force: true })
+      await Promise.all(
+        ["config.json", "config.json.worktrees.partial"].map((name) =>
+          rm(join(root, name), { force: true }),
+        ),
+      )
       await rmdir(root)
     }),
   )
 })
 
 const tempFile = async (content?: string) => {
-  const root = await mkdtemp(join(tmpdir(), "chatgpt-mod-config-"))
+  const root = await realpath(await mkdtemp(join(tmpdir(), "chatgpt-mod-config-")))
   roots.push(root)
   const file = join(root, "config.json")
   if (content !== undefined) await writeFile(file, content)
@@ -58,6 +62,31 @@ test("config.json is created when missing and never overwritten when it is not v
   )
   expect(Exit.isFailure(exit)).toBe(true)
   expect(await readFile(broken, "utf8")).toBe("{ oops")
+})
+
+test("a setting overlapping a reserved CLI revocation cannot restore the authorization", async () => {
+  const previous = JSON.stringify({
+    worktreeProjects: { project: "/repository" },
+    additional: true,
+  })
+  const revoked = JSON.stringify({ worktreeProjects: {}, additional: true })
+  const file = await tempFile(previous)
+  const stage = file + ".worktrees.partial"
+  const write = writeSetting(file, { plugin: "demo", key: "enabled", json: "true" })
+
+  // Hold the CLI writer at the point between its exclusive stage write and its rename.
+  await writeFile(stage, revoked, { flag: "wx" })
+  expect(await Effect.runPromise(Effect.flip(write))).toBe("ConfigConflict")
+  expect(await readFile(file, "utf8")).toBe(previous)
+  expect(await readFile(stage, "utf8")).toBe(revoked)
+  await rename(stage, file)
+
+  await Effect.runPromise(write)
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+    worktreeProjects: {},
+    additional: true,
+    plugins: { demo: { settings: { enabled: true } } },
+  })
 })
 
 test("the renderer reads the preload bridge only when it has the expected shape", async () => {
