@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { strict as assert } from "node:assert"
 import { link, mkdir, readFile, readdir, rmdir, symlink, unlink, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
 import { create, list, page, saved, target, temporaryTracker } from "./tracker-fixture.ts"
@@ -210,6 +210,7 @@ test("a directory junction is rejected before descent, even on first creation", 
     expect(await t.send({ ...create, source: { kind: "sqlite" } })).toEqual(unavailable)
     expect(await readdir(outside)).toEqual([])
   } finally {
-    await rmdir(junction)
+    if (sep === "\\") await rmdir(junction)
+    else await unlink(junction)
   }
 })

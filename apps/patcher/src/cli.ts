@@ -20,7 +20,12 @@ import { addCommand } from "./registry/index.ts"
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
 
 const dev = Flag.Boolean("dev").pipe(
-  Flag.withDescription("Load the loader and plugins from this repository's dist/"),
+  Flag.withDescription("Use a development profile and load the loader and plugins from dist/"),
+  Flag.withDefault(false),
+)
+
+const examples = Flag.Boolean("examples").pipe(
+  Flag.withDescription("Load example plugins and the design preview for this launch"),
   Flag.withDefault(false),
 )
 
@@ -62,15 +67,19 @@ const launchCommand = Command.make(
       Flag.optional,
     ),
     dev,
+    examples,
     skipDoctor: Flag.Boolean("skip-doctor").pipe(
       Flag.withDescription("Do not check a new Codex build before starting it"),
       Flag.withDefault(false),
     ),
   },
   (options) =>
-    launch({ debugPort: options.debugPort, dev: options.dev, doctor: !options.skipDoctor }).pipe(
-      Effect.flatMap(print),
-    ),
+    launch({
+      debugPort: options.debugPort,
+      dev: options.dev,
+      examples: options.examples,
+      doctor: !options.skipDoctor,
+    }).pipe(Effect.flatMap(print)),
 ).pipe(Command.withDescription("Start the patched copy, repatching first if the Store app changed"))
 
 const doctorCommand = Command.make(
@@ -85,6 +94,7 @@ const doctorCommand = Command.make(
       Flag.withDefault(false),
     ),
     dev,
+    examples,
     skipFidelity: Flag.Boolean("skip-fidelity").pipe(
       Flag.withDescription("Only check the adapter, do not measure the UI kit against the app"),
       Flag.withDefault(false),

@@ -26,12 +26,12 @@ export class AppProcesses extends Context.Service<
   }
 >()("@chatgpt-mod/patcher/AppProcesses") {}
 
+const normalize = (path: string) => path.replaceAll("/", "\\").toLowerCase()
+
 /** Processes whose executable lives under `root` (case-insensitive, Windows paths). */
 export const processesUnder = (root: string, processes: ReadonlyArray<AppProcess>) => {
-  const prefix = `${root.replace(/[\\/]+$/u, "").toLowerCase()}\\`
-  return processes.filter((process) =>
-    process.path.replaceAll("/", "\\").toLowerCase().startsWith(prefix),
-  )
+  const prefix = normalize(root).replace(/\\+$/u, "") + "\\"
+  return processes.filter((process) => normalize(process.path).startsWith(prefix))
 }
 
 const ProcessRow = Schema.Struct({ Id: Schema.Int, Path: Schema.String })
@@ -95,7 +95,10 @@ export const AppProcessesLive = Layer.effect(
         spawner
           .exitCode(
             powershell(
-              "Start-Process -FilePath $env:CHATGPT_MOD_EXE -ArgumentList $env:CHATGPT_MOD_ARGS",
+              (env["CODEX_HOME"] === undefined
+                ? ""
+                : "Get-ChildItem Env: | Where-Object { $_.Name -match '^(OPENAI_|CHATGPT_API_|CODEX_(API_|AUTH_|ACCESS_|SESSION_|REFRESH_))' } | ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name, $null, 'Process') }; ") +
+                "Start-Process -FilePath $env:CHATGPT_MOD_EXE -ArgumentList $env:CHATGPT_MOD_ARGS",
               {
                 ...env,
                 CHATGPT_MOD_EXE: exe,

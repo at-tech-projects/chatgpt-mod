@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path, Schedule, Schema } from "effect"
 import { findBrowser, launchBrowser } from "./browser.ts"
 import { buildPage } from "./build.ts"
 import { comparePngs } from "./compare.ts"
+import { files } from "./platform.ts"
 import { type Scenario, selectScenarios, VisualRegression } from "./scenarios.ts"
 import { ThemeFixture } from "./snapshot.ts"
 
@@ -129,10 +130,10 @@ export const runVisual = (root: string, options: VisualOptions) =>
     const path = yield* Path.Path
     const scenarios = yield* selectScenarios(path.resolve(root, "../.."), options.only)
     const dirs = {
-      references: path.join(root, "references"),
-      output: path.join(root, ".output"),
+      references: path.join(root, files.references),
+      output: path.join(root, files.output),
     }
-    const fixtureText = yield* fs.readFileString(path.join(root, "fixtures", "codex-theme.json"))
+    const fixtureText = yield* fs.readFileString(path.join(root, "fixtures", files.theme))
     const fixture = yield* Schema.decodeEffect(Schema.fromJsonString(ThemeFixture))(fixtureText)
     const pages = yield* buildPages(fixture, dirs.output, scenarios)
     yield* fs.makeDirectory(dirs.references, { recursive: true })

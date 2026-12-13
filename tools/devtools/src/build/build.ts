@@ -25,13 +25,14 @@ const browser = {
  * loader.cjs (Electron main process, CommonJS), preload.cjs (sandboxed session preload) and
  * renderer-host.js (IIFE with shared modules).
  */
-const buildLoader = (loaderDir: string, outdir: string) =>
+const buildLoader = (loaderDir: string, outdir: string, examples: string[]) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
     yield* bundle("loader", {
       entrypoints: [path.join(loaderDir, "src", "main", "index.ts")],
       outdir,
       naming: LOADER_FILE,
+      define: { __CHATGPT_MOD_EXAMPLE_IDS__: JSON.stringify(examples) },
       target: "node",
       format: "cjs",
       external: ["electron"],
@@ -94,9 +95,13 @@ export const buildAll = (root: string, outDir?: string) =>
     const fs = yield* FileSystem.FileSystem
     const loaderDir = path.join(root, "packages", "loader")
     const dist = outDir ?? path.join(root, "dist")
-    yield* buildLoader(loaderDir, path.join(dist, "loader"))
-    const shared = yield* sharedExports(loaderDir)
     const plugins = yield* pluginWorkspaces(root)
+    const examples = plugins
+      .filter((plugin) => plugin.example)
+      .map((plugin) => plugin.id)
+      .toSorted()
+    yield* buildLoader(loaderDir, path.join(dist, "loader"), examples)
+    const shared = yield* sharedExports(loaderDir)
     // An interrupted first build must never look like an unsigned legacy plugin directory.
     yield* fs.writeFileString(path.join(dist, "registry.sig"), "")
     for (const plugin of plugins) {

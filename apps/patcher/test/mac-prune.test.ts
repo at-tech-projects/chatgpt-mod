@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test"
+
+import { BunServices } from "@effect/platform-bun"
+import { Effect, FileSystem } from "effect"
+
+import { macInventory, removeInventory } from "../src/mac-files.ts"
+import { bundleName } from "../src/mac-layout.ts"
+import { olderBundles } from "../src/mac-prune.ts"
+import { isMacOS } from "../src/macos.ts"
+
+test("only other full delivery hashes can be retired", () => {
+  const root = "/tmp/example"
+  const keep = "app-" + "0".repeat(64)
+  const old = "app-" + "a".repeat(64)
+  const names = [
+    old,
+    keep,
+    "app-1",
+    old + ".partial",
+    ".prepare-A",
+    "../" + old,
+    "home",
+    "profile",
+    "plugins",
+    "loader",
+  ]
+  expect(olderBundles(root, names, root + "/" + keep + "/" + bundleName)).toEqual([
+    { kind: "bundle", path: root + "/" + old },
+  ])
+})
+
+test.skipIf(!isMacOS)(
+  "the deletion plan never follows links or deletes files added after preview",
+  async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const base = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "mac-prune-test-" }),
+        )
+        const dir = base + "/old"
+        yield* fs.makeDirectory(dir + "/app/contents", { recursive: true })
+        yield* fs.writeFileString(base + "/outside", "keep")
+        yield* fs.symlink(base, dir + "/app/link")
+        yield* fs.writeFileString(dir + "/app/contents/code", "old")
+        const inventory = yield* macInventory(dir)
+        expect(yield* fs.exists(dir + "/app/contents/code")).toBe(true)
+        yield* fs.writeFileString(dir + "/new", "unexpected")
+        expect(yield* removeInventory(inventory).pipe(Effect.isFailure)).toBe(true)
+        expect(yield* fs.readFileString(dir + "/new")).toBe("unexpected")
+        expect(yield* fs.readFileString(base + "/outside")).toBe("keep")
+        yield* removeInventory(yield* macInventory(dir))
+        expect(yield* fs.exists(dir)).toBe(false)
+      }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+    )
+  },
+)

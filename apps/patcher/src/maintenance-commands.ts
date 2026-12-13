@@ -4,6 +4,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import { status, stop } from "./inspect.ts"
 import { prune } from "./prune.ts"
 import { repairCodexConfig } from "./shared-config.ts"
+import { withWindowsProfile } from "./start.ts"
 import { StoreApp } from "./store.ts"
 import { changeProject, listProjects } from "./worktrees.ts"
 
@@ -35,8 +36,14 @@ export const statusCommand = Command.make("status", {}, () =>
   status.pipe(Effect.flatMap(print)),
 ).pipe(Command.withDescription("Show the Store version, the patched copy and running copies"))
 
-export const stopCommand = Command.make("stop", {}, () =>
-  stop.pipe(Effect.flatMap((pids) => print({ stopped: pids }))),
+export const stopCommand = Command.make(
+  "stop",
+  { dev: Flag.Boolean("dev").pipe(Flag.withDefault(false)) },
+  ({ dev }) =>
+    stop.pipe(
+      withWindowsProfile(dev),
+      Effect.flatMap((pids) => print({ stopped: pids })),
+    ),
 ).pipe(Command.withDescription("Stop the patched copy (never the official app)"))
 
 export const repairConfigCommand = Command.make("repair-config", {}, () =>

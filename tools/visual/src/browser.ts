@@ -7,8 +7,17 @@ class BrowserError extends Schema.TaggedError<BrowserError, { readonly brand: un
   { message: Schema.String },
 ) {}
 
-/** Edge first (installed on every Windows), then Chrome; CHATGPT_MOD_BROWSER overrides both. */
+/** Prefer the reference Chromium build on Apple Silicon. CHATGPT_MOD_BROWSER wins everywhere. */
 const candidates = (localAppData: string) => [
+  ...(navigator.platform === "MacIntel"
+    ? [
+        import.meta.dir +
+          "/../.output/browser/chrome-headless-shell/mac_arm-159.0.8154.59/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      ]
+    : []),
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

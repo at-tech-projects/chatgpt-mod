@@ -21,6 +21,7 @@
   },
   "chatgptMod": {
     "id": "orchestrator",
+    "bundled": true,
     "name": "Orchestrator",
     "entry": "src/index.tsx"
   }

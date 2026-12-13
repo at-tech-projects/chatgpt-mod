@@ -156,7 +156,7 @@ export const liveProfile = Effect.gen(function* () {
   if (tmp === undefined || !/^(?:[a-z]:[\\/]|\/(?!\/))/iu.test(tmp)) {
     return yield* error("launch", "Set a local temporary directory")
   }
-  const { path: home } = yield* Effect.acquireRelease(
+  const directory = yield* Effect.acquireRelease(
     Effect.tryPromise(() => mkdtempDisposable(`${tmp}/chatgpt-mod-session-`)),
     // Windows can briefly retain directory handles after the CLI has exited.
     (dir) =>
@@ -165,6 +165,8 @@ export const liveProfile = Effect.gen(function* () {
         Effect.orDie,
       ),
   )
+  // The CLI reports canonical paths. Resolve macOS /var before deriving the agent scope.
+  const home = yield* Effect.tryPromise(() => realpath(directory.path))
   const cwd = `${home}/project`
   yield* Effect.tryPromise(() => mkdir(cwd))
   const worktree = yield* Effect.tryPromise(async () => {

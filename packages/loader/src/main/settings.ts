@@ -1,13 +1,17 @@
 import { dirname, join } from "node:path"
 
-import { CONFIG_ENV, PLUGINS_ENV, RENDERER_HOST_FILE } from "@chatgpt-mod/protocol"
+import { CONFIG_ENV, EXAMPLES_ENV, PLUGINS_ENV, RENDERER_HOST_FILE } from "@chatgpt-mod/protocol"
 import { Config, Effect } from "effect"
+
+// Compiled from workspaces, including for previously installed v1 manifests.
+declare const __CHATGPT_MOD_EXAMPLE_IDS__: readonly string[]
 
 export interface LoaderSettings {
   readonly appVersion: string
   readonly hostFile: string
   readonly pluginsDir: string
   readonly configFile: string
+  readonly excludedPlugins?: readonly string[]
 }
 
 /**
@@ -24,7 +28,9 @@ export const resolveSettings = (loaderFile: string, appData: string, appVersion:
     const configFile = yield* Config.String(CONFIG_ENV).pipe(
       Config.withDefault(join(home, "config.json")),
     )
+    const examples = yield* Config.String(EXAMPLES_ENV).pipe(Config.withDefault("0"))
     return {
+      excludedPlugins: examples === "1" ? [] : __CHATGPT_MOD_EXAMPLE_IDS__,
       appVersion,
       hostFile: join(dirname(loaderFile), RENDERER_HOST_FILE),
       pluginsDir,

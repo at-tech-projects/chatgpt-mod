@@ -6,7 +6,7 @@ Voir les [sept diagrammes de séquence et la liste des outils](orchestrator-sequ
 
 ## Utiliser le suivi
 
-1. Construire le dépôt avec `bun run build` et installer avec `bun run codex-mod add orchestrator` ou `codex-mod add orchestrator` si la CLI est installée. Charger la nouvelle version du loader et recharger la copie moddée.
+1. Construire le dépôt avec `bun run build` puis lancer `bun run chatgpt-mod install`. Orchestrator est inclus par défaut. Pour une ancienne installation sans le plugin, `codex-mod add orchestrator` reste disponible.
 2. Ouvrir une conversation existante et cliquer sur **Orchestrator**. Le chat reste disponible à gauche. **Ouvrir le suivi** affiche tous les tickets dans un onglet. Si les onglets sont indisponibles, le framework essaie un panneau latéral.
 3. Dans les paramètres d’Orchestrator, choisir le projet, sa source et la limite de tâches simultanées, de 1 à 12, avec 3 par défaut. **Enregistrer** applique la nouvelle configuration. Changer de source ne migre aucun ticket.
 4. Utiliser **Ajouter** pour créer un ticket, retrouver un ticket ou sélectionner un lot. GitHub utilise `gh` authentifié et demande le nom `propriétaire/dépôt`. Les boutons de création et de modification GitHub écrivent sur le dépôt indiqué. Une erreur de confirmation exige de vérifier la source avant toute nouvelle saisie.

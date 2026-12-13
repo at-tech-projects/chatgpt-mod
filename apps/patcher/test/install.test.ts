@@ -7,9 +7,17 @@ import { doctor } from "../src/doctor.ts"
 import { status, stop } from "../src/inspect.ts"
 import { install } from "../src/install.ts"
 import { launch } from "../src/launch.ts"
+import { processesUnder } from "../src/processes.ts"
 import { read, scenario } from "./world.ts"
 
 const decoder = new TextDecoder()
+
+test("Windows process matching normalizes both paths and respects the directory boundary", () => {
+  const copy = { id: 1, path: "C:\\User\\ChatGPT-Mod\\app-1\\ChatGPT.exe" }
+  const sibling = { id: 2, path: "C:/User/chatgpt-mod-old/app-1/ChatGPT.exe" }
+  const store = { id: 3, path: "C:/Program Files/WindowsApps/OpenAI.Codex/app/ChatGPT.exe" }
+  expect(processesUnder("c:/User/chatgpt-mod/", [copy, sibling, store])).toEqual([copy])
+})
 
 test("install patches a copy of the Store app and leaves the Store files untouched", async () => {
   await scenario((world) =>
@@ -81,17 +89,34 @@ test("launch installs on first run and repatches after a Store update", async ()
     Effect.gen(function* () {
       yield* launch({ debugPort: Option.some(9333), dev: false, doctor: false })
       world.storeVersion.current = "1.1.0.0"
-      yield* launch({ debugPort: Option.none(), dev: true, doctor: false })
+      yield* launch({ debugPort: Option.none(), dev: true, examples: true, doctor: false })
       const [first, second] = world.started
       expect(first?.exe.replaceAll("\\", "/")).toEndWith("chatgpt-mod/app-1.0.0.0/ChatGPT.exe")
       expect(first?.args[1]).toBe("--remote-debugging-port=9333")
       expect(first?.args[0]).toStartWith("--user-data-dir=")
       expect(second?.exe.replaceAll("\\", "/")).toEndWith("chatgpt-mod/app-1.1.0.0/ChatGPT.exe")
-      expect(Object.keys(second?.env ?? {})).toEqual([
-        "CHATGPT_MOD_OFFICIAL_APP",
-        "CHATGPT_MOD_LOADER",
-        "CHATGPT_MOD_PLUGINS",
-      ])
+      expect(first?.env).not.toHaveProperty("CODEX_HOME")
+      expect(first?.env).not.toHaveProperty("USERPROFILE")
+      const base = world.root.replaceAll("\\", "/")
+      const home = base + "/local/chatgpt-mod/dev"
+      const env = Object.fromEntries(
+        Object.entries(second?.env ?? {}).map(([key, value]) => [
+          key,
+          String(value).replaceAll("\\", "/"),
+        ]),
+      )
+      expect(env).toMatchObject({
+        HOME: home,
+        USERPROFILE: home,
+        CHATGPT_MOD_EXAMPLES: "1",
+        CODEX_HOME: home + "/.codex",
+        CODEX_SQLITE_HOME: home + "/.codex",
+        CODEX_ELECTRON_USER_DATA_PATH: home + "/profile",
+        CHATGPT_MOD_CONFIG: home + "/config.json",
+        CHATGPT_MOD_LOADER: base + "/dist/loader/loader.cjs",
+        CHATGPT_MOD_PLUGINS: base + "/dist/plugins",
+      })
+      expect(second?.args[0]?.replaceAll("\\", "/")).toBe("--user-data-dir=" + home + "/profile")
       const current = yield* status
       expect(current.upToDate).toBe(true)
       expect(current.installed?.storeVersion).toBe("1.1.0.0")
@@ -160,6 +185,25 @@ test("doctor reports a broken build, writes the fidelity report and never stops 
       expect(world.stopped).toEqual([])
       expect(world.probes).toEqual(["ready:9400", "conformance:9400", "fidelity:9400"])
       expect(yield* fs.exists(`${report.reports}/fidelity.json`)).toBe(true)
+    }),
+  )
+})
+
+test("Windows dev launch and its automatic doctor never repair the user's Codex file", async () => {
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const dir = world.root + "/codex"
+      const file = dir + "/config.toml"
+      const original =
+        'notify = ["' + world.root.replaceAll("\\", "/") + '/local/chatgpt-mod/app-1.0.0.0/helper"]'
+      yield* fs.makeDirectory(dir)
+      yield* fs.writeFileString(file, original)
+      yield* launch({ debugPort: Option.none(), dev: true, doctor: true })
+      expect(yield* fs.readFileString(file)).toBe(original)
+      expect(yield* fs.exists(file + ".chatgpt-mod.bak")).toBe(false)
+      expect(world.started).toHaveLength(2)
+      for (const { env } of world.started) expect(env).toHaveProperty("CODEX_HOME")
     }),
   )
 })
