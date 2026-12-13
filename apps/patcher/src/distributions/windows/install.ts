@@ -4,10 +4,12 @@ import { renderBootstrap } from "../../archive/bootstrap.ts"
 import { AppRunningError } from "../../errors.ts"
 import { Layout } from "../../layout.ts"
 import { installationBuild, seedPlugins } from "../../registry/index.ts"
+import { assertOutsideOfficial } from "./guard.ts"
 import { type InstallManifest, writeManifest } from "./manifest.ts"
 import { patchApp } from "./patch-app.ts"
 import { AppProcesses, processesUnder } from "./processes.ts"
 import { repairCodexConfigQuietly } from "./shared-config.ts"
+// oxlint-disable-next-line import/max-dependencies -- the install orchestrates every step and the destination guard is one more
 import { StoreApp } from "./store.ts"
 
 /** Refuses to touch the patched copy while one of its processes is running. */
@@ -46,10 +48,14 @@ export const install = (options: { readonly force: boolean }) =>
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const store = yield* (yield* StoreApp).detect
+    const appDir = layout.appDir(store.version)
+    yield* assertOutsideOfficial(
+      [layout.root, appDir, layout.loaderDir, layout.manifestFile, layout.profileDir],
+      store.location,
+    )
     yield* ensureStopped
     const { loaderFile, bundles } = yield* installationBuild
     const sourceDir = path.join(store.location, "app")
-    const appDir = layout.appDir(store.version)
     yield* copyApp(sourceDir, appDir, options.force)
     yield* fs.makeDirectory(layout.loaderDir, { recursive: true })
     yield* fs.copy(layout.distLoaderDir, layout.loaderDir, { overwrite: true })
