@@ -21,12 +21,12 @@ import {
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect, Schedule, Schema } from "effect"
 
-import { makeSessions } from "../src/sessions/host.ts"
-import { makeSessionWorkflow } from "../src/sessions/workflow.ts"
+import { makeSessions } from "../../../src/sessions/host.ts"
+import { makeSessionWorkflow } from "../../../src/sessions/workflow.ts"
+import { verifyThreadGuard } from "./guard.ts"
 import { verifyParentHooks } from "./parent-hooks.ts"
-import { verifyThreadGuard } from "./session-guard-live.ts"
-import { prompts } from "./session-live-provider.ts"
-import { connectProfile, enabled, liveProfile, liveServer } from "./session-live-server.ts"
+import { prompts } from "./provider.ts"
+import { connectProfile, enabled, liveProfile, liveServer } from "./server.ts"
 
 type Live = Effect.Success<typeof liveServer>
 type Service = Sessions["Service"]

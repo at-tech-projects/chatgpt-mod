@@ -3,8 +3,8 @@ import { expect, test } from "bun:test"
 import { writable, type Workspace } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { resolveThreadProject } from "../src/workspace.ts"
-import { thread } from "./session-threads.ts"
+import { resolveThreadProject } from "../../src/workspace.ts"
+import { thread } from "./threads.ts"
 
 const project = { id: "stable", name: "Atlas", roots: ["c:\\Sample"] }
 const listed = { ...thread, title: "A", projectId: project.id, running: false }

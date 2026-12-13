@@ -28,7 +28,7 @@ import { installProbes } from "./probes.ts"
 import { type BuildProfile, selectProfile } from "./profiles.ts"
 import { autoApproveOf, CORE_ID, coreSettingsSection, makeSettings } from "./settings.ts"
 import { installTheme } from "./theme/index.ts"
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 import { makeUiServices } from "./ui-services.ts"
 
 /** What the renderer host knows about this page, beyond the Codex build. */

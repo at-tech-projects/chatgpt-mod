@@ -2,12 +2,12 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 
-import { addStyle, type DomWatcher } from "./dom.ts"
-import { makeModsDirectory, type ModsDirectory } from "./mods-directory.ts"
-import { modsPageStyle } from "./mods-page-style.ts"
-import { ModsPage } from "./mods-page.tsx"
-import type { BuildProfile, SettingsPageProfile } from "./profiles.ts"
-import { CORE_ID } from "./settings.ts"
+import { addStyle, type DomWatcher } from "../dom.ts"
+import type { BuildProfile, SettingsPageProfile } from "../profiles.ts"
+import { CORE_ID } from "../settings.ts"
+import { makeModsDirectory, type ModsDirectory } from "./directory.ts"
+import { ModsPage } from "./page.tsx"
+import { modsPageStyle } from "./style.ts"
 
 /** Hides the native content of the Settings panel while the "Mods" page is shown. */
 export const REPLACED_ATTRIBUTE = "data-chatgpt-mod-replaced"

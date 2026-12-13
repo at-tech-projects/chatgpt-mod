@@ -9,11 +9,11 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
-import { type Answer, readApproval } from "./approval-requests.ts"
-import type { ConversationCore } from "./conversation.ts"
-import type { ServerRequest } from "./profiles.ts"
-import type { RpcCalls } from "./rpc-port.ts"
-import type { Traffic } from "./traffic.ts"
+import type { ConversationCore } from "../conversation.ts"
+import type { ServerRequest } from "../profiles.ts"
+import type { RpcCalls } from "../rpc-port.ts"
+import type { Traffic } from "../traffic/channel.ts"
+import { type Answer, readApproval } from "./requests.ts"
 
 /** Longest wait for plugins before a request goes to Codex's own approval card. */
 const APPROVAL_TIMEOUT = "3 seconds"

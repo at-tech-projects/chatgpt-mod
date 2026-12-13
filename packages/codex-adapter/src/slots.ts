@@ -5,7 +5,7 @@ import { createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
 import { addStyle, type DomWatcher } from "./dom.ts"
-import type { ModsDirectory } from "./mods-directory.ts"
+import type { ModsDirectory } from "./mods-settings/directory.ts"
 import {
   type AnchorResolver,
   type AnchorTarget,

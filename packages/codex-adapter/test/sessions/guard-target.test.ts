@@ -4,10 +4,10 @@ import { openStorage, PluginContext, Storage } from "@chatgpt-mod/sdk"
 import { fakeStorage, makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { guardedSessionFlags } from "../src/sessions/guard-config.ts"
-import { withGuardRecovery } from "../src/sessions/guard-recovery.ts"
-import { fixture, parent, tree, userModel, v1 } from "./session-guard-fixture.ts"
-import { thread } from "./session-threads.ts"
+import { guardedSessionFlags } from "../../src/sessions/guard-config.ts"
+import { withGuardRecovery } from "../../src/sessions/guard-recovery.ts"
+import { fixture, parent, tree, userModel, v1 } from "./guard-fixture.ts"
+import { thread } from "./threads.ts"
 
 const request = { cwd: parent.cwd, model: userModel, name: "Retrouver mon brouillon" }
 

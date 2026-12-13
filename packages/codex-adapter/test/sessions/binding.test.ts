@@ -3,8 +3,8 @@ import { expect, test } from "bun:test"
 import { AppServerError, SessionError, type SessionThread } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { makeSessions } from "../src/sessions/host.ts"
-import { child, thread } from "./session-threads.ts"
+import { makeSessions } from "../../src/sessions/host.ts"
+import { child, thread } from "./threads.ts"
 
 const cwd = "C:\\trees\\work one"
 const idle = { ...child, status: thread.status, canAcceptDirectInput: true }

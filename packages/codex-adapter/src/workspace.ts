@@ -11,7 +11,7 @@ import { Effect, Queue, Schema } from "effect"
 
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile, SidebarProjectInfo } from "./profiles.ts"
-import type { Traffic } from "./traffic.ts"
+import type { Traffic } from "./traffic/channel.ts"
 
 /** Notifications after which the lists are reloaded (debounced). */
 const CHANGES = new Set([

@@ -1,10 +1,10 @@
 import { type Composer, type PromptTransform, type Support, writable } from "@chatgpt-mod/sdk"
 import { Effect, Scope } from "effect"
 
-import type { DomWatcher } from "./dom.ts"
+import type { DomWatcher } from "../dom.ts"
+import type { BuildProfile, PromptCall } from "../profiles.ts"
+import type { RpcCalls } from "../rpc-port.ts"
 import { makeNewChatClaim } from "./new-chat-claim.ts"
-import type { BuildProfile, PromptCall } from "./profiles.ts"
-import type { RpcCalls } from "./rpc-port.ts"
 
 /** Plain text of the editor: one line per paragraph. */
 const readDraft = (editor: HTMLElement) =>

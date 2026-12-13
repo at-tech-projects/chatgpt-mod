@@ -12,9 +12,9 @@ import {
 import { fakeStorage, makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { provisionAgent } from "../src/coordination-models.ts"
-import { restoreGuard, withGuardRecovery } from "../src/sessions/guard-recovery.ts"
-import { thread } from "./session-threads.ts"
+import { provisionAgent } from "../../src/coordination-models.ts"
+import { restoreGuard, withGuardRecovery } from "../../src/sessions/guard-recovery.ts"
+import { thread } from "./threads.ts"
 
 test("restore only a cold, matching root and verify it again", async () => {
   const calls: string[] = []

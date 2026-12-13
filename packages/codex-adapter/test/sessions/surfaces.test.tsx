@@ -23,7 +23,7 @@ const { act, fireEvent, waitFor, waitForElementToBeRemoved, within } =
   await import("@testing-library/react")
 const { makeCodexAdapter } = await import("@chatgpt-mod/codex-adapter")
 const { TextField } = await import("@chatgpt-mod/ui")
-const { fixture, startCore } = await import("./harness.ts")
+const { fixture, startCore } = await import("../harness.ts")
 
 let page = ""
 beforeAll(async () => {

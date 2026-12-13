@@ -95,7 +95,7 @@ const captionBar = (doc: Document) => {
   return one(menubar?.parentElement)
 }
 
-/** Content column of the "Mods" settings page created by settings-page.ts. */
+/** Content column of the "Mods" settings page created by mods-settings/mount.ts. */
 const settingsSection = (doc: Document) =>
   one(doc.querySelector("[data-chatgpt-mod-settings-content]"))
 

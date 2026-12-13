@@ -1,7 +1,7 @@
 import { TrackerError, Trackers } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 export interface TrackerBridge extends CoreBridge {
   readonly channels: CoreBridge["channels"] & { readonly tracker?: string }

@@ -8,7 +8,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 /** What the main process reports (same shape as the protocol's WindowState). */
 const State = Schema.NullOr(

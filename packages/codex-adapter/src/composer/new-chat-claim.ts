@@ -2,8 +2,8 @@ import type { NewChatHandler, NewChatSubmission, Support } from "@chatgpt-mod/sd
 import { makeNewChatClaimState } from "@chatgpt-mod/shared"
 import { Effect, type Scope } from "effect"
 
-import type { DomWatcher } from "./dom.ts"
-import type { NewChatProfile } from "./profiles.ts"
+import type { DomWatcher } from "../dom.ts"
+import type { NewChatProfile } from "../profiles.ts"
 
 interface Editing {
   /** Plain text of an editor. */

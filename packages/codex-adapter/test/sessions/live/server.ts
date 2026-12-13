@@ -4,8 +4,8 @@ import { mkdir, mkdtempDisposable, realpath } from "node:fs/promises"
 import { type AppServer, AppServerError } from "@chatgpt-mod/sdk"
 import { Deferred, Effect, Option, Schedule, Schema, Stream } from "effect"
 
-import { listenerSet } from "../src/traffic.ts"
-import { localProvider } from "./session-live-provider.ts"
+import { listenerSet } from "../../../src/traffic/channel.ts"
+import { localProvider } from "./provider.ts"
 
 export const enabled =
   Bun.env["CHATGPT_MOD_SESSION_LIVE"] === "1" &&

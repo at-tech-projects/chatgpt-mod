@@ -3,18 +3,8 @@ import { expect, test } from "bun:test"
 import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { guardedSessionFlags } from "../src/sessions/guard-config.ts"
-import {
-  agent,
-  fixture,
-  parent,
-  source,
-  tree,
-  turn,
-  userModel,
-  v1,
-  v2,
-} from "./session-guard-fixture.ts"
+import { guardedSessionFlags } from "../../src/sessions/guard-config.ts"
+import { agent, fixture, parent, source, tree, turn, userModel, v1, v2 } from "./guard-fixture.ts"
 
 const target = {
   _tag: "Preflight",

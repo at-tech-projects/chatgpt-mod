@@ -4,4 +4,4 @@
  */
 export { type AdapterEnvironment, makeCodexAdapter } from "./plugin.ts"
 export { diagnoseAnchors } from "./slots.ts"
-export type { CoreBridge } from "./traffic.ts"
+export type { CoreBridge } from "./traffic/channel.ts"

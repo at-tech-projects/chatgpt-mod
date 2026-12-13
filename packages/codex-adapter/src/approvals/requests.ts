@@ -1,9 +1,9 @@
 import type { ApprovalInfo, ApprovalOutcome, ChatItem } from "@chatgpt-mod/sdk"
 import { Option, Schema } from "effect"
 
-import type { ChatScope } from "./conversation.ts"
-import type { ServerRequest } from "./profiles.ts"
-import { ApprovalParams } from "./protocol.ts"
+import type { ChatScope } from "../conversation.ts"
+import type { ServerRequest } from "../profiles.ts"
+import { ApprovalParams } from "../protocol.ts"
 
 export type Answer = Exclude<ApprovalOutcome, "ask">
 

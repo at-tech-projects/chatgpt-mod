@@ -1,7 +1,7 @@
 import { defineSetting, Settings, settingsSection, Slots } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 const PREFIX = "chatgpt-mod:"
 

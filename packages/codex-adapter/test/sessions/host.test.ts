@@ -13,7 +13,7 @@ import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect, Schema } from "effect"
 
-import { fakeBridge, fixture, receive, startCore } from "./harness.ts"
+import { fakeBridge, fixture, receive, startCore } from "../harness.ts"
 
 beforeAll(() => {
   GlobalRegistrator.register()

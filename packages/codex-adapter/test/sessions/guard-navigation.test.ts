@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { guardedSessionFlags } from "../src/sessions/guard-config.ts"
-import { restoreBeforeNavigation } from "../src/sessions/guard-recovery.ts"
+import { guardedSessionFlags } from "../../src/sessions/guard-config.ts"
+import { restoreBeforeNavigation } from "../../src/sessions/guard-recovery.ts"
 
 test("native auto-resume waits only for the matching parent while the guard is being restored", async () => {
   let intercept: (value: unknown) => unknown

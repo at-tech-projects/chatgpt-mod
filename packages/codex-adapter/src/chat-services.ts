@@ -1,13 +1,13 @@
 import type { Events, Notifications } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { makeApprovals } from "./approvals.ts"
+import { makeApprovals } from "./approvals/approvals.ts"
 import { makeChatNavigation } from "./chat-navigation.ts"
 import { makeConversation } from "./conversation.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import type { RpcCalls } from "./rpc-port.ts"
-import type { Traffic } from "./traffic.ts"
+import type { Traffic } from "./traffic/channel.ts"
 import { makeWorkspace } from "./workspace.ts"
 
 /** Core services the chat services rely on. */

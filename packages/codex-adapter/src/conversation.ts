@@ -27,7 +27,7 @@ import {
   UserInputParams,
 } from "./protocol.ts"
 import type { RpcCalls } from "./rpc-port.ts"
-import type { Traffic } from "./traffic.ts"
+import type { Traffic } from "./traffic/channel.ts"
 
 interface ChatMemory {
   readonly running: boolean

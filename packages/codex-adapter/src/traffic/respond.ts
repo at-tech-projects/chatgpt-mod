@@ -1,8 +1,8 @@
 import { AppServerError } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { BuildProfile } from "./profiles.ts"
-import type { Traffic } from "./traffic.ts"
+import type { BuildProfile } from "../profiles.ts"
+import type { Traffic } from "./channel.ts"
 
 /**
  * Answers a server request (approval) in the app's place with the page's own sender: the main

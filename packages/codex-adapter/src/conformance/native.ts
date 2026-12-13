@@ -2,7 +2,7 @@ import type { ContextMenu } from "@chatgpt-mod/sdk"
 import { Effect, Exit, Scope } from "effect"
 
 import type { BuildProfile, MenuPath } from "../profiles.ts"
-import type { CoreBridge } from "../traffic.ts"
+import type { CoreBridge } from "../traffic/channel.ts"
 import { type Check, check } from "./checks.ts"
 
 export type { Check } from "./checks.ts"
@@ -139,21 +139,21 @@ export const nativeChecks = (ctx: NativeContext) =>
         "menu.main",
         flag(info, "menuHook"),
         `Menu.prototype.popup wrapped; menus ${JSON.stringify(field(info, "menus") ?? null)}`,
-        `${LOADER}/electron-menu.ts`,
+        `${LOADER}/electron/menu.ts`,
         "degraded",
       ),
       check(
         "window.state",
         typeof state === "object" && state !== null,
         "state of this window read through the bridge",
-        `${LOADER}/electron-window.ts`,
+        `${LOADER}/electron/window.ts`,
         "degraded",
       ),
       check(
         "shortcuts.main",
         flag(info, "shortcuts"),
         "before-input-event observed",
-        `${LOADER}/electron-shortcuts.ts`,
+        `${LOADER}/electron/shortcuts.ts`,
         "degraded",
       ),
       captionRegion(ctx),

@@ -11,7 +11,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 
-import type { ModsDirectory, ModsSnapshot } from "./mods-directory.ts"
+import type { ModsDirectory, ModsSnapshot } from "./directory.ts"
 
 /** From this many mods, the list offers a search field. */
 export const SEARCH_FROM = 8

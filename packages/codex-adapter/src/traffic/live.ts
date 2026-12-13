@@ -1,11 +1,10 @@
 import { AppServerError } from "@chatgpt-mod/sdk"
 import { Deferred, Effect, Exit, Option } from "effect"
 
-import type { ModuleCache } from "./codex-react/modules.ts"
-import { method as boundMethod } from "./codex-react/reflect.ts"
-import type { BuildProfile } from "./profiles.ts"
-import { findScope } from "./tabs/native.ts"
-import { makeRespond } from "./traffic-respond.ts"
+import type { ModuleCache } from "../codex-react/modules.ts"
+import { method as boundMethod } from "../codex-react/reflect.ts"
+import type { BuildProfile } from "../profiles.ts"
+import { findScope } from "../tabs/native.ts"
 import {
   type CoreBridge,
   decodeIncoming,
@@ -14,10 +13,11 @@ import {
   listenerSet,
   pipeline,
   type Traffic,
-} from "./traffic.ts"
+} from "./channel.ts"
+import { makeRespond } from "./respond.ts"
 
-export type { ModuleCache } from "./codex-react/modules.ts"
-export type { CoreBridge, Traffic } from "./traffic.ts"
+export type { ModuleCache } from "../codex-react/modules.ts"
+export type { CoreBridge, Traffic } from "./channel.ts"
 
 const REQUEST_TIMEOUT = "20 seconds"
 /** Requests of the app awaiting a result (bounded: results that never come are forgotten). */
