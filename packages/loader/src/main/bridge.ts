@@ -1,5 +1,5 @@
-import type { BridgeRunner } from "./electron.ts"
-import { installPanelBridge } from "./native-bridge.ts"
+import type { BridgeRunner } from "./electron/bridge.ts"
+import { installPanelBridge } from "./electron/native.ts"
 import { installSettingsBridge, installStorageBridge } from "./persistence/bridge.ts"
 import { installRepositoryAccessBridge } from "./projects/repository-access.ts"
 import { installTrackerBridge, type TrackerBackend } from "./trackers/bridge.ts"

@@ -3,7 +3,7 @@ import { Button } from "@chatgpt-mod/ui"
 
 import type { Board } from "../tracking/board.ts"
 import type { Hub } from "../tracking/hub.ts"
-import { AgentView } from "../views/agent.tsx"
+import { AgentView } from "../views/tracking/agent.tsx"
 import { useAgentFeed } from "./focus.ts"
 import { type Target, targetOf, sameAttempt } from "./target.ts"
 

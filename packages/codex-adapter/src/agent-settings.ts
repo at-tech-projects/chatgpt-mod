@@ -12,7 +12,7 @@ import {
 import { Effect, Option, Schema } from "effect"
 
 import { SettingsUpdated, ThreadOpened } from "./protocol.ts"
-import type { Traffic } from "./traffic.ts"
+import type { Traffic } from "./traffic/channel.ts"
 
 /** Requests whose result carries the full settings of a chat. */
 const OPENING = new Set(["thread/start", "thread/resume", "thread/fork"])

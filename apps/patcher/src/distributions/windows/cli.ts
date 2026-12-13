@@ -4,9 +4,9 @@ import { Command, Flag } from "effect/cli"
 import { DoctorError } from "../../errors.ts"
 import { addCommand } from "../../registry/index.ts"
 import { worktreesCommand } from "../../worktrees/command.ts"
-import { DOCTOR_PORT, doctor } from "./doctor.ts"
-import { installCommand } from "./install-command.ts"
-import { launch } from "./launch.ts"
+import { DOCTOR_PORT, doctor } from "./copy/doctor.ts"
+import { installCommand } from "./copy/install-command.ts"
+import { launch } from "./copy/launch.ts"
 import {
   detect,
   pruneCommand,

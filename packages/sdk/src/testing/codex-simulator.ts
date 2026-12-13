@@ -4,10 +4,10 @@ import { act } from "react"
 
 import type { SessionEvent } from "../sessions/sessions.ts"
 import type { WorktreeAccessReply } from "../worktrees/worktrees.ts"
+import { fakeStorage } from "./persistence/storage.ts"
+import { fakeTrackers } from "./persistence/trackers.ts"
 import { simulatedSessions } from "./sessions/simulated-sessions.ts"
-import { fakeStorage } from "./storage.ts"
 import { testCore } from "./test-core.tsx"
-import { fakeTrackers } from "./trackers.ts"
 import { simulatedWorktrees } from "./worktrees/simulated-worktrees.ts"
 
 interface SimulatorOptions {

@@ -7,7 +7,7 @@ import { makePanelRegistry } from "./panel-registry.ts"
 import { makePanels } from "./panels.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeTabs, type TabsHandle } from "./tabs/service.ts"
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 export interface Surfaces {
   readonly panels: Panels["Service"]

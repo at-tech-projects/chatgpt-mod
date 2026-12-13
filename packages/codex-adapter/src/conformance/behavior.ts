@@ -176,6 +176,6 @@ export const openMods = (doc: Document, profile: BuildProfile) =>
       "behavior.settings.open",
       activated,
       activated ? "Mods selected, one content area in settings" : "no transition to the Mods page",
-      "src/settings-page.ts",
+      "src/mods-settings/mount.ts",
     )
   })

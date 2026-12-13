@@ -2,11 +2,11 @@
 
 ## En cours · Primitives de délégation
 
-Le SDK expose des opérations indépendantes pour vérifier les capacités d’un hôte, demander une session protégée, créer un enfant, lui affecter une copie de travail et suivre ses résultats. Chaque plugin choisit ses étapes et ses règles de validation. Sur les versions officielles, la délégation stricte reste bloquée tant que la protection du parent n’est pas garantie. Le [simulateur sans IA](specs/testing-plugins.md) permet d’éprouver les parcours hors ligne. Les [scénarios d’Orchestrator](specs/orchestrator-testing.md) distinguent ces essais des garanties réelles de l’hôte. Voir [la règle d’or](adr/0006-regle-d-or.md) et [l’API du SDK](specs/plugin-api.md).
+Le SDK expose des opérations indépendantes pour vérifier les capacités d’un hôte, demander une session protégée, créer un enfant, lui affecter une copie de travail et suivre ses résultats. Chaque plugin choisit ses étapes et ses règles de validation. Sur les versions officielles, la délégation stricte reste bloquée tant que la protection du parent n’est pas garantie. Le [simulateur sans IA](specs/testing-plugins.md) permet d’éprouver les parcours hors ligne. Les [scénarios d’Orchestrator](specs/orchestrator/testing.md) distinguent ces essais des garanties réelles de l’hôte. Voir [la règle d’or](adr/0006-regle-d-or.md) et [l’API du SDK](specs/plugin-api.md).
 
 ## Cadrage parallèle et prochaines étapes
 
-Le [cadrage parallèle](specs/orchestrator-parallel-stages.md) permet à deux à quatre spécialistes de préparer une spécification commune. Deux tickets ont atteint la revue sur des branches distinctes dans la copie de test. La limite native de création d’agents peut imposer une reprise manuelle. Reste à étudier la libération des places côté moteur, les sous-workflows configurables dans les autres étapes et une intégration contrôlée des modifications concurrentes sur un même ticket.
+Le [cadrage parallèle](specs/orchestrator/parallel-stages.md) permet à deux à quatre spécialistes de préparer une spécification commune. Deux tickets ont atteint la revue sur des branches distinctes dans la copie de test. La limite native de création d’agents peut imposer une reprise manuelle. Reste à étudier la libération des places côté moteur, les sous-workflows configurables dans les autres étapes et une intégration contrôlée des modifications concurrentes sur un même ticket.
 
 ## Portail de documentation
 

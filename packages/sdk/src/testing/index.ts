@@ -1,6 +1,6 @@
 export { testCore } from "./test-core.tsx"
 export { createCodexSimulator } from "./codex-simulator.ts"
-export { fakeStorage } from "./storage.ts"
-export { fakeTrackers } from "./trackers.ts"
+export { fakeStorage } from "./persistence/storage.ts"
+export { fakeTrackers } from "./persistence/trackers.ts"
 export { makeTestSessions } from "./sessions/sessions.ts"
 export { makeTestSessionWorkflow } from "./sessions/session-workflow.ts"

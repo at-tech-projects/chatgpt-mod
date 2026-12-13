@@ -2,7 +2,7 @@ import type { MenuTarget, ResolvedMenuEntry } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import type { BuildProfile } from "../profiles.ts"
-import type { CoreBridge } from "../traffic.ts"
+import type { CoreBridge } from "../traffic/channel.ts"
 import { ENTRY_PREFIX, entryOf, nativeSection } from "./entries.ts"
 import { svgIcon } from "./icons.ts"
 import type { Triggers } from "./trigger.ts"

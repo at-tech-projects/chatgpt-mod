@@ -12,7 +12,7 @@ const { Anchors } = await import("@chatgpt-mod/sdk")
 const { act, fireEvent, within } = await import("@testing-library/react")
 const { plugin } = await import("../src/index.tsx")
 const { click, required, emit } = await import("./fixture.ts")
-const { fixture } = await import("./batch-fixture.ts")
+const { fixture } = await import("./batch/fixture.ts")
 afterEach(() => {
   document.body.replaceChildren()
 })

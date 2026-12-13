@@ -44,9 +44,9 @@ import {
   fakeComposer,
   fakeTabs,
   testApprovals,
-} from "./chat-fakes.ts"
-import { elementPanels, fakeAppServer, fakeNotifications, fakeWorkspace } from "./fakes.tsx"
-import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./native-fakes.ts"
+} from "./chat/index.ts"
+import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./host/native.ts"
+import { elementPanels, fakeAppServer, fakeNotifications, fakeWorkspace } from "./host/surfaces.tsx"
 import { fakeSessions, type TestSessionOptions } from "./sessions/session-services.ts"
 
 interface TestCoreOptions extends TestSessionOptions {

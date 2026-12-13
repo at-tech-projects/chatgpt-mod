@@ -10,7 +10,7 @@ import { act, fireEvent, within } from "@testing-library/react"
 import { Effect } from "effect"
 
 // Preserve the original single-ticket UI as a regression fixture only.
-import { plugin } from "./pilot-entry.tsx"
+import { plugin } from "./pilot/entry.tsx"
 import { child, page, turn } from "./turns.ts"
 
 const unavailable = new SessionError({ reason: "unavailable", message: "lost reply" })

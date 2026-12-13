@@ -4,8 +4,8 @@ import type { NewChatSubmission } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect, Exit, Scope } from "effect"
 
+import { makeNewChatClaim } from "../src/composer/new-chat-claim.ts"
 import type { DomWatcher } from "../src/dom.ts"
-import { makeNewChatClaim } from "../src/new-chat-claim.ts"
 import { newChat26_1209, newChatSetup } from "../src/profiles/26-1209/new-chat.ts"
 import { attach, Emitter, fiber, FOLDER, newChatScreen } from "./fixtures/new-chat-screen.ts"
 

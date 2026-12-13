@@ -12,7 +12,7 @@ Les conventions du skill interdisent les imports Node (`import/no-nodejs-modules
 Exception limitée aux fichiers `packages/loader/src/main/**` et `packages/loader/test/**` (`import/no-nodejs-modules` désactivé dans `.oxlintrc.json`), avec des adaptateurs étroits :
 
 - `persistence/files.ts` : lecture de fichiers et de dossiers (`node:fs/promises`) derrière des Effects avec erreur typée ;
-- `electron.ts` : `app.on("web-contents-created")`, `dom-ready`, `executeJavaScript`, `getPath`, `getVersion` ;
+- `electron/bridge.ts` : `app.on("web-contents-created")`, `dom-ready`, `executeJavaScript`, `getPath`, `getVersion` ;
 - `index.ts` : journal fichier (`appendFileSync`) et chemins (`node:path`).
 
 Les autres règles restent actives : pas de `process` (l'environnement passe par `Config`), pas de `require` (`electron` est importé en ESM et laissé externe par le bundler), pas de `Buffer`. `electron` est une `peerDependency` (fourni par l'app) et une `devDependency` pour ses types.

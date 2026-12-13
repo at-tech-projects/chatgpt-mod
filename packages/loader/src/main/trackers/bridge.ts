@@ -2,7 +2,7 @@ import { BridgeChannels, TrackerReply, TrackerRequest } from "@chatgpt-mod/proto
 import { Effect, Option, Schema, Semaphore } from "effect"
 import type { WebContents } from "electron"
 
-import { type BridgeRunner, handleBridge } from "../electron.ts"
+import { type BridgeRunner, handleBridge } from "../electron/bridge.ts"
 import { authorizePlugin } from "../projects/authorization.ts"
 import { handleTracker } from "./tracker.ts"
 

@@ -1,4 +1,4 @@
-import { type Entry, search } from "./search.ts"
+import { type Entry, search } from "./content/search.ts"
 
 const doc = document.documentElement
 const system = globalThis.matchMedia("(prefers-color-scheme: dark)")

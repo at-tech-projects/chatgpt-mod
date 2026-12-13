@@ -6,7 +6,7 @@ import { makeContextMenu } from "./context-menu/index.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeShortcuts } from "./shortcuts.ts"
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 import { makeAppWindow } from "./window-control.ts"
 
 interface NativeServices {

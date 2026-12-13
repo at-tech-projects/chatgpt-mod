@@ -10,7 +10,7 @@ import {
 import { Effect } from "effect"
 
 import { installRoutingWitness } from "../src/conformance/routing-witness.ts"
-import { child, thread } from "./session-threads.ts"
+import { child, thread } from "./sessions/threads.ts"
 
 test("isolated routing observation binds the two roots and their child once, without starting turns", async () => {
   const events = makeEventBus()

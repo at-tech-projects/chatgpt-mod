@@ -9,8 +9,8 @@ import type { Board, TicketProgress, TrackingView } from "../src/tracking/board.
 GlobalRegistrator.register()
 const { writable } = await import("@chatgpt-mod/sdk")
 const { act, cleanup, fireEvent, render, screen } = await import("@testing-library/react")
-const { AgentView } = await import("../src/views/agent.tsx")
-const { Inspector } = await import("../src/views/inspector.tsx")
+const { AgentView } = await import("../src/views/tracking/agent.tsx")
+const { Inspector } = await import("../src/views/tracking/inspector.tsx")
 afterEach(cleanup)
 afterAll(async () => {
   await GlobalRegistrator.unregister()

@@ -8,7 +8,7 @@ import { Effect } from "effect"
 
 import type { DomWatcher } from "../dom.ts"
 import type { BuildProfile, MenuPath } from "../profiles.ts"
-import type { CoreBridge } from "../traffic.ts"
+import type { CoreBridge } from "../traffic/channel.ts"
 import { makePngIcons } from "./icons.ts"
 import { interceptPageMenus, type MenuEntries, prepareMainMenus } from "./native.ts"
 import { injectReactMenus, SECTION_ATTRIBUTE } from "./react-menu.tsx"

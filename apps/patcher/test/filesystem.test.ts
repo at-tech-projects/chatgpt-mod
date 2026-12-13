@@ -5,11 +5,11 @@ import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect"
 import type { Scope } from "effect"
 
 import { MacLayoutLive } from "../src/distributions/macos/layout.ts"
-import { withWindowsProfile } from "../src/distributions/windows/start.ts"
+import { withWindowsProfile } from "../src/distributions/windows/copy/start.ts"
 import { checkDirectory, readFile } from "../src/filesystem/paths.ts"
 import { Layout } from "../src/layout.ts"
 import * as Registry from "../src/registry/files.ts"
-import { scenario } from "./world.ts"
+import { scenario } from "./support/world.ts"
 
 const temporaryRoot = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem

@@ -12,12 +12,12 @@ import { Effect } from "effect"
 
 import { makeAgentSettings } from "./agent-settings.ts"
 import { type CoreParts, makeChatServices } from "./chat-services.ts"
-import { makeComposer } from "./composer.ts"
+import { makeComposer } from "./composer/composer.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeRpcCalls, type RpcCalls } from "./rpc-port.ts"
 import { publishSessionServices } from "./sessions/services.ts"
-import { type CoreBridge, makeTraffic, type ModuleCache, type Traffic } from "./traffic-live.ts"
+import { type CoreBridge, makeTraffic, type ModuleCache, type Traffic } from "./traffic/live.ts"
 
 /**
  * Requests are intercepted on both paths the page uses: the RPC call carrying app-server

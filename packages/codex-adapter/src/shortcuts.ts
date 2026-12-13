@@ -1,7 +1,7 @@
 import type { RegisteredShortcut, Shortcuts, Support } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 /** A key chord as the main process matches it (protocol ShortcutChord without the id). */
 interface Chord {

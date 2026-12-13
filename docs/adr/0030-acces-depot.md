@@ -18,4 +18,4 @@ La réservation commune actuelle est un fichier créé de façon exclusive. Elle
 
 ## Vérification
 
-Les [tests du pont](../../packages/loader/test/bridge-worktree.test.ts) utilisent un dépôt Git temporaire et un dialogue simulé. Ils contrôlent le refus, la conservation des paramètres, les conflits entre fenêtres, la révocation et les entrées invalides. Le [guide du projet](../../plugins/orchestrator/docs/projet.md) décrit le parcours de lancement.
+Les [tests du pont](../../packages/loader/test/worktrees/bridge.test.ts) utilisent un dépôt Git temporaire et un dialogue simulé. Ils contrôlent le refus, la conservation des paramètres, les conflits entre fenêtres, la révocation et les entrées invalides. Le [guide du projet](../../plugins/orchestrator/docs/projet.md) décrit le parcours de lancement.

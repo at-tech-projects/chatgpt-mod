@@ -2,7 +2,7 @@
 
 État et cible du 12 décembre 2026. La [référence publique](plugin-api.md) et [l’ADR 0025](../adr/0025-sessions-et-workflows.md) décrivent la séparation entre les primitives du cœur et les parcours métier.
 
-Le premier cas d’usage est [Orchestrator](orchestrator.md). Un utilisateur doit pouvoir piloter un travail sur plusieurs jours, changer de conversation, fermer Codex et reprendre au même point. Un autre plugin, par exemple une bibliothèque de prompts, doit pouvoir utiliser le stockage et la recherche sans embarquer l’orchestration.
+Le premier cas d’usage est [Orchestrator](orchestrator/index.md). Un utilisateur doit pouvoir piloter un travail sur plusieurs jours, changer de conversation, fermer Codex et reprendre au même point. Un autre plugin, par exemple une bibliothèque de prompts, doit pouvoir utiliser le stockage et la recherche sans embarquer l’orchestration.
 
 ## Répartition des responsabilités
 
@@ -132,7 +132,7 @@ Le `2` illustre une évolution incompatible du protocole actuel. Le contrat fina
 
 ### Rendu et conversations
 
-Le cœur prend en charge les [contrats de session](orchestrator.md) et la restauration de la vue native. Une page secondaire doit recevoir le thème courant et les données filtrées de son propriétaire. Si ce dernier disparaît, elle passe en lecture seule. La restauration des onglets préserve leur ordre. Le focus, les raccourcis et les menus au clavier font partie du contrat. Pour une conversation sans identifiant stable, afficher l’état indisponible jusqu’à création du chat.
+Le cœur prend en charge les [contrats de session](orchestrator/index.md) et la restauration de la vue native. Une page secondaire doit recevoir le thème courant et les données filtrées de son propriétaire. Si ce dernier disparaît, elle passe en lecture seule. La restauration des onglets préserve leur ordre. Le focus, les raccourcis et les menus au clavier font partie du contrat. Pour une conversation sans identifiant stable, afficher l’état indisponible jusqu’à création du chat.
 
 Toute capacité suit le même chemin. Définir le contrat public dans `packages/sdk` et son double dans `@chatgpt-mod/sdk/testing`, puis implémenter la partie propre à Codex dans `packages/codex-adapter`. Le pont validé relève de `packages/protocol` et `packages/loader`. Garder `packages/runtime` indépendant du DOM et des détails de Codex. L’hôte ferme les scopes Effect à la désactivation. L’adaptation d’un nouveau build doit laisser le code du plugin inchangé.
 

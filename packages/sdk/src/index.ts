@@ -5,8 +5,13 @@
 export { definePlugin, type Plugin, PluginContext, provide } from "@chatgpt-mod/runtime"
 export * from "./agents/index.ts"
 export * from "./sessions/index.ts"
-export { type Anchor, Anchors, type MessageActionProps, type NewChatSetupProps } from "./anchors.ts"
-export { type ApprovalEngineOptions, makeApprovalEngine } from "./approval-engine.ts"
+export {
+  type Anchor,
+  Anchors,
+  type MessageActionProps,
+  type NewChatSetupProps,
+} from "./surfaces/anchors.ts"
+export { type ApprovalEngineOptions, makeApprovalEngine } from "./approvals/engine.ts"
 export {
   Approval,
   type ApprovalDecision,
@@ -19,7 +24,7 @@ export {
   type ApprovalVote,
   onApproval,
   useApprovalLog,
-} from "./approvals.ts"
+} from "./approvals/approvals.ts"
 export {
   AppServer,
   AppServerError,
@@ -83,13 +88,13 @@ export {
   type RegisteredPanel,
   registerPanel,
   usePanel,
-} from "./panels.ts"
+} from "./surfaces/panels.ts"
 export { type Loadable, type Readable, useReadable, type Writable, writable } from "./readable.ts"
 export { useService } from "./react-services.tsx"
 export * from "./storage.ts"
 export * from "./trackers.ts"
 export * from "./workflow/index.ts"
-export { SettingsForm, settingsSection } from "./settings-form.tsx"
+export { SettingsForm, settingsSection } from "./settings/form.tsx"
 export {
   defineSetting,
   readSetting,
@@ -97,7 +102,7 @@ export {
   Settings,
   type SettingUi,
   useSetting,
-} from "./settings.ts"
+} from "./settings/settings.ts"
 export {
   addShortcut,
   type RegisteredShortcut,
@@ -115,7 +120,7 @@ export {
   useSidebarFilter,
   visibility,
 } from "./sidebar.ts"
-export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./slots.tsx"
+export { type AnchorProps, mount, type MountResult, type Owner, Slots } from "./surfaces/slots.tsx"
 export {
   defineTab,
   openTab,
@@ -129,7 +134,7 @@ export {
   useTab,
   useTabs,
   useTabState,
-} from "./tabs.ts"
+} from "./surfaces/tabs.ts"
 export { type Chat, type Project, useChats, useProjects, Workspace } from "./workspace.ts"
 export {
   AppWindow,
@@ -139,5 +144,5 @@ export {
   type WindowAction,
   type WindowBounds,
   type WindowState,
-} from "./window.ts"
+} from "./surfaces/window.ts"
 export * from "./worktrees/index.ts"

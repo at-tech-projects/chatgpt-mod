@@ -7,7 +7,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 const strict = { onExcessProperty: "error" } as const
 const decodeRequest = Schema.decodeUnknownOption(WorktreeRequest, strict)

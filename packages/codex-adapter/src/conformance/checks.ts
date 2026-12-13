@@ -174,7 +174,7 @@ export const settingsChecks = (doc: Document, profile: BuildProfile): ReadonlyAr
       "settings.mods-entry",
       doc.querySelector("[data-chatgpt-mod-settings-nav]") !== null,
       "Mods entry injected",
-      "src/settings-page.ts",
+      "src/mods-settings/mount.ts",
     ),
   ]
 }

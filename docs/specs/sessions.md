@@ -76,7 +76,7 @@ Le SDK expose `started`, `status`, `settings`, `archived`, `unarchived`, `closed
 `makeTestSessions(overrides?)` dans `@chatgpt-mod/sdk/testing` renvoie `{ service, emit }`. Chaque appel sans scénario configuré échoue avec `unavailable`. Par défaut, `emit(event)` livre l’événement aux abonnements ouverts. Avec `testCore({ sessions: overrides })`, utiliser `core.sessions.emit(event)`.
 
 ```sh
-bun test --parallel packages/sdk/test/sessions/sessions.test.ts packages/codex-adapter/test/sessions.test.ts packages/codex-adapter/test/sessions-descendants.test.ts packages/codex-adapter/test/sessions-host.test.ts
+bun test --parallel packages/sdk/test/sessions/sessions.test.ts packages/codex-adapter/test/sessions/sessions.test.ts packages/codex-adapter/test/sessions/descendants.test.ts packages/codex-adapter/test/sessions/host.test.ts
 ```
 
 Ces tests utilisent des réponses synthétiques et un pont en mémoire. Ils ne qualifient aucun build installé.

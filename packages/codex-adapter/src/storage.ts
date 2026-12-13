@@ -1,7 +1,7 @@
 import { Storage, StorageError } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 /** No cache, boot snapshot, broadcast or fallback to page storage for private documents. */
 export const makeStorage = (bridge: CoreBridge | undefined): Storage["Service"] => {

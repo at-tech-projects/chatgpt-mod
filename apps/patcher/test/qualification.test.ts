@@ -2,11 +2,11 @@ import { expect, test } from "bun:test"
 
 import { DateTime, Effect, FileSystem, Schema } from "effect"
 
-import { doctor } from "../src/distributions/windows/doctor.ts"
+import { doctor } from "../src/distributions/windows/copy/doctor.ts"
 import { DoctorError } from "../src/errors.ts"
 import { AppProbe } from "../src/qualification/probe.ts"
 import { qualify } from "../src/qualification/qualify.ts"
-import { scenario } from "./world.ts"
+import { scenario } from "./support/world.ts"
 
 const identity = { appVersion: "1.2.3", profile: "fixture" }
 const diagnostics = { ...identity, exact: true, bridge: true }

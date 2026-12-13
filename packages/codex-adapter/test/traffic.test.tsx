@@ -17,7 +17,7 @@ import { waitFor } from "@testing-library/react"
 import { Effect, Schema } from "effect"
 
 import { selectProfile } from "../src/profiles.ts"
-import { makeTraffic } from "../src/traffic-live.ts"
+import { makeTraffic } from "../src/traffic/live.ts"
 import { fakeBridge, fixture, receive, startCore } from "./harness.ts"
 
 let codex = ""

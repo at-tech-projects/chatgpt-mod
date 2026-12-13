@@ -68,7 +68,7 @@ Le double et l’adaptateur appliquent la même règle de prise exclusive de `Co
 
 Les événements sont dirigés explicitement vers un hôte. Les horloges, la pagination, les autorisations du système, le transport et les courses entre processus ne sont pas reproduits intégralement. La réception d’un événement construit à la main ne prouve pas sa disponibilité dans Codex.
 
-Compléter les scénarios avec les tests de l’adaptateur, les [contrats de session](session-control.md) et les contrôles de [compatibilité](compatibility.md). Le [plan Orchestrator](orchestrator-testing.md) distingue les preuves du simulateur et les conditions d’ouverture de l’exécution stricte.
+Compléter les scénarios avec les tests de l’adaptateur, les [contrats de session](session-control.md) et les contrôles de [compatibilité](compatibility.md). Le [plan Orchestrator](orchestrator/testing.md) distingue les preuves du simulateur et les conditions d’ouverture de l’exécution stricte.
 
 ### Capacité des agents simulés
 

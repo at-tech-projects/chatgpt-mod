@@ -19,7 +19,7 @@ La page empilait une section par plugin, que le cœur titrait et entourait d’u
 - Un plugin qui comptait sur la bordure du cœur doit grouper ses lignes lui-même.
 - Un mod sans réglages n’apparaît pas dans la liste.
 - La page reste hors du routeur de l’app ([0013](0013-reglages-persistes-et-page-parametres.md)) : aucun lien direct vers la page d’un mod.
-- Le kit de test (`testCore`) monte toujours la section, sans liste ni page. Les tests de plugin ne reproduisent donc pas le montage différé. Cette garantie est couverte par les tests de l’adaptateur (`surfaces.test.tsx`, `mods-page.test.tsx`).
+- Le kit de test (`testCore`) monte toujours la section, sans liste ni page. Les tests de plugin ne reproduisent donc pas le montage différé. Le [scénario de l’adaptateur](../../packages/codex-adapter/test/mods-page.test.tsx) vérifie que les réglages se montent à l’ouverture de la page du mod.
 
 ## Alternatives écartées
 

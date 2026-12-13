@@ -40,7 +40,7 @@ Le document `context-checkpoint` v1 est propre au plugin, au projet et au chat. 
 - Pour un travail terminé, ouvrir `const evidence = yield* openAgentEvidence(scope)` puis appeler `yield* evidence.result(job)`. Le SDK conserve les messages publics et les commandes avec leur statut et code de sortie. Les consignes, le raisonnement et la sortie des commandes sont exclus. Jusqu’au retrait confirmé de l’enfant, le SDK confronte la copie à son historique lors des relectures.
 - Après capture et retrait confirmé, la preuve enregistrée reste exploitable si l’enfant disparaît. Sans capture préalable ou sans confirmation du retrait, un historique inaccessible peut bloquer la validation. Le compactage du parent ne garantit ni la conservation de l’historique enfant ni sa récupération intégrale.
 
-Le compactage ne publie aucun résultat dans le parent. L’insertion de la synthèse dans le brouillon reste explicite. La réconciliation peut poursuivre les travaux déjà autorisés selon les règles du [workflow](orchestrator-sequences.md).
+Le compactage ne publie aucun résultat dans le parent. L’insertion de la synthèse dans le brouillon reste explicite. La réconciliation peut poursuivre les travaux déjà autorisés selon les règles du [workflow](orchestrator/sequences.md).
 
 ## Vérification sans moteur
 

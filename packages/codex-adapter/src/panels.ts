@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { addStyle } from "./dom.ts"
 import { panelKey as keyOf, type PanelRegistry } from "./panel-registry.ts"
 import { GRIP_STYLE, resizeSide } from "./tabs/width.ts"
-import type { CoreBridge } from "./traffic.ts"
+import type { CoreBridge } from "./traffic/channel.ts"
 
 const SIDE_STYLE = [
   "position:fixed;top:48px;right:12px;bottom:12px;box-sizing:border-box;max-width:calc(100vw - 24px)",

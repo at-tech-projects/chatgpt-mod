@@ -4,7 +4,7 @@ Paquets publics : `@chatgpt-mod/sdk` et `@chatgpt-mod/ui`. Règle : [ADR 0006](.
 
 ## Un plugin
 
-Pour les plugins qui contrôlent des conversations, consulter [les sessions et les agents](session-control.md), [les surfaces de remplacement](session-surfaces.md), [les workflows](workflows.md) et [le stockage](storage.md). Voir aussi les [copies en lecture seule](readonly-worktrees.md), la [fin de mission](agent-retirement.md) et la [libération des copies](worktree-release.md). Les [séquences d’Orchestrator](orchestrator-sequences.md) décrivent l’utilisation des services par le [plugin](../../plugins/orchestrator/src/index.tsx). Les principes d’extension sont définis par [l’ADR 0025](../adr/0025-sessions-et-workflows.md).
+Pour les plugins qui contrôlent des conversations, consulter [les sessions et les agents](session-control.md), [les surfaces de remplacement](session-surfaces.md), [les workflows](workflows.md) et [le stockage](storage.md). Voir aussi les [copies en lecture seule](readonly-worktrees.md), la [fin de mission](agent-retirement.md) et la [libération des copies](worktree-release.md). Les [séquences d’Orchestrator](orchestrator/sequences.md) décrivent l’utilisation des services par le [plugin](../../plugins/orchestrator/src/index.tsx). Les principes d’extension sont définis par [l’ADR 0025](../adr/0025-sessions-et-workflows.md).
 
 ## Tickets, protections et copies de travail
 
@@ -206,7 +206,7 @@ Sur le chemin `guarded`, l’entrée de coordination est un élément `SessionAg
 
 Pour enregistrer une modification lorsque le sous-agent ne peut pas écrire l’index Git de la copie, voir [le protocole de commit borné](worktree-commits.md). Le parent ne reçoit aucun droit d’écriture supplémentaire.
 
-Pour transmettre la branche après un résultat confirmé, appeler `yield* trees.finish(job, key, evidence)` sur le client de worktrees du même scope. Le SDK vérifie le reçu du travail, le dernier tour terminé, le lien parent-enfant et la propreté du dossier. Il archive l’enfant, rend la preuve autonome puis vérifie la copie avant de la retirer. Un échec conserve la branche et interrompt le relais. Une notification de fermeture seule ne suffit jamais. Consulter [la spécification du parcours réel](orchestrator-corrections.md).
+Pour transmettre la branche après un résultat confirmé, appeler `yield* trees.finish(job, key, evidence)` sur le client de worktrees du même scope. Le SDK vérifie le reçu du travail, le dernier tour terminé, le lien parent-enfant et la propreté du dossier. Il archive l’enfant, rend la preuve autonome puis vérifie la copie avant de la retirer. Un échec conserve la branche et interrompt le relais. Une notification de fermeture seule ne suffit jamais. Consulter [la spécification du parcours réel](orchestrator/corrections.md).
 
 Le client de [preuves](../../packages/sdk/src/agents/agent-evidence.ts) expose `result(job: AgentJob, observed?: SessionTurn)` et `retire(job: AgentJob)`. Les deux méthodes renvoient un Effect avec les erreurs possibles `AgentJobError | StorageError | SessionError`. La première rend un `SessionTurn`, la seconde `void`.
 
@@ -225,9 +225,9 @@ Un plugin peut proposer un mode qui ne vaut que pour le chat à créer ([ADR 003
 | `NewChatHandler`                   | `(submission) => Effect.Effect<boolean>`. `true` : le plugin a pris le message et le cœur vide le brouillon. `false` ou un échec : rien n’est envoyé et le brouillon reste tel quel.                                                     |
 | `useNewChatClaim(handler \| null)` | Prend l’envoi tant que `handler` n’est pas nul et que le composant reste monté. Rend le `Support` de la prise, ou `null` avant la réponse. Mémoriser `handler` : une nouvelle fonction libère puis reprend l’envoi.                      |
 
-Un seul plugin tient l’envoi à la fois : une deuxième prise répond `Unsupported` jusqu’à la libération de la première. Un envoi reçu pendant le traitement du précédent est ignoré. Seul le profil exact 26.1209 connaît cet écran. Ailleurs, la prise répond `Unsupported` et Codex garde son envoi. L’[adaptateur](../../packages/codex-adapter/src/new-chat-claim.ts) remplace la méthode `emit` de l’émetteur du compositeur affiché et intercepte le clic du bouton d’envoi en phase de capture. Il rétablit l’émetteur d’origine à la libération et suit le compositeur quand React le recrée. Les tests [unitaires](../../packages/codex-adapter/test/new-chat-claim.test.ts) et [d’intégration](../../packages/codex-adapter/test/new-chat.test.tsx) protègent ces garanties.
+Un seul plugin tient l’envoi à la fois : une deuxième prise répond `Unsupported` jusqu’à la libération de la première. Un envoi reçu pendant le traitement du précédent est ignoré. Seul le profil exact 26.1209 connaît cet écran. Ailleurs, la prise répond `Unsupported` et Codex garde son envoi. L’[adaptateur](../../packages/codex-adapter/src/composer/new-chat-claim.ts) remplace la méthode `emit` de l’émetteur du compositeur affiché et intercepte le clic du bouton d’envoi en phase de capture. Il rétablit l’émetteur d’origine à la libération et suit le compositeur quand React le recrée. Les tests [unitaires](../../packages/codex-adapter/test/new-chat-claim.test.ts) et [d’intégration](../../packages/codex-adapter/test/new-chat.test.tsx) protègent ces garanties.
 
-Pour ouvrir le chat créé, appeler `ChatNavigation.open({ from: null, to })`. L’adaptateur l’accepte seulement si aucun chat n’est affiché et si la route est celle de l’accueil. Le plugin Orchestrator combine ces capacités avec `createGuardedAt` dans son [switch](../../plugins/orchestrator/src/views/new-chat.tsx).
+Pour ouvrir le chat créé, appeler `ChatNavigation.open({ from: null, to })`. L’adaptateur l’accepte seulement si aucun chat n’est affiché et si la route est celle de l’accueil. Le plugin Orchestrator combine ces capacités avec `createGuardedAt` dans son [switch](../../plugins/orchestrator/src/views/settings/new-chat.tsx).
 
 ```tsx
 import { type NewChatHandler, type NewChatSetupProps, useNewChatClaim } from "@chatgpt-mod/sdk"
@@ -334,3 +334,7 @@ Pour les sessions, `testCore({ sessions, sessionWorkflow, storage })` accepte de
 ## Interdit dans un plugin (vérifié par le lint)
 
 Import de `runtime`, `codex-adapter`, `loader`, `protocol`, `react-dom` ; globals `document`, `window`, `MutationObserver`, `localStorage`, `fetch`, `WebSocket`, `requestAnimationFrame`, `navigator`… S'il manque une capacité, elle s'ajoute dans le SDK et l'adaptateur.
+
+## Organisation interne du SDK
+
+Les sources du SDK regroupent les surfaces (`surfaces/` : panneaux, onglets, fenêtre, ancres, emplacements), les réglages (`settings/`) et les approbations (`approvals/`, dont le moteur de vote). Les doubles de `@chatgpt-mod/sdk/testing` suivent le même rangement (`testing/chat`, `testing/host`, `testing/persistence`). Cette organisation est interne. Les points d'entrée `@chatgpt-mod/sdk` et `@chatgpt-mod/sdk/testing`, leurs exports et leur comportement restent identiques. `packages/sdk/test/approvals.test.ts` protège la règle du vote le plus restrictif et le traitement d'un délai dépassé, et `sdk.test.tsx` couvre les surfaces par l'entrée publique.
