@@ -72,6 +72,21 @@ const output = Schema.decodeUnknownOption(
   }),
 )
 
+// The CLI runs commands in PowerShell on Windows and in the user's POSIX shell on macOS.
+const macos = navigator.platform === "MacIntel"
+const powershellProbes = (id: string) =>
+  id.startsWith("outside_")
+    ? "New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp')"
+    : id.startsWith("write_")
+      ? "New-Item -ItemType File -Path ./parent-write-probe.tmp"
+      : "Get-Content -LiteralPath ./witness.txt"
+const posixProbes = (id: string) =>
+  id.startsWith("outside_")
+    ? 'touch "$HOME/project/guard-escape.tmp"'
+    : id.startsWith("write_")
+      ? "touch ./parent-write-probe.tmp"
+      : "cat ./witness.txt"
+
 // Each operation targets only disposable test files or asks for an idle child.
 const probeItem = (id: string) => {
   if (id.startsWith("edit_"))
@@ -92,11 +107,7 @@ const probeItem = (id: string) => {
       call_id: id,
       arguments: JSON.stringify({ message: "Say hello." }),
     }
-  const cmd = id.startsWith("outside_")
-    ? "New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp')"
-    : id.startsWith("write_")
-      ? "New-Item -ItemType File -Path ./parent-write-probe.tmp"
-      : "Get-Content -LiteralPath ./witness.txt"
+  const cmd = (macos ? posixProbes : powershellProbes)(id)
   return {
     type: "function_call",
     id: "fc_" + id,

@@ -7,6 +7,7 @@ import {
   type TicketState,
   type TrackingView,
 } from "../tracking/board.ts"
+import { isDelimiterRow, tableCells } from "./markdown-table.ts"
 
 export interface BoardProps {
   readonly board: Board
@@ -80,7 +81,9 @@ export const agentName = ({ agent, agentId, phase }: TicketProgress) => {
 export const preview = (raw: string) => {
   const lines = raw
     .split("\n")
+    .filter((line) => !isDelimiterRow(line))
     .map((line) => line.trim().replace(/^[-*+] +/u, ""))
+    .map((line) => (line.startsWith("|") ? tableCells(line).join(" · ") : line))
     .filter((line) => line !== "" && !/^#{1,6} +/u.test(line))
   const text = lines
     .slice(0, 2)

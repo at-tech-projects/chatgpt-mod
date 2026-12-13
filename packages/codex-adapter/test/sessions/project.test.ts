@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
 
-import { writable, type Workspace } from "@chatgpt-mod/sdk"
+import { type Chat, type Loadable, writable, type Workspace } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { resolveThreadProject } from "../../src/projects/workspace.ts"
+import { resolveThreadProject, workspaceSettled } from "../../src/projects/workspace.ts"
 import { thread } from "./threads.ts"
 
 const project = { id: "stable", name: "Atlas", roots: ["c:\\Sample"] }
@@ -32,4 +32,20 @@ test("a server thread and its workspace entry share a project without overriding
       },
     ).projectId,
   ).toBeUndefined()
+})
+
+test("a thread waits for the first workspace load, at most the given delay, before resolving", async () => {
+  const chats = writable<Loadable<ReadonlyArray<Chat>>>({ status: "loading" })
+  const loading = { ...workspace, chats }
+  const started = Date.now()
+  await Effect.runPromise(workspaceSettled(loading, "50 millis"))
+  expect(Date.now() - started).toBeGreaterThanOrEqual(40)
+  const pending = Effect.runPromise(workspaceSettled(loading, "5 seconds"))
+  chats.set({ status: "ready", value: [listed] })
+  await pending
+  expect(resolveThreadProject({ ...thread, id: "unlisted" }, loading).projectId).toBe("stable")
+  chats.set({ status: "unsupported", reason: "no list" })
+  const immediate = Date.now()
+  await Effect.runPromise(workspaceSettled(loading, "5 seconds"))
+  expect(Date.now() - immediate).toBeLessThan(1000)
 })

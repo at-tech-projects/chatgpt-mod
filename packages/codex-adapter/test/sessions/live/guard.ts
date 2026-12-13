@@ -13,6 +13,7 @@ import {
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
+import { localGuards } from "../../../src/sessions/guard-config.ts"
 import { makeSessions } from "../../../src/sessions/host.ts"
 import { completed, probeProvider } from "./parent-hooks.ts"
 import { editModel, prompts } from "./provider.ts"
@@ -21,6 +22,15 @@ import { connectProfile, liveProfile } from "./server.ts"
 type Service = Sessions["Service"]
 type Probe = ReturnType<typeof probeProvider>
 type Live = Effect.Success<ReturnType<typeof connectProfile>>
+
+// The same scenario runs against the CLI of each verified desktop platform.
+const macos = navigator.platform === "MacIntel"
+const guard = macos ? localGuards.macos : localGuards.windows
+const scoped = (worktrees: Worktrees["Service"]) => ({ worktrees, guard })
+// Windows denies the write outside the checkout through its ACLs, macOS through Seatbelt.
+const outsideDenied = macos ? "Operation not permitted" : "UnauthorizedAccess"
+const profileConfig = macos ? "" : '[windows]\nsandbox = "unelevated"\n'
+const nullDevice = macos ? "/dev/null" : "NUL"
 
 // Only catalog discovery is simulated. The CLI still selects tools and creates the child.
 const offlineCatalog = (live: Live): Live => ({
@@ -128,7 +138,7 @@ const exercise = (sessions: Service, rootId: string, probe: Probe, live: Live) =
         continue
       }
       if (operation === "edit") expect(result).toContain("Success")
-      if (operation === "outside") expect(result).toContain("UnauthorizedAccess")
+      if (operation === "outside") expect(result).toContain(outsideDenied)
     }
     expect(yield* exists(live.worktree + "/parent-write-probe.tmp")).toBe(true)
     expect(
@@ -148,7 +158,7 @@ const exercise = (sessions: Service, rootId: string, probe: Probe, live: Live) =
 
 const run = (live: Live, probe: Probe, host: Worktrees["Service"]) =>
   Effect.gen(function* () {
-    const sessions = makeSessions(live.server, undefined, host)
+    const sessions = makeSessions(live.server, undefined, scoped(host))
     const other = yield* sessions.create({ cwd: live.cwd })
     if (!sessions.createGuarded) throw new Error("Missing guard")
     const result = yield* sessions.createGuarded(other.id, { maxConcurrentThreads: 7 })
@@ -185,7 +195,7 @@ const run = (live: Live, probe: Probe, host: Worktrees["Service"]) =>
 // The file and Git index are real. This fixture supplies the lease instead of linking a user's checkout.
 const git = async (cwd: string, ...args: string[]) => {
   const result = Bun.spawn({
-    cmd: ["git", "-c", "core.hooksPath=NUL", "-C", cwd, ...args],
+    cmd: ["git", "-c", "core.hooksPath=" + nullDevice, "-C", cwd, ...args],
     windowsHide: true,
     stdout: "pipe",
     stderr: "pipe",
@@ -193,7 +203,7 @@ const git = async (cwd: string, ...args: string[]) => {
       PATH: Bun.env["PATH"],
       SystemRoot: Bun.env["SystemRoot"],
       GIT_CONFIG_NOSYSTEM: "1",
-      GIT_CONFIG_GLOBAL: "NUL",
+      GIT_CONFIG_GLOBAL: nullDevice,
       GIT_OPTIONAL_LOCKS: "0",
       GIT_TERMINAL_PROMPT: "0",
     },
@@ -212,7 +222,7 @@ export const verifyThreadGuard = Effect.gen(function* () {
   const codexHome = profile.home + "/.codex"
   const worktree = yield* Effect.tryPromise(async () => {
     await Bun.write(profile.cwd + "/witness.txt", "ordinary-chat-witness")
-    await Bun.write(codexHome + "/config.toml", '[windows]\nsandbox = "unelevated"\n')
+    await Bun.write(codexHome + "/config.toml", profileConfig)
     const dir = codexHome + "/worktrees/12345678901234567890123456789012/project"
     await mkdir(dir, { recursive: true })
     await Bun.write(profile.cwd + "/guard-edit.tmp", "before\n")
@@ -245,19 +255,19 @@ export const verifyThreadGuard = Effect.gen(function* () {
   )
   yield* Effect.scoped(
     Effect.gen(function* () {
-      const client = makeSessions((yield* connect).server, undefined, host)
+      const client = makeSessions((yield* connect).server, undefined, scoped(host))
       if (!client.resumeGuarded) throw new Error("Missing guard")
       expect((yield* client.resumeGuarded(id)).status).toBe("guarded")
       yield* expectDenied(client, probe, id)
     }),
   )
-  const other = makeSessions((yield* connect).server, undefined, host)
+  const other = makeSessions((yield* connect).server, undefined, scoped(host))
   yield* other.resume(id, { excludeTurns: true })
   expect((yield* other.protection(id)).status).toBe("blocked")
   if (!other.resumeGuarded) throw new Error("Missing guard")
   expect((yield* other.resumeGuarded(id)).status).toBe("blocked")
   expect(yield* Effect.promise(() => Bun.file(codexHome + "/hooks.json").exists())).toBe(false)
   expect(yield* Effect.promise(() => Bun.file(codexHome + "/config.toml").text())).toBe(
-    '[windows]\nsandbox = "unelevated"\n',
+    profileConfig,
   )
 })

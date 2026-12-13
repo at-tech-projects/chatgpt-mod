@@ -34,12 +34,19 @@ const singleAction = Schema.is(
 // The host path can have single or doubled separators. Require the same width throughout.
 const pwsh = /^[A-Za-z]:(\\{1,2})(?:[\p{L}\p{N}_.() -]*[\p{L}\p{N}_()-]\1)*pwsh\.exe$/u
 const wrapper = /^"([^"]+)" -Command '([^'\p{Cc}\u2028\u2029]+)'$/u
+// macOS: the user's shell by absolute path, the exact -lc option and one single-quoted argument.
+const posix = /^\/(?:[\w-][\w.-]*\/)*(?:zsh|bash|sh) -lc '([^'\p{Cc}\u2028\u2029]+)'$/u
+
+const typedInput = (raw: string) => {
+  const [, host, input] = wrapper.exec(raw) ?? []
+  if (host !== undefined) return pwsh.test(host) ? input : undefined
+  return posix.exec(raw)?.[1]
+}
 
 const logicalInput = (raw: string, actions: unknown) => {
   if (!singleAction(actions)) return {}
-  const [, host, input] = wrapper.exec(raw) ?? []
-  if (host === undefined || !pwsh.test(host) || input !== actions[0].command) return {}
-  return { logicalCommand: input }
+  const input = typedInput(raw)
+  return input !== undefined && input === actions[0].command ? { logicalCommand: input } : {}
 }
 
 const command = (item: Fields, id: string): ChatItem => {

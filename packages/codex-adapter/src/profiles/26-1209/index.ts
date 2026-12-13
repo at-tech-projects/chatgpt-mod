@@ -1,7 +1,16 @@
 import type { BuildProfile } from "../../profiles.ts"
+import { localGuards } from "../../sessions/guard-config.ts"
 import { codex26_1201 } from "../26-1201/index.ts"
 import { newChat26_1209, newChatSetup } from "./new-chat.ts"
 import { codex26_1209Theme } from "./theme.ts"
+
+// Electron reports "MacIntel" on Apple Silicon too. Each guard was verified on this build's CLI.
+const localGuard: BuildProfile["sessions"]["localGuard"] = (view) => {
+  const platform = view?.navigator.platform
+  if (platform === "Win32") return localGuards.windows
+  if (platform === "MacIntel") return localGuards.macos
+  return null
+}
 
 const VERSION = "26.1209.22210"
 const SWITCH_STATE = ':is([aria-checked="true"], [aria-checked="false"])'
@@ -191,7 +200,7 @@ export const codex26_1209: BuildProfile = {
   },
   activeChat,
   sessionSurfaces: { agent: agentSurface },
-  sessions: { scopedWorktrees: (view) => view?.navigator.platform === "Win32" },
+  sessions: { localGuard },
   watchedAttributes: [
     ...codex26_1201.watchedAttributes,
     "data-app-action-sidebar-thread-host-id",

@@ -1,6 +1,7 @@
 import type { AppServer, Worktrees } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
+import { type LocalGuard, localGuards } from "../../src/sessions/guard-config.ts"
 import { makeSessions } from "../../src/sessions/host.ts"
 import { child, thread } from "./threads.ts"
 
@@ -21,6 +22,7 @@ export const turn = {
   items: [],
 }
 export const tree = "C:\\Home\\.codex\\worktrees\\" + "a".repeat(32) + "\\project"
+export const macTree = "/Users/me/.codex/worktrees/" + "a".repeat(32) + "/project"
 export const agent = { ...child, cwd: tree, status: thread.status, canAcceptDirectInput: true }
 const selection = Schema.decodeUnknownSync(Schema.Struct({ threadId: Schema.String }))
 const settings = Schema.decodeUnknownSync(Schema.Struct({ model: Schema.String }))
@@ -38,13 +40,13 @@ const hookFlags = Schema.decodeUnknownSync(
   }),
 )
 
-export const fixture = (sourceCwd = source.cwd) => {
+export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.windows) => {
   const sends: string[] = []
   const calls: [string, unknown][] = []
   const state = {
     onRequest: undefined as ((method: string) => void) | undefined,
     hook: {} as Record<string, unknown>,
-    cwd: tree,
+    cwd: guard.platform === "macos" ? macTree : tree,
     allowed: true,
     copies: 1,
     parent: { ...parent },
@@ -138,5 +140,10 @@ export const fixture = (sourceCwd = source.cwd) => {
     notifications: () => Effect.void,
     interceptRequests: () => Effect.die("Unexpected interceptor"),
   }
-  return { service: makeSessions(server, undefined, host), state, sends, sent }
+  return {
+    service: makeSessions(server, undefined, { worktrees: host, guard }),
+    state,
+    sends,
+    sent,
+  }
 }

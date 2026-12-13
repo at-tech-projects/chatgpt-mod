@@ -58,21 +58,43 @@ test("the profile reads the new-chat screen and places the setup anchor after th
   expect(newChatSetup(document)).toEqual([])
 })
 
-test("a project on another host or outside a drive gives no folder to the switch", () => {
+const local = (root: string) => ({
+  worktreeEnvironmentWorkspaceRoot: root,
+  worktreeEnvironmentHostId: "local",
+})
+
+test("a project on another host or outside an absolute local folder gives no folder to the switch", () => {
   newChatScreen()
   const picker = document.querySelector('[data-composer-navigation-target="workspace-project"]')
   for (const props of [
     { worktreeEnvironmentWorkspaceRoot: FOLDER, worktreeEnvironmentHostId: "remote" },
-    {
-      worktreeEnvironmentWorkspaceRoot: "/home/arthur/project",
-      worktreeEnvironmentHostId: "local",
-    },
+    local("project"),
+    local("//server/share/project"),
+    local("\\\\server\\share\\project"),
   ]) {
     attach(picker, fiber({}, fiber(props)))
     const root = newChat26_1209.root(document)
     if (root === null) throw new Error("Missing new-chat screen")
     expect(newChat26_1209.target(root).cwd).toBeNull()
   }
+})
+
+test("a local macOS project gives its folder to the switch, the window's guard checks the platform", () => {
+  newChatScreen()
+  const picker = document.querySelector('[data-composer-navigation-target="workspace-project"]')
+  attach(
+    picker,
+    fiber(
+      {},
+      fiber({
+        worktreeEnvironmentWorkspaceRoot: "/Users/arthur/project",
+        worktreeEnvironmentHostId: "local",
+      }),
+    ),
+  )
+  const root = newChat26_1209.root(document)
+  if (root === null) throw new Error("Missing new-chat screen")
+  expect(newChat26_1209.target(root).cwd).toBe("/Users/arthur/project")
 })
 
 test("the claim follows a re-rendered composer and restores every emitter it wrapped", async () => {

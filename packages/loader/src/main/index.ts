@@ -15,7 +15,12 @@ import {
 } from "./electron/bridge.ts"
 import { installNativeBridge } from "./electron/native.ts"
 import { injectInto } from "./inject.ts"
-import { codexHomeOf, guardSharedConfig, officialAppDirOf } from "./persistence/shared-config.ts"
+import {
+  codexHomeOf,
+  guardSharedConfig,
+  officialAppDirOf,
+  privateCodexHomeOf,
+} from "./persistence/shared-config.ts"
 import { resolveSettings } from "./settings.ts"
 
 /** The main process has no visible console: logs go to loader.log next to the loader. */
@@ -51,6 +56,7 @@ export const start = (options: { readonly loaderFile: string }) => {
       codexHome: Effect.runSync(codexHomeOf(homeDir())),
       copyAppDir: appExeDir(),
       officialAppDir: officialAppDirOf(options.loaderFile),
+      privateHome: Effect.runSync(privateCodexHomeOf),
     }).pipe(Effect.andThen(Effect.never), Effect.scoped),
   )
   registerSessionPreload(join(dirname(options.loaderFile), PRELOAD_FILE))

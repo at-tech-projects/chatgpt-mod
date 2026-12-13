@@ -2,7 +2,7 @@
 
 Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. Vous décidez du périmètre de chaque ticket. Un agent propose une spécification, puis d’autres agents prennent en charge le développement, les tests et la revue. Chaque résultat reste rattaché à sa tentative.
 
-**Disponibilité actuelle.** Votre chat habituel garde ses droits. Vous pouvez y préparer les tickets. Sur la version Windows compatible, vous pouvez créer une conversation dédiée avec un contrôle local expérimental, dès l’écran Nouveau chat. Ce mode limite les outils du parent et réserve les écritures dans les copies de travail aux enfants. Il ne garantit pas une protection complète depuis tous les clients Codex.
+**Disponibilité actuelle.** Votre chat habituel garde ses droits. Vous pouvez y préparer les tickets. Sur la version compatible de Codex pour Windows ou macOS, vous pouvez créer une conversation dédiée avec un contrôle local expérimental, dès l’écran Nouveau chat. Ce mode limite les outils du parent et réserve les écritures dans les copies de travail aux enfants. Il ne garantit pas une protection complète depuis tous les clients Codex.
 
 [Voir le parcours en cinq schémas](parcours.md) pour comprendre quand les agents démarrent, où ils écrivent et ce qui reste après la revue.
 
@@ -17,7 +17,7 @@ Orchestrator permet de suivre plusieurs tickets depuis une conversation Codex. V
 
 ### Ce que fait le switch
 
-Le switch n’existe que sur l’écran Nouveau chat, avant le premier message. Il est désactivé à chaque ouverture de cet écran. Il reste grisé sans projet local ou sur une autre version de Codex que la version Windows compatible. Le contrôle local s’applique à la création d’une conversation : un chat déjà commencé ne peut pas basculer dans ce mode.
+Le switch n’existe que sur l’écran Nouveau chat, avant le premier message. Il est désactivé à chaque ouverture de cet écran. Il reste grisé sans projet local ou sur une autre version de Codex que la version compatible. Le contrôle local s’applique à la création d’une conversation : un chat déjà commencé ne peut pas basculer dans ce mode.
 
 Seul le texte du message est utilisé. Les pièces jointes restent dans le champ et la mise en forme est perdue. Si la session ne peut pas être créée, rien n’est envoyé, votre message reste dans le champ et une notification en donne la raison. Avec **GitHub** comme source, l’envoi crée une issue dans le dépôt. La session reçoit la capacité par défaut de Codex. Pour en choisir une autre, passez par un chat existant.
 

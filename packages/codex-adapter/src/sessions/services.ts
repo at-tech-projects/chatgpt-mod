@@ -13,7 +13,7 @@ import { Effect } from "effect"
 import type { DomWatcher } from "../page/dom.ts"
 import type { BuildProfile } from "../profiles.ts"
 import { publishProjectServices } from "../projects/project-services.ts"
-import { resolveThreadProject } from "../projects/workspace.ts"
+import { resolveThreadProject, workspaceSettled } from "../projects/workspace.ts"
 import { protectAppServer } from "./delegation-policy.ts"
 import { recoverGuards } from "./guard-recovery.ts"
 import { makeSessionSurfaces } from "./surfaces.tsx"
@@ -35,14 +35,17 @@ export const publishSessionServices = (
     const appServer = protectAppServer(server, policy.required)
     yield* provide(SessionSurfaces, surfaces)
     const worktrees = yield* publishProjectServices(bridge)
-    const scoped = exact && profile.sessions.scopedWorktrees(doc.defaultView)
-    const sessions = yield* recoverGuards(bridge, server, policy, scoped ? worktrees : undefined)
+    // Only an exact build profile may name the platform guard of this window.
+    const guard = exact ? profile.sessions.localGuard(doc.defaultView) : null
+    const scope = guard === null ? undefined : { worktrees, guard }
+    const sessions = yield* recoverGuards(bridge, server, policy, scope)
     yield* provide(Sessions, {
       ...sessions,
       read: (id, options) =>
-        sessions
-          .read(id, options)
-          .pipe(Effect.map((thread) => resolveThreadProject(thread, workspace))),
+        sessions.read(id, options).pipe(
+          Effect.tap(() => workspaceSettled(workspace, "5 seconds")),
+          Effect.map((thread) => resolveThreadProject(thread, workspace)),
+        ),
     })
     yield* provide(SessionWorkflow, makeSessionWorkflow(appServer))
     return { surfaces, appServer }

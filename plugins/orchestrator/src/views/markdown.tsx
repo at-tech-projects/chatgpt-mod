@@ -1,6 +1,7 @@
 import { cssVar } from "@chatgpt-mod/ui"
 import type { ReactNode } from "react"
 
+import { type Table, tableAt } from "./markdown-table.ts"
 import { heading, stack } from "./presentation.tsx"
 
 const code = {
@@ -55,6 +56,48 @@ const list = (items: string[], key: number, marker: RegExp) => {
   )
 }
 
+const cell = {
+  border: "1px solid " + cssVar("border"),
+  padding: "4px 8px",
+  verticalAlign: "top",
+}
+
+// Wide tables scroll inside the panel instead of widening it.
+const table = ({ header, align, rows }: Table, key: number) => (
+  <div key={key} style={{ overflowX: "auto", maxWidth: "100%" }}>
+    <table style={{ borderCollapse: "collapse", fontSize: "inherit", lineHeight: 1.4 }}>
+      <thead>
+        <tr>
+          {header.map((text, index) => (
+            <th
+              key={index}
+              scope="col"
+              style={{
+                ...cell,
+                textAlign: align[index] ?? "left",
+                fontWeight: cssVar("font-weight-semibold"),
+              }}
+            >
+              {inline(text)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, line) => (
+          <tr key={line}>
+            {row.map((text, index) => (
+              <td key={index} style={{ ...cell, textAlign: align[index] }}>
+                {inline(text)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)
+
 const blocks = (text: string) => {
   const lines = text.split(/\r?\n/u)
   const result: ReactNode[] = []
@@ -65,7 +108,11 @@ const blocks = (text: string) => {
     i++
     if (line.trim() === "") continue
     const marker = markers.find((pattern) => pattern.test(line))
-    if (line.startsWith("```")) {
+    const grid = tableAt(lines, start)
+    if (grid) {
+      result.push(table(grid, start))
+      i = grid.next
+    } else if (line.startsWith("```")) {
       while (i < lines.length && !(lines[i] ?? "").startsWith("```")) i++
       result.push(
         <pre key={start} style={{ ...code, whiteSpace: "pre-wrap", margin: 0, padding: 8 }}>

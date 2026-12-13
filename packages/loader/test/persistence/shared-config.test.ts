@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Logger } from "effect"
 
 import { guardSharedConfig } from "../../src/main/persistence/shared-config.ts"
 
@@ -77,4 +77,51 @@ test("the official folder given by the patcher wins when the config never named 
       }),
     ),
   )
+})
+
+test("a private Codex home is neither watched nor rewritten", async () => {
+  const home = await mkdtemp(join(tmpdir(), "chatgpt-mod-codex-home-"))
+  const file = join(home, "config.toml")
+  await writeFile(file, written(COPY, "copy"))
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* guardSharedConfig({
+          codexHome: home,
+          copyAppDir: COPY,
+          officialAppDir: Effect.succeedSome(OFFICIAL),
+          every: "20 millis",
+          privateHome: true,
+        })
+        yield* write(file, written(COPY, "copy-2"))
+        yield* Effect.sleep("300 millis")
+        expect(yield* read(file)).toBe(written(COPY, "copy-2"))
+      }),
+    ),
+  )
+})
+
+test("an unknown official app is reported once, not at every safety-net check", async () => {
+  const home = await mkdtemp(join(tmpdir(), "chatgpt-mod-codex-home-"))
+  const file = join(home, "config.toml")
+  await writeFile(file, written(COPY, "copy"))
+  const warnings: unknown[] = []
+  const capture = Logger.make(({ logLevel, message }) => {
+    if (logLevel === "Warn") warnings.push(message)
+  })
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* guardSharedConfig({
+          codexHome: home,
+          copyAppDir: COPY,
+          officialAppDir: Effect.succeedNone,
+          every: "20 millis",
+        })
+        yield* Effect.sleep("400 millis")
+      }),
+    ).pipe(Effect.provide(Logger.layer([capture]))),
+  )
+  expect(warnings).toHaveLength(1)
+  expect(await readFile(file, "utf8")).toBe(written(COPY, "copy"))
 })

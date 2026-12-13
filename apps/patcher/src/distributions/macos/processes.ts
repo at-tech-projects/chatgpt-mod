@@ -5,6 +5,7 @@ import {
   LOADER_FILE,
   OFFICIAL_APP_ENV,
   PLUGINS_ENV,
+  PRIVATE_CODEX_HOME_ENV,
 } from "@chatgpt-mod/protocol"
 import { Config, Effect, FileSystem, Path, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -71,6 +72,8 @@ export const macEnvironment = (root: string, user: string) => ({
   CFFIXED_USER_HOME: root + "/home",
   CODEX_HOME: root + "/home/.codex",
   CODEX_SQLITE_HOME: root + "/home/.codex",
+  // The official app never reads this config.toml: nothing to hand back to it (docs/adr/0024).
+  [PRIVATE_CODEX_HOME_ENV]: "1",
   CODEX_ELECTRON_USER_DATA_PATH: root + "/home/profile",
   TMPDIR: root + "/tmp/",
   PATH: "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",

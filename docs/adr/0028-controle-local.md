@@ -1,6 +1,6 @@
 # ADR 0028 · Contrôle local des outils sur une seule conversation
 
-Décision du 12 décembre 2026. Complète [la délégation stricte](0026-delegation.md) et [l’isolation par worktree](0027-projets-et-worktrees.md).
+Décision du 12 décembre 2026. Complète [la délégation stricte](0026-delegation.md) et [l’isolation par worktree](0027-projets-et-worktrees.md). La garde macOS est décrite dans l’[ADR 0036](0036-controle-local-macos.md).
 
 ## Décision
 

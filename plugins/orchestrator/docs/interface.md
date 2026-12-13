@@ -46,7 +46,7 @@ Si la création de l’agent de revue a échoué, aucune preuve ne peut encore �
 
 Si la fiche signale une **version antérieure**, choisissez **Actualiser**. Tant que les versions diffèrent, vous pouvez encore suspendre ou arrêter le travail si la session le permet. Pour travailler sur le contenu modifié, préparez un nouveau ticket si le décalage persiste.
 
-Le panneau met en forme les titres, le gras, les listes simples et le code Markdown. Le HTML, les images et les liens restent du texte.
+Le panneau met en forme les titres, le gras, les listes simples, le code et les tableaux Markdown. Un tableau trop large défile horizontalement dans le panneau. Les alignements indiqués par les deux-points de la ligne de séparation sont respectés. Dans les résumés courts, une ligne de tableau devient une suite de cellules séparées par « · ». Le HTML, les images et les liens restent du texte.
 
 Ouvrez **Détails techniques** pour copier l’identifiant du ticket ou consulter les preuves brutes avec les références de tour et de commit disponibles. Dépliez **Historique brut** pour retrouver les références des tentatives précédentes. La preuve conserve le texte du rapport, y compris un SHA cité par l’agent, un préfixe comme « v2 » ou le séparateur « · ». Le bouton indique la version de la spécification ou de la contribution. Le résumé peut abréger le texte. Le compteur de contributions indique combien de missions ont abouti, indépendamment du contenu des rapports.
 

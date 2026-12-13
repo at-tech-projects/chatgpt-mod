@@ -11,7 +11,7 @@ import {
 import { Effect, type Result, Schema } from "effect"
 
 import { coordinationModels, provisionAgent, type Send } from "./coordination-models.ts"
-import { expectedGuard, sessionFlags } from "./guard-config.ts"
+import { type GuardScope, type LocalGuard, sessionFlags } from "./guard-config.ts"
 import { guardableRoot, managedWorktree, unchangedRoot } from "./protection.ts"
 import { Empty, Thread } from "./protocol.ts"
 
@@ -43,12 +43,12 @@ const opened = Schema.decodeUnknownEffect(
 const failed = () =>
   new SessionError({ reason: "unavailable", message: "Contrôle local non confirmé." })
 
-const installed = (server: AppServer["Service"], thread: SessionThread) =>
+const installed = (server: AppServer["Service"], guard: LocalGuard, thread: SessionThread) =>
   server.request("hooks/list", { threadId: thread.id }).pipe(
     Effect.flatMap(list),
     Effect.map(
       ({ data: [entry] }) =>
-        entry.cwd === thread.cwd && entry.hooks.filter(expectedGuard).length === 1,
+        entry.cwd === thread.cwd && entry.hooks.filter(guard.installed).length === 1,
     ),
     Effect.orElseSucceed(() => false),
   )
@@ -75,10 +75,15 @@ const guarded = (chatId: string, choice: Result.Result<{ model: string }, Sessio
 const canOpen = (t: SessionThread, resume: boolean) =>
   guardableRoot(t) && t.status.type === (resume ? "notLoaded" : "idle")
 
-const recheck = (server: AppServer["Service"], read: Service["read"], parent: SessionThread) =>
+const recheck = (
+  server: AppServer["Service"],
+  guard: LocalGuard,
+  read: Service["read"],
+  parent: SessionThread,
+) =>
   Effect.gen(function* () {
     const current = yield* read(parent.id)
-    return unchangedRoot(parent, current) && (yield* installed(server, current))
+    return unchangedRoot(parent, current) && (yield* installed(server, guard, current))
   })
 
 const matchesOpen = (source: SessionThread, thread: typeof Thread.Type, resume: boolean) =>
@@ -97,7 +102,7 @@ const nameParent = (server: AppServer["Service"], threadId: string, name: string
     .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Empty)))
 
 const openParent =
-  (server: AppServer["Service"], read: Service["read"], resume: boolean) =>
+  (server: AppServer["Service"], guard: LocalGuard, read: Service["read"], resume: boolean) =>
   (id: string, settings?: GuardedSessionOptions) =>
     Effect.gen(function* () {
       const source = yield* read(id)
@@ -106,6 +111,7 @@ const openParent =
       if (!resume && choice._tag === "Failure") return blocked(id, choice.failure.message)
       if (!unchangedRoot(source, yield* read(id))) return blocked(id)
       const options = sessionFlags(
+        guard,
         choice._tag === "Success" ? choice.success.child : undefined,
         settings,
       )
@@ -119,47 +125,48 @@ const openParent =
       const { thread } = yield* opened(raw)
       if (!matchesOpen(source, thread, resume)) return blocked(id)
       const parent = yield* read(thread.id)
-      if (!matchesParent(parent, source) || !(yield* installed(server, parent))) return blocked(id)
+      if (!matchesParent(parent, source) || !(yield* installed(server, guard, parent)))
+        return blocked(id)
       if (!resume) {
         yield* nameParent(server, parent.id, COORDINATION)
-        if (!(yield* recheck(server, read, parent))) return blocked(id)
+        if (!(yield* recheck(server, guard, read, parent))) return blocked(id)
       }
       return guarded(parent.id, choice)
     }).pipe(Effect.mapError(failed))
-
-// Windows folders compare without case or separator style; the server may normalize either.
-const sameFolder = (left: string, right: string) =>
-  left.replaceAll("/", "\\").toLowerCase() === right.replaceAll("/", "\\").toLowerCase()
 
 const refused = (message = "Contrôle local non confirmé.") =>
   Effect.fail(new SessionError({ reason: "unavailable", message }))
 
 /** The same dedicated parent as openParent, started in a project folder without a source chat. */
 const openTarget =
-  (server: AppServer["Service"], read: Service["read"]) =>
+  (server: AppServer["Service"], guard: LocalGuard, read: Service["read"]) =>
   (target: GuardedTarget, settings?: GuardedSessionOptions) =>
     Effect.gen(function* () {
-      if (!/^[a-z]:[\\/]/iu.test(target.cwd) || managedWorktree.test(target.cwd))
+      if (!guard.localFolder.test(target.cwd) || managedWorktree.test(target.cwd))
         return yield* refused("Ce dossier ne peut pas accueillir une session encadrée.")
       const choice = yield* Effect.result(coordinationModels(server, target.model))
       if (choice._tag === "Failure") return yield* refused(choice.failure.message)
       const raw = yield* server.request("thread/start", {
-        ...sessionFlags(choice.success.child, settings),
+        ...sessionFlags(guard, choice.success.child, settings),
         cwd: target.cwd,
         model: target.model,
       })
       const { thread } = yield* opened(raw)
-      if (!guardableRoot(thread) || !sameFolder(thread.cwd, target.cwd) || thread.turns.length > 0)
+      if (
+        !guardableRoot(thread) ||
+        !guard.sameFolder(thread.cwd, target.cwd) ||
+        thread.turns.length > 0
+      )
         return yield* refused()
       const parent = yield* read(thread.id)
       if (
         !canOpen(parent, false) ||
         parent.cwd !== thread.cwd ||
-        !(yield* installed(server, parent))
+        !(yield* installed(server, guard, parent))
       )
         return yield* refused()
       yield* nameParent(server, parent.id, target.name ?? COORDINATION)
-      if (!(yield* recheck(server, read, parent))) return yield* refused()
+      if (!(yield* recheck(server, guard, read, parent))) return yield* refused()
       return guarded(parent.id, choice)
     }).pipe(Effect.mapError((error) => (error instanceof SessionError ? error : failed())))
 
@@ -189,7 +196,13 @@ const worktreeSandbox = (readOnly: boolean) =>
       }
 
 const worktreeTurn =
-  (server: AppServer["Service"], read: Service["read"], host: Host, send: Send) =>
+  (
+    server: AppServer["Service"],
+    guard: LocalGuard,
+    read: Service["read"],
+    host: Host,
+    send: Send,
+  ) =>
   (readOnly: boolean): NonNullable<Service["startWorktreeTurn"]> =>
   (target, text, options) =>
     Effect.gen(function* () {
@@ -201,8 +214,8 @@ const worktreeTurn =
       const agent = yield* read(agentId)
       if (
         !ready(parent, agent, checkout.cwd) ||
-        !(yield* installed(server, agent)) ||
-        !(yield* installed(server, parent))
+        !(yield* installed(server, guard, agent)) ||
+        !(yield* installed(server, guard, parent))
       )
         return yield* failed()
       const settings =
@@ -222,7 +235,7 @@ const worktreeTurn =
 export const toolGuard = (
   server: AppServer["Service"],
   read: Service["read"],
-  host: Host,
+  { worktrees: host, guard }: GuardScope,
   send: Send,
 ) => {
   const protection: Service["protection"] = (id) =>
@@ -232,25 +245,25 @@ export const toolGuard = (
         !guardableRoot(t) ||
         t.status.type === "notLoaded" ||
         t.status.type === "systemError" ||
-        !(yield* installed(server, t))
+        !(yield* installed(server, guard, t))
       )
         return blocked(id)
       const choice = yield* Effect.result(coordinationModels(server, t.model))
-      return (yield* recheck(server, read, t)) ? guarded(id, choice) : blocked(id)
+      return (yield* recheck(server, guard, read, t)) ? guarded(id, choice) : blocked(id)
     }).pipe(Effect.orElseSucceed(() => blocked(id)))
 
-  const start = worktreeTurn(server, read, host, send)
+  const start = worktreeTurn(server, guard, read, host, send)
   return {
     provision: provisionAgent(server, read, send, (parent) =>
       canOpen(parent, false)
-        ? recheck(server, read, parent).pipe(Effect.orElseSucceed(() => false))
+        ? recheck(server, guard, read, parent).pipe(Effect.orElseSucceed(() => false))
         : Effect.succeed(false),
     ),
     operations: {
       protection,
-      createGuarded: openParent(server, read, false),
-      createGuardedAt: openTarget(server, read),
-      resumeGuarded: openParent(server, read, true),
+      createGuarded: openParent(server, guard, read, false),
+      createGuardedAt: openTarget(server, guard, read),
+      resumeGuarded: openParent(server, guard, read, true),
       startWorktreeTurn: start(false),
       startReadOnlyWorktreeTurn: start(true),
     },

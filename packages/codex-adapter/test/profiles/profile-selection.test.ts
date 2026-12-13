@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 
 import { selectProfile } from "../../src/profiles.ts"
+import { localGuards } from "../../src/sessions/guard-config.ts"
 
 const root = new URL("../../../../", import.meta.url)
 const windowOn = (platform: string) => ({ navigator: { platform } })
@@ -15,19 +16,21 @@ test("each build family selects its own profile and anything else falls back", (
   }
 })
 
-test("scoped worktrees need the exact 26.1209 build on Win32", () => {
+test("the exact 26.1209 build names the local guard of Win32 and MacIntel windows only", () => {
   const { profile } = selectProfile("26.1209.22210")
-  expect(profile.sessions.scopedWorktrees(windowOn("Win32"))).toBe(true)
-  for (const platform of ["MacIntel", "Linux x86_64", "win32", ""]) {
-    expect(profile.sessions.scopedWorktrees(windowOn(platform))).toBe(false)
+  expect(profile.sessions.localGuard(windowOn("Win32"))).toBe(localGuards.windows)
+  expect(profile.sessions.localGuard(windowOn("MacIntel"))).toBe(localGuards.macos)
+  for (const platform of ["Linux x86_64", "win32", "macintel", "MacPPC", "iPhone", ""]) {
+    expect(profile.sessions.localGuard(windowOn(platform))).toBeNull()
   }
-  expect(profile.sessions.scopedWorktrees(null)).toBe(false)
+  expect(profile.sessions.localGuard(null)).toBeNull()
 })
 
-test("the 26.1201 profile and the fallback never scope worktrees", () => {
+test("the 26.1201 profile and the fallback never name a local guard", () => {
   for (const version of ["26.1201.41126", "26.1209.22211", "unknown"]) {
     const { profile } = selectProfile(version)
-    expect(profile.sessions.scopedWorktrees(windowOn("Win32"))).toBe(false)
+    for (const platform of ["Win32", "MacIntel"])
+      expect(profile.sessions.localGuard(windowOn(platform))).toBeNull()
   }
 })
 
