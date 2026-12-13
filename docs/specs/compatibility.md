@@ -39,7 +39,7 @@ La campagne du 12 décembre a vérifié la barre de projets, le clic sur un mess
 
 **Qualification globale bloquée.** Sur 48 contrôles, 44 ont réussi et aucun n’est cassé. Trois observations manquent dans cette exécution après redémarrage, la présence d’un chat classé sous un projet, la notification de création de conversation et une demande d’approbation. Le contrôle `menu.page` est dégradé car l’ancien chemin des menus natifs est indisponible. Sur les 100 paires mesurées, 98 correspondent. Le menu diverge en clair et sombre sur la largeur minimale, le fond, le flou, l’ombre et la taille de police du conteneur. Le kit conserve des menus opaques conformément au choix de design. Ces différences restent visibles dans le verdict strict.
 
-Points de contrôle du dépôt — [lancement](../../apps/patcher/src/distributions/windows/copy/launch.ts), [verdict de doctor](../../apps/patcher/src/distributions/windows/copy/doctor.ts), [sondes](../../packages/codex-adapter/src/conformance/run.ts), [ordre d’injection](../../packages/loader/test/inject.test.ts), [cycle d’une ancre](../../packages/codex-adapter/test/adapter.test.tsx) et [captures du kit](../../tools/visual/src/scenarios.ts).
+Points de contrôle du dépôt — [lancement](../../apps/patcher/src/distributions/windows/copy/launch.ts), [verdict de doctor](../../apps/patcher/src/distributions/windows/copy/doctor.ts), [sondes](../../packages/codex-adapter/src/conformance/run.ts), [ordre d’injection](../../packages/loader/test/inject.test.ts), [cycle d’une ancre](../../packages/codex-adapter/test/adapter.test.tsx) et [captures du kit](../../tools/visual/src/scenarios/scenarios.ts).
 
 ## Périmètre du contrôle implémenté
 

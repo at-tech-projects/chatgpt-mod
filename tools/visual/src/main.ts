@@ -3,9 +3,9 @@ import { Console, Effect, Layer, Option, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
+import { runVisual } from "./capture/run.ts"
 import { files } from "./platform.ts"
-import { runVisual } from "./run.ts"
-import { VisualRegression } from "./scenarios.ts"
+import { VisualRegression } from "./scenarios/scenarios.ts"
 import { snapshotTheme } from "./snapshot.ts"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..")))

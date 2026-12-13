@@ -28,7 +28,7 @@ Si l’interface change, l’opérateur peut redemander la contribution Expérie
 
 ## Validation
 
-Le [scénario sans IA](../../../plugins/orchestrator/test/parallel.e2e.test.ts) vérifie la répartition des missions, le redémarrage, la correction ciblée, la pause et l’arrêt. L’[essai Windows](corrections.md) a conduit deux tickets de deux spécialistes chacun jusqu’à la revue locale. Le redémarrage et la reprise manuelle ont été nécessaires après deux refus explicites de création d’agent.
+Le [scénario sans IA](../../../plugins/orchestrator/test/e2e/parallel.e2e.test.ts) vérifie la répartition des missions, le redémarrage, la correction ciblée, la pause et l’arrêt. L’[essai Windows](corrections.md) a conduit deux tickets de deux spécialistes chacun jusqu’à la revue locale. Le redémarrage et la reprise manuelle ont été nécessaires après deux refus explicites de création d’agent.
 
 ## Matrice de vérification
 

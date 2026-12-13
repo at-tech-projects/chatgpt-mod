@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem } from "effect"
 
-import { buildPage } from "../src/build.ts"
+import { buildPage } from "../src/scenarios/build.ts"
 
 const fixture = {
   appVersion: "26.1201.41126",

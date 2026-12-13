@@ -82,7 +82,7 @@ Tolérances : 0,5 px ; 3/255 par canal de couleur (couleurs converties en sRGB p
 
 `tools/visual` : la galerie de la preview, sept onglets × deux thèmes + menu, liste et infobulle ouverts (17 scénarios), rendue avec le thème Codex figé dans un Chromium headless (Edge, sinon Chrome, sinon `CHATGPT_MOD_BROWSER`). Références : `tools/visual/references/*.png` ; en cas d'écart, `tools/visual/.output/<scénario>.actual.png` et `.diff.png` (pixels changés en rouge, [exemple](../assets/fidelity/visual-diff-example.png)). Seuils : 24/255 par canal, 0,1 % des pixels.
 
-Pour ajouter un état de la galerie, déclarer un scénario dans `tools/visual/src/scenarios.ts` (onglet, thème, script d’action). La hauteur de la galerie suit le contenu.
+Pour ajouter un état de la galerie, déclarer un scénario dans `tools/visual/src/scenarios/scenarios.ts` (onglet, thème, script d’action). La hauteur de la galerie suit le contenu.
 
 ### Références macOS
 
@@ -101,7 +101,7 @@ Les 37 captures incluent les scénarios hors ligne d’Orchestrator. Elles couvr
 
 ### Scénarios hors ligne des plugins
 
-Le runner découvre les fichiers `plugins/*/test/<nom>.visual.ts` et `plugins/examples/*/test/<nom>.visual.ts` du dépôt. Chaque fichier est une entrée navigateur autonome, compilée en développement pour `React.act` et `testCore`. Utiliser des données synthétiques, sans réseau ni import de `bun:test`. Le scénario monte son interface dans le corps de la page et attend ses interactions avec `await` au niveau du module.
+Pour chaque plugin officiel (`plugins/*/`) ou exemple (`plugins/examples/*/`), le runner découvre les fichiers `<nom>.visual.ts` dans `test/visual/` et directement dans `test/`. Déplacer un scénario entre ces deux dossiers conserve son nom et celui de ses références. Chaque fichier est une entrée navigateur autonome, compilée en développement pour `React.act` et `testCore`. Utiliser des données synthétiques, sans réseau ni import de `bun:test`. Le scénario monte son interface dans le corps de la page et attend ses interactions avec `await` au niveau du module.
 
 Le navigateur applique le thème figé avant le module et conserve une fenêtre de **960 × 800**. La page signale `__visualReady` après la fin du module, le chargement des polices et deux trames. Une attente expirée, une page vide ou un filtre sans correspondance font échouer la commande.
 

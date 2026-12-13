@@ -1,12 +1,12 @@
 import { Tabs } from "@chatgpt-mod/ui"
 
-import { ButtonsGallery } from "./buttons.tsx"
-import { FidelityGallery } from "./fidelity.tsx"
-import { FormsGallery } from "./forms.tsx"
-import { IconsGallery } from "./icons.tsx"
-import { ListsGallery } from "./lists.tsx"
-import { OverlaysGallery } from "./overlays.tsx"
-import { TokensGallery } from "./tokens.tsx"
+import { ButtonsGallery } from "./tabs/buttons.tsx"
+import { FidelityGallery } from "./tabs/fidelity.tsx"
+import { FormsGallery } from "./tabs/forms.tsx"
+import { IconsGallery } from "./tabs/icons.tsx"
+import { ListsGallery } from "./tabs/lists.tsx"
+import { OverlaysGallery } from "./tabs/overlays.tsx"
+import { TokensGallery } from "./tabs/tokens.tsx"
 
 const GALLERY_TABS = [
   { value: "tokens", label: "Jetons", content: <TokensGallery /> },
