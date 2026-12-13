@@ -4,7 +4,7 @@ import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import { automationCommand } from "../src/mac-automation.ts"
+import { automationCommand } from "../src/distributions/macos/automation.ts"
 test.skipIf(navigator.platform !== "MacIntel")(
   "automation removes only its disposable database on child failure",
   async () => {

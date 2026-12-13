@@ -1,7 +1,9 @@
-import { PLUGINS_ENV } from "@chatgpt-mod/protocol"
-import { Config, Context, Effect, Layer, Path } from "effect"
+import { Context, type Path } from "effect"
 
-/** Where the patcher reads builds and writes installed copies (docs/specs/patcher.md). */
+/**
+ * Where the patcher reads builds and writes installed copies (docs/specs/patcher.md). Each
+ * distribution provides its own implementation, chosen by main.ts before reading configuration.
+ */
 export class Layout extends Context.Service<
   Layout,
   {
@@ -26,38 +28,6 @@ export class Layout extends Context.Service<
   }
 >()("@chatgpt-mod/patcher/Layout") {}
 
-export const LayoutLive = Layer.effect(
-  Layout,
-  Effect.gen(function* () {
-    const path = yield* Path.Path
-    const localAppData = yield* Config.String("LOCALAPPDATA")
-    const appData = yield* Config.String("APPDATA")
-    const profile = yield* Config.String("USERPROFILE").pipe(Config.withDefault(""))
-    const codexHome = yield* Config.String("CODEX_HOME").pipe(
-      Config.withDefault(path.join(profile, ".codex")),
-    )
-    const root = yield* Config.String("CHATGPT_MOD_HOME").pipe(
-      Config.withDefault(path.join(localAppData, "chatgpt-mod")),
-    )
-    const pluginsDir = yield* Config.String(PLUGINS_ENV).pipe(
-      Config.withDefault(path.join(appData, "chatgpt-mod", "plugins")),
-    )
-    const dist = yield* Config.String("CHATGPT_MOD_DIST").pipe(
-      Config.withDefault(path.resolve(import.meta.dir, "..", "..", "..", "dist")),
-    )
-    return {
-      root,
-      appDir: (storeVersion) => path.join(root, `app-${storeVersion}`),
-      profileDir: path.join(root, "profile"),
-      loaderDir: path.join(root, "loader"),
-      manifestFile: path.join(root, "install.json"),
-      reportsDir: path.join(root, "reports"),
-      codexConfigFile: path.join(codexHome, "config.toml"),
-      localDataDir: localAppData,
-      roamingDataDir: appData,
-      pluginsDir,
-      distLoaderDir: path.join(dist, "loader"),
-      distPluginsDir: path.join(dist, "plugins"),
-    }
-  }),
-)
+/** `dist/` at the repository root, the output of `bun run build`, located from this file. */
+export const repositoryDist = (path: Path.Path) =>
+  path.resolve(import.meta.dir, "..", "..", "..", "dist")

@@ -98,7 +98,7 @@ Format ASAR : `[u32 4][u32 taille du pickle d'en-tête]`, puis le pickle `[u32 t
 4. Réécrire l'en-tête (`JSON.stringify`), recalculer le bourrage et les tailles du pickle.
 5. Remplacer dans `ChatGPT.exe` le SHA-256 hexadécimal de l'ancien en-tête par celui du nouveau. Échec (`ExeHashError`) si le hash n'apparaît pas exactement une fois.
 
-La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effect) : `asar.ts`, `patch-entry.ts`, `exe.ts`, `bootstrap.ts`. `patch-app.ts` lit les originaux dans le dossier Store et écrit dans la copie.
+La logique est pure (aucune entrée/sortie, hash via le service `Crypto` d'Effect) : `archive/asar.ts`, `archive/patch-entry.ts`, `archive/exe.ts`, `archive/bootstrap.ts`. `distributions/windows/patch-app.ts` lit les originaux dans le dossier Store et écrit dans la copie.
 
 ## Stub de démarrage
 

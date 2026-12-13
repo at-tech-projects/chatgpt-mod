@@ -4,12 +4,12 @@ import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem, Layer, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
-import { renderBootstrap, withBootstrap } from "../src/bootstrap.ts"
-import { replaceHeaderHash } from "../src/exe.ts"
+import { renderBootstrap, withBootstrap } from "../src/archive/bootstrap.ts"
+import { replaceHeaderHash } from "../src/archive/exe.ts"
+import { patchMainEntry } from "../src/archive/patch-entry.ts"
+import { isMacOS } from "../src/distributions/macos/source.ts"
+import { StoreApp, StoreAppLive } from "../src/distributions/windows/store.ts"
 import { sha256Hex } from "../src/hash.ts"
-import { isMacOS } from "../src/macos.ts"
-import { patchMainEntry } from "../src/patch-entry.ts"
-import { StoreApp, StoreAppLive } from "../src/store.ts"
 
 const live = Bun.env["CHATGPT_MOD_LIVE"] === "1"
 const platform = StoreAppLive.pipe(Layer.provideMerge(BunServices.layer))
