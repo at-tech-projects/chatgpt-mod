@@ -17,3 +17,9 @@ export {
   useAgentSettings,
 } from "./agent.ts"
 export { openAgentEvidence } from "./agent-evidence.ts"
+export {
+  lastPublicTurnCommand,
+  lastPublicTurnMessage,
+  type PublicTurnItem,
+  publicTurnItems,
+} from "./public-turn-items.ts"

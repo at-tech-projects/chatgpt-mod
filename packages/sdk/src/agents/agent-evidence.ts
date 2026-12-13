@@ -5,6 +5,7 @@ import { defineStore, openStorage, type StorageClient, type StorageError } from 
 import { AgentJob } from "./agent-jobs.ts"
 import { agentResult } from "./agent-queries.ts"
 import { type AgentJobError, type AgentScope, Id, issue } from "./agent-scope.ts"
+import { publicTurnItems } from "./public-turn-items.ts"
 
 type Action<A> = Effect.Effect<A, AgentJobError | StorageError | SessionError>
 
@@ -40,27 +41,6 @@ const conflicts = {
   times: 2,
   while: (error: AgentJobError | SessionError | StorageError) =>
     error._tag === "StorageError" && error.code === "Conflict",
-}
-
-// Copy only the public evidence fields, without prompts, reasoning or command output.
-const project = (turn: SessionTurn) => {
-  const items: (typeof Item.Type)[] = []
-  for (const item of turn.items) {
-    if (item.kind === "agent-message") items.push({ kind: item.kind, id: item.id, text: item.text })
-    if (item.kind === "command") {
-      const { kind, id, command, logicalCommand, status, exitCode } = item
-      items.push({
-        kind,
-        id,
-        command,
-        status,
-        exitCode,
-        output: null,
-        ...(logicalCommand === undefined ? {} : { logicalCommand }),
-      })
-    }
-  }
-  return items
 }
 
 // Older proofs contain only the raw command. Compare all recorded fields and keep the
@@ -135,7 +115,7 @@ const snapshot = (scope: AgentScope, job: AgentJob, turn: SessionTurn) => ({
   jobId: job.id,
   agentId: job.agentId,
   turnId: turn.id,
-  items: project(turn),
+  items: Array.from(publicTurnItems(turn)),
   retired: false,
 })
 
@@ -237,7 +217,8 @@ export function openAgentEvidence({ chatId, projectId }: AgentScope) {
         if (!verify) return restored(proof)
         const live = yield* Effect.result(agentResult(sessions, job, observed))
         if (live._tag === "Success") {
-          if (!matchesLive(proof.items, project(live.success))) return yield* issue("Unconfirmed")
+          if (!matchesLive(proof.items, Array.from(publicTurnItems(live.success))))
+            return yield* issue("Unconfirmed")
           return restored(proof)
         }
         // Deletion or retirement can race the live read. Only a durable marker permits reuse.

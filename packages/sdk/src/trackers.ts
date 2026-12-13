@@ -22,6 +22,10 @@ export const TrackerSource = Schema.Union([
 ])
 export type TrackerSource = typeof TrackerSource.Type
 
+/** Source identity within a project. */
+export const trackerSourceKey = (source: TrackerSource): string =>
+  source.kind === "github" ? "github/" + source.repo.toLowerCase() : source.kind
+
 const Content = {
   title: Text.check(
     Schema.isBetweenLength(1, 256),
