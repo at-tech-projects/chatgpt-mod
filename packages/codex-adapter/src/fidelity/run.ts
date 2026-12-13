@@ -64,12 +64,23 @@ const measureReference = (
   reference: FidelityReference,
   theme: Theme,
   read: ColorReader,
+  opened: unknown,
 ) =>
   Effect.gen(function* () {
-    const element = firstVisible(ctx.doc, reference.codex)
+    const element =
+      reference.scene === "menu"
+        ? opened instanceof HTMLElement &&
+          opened.matches(reference.codex) &&
+          opened.getClientRects().length > 0
+          ? opened
+          : undefined
+        : firstVisible(ctx.doc, reference.codex)
     if (element === undefined) return noReference(reference.id, reference.scene, theme)
     const prepare = reference.sample === "tooltip" ? hover : undefined
-    const sample = SAMPLES[reference.sample]()
+    const sample =
+      reference.sample === "switch" && reference.matchChecked === true
+        ? SAMPLES.switch(element.getAttribute("aria-checked") === "true")
+        : SAMPLES[reference.sample]()
     const measured = yield* measurePair(element, sample, reference.parts, read, prepare)
     return { id: reference.id, scene: reference.scene, theme, ...measured } satisfies PairResult
   })
@@ -85,10 +96,10 @@ const measureScene = (
     Effect.scoped(
       Effect.gen(function* () {
         yield* ctx.scenes.theme(theme)
-        yield* open
+        const opened = yield* open
         const references = ctx.profile.fidelity.references.filter((item) => item.scene === scene)
         const pairs = yield* Effect.forEach(references, (reference) =>
-          measureReference(ctx, reference, theme, read),
+          measureReference(ctx, reference, theme, read, opened),
         )
         return scene === "home" ? [...(yield* measureButtons(ctx, theme, read)), ...pairs] : pairs
       }),

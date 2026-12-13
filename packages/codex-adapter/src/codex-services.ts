@@ -2,8 +2,10 @@ import type {
   AgentSettings,
   AppServer,
   Approvals,
+  ChatNavigation,
   Composer,
   ConversationState,
+  SessionSurfaces,
   Workspace,
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
@@ -14,7 +16,8 @@ import { makeComposer } from "./composer.ts"
 import type { DomWatcher } from "./dom.ts"
 import type { BuildProfile } from "./profiles.ts"
 import { makeRpcCalls, type RpcCalls } from "./rpc-port.ts"
-import { type CoreBridge, makeTraffic, type Traffic } from "./traffic-live.ts"
+import { publishSessionServices } from "./session-services.ts"
+import { type CoreBridge, makeTraffic, type ModuleCache, type Traffic } from "./traffic-live.ts"
 
 /**
  * Requests are intercepted on both paths the page uses: the RPC call carrying app-server
@@ -60,8 +63,10 @@ const portPrototype = (view: Window): object => {
 }
 
 interface CodexServices {
+  readonly surfaces: SessionSurfaces["Service"]
   readonly appServer: AppServer["Service"]
   readonly conversation: ConversationState["Service"]
+  readonly chatNavigation: ChatNavigation["Service"]
   /** `seen`: approval requests decoded, read by the conformance probe. */
   readonly approvals: Approvals["Service"] & { readonly seen: () => number }
   readonly composer: Composer["Service"]
@@ -78,22 +83,33 @@ export const makeCodexServices = (
   profile: BuildProfile,
   watcher: DomWatcher,
   bridge: CoreBridge | undefined,
-  core: CoreParts,
+  core: CoreParts & { readonly exact: boolean; readonly modules: ModuleCache | undefined },
 ) =>
   Effect.gen(function* () {
     const doc = view.document
-    const traffic = yield* makeTraffic(view, profile, bridge)
+    const traffic = yield* makeTraffic(view, profile, bridge, core.modules)
     const rpc = yield* makeRpcCalls(portPrototype(view))
-    const { workspace, conversation, approvals } = yield* makeChatServices(
+    const { workspace, conversation, approvals, chatNavigation } = yield* makeChatServices(
       view,
       profile,
       watcher,
       { traffic, rpc },
       core,
     )
-    return {
-      appServer: appServer(traffic, rpc, profile),
+    const services = yield* publishSessionServices(
+      doc,
+      profile,
+      watcher,
+      bridge,
+      core.exact,
       conversation,
+      appServer(traffic, rpc, profile),
+      workspace,
+    )
+    return {
+      ...services,
+      conversation,
+      chatNavigation,
       approvals,
       composer: yield* makeComposer(doc, profile, rpc, watcher),
       workspace,

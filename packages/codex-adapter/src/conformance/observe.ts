@@ -1,7 +1,10 @@
 import { Effect, Schema } from "effect"
 
+import type { makeCodexServices } from "../codex-services.ts"
+import type { BuildProfile } from "../profiles.ts"
 import { ThreadFlags } from "../protocol.ts"
 import type { RpcCalls } from "../rpc-port.ts"
+import { makeScenes } from "../scenes.ts"
 import type { Traffic } from "../traffic.ts"
 
 /** Traffic the core has decoded since it started: proof that its decoders match the build. */
@@ -14,7 +17,7 @@ export interface Observed {
 
 const isThreadFlags = Schema.is(ThreadFlags)
 
-export const observeTraffic = (rpc: RpcCalls, traffic: Traffic) =>
+const observeTraffic = (rpc: RpcCalls, traffic: Traffic) =>
   Effect.gen(function* () {
     const observed: Observed = { rpc: new Map(), window: 0, threads: 0 }
     yield* rpc.listen((method) => {
@@ -29,4 +32,21 @@ export const observeTraffic = (rpc: RpcCalls, traffic: Traffic) =>
     })
     yield* traffic.results(count)
     return observed
+  })
+
+export type ProbeServices = Effect.Success<ReturnType<typeof makeCodexServices>>
+
+/** Subscribe once at setup. The read-only request stays lazy until the probe actually runs. */
+export const observeCore = (doc: Document, profile: BuildProfile, core: ProbeServices) =>
+  Effect.gen(function* () {
+    const observed = yield* observeTraffic(core.rpc, core.traffic)
+    const request = core.traffic.request(profile.conformance.request, {}).pipe(
+      Effect.as(null),
+      Effect.catch((error) => Effect.succeed(error.message)),
+      Effect.timeoutOrElse({
+        duration: "5 seconds",
+        orElse: () => Effect.succeed("no response in 5 s"),
+      }),
+    )
+    return { observed, request, scenes: makeScenes(doc, profile), approvals: core.approvals.seen }
   })

@@ -15,6 +15,9 @@ export interface CoreBridge {
     interceptor: (reply: unknown) => unknown,
   ) => () => void
   readonly channels: {
+    readonly storage?: string
+    readonly worktree?: string
+    readonly worktreeAccess?: string
     readonly settingsWrite: string
     readonly settingsChanged: string
     readonly windowOpen: string

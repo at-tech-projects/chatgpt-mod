@@ -18,6 +18,14 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 - Toute connaissance du build Codex vit dans `packages/codex-adapter`, dans un profil par build (`src/profiles.ts`), couverte par une fixture de contrat (`test/fixtures`).
 - Nouvelle capacité : contrat dans `packages/sdk` (ancre, service, hook), implémentation dans l'adaptateur, fake dans `@chatgpt-mod/sdk/testing`, puis seulement le plugin.
 
+## Documentation obligatoire
+
+- Toute modification, suppression ou addition dans `packages/sdk/src/` ou `packages/sdk/package.json` s’accompagne dans la même livraison d’une mise à jour des références techniques sous `docs/specs/` ou `docs/sdk/`. Décrire les signatures, les prérequis, les cas d’erreur, les limites par build et la migration si nécessaire. Pour un changement interne, préciser la garantie observable et le test qui la protège. Un ADR documente une décision d’architecture en complément.
+- Un plugin officiel occupe `plugins/<id>/` et maintient son guide dans `plugins/<id>/docs/index.md`, avec ses pages complémentaires à côté. Toute évolution visible du plugin doit être décrite dans son guide. Écrire pour les personnes qui utilisent le plugin, avec parcours, décisions, effets sur les données, limites et récupération. Les exemples de `plugins/examples/` restent des exemples de développement.
+- Le portail découvre automatiquement les manifestes des plugins officiels et leurs guides. Garder une seule source par page. Aucun import de code du plugin pour construire la documentation, ni copie du guide dans le site, ni liste manuelle à maintenir. Même catalogue pour la navigation, la recherche et les pages destinées aux agents.
+- Exécuter `bun run docs:check` et `bun run check`. Avant un commit, vérifier aussi `bun run docs:check --staged`. Pour comparer une branche déjà commitée, passer `--base <commit-de-départ>`. Le contrôle du diff détecte les oublis, la revue vérifie que la documentation correspond au comportement livré. Voir le [contrat des guides](docs/specs/documentation.md) et la [feuille de route](docs/roadmap.md).
+- Pour une nouvelle capacité de plugin, ajouter un scénario via le [simulateur sans IA](docs/specs/testing-plugins.md) lorsque la fonctionnalité est couverte. Distinguer une capacité simulée d’une garantie démontrée par le moteur officiel. Vérifier le [portail React](apps/docs/) avec `bun run docs:build`.
+
 ## Architecture
 
 - Graphe des workspaces : ADR 0001, imposé par `no-restricted-imports` dans `.oxlintrc.json`. Ajouter une arête = modifier ce fichier et écrire un ADR court.
@@ -35,8 +43,9 @@ Framework de mods pour l'app desktop Codex (Windows, paquet Store `OpenAI.Codex`
 
 ## Commandes
 
-- `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Le hook pre-push (`bun run hooks:install`) ne le remplace pas.
-- `bun run build`, `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop|repair-config|prune>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
+- `bun run check` avant de déclarer un travail terminé (format, typecheck, lint type-aware, Knip ×2, tests). Les hooks de pré-commit et de pré-push (`bun run hooks:install`) complètent cette vérification.
+- `bun run build`, `bun run codex-mod add <plugin_name>` (registre local signé), `bun run dev -- --port 9333`, `bun run chatgpt-mod <detect|install|status|launch|doctor|stop|repair-config|prune>`, `bun run devtools <status|eval|shot|reload> --port 9333`.
 - Fidélité et régressions ([docs/specs/fidelity.md](docs/specs/fidelity.md)) : `bun run chatgpt-mod doctor` (conformité du cœur et fidélité du kit sur le build installé, rapports dans `<racine>\reports\<version>`), `bun run test:visual` / `bun run visual:update` (suite visuelle opt-in, hors de `check`), `bun run visual:snapshot --port <port>` (refiger le thème Codex). Un changement voulu du rendu du kit s'accompagne de `visual:update` et du commit des références.
 - Nouveau build Codex : `doctor`, corriger le profil indiqué par chaque contrôle `broken`, relancer `doctor` ; les références de fidélité et les composants de Codex retrouvés par l'adaptateur sont dans le profil (`profile-*-ui.ts`).
+- Pour les sessions, `bun run test:session-live` lance le serveur du CLI Codex avec un profil jetable et un modèle simulé sur la boucle locale. `bun run test:session-store` utilise une copie temporaire vérifiée du CLI livré avec le Store. Voir [le contrôle des sessions](docs/specs/session-control.md) et [l’ADR 0025](docs/adr/0025-sessions-et-workflows.md).
 - Essai live : `bun run build`, `bun run chatgpt-mod install`, `bun run chatgpt-mod launch --debug-port 9333`, `bun run devtools status --port 9333`, puis `bun run chatgpt-mod stop`. Journal du main process : `%LOCALAPPDATA%\chatgpt-mod\loader\loader.log`.

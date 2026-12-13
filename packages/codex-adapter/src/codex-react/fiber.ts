@@ -58,7 +58,14 @@ const routerOf = (value: unknown): AppRouter | undefined => {
       }
 }
 
-export const routerAbove = (element: Element): AppRouter | undefined =>
-  providersAbove(element)
-    .map(({ value }) => routerOf(value))
-    .find((router) => router !== undefined)
+// A kit button inside a plugin root can match the selector before any native button.
+export const appContext = (doc: Document, selector: string) => {
+  for (const element of doc.querySelectorAll(selector)) {
+    const providers = providersAbove(element)
+    for (const { value } of providers) {
+      const router = routerOf(value)
+      if (router !== undefined) return { providers, router }
+    }
+  }
+  return null
+}

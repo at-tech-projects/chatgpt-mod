@@ -1,15 +1,11 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
-import { Console, Effect, Layer, Option, Path, Schema } from "effect"
+import { Console, Effect, Layer, Option, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
 import { runVisual } from "./run.ts"
+import { VisualRegression } from "./scenarios.ts"
 import { snapshotTheme } from "./snapshot.ts"
-
-class VisualRegression extends Schema.TaggedError<
-  VisualRegression,
-  { readonly brand: unique symbol }
->()("VisualRegression", { message: Schema.String }) {}
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..")))
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
@@ -31,10 +27,10 @@ const run = (update: boolean) => (options: { readonly only: Option.Option<string
   })
 
 const check = Command.make("check", { only }, run(false)).pipe(
-  Command.withDescription("Capture the gallery and compare it to the references"),
+  Command.withDescription("Compare gallery and plugin captures to their references"),
 )
 const update = Command.make("update", { only }, run(true)).pipe(
-  Command.withDescription("Capture the gallery and write the captures as references"),
+  Command.withDescription("Write gallery and plugin captures as references"),
 )
 const snapshot = Command.make(
   "snapshot-theme",

@@ -1,8 +1,9 @@
-import type { MenuTarget, MenuTargetKind } from "@chatgpt-mod/sdk"
+import type { MenuTarget, MenuTargetKind, SessionSurfaceName } from "@chatgpt-mod/sdk"
 import type { IconButtonProps } from "@chatgpt-mod/ui"
 
 import type { FidelityProfile } from "./fidelity/types.ts"
 import { codex26_1201 } from "./profile-26-1201.ts"
+import { codex26_1209 } from "./profile-26-1209.ts"
 
 /** Placement of one anchor instance: inserted into `parent` before `before` (null = append). */
 export interface AnchorTarget {
@@ -19,6 +20,8 @@ export type AnchorResolver = (doc: Document) => ReadonlyArray<AnchorTarget>
 
 /** Envelope fields of the messages exchanged between the app page and its main process. */
 interface TrafficProfile {
+  /** Builds using the local UI client instead of the legacy mcp-request envelope. */
+  readonly client?: { readonly module: string; readonly factory: string }
   /** Host id of the local app-server connection. */
   readonly hostId: string
   /** IPC channel carrying page → main messages (intercepted through the preload). */
@@ -96,7 +99,12 @@ export interface ReactProfile {
       { readonly selector: string; readonly props: ReadonlyArray<string> }
     >
   >
-  readonly routes: { readonly home: string; readonly settings: string }
+  readonly routes: {
+    readonly home: string
+    readonly settings: string
+    readonly localChat: (chatId: string) => string | null
+    readonly isSource: (path: string, chatId: string, scope: string) => boolean
+  }
   /** Module id of the icon library and, for each kit icon name, the app's icon name. */
   readonly icons: { readonly module: string; readonly names: Readonly<Record<string, string>> }
 }
@@ -119,6 +127,8 @@ export interface ConformanceProfile {
 export interface TabsProfile {
   /** Hint module id and panel id of the app's tab panel controller (found by shape). */
   readonly controller: { readonly module: string; readonly panel: string }
+  /** The shell either stores the split ratio or keeps it by configuration identity. */
+  readonly paneWidth: "stored" | { readonly separator: string; readonly panel: string }
   /** Hint module id of the tab type registry, and a tab kind the app always registers. */
   readonly registry: { readonly module: string; readonly probeKind: string }
   /** An element of the main view: the chat's scope is the nearest store context above it. */
@@ -210,6 +220,10 @@ export interface BuildProfile {
   /** Attributes whose changes must refresh anchors and state (besides added/removed nodes). */
   readonly watchedAttributes: ReadonlyArray<string>
   readonly composer: { readonly editor: string }
+  /** Exclusive targets must prove their identity independently of the active chat signal. */
+  readonly sessionSurfaces: Readonly<
+    Partial<Record<SessionSurfaceName, (doc: Document, chatId: string) => HTMLElement | null>>
+  >
   /** Projects listed in the sidebar, with the ids of the chats shown under each. */
   readonly sidebarProjects: (doc: Document) => ReadonlyArray<SidebarProjectInfo>
   /** Chat shown in the window, or null. */
@@ -226,8 +240,8 @@ export interface BuildProfile {
   readonly menus: MenuProfile
 }
 
-/** Newest first: an unknown build falls back to the first profile, with a diagnostic. */
-const PROFILES: ReadonlyArray<BuildProfile> = [codex26_1201]
+/** Keep the historical fallback for unknown builds, with exclusive surfaces disabled. */
+const PROFILES: ReadonlyArray<BuildProfile> = [codex26_1209, codex26_1201]
 
 export const selectProfile = (appVersion: string) => {
   const exact = PROFILES.find((profile) => profile.matches(appVersion))

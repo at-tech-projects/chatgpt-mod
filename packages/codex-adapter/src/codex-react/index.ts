@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import type { DomWatcher } from "../dom.ts"
 import type { BuildProfile } from "../profiles.ts"
-import { componentAbove, providersAbove } from "./fiber.ts"
+import { appContext, componentAbove } from "./fiber.ts"
 import { codexGlyphs } from "./glyphs.ts"
 import { type CodexReact, findCodexReact, loadModuleCache } from "./modules.ts"
 import { nativeButtonHost } from "./native-button.ts"
@@ -32,8 +32,7 @@ const makeUi = (doc: Document, profile: BuildProfile, react: CodexReact): CodexU
       .find((type) => type !== undefined)
   },
   withContexts: (element) => {
-    const anchor = doc.querySelector(profile.react.contextElement)
-    const providers = anchor === null ? [] : providersAbove(anchor)
+    const providers = appContext(doc, profile.react.contextElement)?.providers ?? []
     return providers.reduce(
       (child, { context, value }) => react.element(context, { value }, child),
       element,

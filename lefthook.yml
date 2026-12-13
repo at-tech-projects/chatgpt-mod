@@ -1,4 +1,8 @@
 glob_matcher: doublestar
+pre-commit:
+  jobs:
+    - name: documentation
+      run: bun run docs:check --staged
 pre-push:
   parallel: true
   jobs:

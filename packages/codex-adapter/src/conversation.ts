@@ -151,8 +151,17 @@ const makeState = (
 ) => {
   const memory = new Map<string, ChatMemory>()
   const current = writable<ConversationSnapshot>({ chatId: null, ...EMPTY })
+  // A freshly opened empty chat may have neither a sidebar row nor a first message.
+  // Keep the confirmed route only while the same router and native tab scope agree.
+  let route: (() => string | null) | undefined
+  const activeChat = () => {
+    const visible = profile.activeChat(doc)
+    const chatId = visible ?? route?.() ?? null
+    if (visible !== null || chatId === null) route = undefined
+    return chatId
+  }
   const publish = () => {
-    const chatId = profile.activeChat(doc)
+    const chatId = activeChat()
     const next = { chatId, ...(chatId === null ? EMPTY : (memory.get(chatId) ?? EMPTY)) }
     const before = current.get()
     const same =
@@ -170,7 +179,11 @@ const makeState = (
   }
   const item = (chatId: string, itemId: string) =>
     memory.get(chatId)?.items.find((entry) => entry.id === itemId)
-  return { current, publish, remember, item }
+  const confirmRoute = (read: () => string | null) => {
+    route = read
+    publish()
+  }
+  return { current, publish, remember, item, activeChat, confirmRoute }
 }
 
 const listedIn = (chats: Readable<Loadable<ReadonlyArray<Chat>>>) => (chatId: string) => {
@@ -222,7 +235,14 @@ export const makeConversation = (services: {
     })
     yield* watcher.subscribe(state.publish)
     state.publish()
-    return { current: state.current, scope, item: state.item, emit }
+    return {
+      current: state.current,
+      scope,
+      item: state.item,
+      emit,
+      activeChat: state.activeChat,
+      confirmRoute: state.confirmRoute,
+    }
   })
 
 export type ConversationCore = Effect.Success<ReturnType<typeof makeConversation>>

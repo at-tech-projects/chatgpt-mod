@@ -17,7 +17,7 @@ import * as ReactDom from "react-dom"
 import * as ReactDomClient from "react-dom/client"
 
 import { setFakeModules } from "./fixtures/fake-app-runtime.ts"
-import { startCore } from "./harness.ts"
+import { fixture, startCore } from "./harness.ts"
 
 beforeAll(() => {
   GlobalRegistrator.register()
@@ -121,12 +121,15 @@ const controller = {
 /** A tab type as the app's registry keeps it (the adapter registers the plugin tab type). */
 interface RegisteredType {
   readonly kind: string
+  readonly paneWidth?: (props: unknown) => Split | undefined
   readonly durableRoute?: {
     readonly serialize: (scope: unknown, props: unknown) => unknown
     readonly restore: (request: unknown) => Promise<boolean>
     readonly shouldPersist?: () => boolean
   }
 }
+
+type Split = { storageKey: string; defaultWidth: number } | { initialWidth(px: number): number }
 
 /** The app's registry of tab types, with the type it always registers. */
 const kinds = new Map<string, RegisteredType>()
@@ -269,8 +272,53 @@ test("a navigation entry opens the plugin tab in the app's strip, in full view",
   expect(layout()).toBe("full")
   expect(entry?.getAttribute("aria-current")).toBe("page")
   expect(kinds.has("chatgpt-mod:tab")).toBe(true)
+  expect(kinds.get("chatgpt-mod:tab")?.paneWidth?.(tabsOf(scope)[0]?.props)).toEqual({
+    defaultWidth: 336,
+    storageKey: "chatgpt-mod:inspector-width:v1",
+  })
   await core.close()
   expect(document.querySelector("[data-chatgpt-mod-navigation]")).toBeNull()
+})
+
+test("26.1209 gives the plugin a stable native pane without changing the review tab or its width", async () => {
+  const review = { tabId: "review", title: "Changes", isClosable: true, tabType: {} }
+  const scope = startApp([review])
+  const core = await startCore([boardPlugin, probePlugin], { appVersion: "26.1209.22210" })
+  try {
+    const tabs = tabsService()
+    await act(() => Effect.runPromise(tabs.open("board", "board")))
+    const props = tabsOf(scope)[1]?.props
+    const paneWidth = kinds.get("chatgpt-mod:tab")?.paneWidth
+    document.body.insertAdjacentHTML("beforeend", await fixture("tab-split-26.1209.html"))
+    const grip = document.querySelector('[role="separator"]')
+    const pane = paneWidth?.(props)
+    if (!grip || !pane || !("initialWidth" in pane)) throw new Error("Missing native split")
+    expect(pane.initialWidth(1280 - 260)).toBe(336)
+    expect(pane.initialWidth(780)).toBe(320)
+    expect(paneWidth?.({ plugin: "board", panel: "missing" })).toBeUndefined()
+    expect(layout()).toBe("split")
+    grip.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true }))
+    await settle()
+    expect(pane.initialWidth(1020)).toBe(406)
+    await act(() => Effect.runPromise(tabs.activate("review")))
+    grip.setAttribute("aria-valuenow", "600")
+    grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))
+    await settle()
+    expect(pane.initialWidth(1020)).toBe(406)
+    expect(tabsOf(scope)[0]).toBe(review)
+    expect(review.tabType).toEqual({})
+    await act(() => Effect.runPromise(tabs.activate("board/board")))
+    expect(paneWidth?.(props)).toBe(pane)
+    await act(() => Effect.runPromise(tabs.open("board", "board", { fullView: true })))
+    expect(layout()).toBe("full")
+    grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))
+    await settle()
+    expect(pane.initialWidth(1020)).toBe(406)
+    await act(() => Effect.runPromise(tabs.open("board", "board", { fullView: false })))
+    expect(layout()).toBe("split")
+  } finally {
+    await core.close()
+  }
 })
 
 test("saved plugin tabs come back: placeholder replaced, registry restore", async () => {

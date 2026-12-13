@@ -6,6 +6,8 @@ import { isObject, method, prop } from "../codex-react/reflect.ts"
 import { panelKey, type PanelRegistry } from "../panel-registry.ts"
 import { contentIsland, iconIsland } from "./content.tsx"
 import type { Controller, Registry } from "./native.ts"
+import type { Ctx } from "./state.ts"
+import { initialTabWidth, INSPECTOR_WIDTH } from "./width.ts"
 
 /** Kind of every plugin tab in the app's registry and in the layouts it saves per chat. */
 const PLUGIN_TAB_KIND = "chatgpt-mod:tab"
@@ -66,9 +68,29 @@ const makeRestore = (panels: PanelRegistry, openIn: OpenIn) => (request: unknown
     }),
   )
 
-const typeFields = (codex: CodexReact, panels: PanelRegistry, openIn: OpenIn) => ({
+/** Codex 26.1209 keys the live split ratio by the identity of this object. */
+const paneWidthFor = ({ panels, doc, profile }: Ctx) => {
+  const legacy = { defaultWidth: INSPECTOR_WIDTH, storageKey: "chatgpt-mod:inspector-width:v1" }
+  const widths = new WeakMap<RegisteredPanel, { initialWidth: (available: number) => number }>()
+  return (props: unknown) => {
+    const key = keyOfProps(props)
+    if (key === undefined) return
+    const panel = panels.get(key)
+    if (panel === undefined) return
+    if (profile.tabs.paneWidth === "stored") return legacy
+    let width = widths.get(panel)
+    if (width === undefined) {
+      width = { initialWidth: (available) => initialTabWidth(doc, key, available) }
+      widths.set(panel, width)
+    }
+    return width
+  }
+}
+
+const typeFields = (codex: CodexReact, ctx: Ctx, openIn: OpenIn) => ({
   kind: PLUGIN_TAB_KIND,
-  Component: contentIsland(codex, panels, keyOfProps),
+  Component: contentIsland(codex, ctx.panels, keyOfProps),
+  paneWidth: paneWidthFor(ctx),
   isAvailable: () => true,
   showInNewTabLauncher: false,
   dropDestinations: ["right"],
@@ -82,7 +104,7 @@ const typeFields = (codex: CodexReact, panels: PanelRegistry, openIn: OpenIn) =>
       payloadVersion: 1,
       params: paramsOf(props) ?? null,
     }),
-    restore: makeRestore(panels, openIn),
+    restore: makeRestore(ctx.panels, openIn),
   },
 })
 
@@ -94,7 +116,7 @@ const typeFields = (codex: CodexReact, panels: PanelRegistry, openIn: OpenIn) =>
 export const makePluginTabType = (
   codex: CodexReact,
   controller: Controller,
-  panels: PanelRegistry,
+  ctx: Ctx,
   registry: Registry | undefined,
 ): PluginTabType => {
   const TabIcon = iconIsland(codex, 16)
@@ -112,7 +134,7 @@ export const makePluginTabType = (
   }
   // The registry keeps the first type of a kind: a core reloaded in this page updates it.
   const existing = registry?.get(PLUGIN_TAB_KIND)
-  const fresh = typeFields(codex, panels, openIn)
+  const fresh = typeFields(codex, ctx, openIn)
   type = isObject(existing) ? Object.assign(existing, fresh) : fresh
   if (!isObject(existing)) registry?.register(type)
   return { openIn }

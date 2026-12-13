@@ -14,6 +14,8 @@ export class PageScriptError extends Schema.TaggedError<
 /** A loaded app:// page that accepts scripts (Electron webContents in production). */
 export interface AppPage {
   readonly url: string
+  /** Enabled bundles in this document, including setup calls during injection. */
+  readonly plugins?: Set<string>
   readonly run: (script: string) => Effect.Effect<unknown, PageScriptError>
 }
 
@@ -44,15 +46,15 @@ export const injectInto = (page: AppPage, settings: LoaderSettings) =>
       }),
     )
     for (const bundle of bundles) {
-      yield* page
-        .run(bundle.source)
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning(
-              `[chatgpt-mod] ${bundle.manifest.id} failed to run: ${error.message}`,
-            ),
-          ),
-        )
+      page.plugins?.add(bundle.manifest.id)
+      yield* page.run(bundle.source).pipe(
+        Effect.catch((error) => {
+          page.plugins?.delete(bundle.manifest.id)
+          return Effect.logWarning(
+            `[chatgpt-mod] ${bundle.manifest.id} failed to run: ${error.message}`,
+          )
+        }),
+      )
     }
     yield* Effect.logInfo(`[chatgpt-mod] ${bundles.length} plugin(s) injected into ${page.url}`)
   })

@@ -77,7 +77,7 @@ const openIn = (
     strip.update({
       tabs: known ? view.tabs : [...view.tabs, info],
       active: focus ? key : view.active,
-      fullView: focus && options.fullView === true ? true : view.fullView,
+      fullView: focus ? (options.fullView ?? view.fullView) : view.fullView,
     })
     return SUPPORTED
   })

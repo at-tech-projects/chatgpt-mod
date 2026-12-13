@@ -78,15 +78,29 @@ const mounter = (anchorId: "projects" | "unknown") =>
       ).pipe(Effect.tap((result) => Effect.sync(() => mounted.push(result)))),
   })
 
-test("the projects header anchor sits above the project list and survives re-renders", async () => {
-  const { statuses, close } = await start(VERIFIED, mounter("projects"))
-  expect(statuses.map((status) => status.state)).toEqual(["active", "active"])
-  expect(anchorHost()?.textContent).toBe("filter here")
-  rerenderSidebar()
-  await waitFor(() => {
-    expect(anchorHost()?.textContent).toBe("filter here")
-  })
-  await close()
+const headerSnapshot = () => ({
+  hosts: document.querySelectorAll('[data-chatgpt-mod-anchor="sidebar.projects-header"]').length,
+  aboveList: anchorHost()?.textContent ?? null,
+})
+
+test("the projects header mounts once, follows re-renders and survives a plugin restart", async () => {
+  const plugin = mounter("projects")
+  const { statuses, host, close } = await start(VERIFIED, plugin)
+  const visible = { hosts: 1, aboveList: "filter here" }
+  try {
+    expect(statuses.map((status) => status.state)).toEqual(["active", "active"])
+    expect(headerSnapshot()).toEqual(visible)
+    rerenderSidebar()
+    await waitFor(() => {
+      expect(headerSnapshot()).toEqual(visible)
+    })
+    await act(() => Effect.runPromise(host.unload(plugin.id)))
+    expect(headerSnapshot()).toEqual({ hosts: 0, aboveList: null })
+    await act(() => Effect.runPromise(host.load(plugin, {})))
+    expect(headerSnapshot()).toEqual(visible)
+  } finally {
+    await close()
+  }
   expect(document.querySelector("[data-chatgpt-mod-anchor]")).toBeNull()
 })
 

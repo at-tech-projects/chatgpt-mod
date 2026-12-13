@@ -10,6 +10,7 @@ export interface Check {
   readonly id: string
   readonly status: CheckStatus
   readonly detail: string
+  readonly source?: "observed" | "simulated" | "replayed"
   /** File (and key) to update, for checks that are not ok. */
   readonly fix?: string
 }
@@ -20,7 +21,8 @@ export const check = (
   detail: string,
   fix: string,
   failure: CheckStatus = "broken",
-): Check => (ok ? { id, status: "ok", detail } : { id, status: failure, detail, fix })
+): Check =>
+  ok ? { id, status: "ok", detail, source: "observed" } : { id, status: failure, detail, fix }
 
 export const anchorCheck = (
   doc: Document,
@@ -90,7 +92,7 @@ export const screenChecks = (doc: Document, profile: BuildProfile): ReadonlyArra
 
 const seen = (id: string, count: number, what: string, missing: string): Check =>
   count > 0
-    ? { id, status: "ok", detail: `${count} ${what}` }
+    ? { id, status: "ok", detail: `${count} ${what}`, source: "observed" }
     : { id, status: "skipped", detail: missing }
 
 /** Approvals and chat scope (docs/adr/0018, 0019); run on the home screen. */
@@ -151,7 +153,13 @@ export const reactChecks = (
       `${profile.source} (react.icons)`,
       "degraded",
     ),
-    { id: "react.native-button", status: "ok", detail: report.nativeButton },
+    check(
+      "react.native-button",
+      report.nativeButton !== "pending",
+      report.nativeButton,
+      fix,
+      "degraded",
+    ),
   ]
 }
 

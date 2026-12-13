@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
 
-const PluginId = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*$/u))
+export const PluginId = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*$/u))
 
 /** plugin.json, written by the build next to each plugin bundle. */
 export const PluginManifest = Schema.Struct({
@@ -20,6 +20,8 @@ const PluginEntry = Schema.Struct({
 
 /** User configuration file (config.json): per-plugin activation, configuration and settings. */
 export const ModConfig = Schema.Struct({
+  /** Main-process allowlist only. Never send repository roots in HostBoot. */
+  worktreeProjects: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   plugins: Schema.Record(Schema.String, PluginEntry).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),
   ),

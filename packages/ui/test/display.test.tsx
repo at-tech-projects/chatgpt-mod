@@ -70,6 +70,7 @@ test("list rows: the selected one is current, clicks reach the handler, actions 
       />
       <ListRow
         label="Theme"
+        emphasis
         meta="3"
         onClick={() => {
           opened.push("theme")
@@ -79,6 +80,9 @@ test("list rows: the selected one is current, clicks reach the handler, actions 
     </>,
   )
   expect(view.getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe("true")
+  const heading = view.getByRole("button", { name: /Theme/u })
+  expect(heading.dataset["emphasis"]).toBe("")
+  expect(heading.hasAttribute("aria-current")).toBe(false)
   await user().click(view.getByRole("button", { name: /Theme/u }))
   await user().click(view.getByRole("button", { name: "Pin theme" }))
   expect(opened).toEqual(["theme"])

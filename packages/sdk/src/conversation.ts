@@ -1,7 +1,8 @@
-import { Context } from "effect"
+import { Context, type Effect } from "effect"
 import { useSyncExternalStore } from "react"
 
 import type { ApprovalInfo } from "./approvals.ts"
+import type { Support } from "./composer.ts"
 import { type ChatScoped, defineChatEvent, defineEvent } from "./events.ts"
 import { useService } from "./react-services.tsx"
 import { type Readable, useReadable } from "./readable.ts"
@@ -14,7 +15,10 @@ export type ChatItem =
   | {
       readonly kind: "command"
       readonly id: string
+      /** Complete command as recorded by the host. */
       readonly command: string
+      /** Exact input when a single recorded action accounts for the entire wrapper argument. */
+      readonly logicalCommand?: string
       readonly status: string
       readonly exitCode: number | null
       readonly output: string | null
@@ -113,6 +117,18 @@ export class ConversationState extends Context.Service<
   ConversationState,
   { readonly current: Readable<ConversationSnapshot> }
 >()("@chatgpt-mod/sdk/ConversationState") {}
+
+/** Navigate within this window, without creating a chat, submitting a prompt or touching drafts. */
+export class ChatNavigation extends Context.Service<
+  ChatNavigation,
+  {
+    /** Supported only once the destination is on screen. Refuses a stale source. */
+    readonly open: (target: {
+      readonly from: string
+      readonly to: string
+    }) => Effect.Effect<Support>
+  }
+>()("@chatgpt-mod/sdk/ChatNavigation") {}
 
 /** The chat shown in this window, kept current by the core (inject `ConversationState`). */
 export const useConversation = () => useReadable(useService(ConversationState).current)

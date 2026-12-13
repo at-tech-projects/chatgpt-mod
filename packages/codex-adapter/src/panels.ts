@@ -4,17 +4,18 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
+import { addStyle } from "./dom.ts"
 import { panelKey as keyOf, type PanelRegistry } from "./panel-registry.ts"
+import { GRIP_STYLE, resizeSide } from "./tabs/width.ts"
 import type { CoreBridge } from "./traffic.ts"
 
-const sideStyle = (width = 440) =>
-  [
-    `position:fixed;top:48px;right:12px;bottom:12px;width:min(${width}px,calc(100vw - 24px))`,
-    "z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
-    "background:var(--color-surface-elevated,Canvas);color:var(--color-text,CanvasText)",
-    "border:1px solid var(--color-border,GrayText);border-radius:16px",
-    "box-shadow:0 16px 48px rgb(0 0 0 / 35%)",
-  ].join(";")
+const SIDE_STYLE = [
+  "position:fixed;top:48px;right:12px;bottom:12px;box-sizing:border-box;max-width:calc(100vw - 24px)",
+  "z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
+  "background:var(--color-surface-elevated,Canvas);color:var(--color-text,CanvasText)",
+  "border:1px solid var(--color-border,GrayText);border-radius:16px",
+  "box-shadow:0 16px 48px rgb(0 0 0 / 35%)",
+].join(";")
 const WINDOW_STYLE = [
   "position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;overflow:hidden",
   "background:var(--color-surface,Canvas);color:var(--color-text,CanvasText)",
@@ -26,6 +27,7 @@ const BODY_STYLE = "flex:1;min-height:0;overflow:auto"
 interface Shown {
   readonly element: HTMLElement
   readonly root: Root
+  readonly stopResize: (() => void) | undefined
 }
 
 const build = (
@@ -35,12 +37,16 @@ const build = (
   close: () => void,
 ) => {
   const element = doc.createElement("aside")
-  element.dataset["chatgptModPanel"] = keyOf(panel.owner.id, panel.id)
+  const key = keyOf(panel.owner.id, panel.id)
+  element.dataset["chatgptModPanel"] = key
   element.setAttribute("aria-label", panel.title)
-  element.setAttribute("style", placement === "side" ? sideStyle(panel.width) : WINDOW_STYLE)
+  element.setAttribute("style", placement === "side" ? SIDE_STYLE : WINDOW_STYLE)
   const body = doc.createElement("div")
   body.setAttribute("style", BODY_STYLE)
+  let stopResize: (() => void) | undefined
   if (placement === "side") {
+    element.id = `chatgpt-mod-panel-${key}`
+    stopResize = resizeSide(element, key, panel.title, panel.width)
     const header = doc.createElement("header")
     header.setAttribute("style", HEADER_STYLE)
     const title = doc.createElement("span")
@@ -61,7 +67,7 @@ const build = (
   doc.body.append(element)
   const root = createRoot(body)
   root.render(createElement(panel.component, {}))
-  return { element, root }
+  return { element, root, stopResize }
 }
 
 /** Panels shown in this window, and the "<plugin>/<panel>" keys of the open side panels. */
@@ -70,6 +76,7 @@ const makeShown = (doc: Document) => {
   const opened = writable<ReadonlyArray<string>>([])
   const hide = (key: string) => {
     const entry = shown.get(key)
+    entry?.stopResize?.()
     entry?.root.unmount()
     entry?.element.remove()
     shown.delete(key)
@@ -126,6 +133,7 @@ export const makePanels = (
 ) =>
   Effect.gen(function* () {
     const { opened, show, hide, hideAll } = makeShown(doc)
+    yield* addStyle(doc, GRIP_STYLE)
     yield* Effect.addFinalizer(() => Effect.sync(hideAll))
     const register = (panel: RegisteredPanel) =>
       Effect.acquireRelease(

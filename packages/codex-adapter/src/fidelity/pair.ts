@@ -47,7 +47,7 @@ export const measurePair = (
   sample: ReactElement,
   parts: ReadonlyArray<FidelityPart>,
   read: ColorReader,
-  prepare: (host: Element) => void = () => {},
+  prepare?: (host: Element) => void,
 ) =>
   Effect.gen(function* () {
     const codex = parts.map((part) => {
@@ -69,8 +69,11 @@ export const measurePair = (
       }),
       ({ host }) =>
         Effect.gen(function* () {
-          prepare(host)
-          yield* Effect.sleep("60 millis")
+          // Static samples are ready after flushSync. Hidden windows throttle every timer.
+          if (prepare !== undefined) {
+            prepare(host)
+            yield* Effect.sleep("60 millis")
+          }
           return parts.map((part, index): PartResult => {
             const kit = host.querySelector(part.kit)
             const values = codex[index] ?? null

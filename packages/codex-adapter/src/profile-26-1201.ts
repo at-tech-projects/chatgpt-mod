@@ -1,3 +1,4 @@
+import { agentComposer, agentSurface, CLIENT_THREAD } from "./profile-26-1201-composer.ts"
 import { MENUS_26_1201 } from "./profile-26-1201-menus.ts"
 import { TABS_26_1201 } from "./profile-26-1201-tabs.ts"
 import { CONFORMANCE_26_1201, FIDELITY_26_1201, REACT_26_1201 } from "./profile-26-1201-ui.ts"
@@ -94,21 +95,12 @@ const captionBar = (doc: Document) => {
   return one(menubar?.parentElement)
 }
 
-const composerToolbar = (doc: Document) =>
-  one(doc.querySelector('[data-composer-leading-controls="true"]'))
-
 /** Content column of the "Mods" settings page created by settings-page.ts. */
 const settingsSection = (doc: Document) =>
   one(doc.querySelector("[data-chatgpt-mod-settings-content]"))
 
 /** Thread ids are "<host>:<id>" in the sidebar. */
 const threadId = (value: string) => value.slice(value.indexOf(":") + 1)
-
-/**
- * A chat started in this window keeps a client key in the sidebar ("client-new-thread:<uuid>")
- * after the server created its thread (seen live on 2026-12-11).
- */
-const CLIENT_THREAD = "client-new-thread:"
 
 /** Thread of the messages on screen; other chats stay mounted but hidden. */
 const visibleThread = (doc: Document) => {
@@ -146,6 +138,15 @@ const sidebarEntries = (doc: Document): ReadonlyArray<SidebarProjectInfo> =>
       return [{ id, name: row.dataset["appActionSidebarProjectLabel"] ?? "", chatIds }]
     })
 
+// Compact composers reserve the leading column for the attachment button alone.
+const composerToolbar = (doc: Document) => {
+  const controls = doc.querySelectorAll('[data-composer-leading-controls="true"]')
+  const [target] = controls
+  if (controls.length !== 1 || !target || target.closest("[hidden],[inert]")) return []
+  const layout = target.closest<HTMLElement>("[data-composer-layout]")
+  return layout?.dataset["composerLayout"] === "multiline" ? one(target) : []
+}
+
 const INLINE = "display:inline-flex;align-items:center;gap:4px"
 
 export const codex26_1201: BuildProfile = {
@@ -160,6 +161,10 @@ export const codex26_1201: BuildProfile = {
     "message.actions": messageActions,
     "window.title-bar": titleBar,
     "window.caption-bar": captionBar,
+    "composer.above": (doc) => {
+      const layout = agentComposer(doc)
+      return one(layout?.parentElement, layout)
+    },
     "composer.toolbar": composerToolbar,
     "settings.section": settingsSection,
   },
@@ -175,10 +180,23 @@ export const codex26_1201: BuildProfile = {
   },
   watchedAttributes: [
     "data-app-action-sidebar-thread-active",
+    "data-app-action-sidebar-thread-id",
+    "data-response-update-thread",
+    "data-response-update-host",
+    "data-turn-key",
+    "data-composer-layout",
+    "data-composer-leading-controls",
+    "inert",
+    "hidden",
+    "data-composer-body",
+    "data-codex-composer",
+    "data-placeholder-is-label",
+    "contenteditable",
     "data-settings-panel-slug",
     "data-app-shell-workspace-layout",
   ],
   sidebarProjects,
+  sessionSurfaces: { agent: agentSurface },
   composer: { editor: '[contenteditable="true"][data-codex-composer]' },
   activeChat: (doc) => {
     const row = doc.querySelector<HTMLElement>('[data-app-action-sidebar-thread-active="true"]')

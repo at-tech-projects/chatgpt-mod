@@ -4,6 +4,16 @@ Paquets publics : `@chatgpt-mod/sdk` et `@chatgpt-mod/ui`. Règle : [ADR 0006](.
 
 ## Un plugin
 
+Pour les plugins qui contrôlent des conversations, consulter [les sessions et les agents](session-control.md), [les surfaces de remplacement](session-surfaces.md), [les workflows](workflows.md) et [le stockage](storage.md). Voir aussi les [copies en lecture seule](readonly-worktrees.md), la [fin de mission](agent-retirement.md) et la [libération des copies](worktree-release.md). Les [séquences d’Orchestrator](orchestrator-sequences.md) décrivent l’utilisation des services par le [plugin](../../plugins/orchestrator/src/index.tsx). Les principes d’extension sont définis par [l’ADR 0025](../adr/0025-sessions-et-workflows.md).
+
+## Tickets, protections et copies de travail
+
+- Injecter `Trackers` et ouvrir `yield* openTracker(projectId, source)`. Les trois discriminants sont `sqlite`, `markdown` et `github`. Le dernier exige `repo`. Parcourir `list(cursor)`, créer avec `create({ title, body, requestId })`, modifier avec `update(ticket)` en conservant la version. Réutiliser l’identifiant d’une même demande. La publication sur GitHub est une action externe explicite.
+- Avant de [déléguer une tâche](session-control.md), distinguer le routage vers un enfant de la protection du parent. L’adaptateur officiel ne garantit aucune interdiction d’écriture du parent sur un chat libre. Un plugin qui exige cette garantie conserve la lecture et refuse le travail.
+- Vérifier l’autorisation du projet avec `yield* worktreesAvailable(projectId, chatId)`. Si le projet est inconnu, une action explicite peut appeler `yield* requestWorktreeAccess(projectId, chatId)` avec `ConversationState`, `Sessions` et `Worktrees`. Le SDK lit le dossier du chat racine actif. Le processus principal affiche le chemin dans une confirmation native. Attendre `Available`, puis revérifier la protection, la cible et la disponibilité avant d’affecter un agent. Voir [le consentement local](../adr/0029-acces-depot.md).
+- Injecter `Worktrees`, `Sessions` et `Storage`. Conserver `yield* openAgentWorktrees({ projectId, chatId }, onError, onReleased)` dans la portée du plugin. Vérifier `available` et `owner(key)` avant de créer un enfant. Utiliser `acquire(agentId, key)` et `check(agentId, key)` avant le tour. `preflight(agentId, key)` contrôle la propreté de la copie et renvoie `base` et `head`. `retained` expose les nettoyages en attente. `onReleased` indique une libération confirmée. Voir [ADR 0027](../adr/0027-projets-et-worktrees.md).
+- `watchAutoCompaction({ chatId, threshold, rearmBelow, save, resume })` suit les événements dans la portée courante. `save` doit confirmer une sauvegarde durable. `resume` reçoit le tour du compactage confirmé.
+
 ```tsx
 import { Anchors, Composer, definePlugin, mount, Slots, useComposer } from "@chatgpt-mod/sdk"
 import { Button } from "@chatgpt-mod/ui"
@@ -65,30 +75,36 @@ Le module d'entrée exporte `plugin`. Dépendances autorisées : `@chatgpt-mod/s
 | `Anchors.Window.CaptionBar`      | —                                     | fin de la barre de la fenêtre, avant les boutons système    |
 | `Anchors.Sidebar.ProjectsHeader` | —                                     | au-dessus de la liste des projets                           |
 | `Anchors.Sidebar.ProjectRow`     | `{ projectId }`                       | fin du libellé de chaque projet                             |
-| `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche du composer                     |
+| `Anchors.Composer.Toolbar`       | —                                     | après les boutons de gauche en mode multiligne uniquement   |
 | `Anchors.Message.Actions`        | `{ messageId, chatId, turnId, role }` | fin de la barre d'actions de chaque message                 |
 | `Anchors.Settings.Section`       | —                                     | page « Mods » des Paramètres, une section titrée par plugin |
 
 ## Services et hooks
 
-| Service (à mettre dans `inject`) | Effect                                                                                                  | React                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `Events`                         | `on(event, handler, filtre?)`, `emit(event, payload)`, `defineEvent<A>(id)`                             | `useEvent(event, handler, filtre?)`                                                             |
-| `ConversationState`              | `.current` (`Readable<ConversationSnapshot>`)                                                           | `useConversation()` → `{ chatId, running, lastTurn, items }` ; `useActiveChat()` → id ou null   |
-| `Approvals`                      | `onApproval((request) => Approval.allow() \| deny() \| cancel() \| allowForSession() \| ask())`, `.log` | `useApprovalLog()`                                                                              |
-| `Composer`                       | `transformPrompt(fn)`, `.setDraft`, `.insert`, `.draft`                                                 | `useComposer()`, `usePromptTransform(fn)`                                                       |
-| `Workspace`                      | `.projects`, `.chats` (`Readable<Loadable<…>>`), `.refresh`                                             | `useProjects()`, `useChats({ projectId })`                                                      |
-| `AgentSettings`                  | `.current`, `.models`, `.update({ model, effort, speed })`                                              | `useAgentSettings()`                                                                            |
-| `Panels`                         | `registerPanel(definePanel({…}))`                                                                       | `usePanel(panel)` → `open("side" \| "window" \| "tab")`, `close`, `isOpen`                      |
-| `Tabs`                           | `registerTab(defineTab({…}))`, `openTab(tab)`, `.current`, `.activate`, `.close`                        | `useTabs()`, `useTab(tab)`, `useTabState(tab)`                                                  |
-| `Notifications`                  | `notify({ title, description, tone, duration })`                                                        | `useNotify()`                                                                                   |
-| `Settings`                       | —                                                                                                       | `useSetting(defineSetting(key, schema, défaut, ui?))` ; `settingsSection([...])` (avec `Slots`) |
-| `Slots`                          | `mount(anchor, Component)`                                                                              | —                                                                                               |
-| `Sidebar`                        | `.addFilter(filter)`                                                                                    | `useSidebarFilter(filter \| null)`                                                              |
-| `ContextMenu`                    | `contextMenu.add({ target, label, icon, when, onSelect, submenu })`                                     | `useContextMenuItem(item \| null)`                                                              |
-| `AppWindow`                      | `controlWindow(action, panel?)`                                                                         | `useWindowState(panel?)`, `useWindowControls(panel?)`                                           |
-| `Shortcuts`                      | `addShortcut({ keys, description, onPress })`                                                           | `useWindowShortcut(keys, onPress)`                                                              |
-| `AppServer` (avancé)             | `callAppServer("thread/list", { limit })`, `.request`, `.notifications`, `.interceptRequests`           | —                                                                                               |
+| Service (à mettre dans `inject`)         | Effect                                                                                                                         | React                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `Events`                                 | `on(event, handler, filtre?)`, `emit(event, payload)`, `defineEvent<A>(id)`                                                    | `useEvent(event, handler, filtre?)`                                                             |
+| `ConversationState`                      | `.current` (`Readable<ConversationSnapshot>`)                                                                                  | `useConversation()` → `{ chatId, running, lastTurn, items }` ; `useActiveChat()` → id ou null   |
+| `ChatNavigation`                         | `.open({ from, to })` → `Effect.Effect<Support>` pour afficher un chat local dans la fenêtre courante                          | `useService(ChatNavigation)`                                                                    |
+| `Approvals`                              | `onApproval((request) => Approval.allow() \| deny() \| cancel() \| allowForSession() \| ask())`, `.log`                        | `useApprovalLog()`                                                                              |
+| `Composer`                               | `transformPrompt(fn)`, `.setDraft`, `.insert`, `.draft`                                                                        | `useComposer()`, `usePromptTransform(fn)`                                                       |
+| `Workspace`                              | `.projects`, `.chats` (`Readable<Loadable<…>>`), `.refresh`                                                                    | `useProjects()`, `useChats({ projectId })`                                                      |
+| `AgentSettings`                          | `.current`, `.models`, `.update({ model, effort, speed })`                                                                     | `useAgentSettings()`                                                                            |
+| [`Sessions`](sessions.md)                | `.create`, `.loaded`, `.read`, `.children`, `.requireDelegation`, `.startTurn`, `.steerTurn`, `.interruptTurn`, `.onEvent`     | `useSessionEvent(chatId, handler)`                                                              |
+| [`SessionWorkflow`](session-control.md)  | `.forChat(id)` pour gérer objectifs, file, plans, revues et écoute                                                             | `useSessionWorkflow(chatId)`, `useWorkflowChange(chatId, handler)`                              |
+| [`Storage`](storage.md)                  | `openStorage({ projectId, chatId })`                                                                                           | `useStorage(scope)`                                                                             |
+| `Sessions` et `Storage`                  | [`openAgentJobs(scope)`](session-control.md) pour créer un enfant, déléguer, préciser, interrompre et rapprocher les résultats | `useAgentJobs(scope)`                                                                           |
+| [`SessionSurfaces`](session-surfaces.md) | `replaceSurface("agent", View)`                                                                                                | `useSessionSurface("agent")`                                                                    |
+| `Panels`                                 | `registerPanel(definePanel({…}))`                                                                                              | `usePanel(panel)` → `open("side" \| "window" \| "tab")`, `close`, `isOpen`                      |
+| `Tabs`                                   | `registerTab(defineTab({…}))`, `openTab(tab)`, `.current`, `.activate`, `.close`                                               | `useTabs()`, `useTab(tab)`, `useTabState(tab)`                                                  |
+| `Notifications`                          | `notify({ title, description, tone, duration })`                                                                               | `useNotify()`                                                                                   |
+| `Settings`                               | —                                                                                                                              | `useSetting(defineSetting(key, schema, défaut, ui?))` ; `settingsSection([...])` (avec `Slots`) |
+| `Slots`                                  | `mount(anchor, Component)`                                                                                                     | —                                                                                               |
+| `Sidebar`                                | `.addFilter(filter)`                                                                                                           | `useSidebarFilter(filter \| null)`                                                              |
+| `ContextMenu`                            | `contextMenu.add({ target, label, icon, when, onSelect, submenu })`                                                            | `useContextMenuItem(item \| null)`                                                              |
+| `AppWindow`                              | `controlWindow(action, panel?)`                                                                                                | `useWindowState(panel?)`, `useWindowControls(panel?)`                                           |
+| `Shortcuts`                              | `addShortcut({ keys, description, onPress })`                                                                                  | `useWindowShortcut(keys, onPress)`                                                              |
+| `AppServer` (avancé)                     | `callAppServer("thread/list", { limit })`, `.request`, `.notifications`, `.interceptRequests`                                  | —                                                                                               |
 
 Événements Codex (`Conversation.*`) : `ChatStarted`, `ChatRenamed`, `PromptSubmitted`, `TurnStarted`, `TurnCompleted`, `ItemStarted`, `ItemCompleted`, `DiffUpdated`, `ApprovalRequested`, `ActiveChanged`. Chaque événement de chat porte `chatId`, `origin` (`"user"` ou `"auxiliary"` : titre automatique, sous-agent) et `active` (chat affiché dans la fenêtre). Par défaut `on` et `useEvent` ne livrent que les tours de l'utilisateur, dans tous les chats ; `{ scope: "active" }` limite au chat affiché, `{ auxiliary: true }` ajoute les tours de l'app ([ADR 0019](../adr/0019-chat-courant-et-filtrage-des-evenements.md)). Exemples :
 
@@ -138,7 +154,70 @@ Données asynchrones : `Loadable<A>` = `{ status: "loading" } | { status: "ready
 
 Cibles des menus contextuels (`MenuTarget`, [ADR 0020](../adr/0020-menus-contextuels-natifs.md)) : `message { messageId, chatId, turnId, role, text }`, `chat { chatId, title }`, `project { projectId, name }`, `selection { text, editable }`, `link { url, text }`, `composer { draft, selection }`. Une entrée reçoit `{ target, targets }` : la première cible de ses types et toutes celles sous le pointeur. Les entrées de tous les plugins forment une section « Mods » après celles de l'app. Fenêtres et raccourcis : [ADR 0021](../adr/0021-controles-de-fenetre-et-raccourcis.md) ; un plugin ne pilote que la fenêtre courante et ses propres fenêtres de panneaux, avec des actions déclarées (`minimize`, `maximize`, `restore`, `toggle-maximize`, `focus`, `close`, `set-full-screen`, `set-always-on-top`, `set-bounds`).
 
+## Délégation et preuves
+
+Importer les services et les fonctions depuis `@chatgpt-mod/sdk`. Le plugin déclare `inject: [Sessions, Storage]` pour les tâches persistantes. L’hôte fournit `PluginContext` et le scope de `setup`. Un lecteur qui interroge seulement les conversations peut se limiter à `Sessions`.
+
+### Contrat de Sessions
+
+Après `const sessions = yield* Sessions`, les méthodes ci-dessous renvoient des Effects. Dans ce tableau, `Action<A>` abrège `Effect.Effect<A, SessionError>`. Le type public `SessionProtection` contient `{ status: "protected" | "guarded" | "blocked", chatId: string, reason: string }`.
+
+**Le mode strict exige `status === "protected"`.** Un test `status !== "blocked"` est insuffisant depuis l’ajout de `guarded`. Sur le moteur officiel, `createProtected` renvoie toujours `blocked` sans créer de chat. La propriété `spawnChild` est absente. La lecture `protection` peut interroger le serveur sur les profils compatibles.
+
+Les [opérations facultatives de contrôle local](parent-hooks.md) se choisissent explicitement. `createGuarded(sourceId)` demande un nouveau chat et `resumeGuarded(chatId)` réapplique la règle au chargement à froid du même chat. Les deux renvoient `Action<SessionProtection>`. Seul `guarded` confirme le contrôle local des outils. Vérifier la présence des méthodes, l’identité et le niveau avant chaque action. Ne jamais convertir un refus strict en activation locale automatique.
+
+| Méthode du contrat générique          | Résultat                                         | Portée                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `protection(chatId: string)`          | `Action<SessionProtection>`                      | Demander à l’hôte si le chat exact est protégé. Une réponse positive ne vaut que pour cette vérification.                                                   |
+| `createProtected(chatId: string)`     | `Action<SessionProtection>`                      | Demander explicitement une autre racine protégée. `protected` exige un autre identifiant, `blocked` conserve celui de la source.                            |
+| `requireDelegation(threadId: string)` | `Effect.Effect<void, SessionError, Scope.Scope>` | Réserver localement le parent jusqu’à la fermeture du dernier scope propriétaire. Aucun changement de permission.                                           |
+| `requestAgent(threadId: string)`      | `Action<SessionTurn>`                            | Démarrer en mode ordinaire un tour du parent à consigne fixe. Son reçu seul ne prouve aucune création.                                                      |
+| `spawnChild?(threadId: string)`       | `Action<string>`                                 | Capacité facultative d’un hôte compatible. Sous réservation stricte, obtenir l’identifiant d’un enfant sans tour du parent. Aucun reçu durable à ce niveau. |
+
+Un plugin strict vérifie `status === "protected"` **et** `chatId === parentId` avant de réserver, après la réservation, à la reprise et avant chaque mutation métier. Une erreur, un autre identifiant ou `blocked` suspend le travail. La présence de `spawnChild` seule ne suffit pas. Ne jamais utiliser un tour de coordination comme solution de repli.
+
+Les plugins utilisent les services injectés. `makeDelegationPolicy` et `withSessionProtection` servent à l’hôte qui les construit. Après réservation et contrôle, seul un parent `guarded` peut encore demander le tour fixe par le service dédié. Les réservations strictes sans contrôle local interdisent ce tour. Voir les [limites par opération](session-control.md).
+
+### Tâches et résultats
+
+`rootAgentScope(sessions, parentId)` vérifie la racine libre et fournit un `AgentScope` de forme `{ projectId: string, chatId: string }`. `yield* openAgentJobs(scope)` et `useAgentJobs(scope)` lient le client au plugin, au projet et au parent. Changer d’onglet ne change aucune cible.
+
+- `jobs.spawnAgent(requestId)` rend un `SessionThread` après vérification de la création, de la filiation et de la disponibilité. Sur l’hôte officiel, un tour de coordination demande un enfant avec le seul champ `message`. En mode ordinaire, le modèle conserve ses outils. En mode `guarded`, le hook refuse les autres appels locaux couverts. Les anciens reçus restent lisibles. Réutiliser la clé de création d’une même tentative.
+- `jobs.dispatch(jobId, child.id, text, options?)` adresse un nouveau tour à l’enfant et rend un `AgentJob` avec `id`, `parentId`, `agentId`, `turnId` éventuellement nul et `status`. La tâche a son propre reçu. Employer un nouvel identifiant pour une nouvelle consigne. `jobs.read(jobId)` renvoie le reçu ou `undefined`. Par défaut, le ciblage seul ne confine pas les écritures. Pour un parent `guarded`, passer `{ worktree: true }` après `openAgentWorktrees(scope)` et `acquire`. Le SDK retrouve l’affectation du stockage pour ce plugin, ce projet et ce parent. Il passe la demande `Preflight` à `sessions.startWorktreeTurn`, qui exige une réservation vérifiée et une cible confirmée. Un refus ne bascule jamais vers un envoi ordinaire.
+- `jobs.observe(jobId, agentId, turn)` rapproche une notification du tour attendu. `jobs.reconcile(jobId)` relit l’historique si nécessaire. `jobs.steer(jobId, text)` et `jobs.interrupt(jobId)` ciblent le tour en cours. `jobs.resumeAgent(agentId)` recharge un enfant persistant après accord.
+- `yield* jobs.inspect(jobId, agentId)` renvoie le `SessionTurn` complet de l’affectation en cours. Le SDK relit le reçu et vérifie l’enfant. Un reçu absent, un autre parent ou un autre agent produit `WrongScope`. Un tour absent ou incomplet produit `Unconfirmed`. Une tâche déjà terminée produit `NotRunning` si son tour est identifié. Le dernier tour disponible ne remplace jamais le tour demandé. Après la fin, lire la preuve conservée.
+- `agentResult(sessions, job, observed?)` retrouve le tour complet d’une tâche terminée. Pour conserver les éléments utiles après disparition de l’enfant, ouvrir `const evidence = yield* openAgentEvidence(scope)` une fois par parent dans un scope vivant. Appeler `evidence.result(job, observed?)` **avant** l’archivage. Fournir `observed` uniquement après corrélation de l’enfant et du tour.
+
+Sur le chemin `guarded`, l’entrée de coordination est un élément `SessionAgentItem` de type `agent-dispatch` provenant d’une sortie d’outil fixe. Elle ne contient aucune donnée du ticket. Le SDK exige l’appel natif correspondant et la filiation de l’enfant. Les reçus des anciens tours à texte fixe restent lisibles. Voir [la sélection du modèle](coordination-models.md).
+
+Pour enregistrer une modification lorsque le sous-agent ne peut pas écrire l’index Git de la copie, voir [le protocole de commit borné](worktree-commits.md). Le parent ne reçoit aucun droit d’écriture supplémentaire.
+
+Pour transmettre la branche après un résultat confirmé, appeler `yield* trees.finish(job, key, evidence)` sur le client de worktrees du même scope. Le SDK vérifie le reçu du travail, le dernier tour terminé, le lien parent-enfant et la propreté du dossier. Il archive l’enfant, rend la preuve autonome puis vérifie la copie avant de la retirer. Un échec conserve la branche et interrompt le relais. Une notification de fermeture seule ne suffit jamais. Consulter [la spécification du parcours réel](orchestrator-corrections.md).
+
+Le client de [preuves](../../packages/sdk/src/agent-evidence.ts) expose `result(job: AgentJob, observed?: SessionTurn)` et `retire(job: AgentJob)`. Les deux méthodes renvoient un Effect avec les erreurs possibles `AgentJobError | StorageError | SessionError`. La première rend un `SessionTurn`, la seconde `void`.
+
+`result` conserve les messages de l’agent et les commandes avec état et code de sortie. La sortie de commande vaut `null`. Les consignes, le raisonnement et les horodatages du tour sont écartés. Le SDK compare la preuve au tour à chaque relecture et refuse une divergence avec `Unconfirmed`. Après enregistrement de l’événement `deleted` de cet enfant, la preuve reste lisible au redémarrage. Si l’appelant a lui-même confirmé l’archivage, `yield* evidence.retire(job)` rend la preuve déjà capturée autonome sans archiver ni supprimer le fil. Une erreur de lecture ne suffit jamais à rendre la preuve autonome.
+
+Les erreurs sont typées par `SessionError.reason`, `AgentJobError.reason` ou `StorageError.code`. Voir le [parcours de délégation et la conduite à tenir en cas d’échec](session-control.md) et [l’exemple de plugin](plugin-platform.md).
+
 ## Onglets et navigation ([ADR 0022](../adr/0022-onglets-de-plugin-dans-la-barre-de-codex.md), [0023](../adr/0023-persistance-des-onglets-de-plugin.md))
+
+Pour afficher un chat local existant après une action explicite, injecter `ChatNavigation`. `open({ from, to })` attend deux identifiants serveur distincts. Conserver l’origine de l’action, même si l’utilisateur change de chat entre-temps. La navigation ne crée aucun fil, ne modifie aucun brouillon et ne soumet aucun message.
+
+```ts
+import { ChatNavigation } from "@chatgpt-mod/sdk"
+import { Effect } from "effect"
+
+export const showParent = (from: string, parentId: string) =>
+  Effect.gen(function* () {
+    const navigation = yield* ChatNavigation
+    const support = yield* navigation.open({ from, to: parentId })
+    if (support._tag === "Unsupported") return { parentId, reason: support.reason }
+    return { parentId, reason: null }
+  })
+```
+
+Le [routeur de l’adaptateur](../../packages/codex-adapter/src/chat-navigation.ts) exige un profil reconnu, une origine toujours active et une destination locale au format UUID. Il attend au plus cinq secondes que la route et l’espace d’onglets désignent la cible, y compris pour un chat vide. Une origine périmée, une cible provisoire, un autre chat visible, une redirection ou une attente expirée donnent `Unsupported`. La route peut déjà avoir changé. Garder l’identifiant créé et proposer de retrouver le chat. Seul `Supported` permet d’enchaîner avec l’ouverture d’un onglet, après vérification du chat encore affiché. La protection de ce chat se vérifie séparément.
 
 ```tsx
 const NotesTab = defineTab({
@@ -164,6 +243,8 @@ export const plugin = definePlugin({
 })
 ```
 
+Lors de la prise de focus, `open({ fullView: true })` agrandit l’onglet et `open({ fullView: false })` rétablit le partage avec le chat. Omettre `fullView` pour conserver la disposition actuelle. Un appelant qui utilisait `false` comme valeur neutre doit désormais omettre la propriété. Consulter le [dimensionnement des panneaux](resizable-panels.md) et [l’ancre au-dessus du compositeur](composer-above.md).
+
 Un onglet s'ouvre dans la barre d'onglets du chat affiché, à côté de Modifications, du navigateur ou du terminal ; chaque chat a ses onglets. `useTab(tab)` donne `isOpen`, `isActive`, `fullView`, `open({ focus, fullView })`, `activate`, `close` ; `openTab(tab)` l'ouvre depuis un Effect ; `usePanel(tab).open("tab")` aussi. L'entrée de navigation ouvre l'onglet en affichage complet. Les onglets de plugin se rouvrent au redémarrage dans le chat où ils étaient ouverts. Là où le build n'a pas d'onglets, `useTabs().supported` est faux et `open` renvoie `Unsupported`.
 
 ## Approbations
@@ -188,6 +269,12 @@ Les composants suivent le thème de Codex par les variables `--cgm-*` que le cœ
 `settings` est écrit par le cœur ([ADR 0013](../adr/0013-reglages-persistes-et-page-parametres.md)) ; les autres clés sont conservées.
 
 ## Tests de plugin
+
+Le guide [Tester les plugins](testing-plugins.md) présente les doubles de `@chatgpt-mod/sdk/testing`. `makeTestSessions()` répond `blocked` par défaut. Pour simuler un hôte compatible avec la création directe, fournir `protection`, `spawnChild`, `read` et `startTurn`, puis partager `fakeStorage()` entre deux ouvertures du plugin. Faire échouer le test si `requestAgent` est appelé ou si `startTurn` vise le parent.
+
+Sans `spawnChild`, un double peut fournir explicitement un gestionnaire `requestAgent` pour simuler une création sans tour réel. Cette facilité de test ne permet aucun envoi au parent en mode strict dans l’adaptateur officiel. Pour simuler une navigation refusée, utiliser `testCore({ unsupported: ["chatNavigation"] })`.
+
+Pour les sessions, `testCore({ sessions, sessionWorkflow, storage })` accepte des implémentations de test. Utiliser `core.sessions.emit` et `core.sessionWorkflow.emit` pour simuler des notifications. `core.surface.view()` expose la vue de remplacement et `core.surface.setAvailable(false)` simule une perte de cible. Voir [le pilote testé sans Codex](../../plugins/orchestrator/test/fixture.ts).
 
 `@chatgpt-mod/sdk/testing` fournit `testCore(options)` : un cœur en mémoire. Options : `sidebar`, `unsupported` (ids d'ancres, et `"tabs"` pour un build sans onglets), `instances` (props de chaque instance d'une ancre), `appServer` (résultats par méthode), `native: false` (menus, fenêtres et raccourcis répondent `Unsupported`, comme sans preload), `appTabs` (onglets de Codex déjà ouverts), `approvalTimeout` (délai des gestionnaires d'approbation, 3 s par défaut). Accès : `anchor(id)`, `anchors(id)`, `panel("<plugin>/<panel>")`, `tabs` (`view()`, `tab("<plugin>/<onglet>")`, `destinations()`, `navigate(label)`), `emit(event, payload)` (charges complètes : `origin`, `active`), `conversation`, `showChat(chatId)` (chat affiché + `ActiveChanged`), `requestApproval(request)` (rend la décision journalisée, `outcome` = `"ask"` si Codex demanderait), `approvals.log` et `approvals.setAutoApprove(false)`, `composer.draft` et `composer.submit(text)` (prompt après transformations), `workspace`, `agent.current/models/updates`, `notices`, `visibleSidebar()`, `stored`, `contextMenu.open(...cibles)` (entrées que verrait l'utilisateur, `select()` pour en choisir une), `window.state("current" | "<plugin>/<panel>")` et `window.actions`, `shortcuts.press(keys)` et `shortcuts.registered()`.
 

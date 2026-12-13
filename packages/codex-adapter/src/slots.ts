@@ -4,7 +4,8 @@ import type { ComponentType } from "react"
 import { createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
-import type { DomWatcher } from "./dom.ts"
+import { addStyle, type DomWatcher } from "./dom.ts"
+import type { ModsDirectory } from "./mods-directory.ts"
 import {
   type AnchorResolver,
   type AnchorTarget,
@@ -12,8 +13,20 @@ import {
   selectProfile,
 } from "./profiles.ts"
 
-/** Anchors whose components are framed as a titled section (settings page). */
+/**
+ * Anchors of the Mods settings page: each component gets a section labelled with its plugin, and
+ * renders only while the directory says its page is open (docs/adr/0029).
+ */
 const FRAMED = new Set(["settings.section"])
+
+// An empty React root must not create even a flex gap in the native footer.
+const ABOVE = "composer.above"
+const ABOVE_STYLE = `
+[data-chatgpt-mod-anchor="${ABOVE}"] { display:contents }
+[data-chatgpt-mod-anchor="${ABOVE}"] > div {
+  display:block; box-sizing:border-box; width:100%; min-width:0; pointer-events:auto;
+}
+[data-chatgpt-mod-anchor="${ABOVE}"] > div:empty { display:none }`
 
 interface Mount {
   readonly component: ComponentType<AnchorProps>
@@ -38,16 +51,12 @@ const placeHost = (host: HTMLElement, target: AnchorTarget) => {
   if (!inPlace) target.parent.insertBefore(host, target.before)
 }
 
+/** The page titles the open plugin: the section only names it for assistive technologies. */
 const frame = (doc: Document, owner: Owner) => {
   const section = doc.createElement("section")
   section.dataset["chatgptModSection"] = owner.id
-  const title = doc.createElement("h2")
-  title.textContent = owner.name
-  title.setAttribute("style", "font-weight:600;margin:0 0 8px")
-  const body = doc.createElement("div")
-  body.setAttribute("style", "border:1px solid var(--color-border);border-radius:12px")
-  section.append(title, body)
-  return { element: section, container: body }
+  section.setAttribute("aria-label", owner.name)
+  return section
 }
 
 const renderInto = (
@@ -65,28 +74,45 @@ const renderInto = (
     if (existing.element.parentElement !== host) host.append(existing.element)
     return
   }
-  const framed = FRAMED.has(anchorId) ? frame(doc, mount.owner) : null
-  const element = framed?.element ?? doc.createElement("div")
-  if (framed === null) element.setAttribute("style", "display:contents")
+  const framed = FRAMED.has(anchorId)
+  const element = framed ? frame(doc, mount.owner) : doc.createElement("div")
+  if (!framed && anchorId !== ABOVE) element.setAttribute("style", "display:contents")
   host.append(element)
-  const root = createRoot(framed?.container ?? element)
+  const root = createRoot(element)
   root.render(createElement(mount.component, target.props))
   mount.roots.set(target.key, { element, root, props })
 }
 
+const dropRoot = (mount: Mount, key: string) => {
+  const instance = mount.roots.get(key)
+  instance?.root.unmount()
+  instance?.element.remove()
+  mount.roots.delete(key)
+}
+
 const dropInstance = (state: AnchorState, key: string) => {
-  for (const mount of state.mounts) {
-    const instance = mount.roots.get(key)
-    instance?.root.unmount()
-    instance?.element.remove()
-    mount.roots.delete(key)
-  }
+  for (const mount of state.mounts) dropRoot(mount, key)
   state.hosts.get(key)?.remove()
   state.hosts.delete(key)
 }
 
+/** Removes one mounted component everywhere; true when the anchor has no component left. */
+const unmount = (state: AnchorState, entry: Mount) => {
+  for (const key of [...entry.roots.keys()]) dropRoot(entry, key)
+  state.mounts.delete(entry)
+  if (state.mounts.size > 0) return false
+  for (const key of state.hosts.keys()) dropInstance(state, key)
+  return true
+}
+
 /** Brings the instances of one anchor in line with the page: add, move back, remove. */
-const sync = (doc: Document, profile: BuildProfile, anchorId: string, state: AnchorState) => {
+const sync = (
+  doc: Document,
+  profile: BuildProfile,
+  anchorId: string,
+  state: AnchorState,
+  live: (owner: Owner) => boolean,
+) => {
   const targets = state.mounts.size === 0 ? [] : state.resolve(doc)
   const keys = new Set(targets.map((target) => target.key))
   for (const key of state.hosts.keys()) if (!keys.has(key)) dropInstance(state, key)
@@ -98,22 +124,37 @@ const sync = (doc: Document, profile: BuildProfile, anchorId: string, state: Anc
       state.hosts.set(target.key, host)
     }
     placeHost(host, target)
-    for (const mount of state.mounts) renderInto(doc, anchorId, host, mount, target)
+    for (const mount of state.mounts) {
+      if (!FRAMED.has(anchorId) || live(mount.owner)) renderInto(doc, anchorId, host, mount, target)
+      else dropRoot(mount, target.key)
+    }
   }
 }
 
 /**
  * Slots for a Codex build. Each anchor instance (one per project row, per message…) gets a host
  * element placed where the profile says and moved back after React re-renders; every mounted
- * component has its own React root in each instance. Unknown anchors are Unsupported.
+ * component has its own React root in each instance. Settings sections are listed in the Mods
+ * directory and rendered only while their page is open. Unknown anchors are Unsupported.
  */
-export const makeSlots = (doc: Document, profile: BuildProfile, watcher: DomWatcher) =>
+export const makeSlots = (
+  doc: Document,
+  profile: BuildProfile,
+  watcher: DomWatcher,
+  mods: ModsDirectory,
+) =>
   Effect.gen(function* () {
+    yield* addStyle(doc, ABOVE_STYLE)
     const anchors = new Map<string, AnchorState>()
+    const live = (owner: Owner) => mods.isLive(owner.id)
     const refresh = () => {
-      for (const [anchorId, state] of anchors) sync(doc, profile, anchorId, state)
+      for (const [anchorId, state] of anchors) sync(doc, profile, anchorId, state, live)
     }
     yield* watcher.subscribe(refresh)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => mods.subscribe(refresh)),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    )
 
     const mount: Slots["Service"]["mount"] = (anchorId, component, owner) => {
       const resolve = profile.anchors[anchorId]
@@ -133,20 +174,14 @@ export const makeSlots = (doc: Document, profile: BuildProfile, watcher: DomWatc
           anchors.set(anchorId, state)
           const entry: Mount = { component, owner, roots: new Map() }
           state.mounts.add(entry)
-          sync(doc, profile, anchorId, state)
-          return { state, entry }
+          const unlist = FRAMED.has(anchorId) ? mods.register(owner) : () => undefined
+          sync(doc, profile, anchorId, state, live)
+          return { state, entry, unlist }
         }),
-        ({ state, entry }) =>
+        ({ state, entry, unlist }) =>
           Effect.sync(() => {
-            for (const { root, element } of entry.roots.values()) {
-              root.unmount()
-              element.remove()
-            }
-            state.mounts.delete(entry)
-            if (state.mounts.size === 0) {
-              for (const key of state.hosts.keys()) dropInstance(state, key)
-              anchors.delete(anchorId)
-            }
+            if (unmount(state, entry)) anchors.delete(anchorId)
+            unlist()
           }),
       ).pipe(Effect.as({ _tag: "Mounted" } as const))
     }

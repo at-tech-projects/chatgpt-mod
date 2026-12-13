@@ -38,6 +38,44 @@ test("install patches a copy of the Store app and leaves the Store files untouch
   )
 })
 
+test("legacy installs keep existing plugins and ignore non-plugin files", async () => {
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const dist = `${world.root}/dist/plugins`
+      yield* fs.writeFileString(`${dist}/notes.txt`, "ignored")
+      yield* fs.makeDirectory(`${dist}/empty`)
+      yield* fs.makeDirectory(`${dist}/legacy`)
+      const manifest = { id: "legacy", name: "Legacy", version: "0.0.1", protocol: 1 }
+      yield* fs.writeFileString(`${dist}/legacy/plugin.json`, JSON.stringify(manifest))
+      yield* fs.writeFileString(`${dist}/legacy/renderer.js`, "legacy()")
+      expect((yield* install({ force: false })).plugins.toSorted()).toEqual(["demo", "legacy"])
+      const plugins = `${world.root}/roaming/chatgpt-mod/plugins`
+      expect((yield* fs.readDirectory(plugins)).toSorted()).toEqual(["demo", "legacy"])
+      yield* fs.writeFileString(`${plugins}/demo/renderer.js`, "local()")
+      yield* fs.writeFileString(`${plugins}/legacy/config.json`, "kept")
+      yield* install({ force: true })
+      expect(yield* fs.readFileString(`${plugins}/demo/renderer.js`)).toBe("local()")
+      expect(yield* fs.readFileString(`${plugins}/legacy/config.json`)).toBe("kept")
+    }),
+  )
+})
+
+test("a partial registry never falls back to copying the plugins directory", async () => {
+  await scenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      for (const name of ["registry.sig", "registry.json"]) {
+        const file = `${world.root}/dist/${name}`
+        yield* fs.writeFileString(file, "incomplete")
+        expect((yield* Effect.flip(install({ force: false })))._tag).toBe("RegistryError")
+        expect(yield* fs.exists(`${world.root}/roaming`)).toBe(false)
+        yield* fs.remove(file)
+      }
+    }),
+  )
+})
+
 test("launch installs on first run and repatches after a Store update", async () => {
   await scenario((world) =>
     Effect.gen(function* () {

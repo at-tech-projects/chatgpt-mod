@@ -25,7 +25,7 @@ const noop = () => {
 const OPTIONS = [{ value: "a", label: "Option" }] as const
 
 /** Kit compositions mirroring app elements; they know nothing of the app (build independent). */
-export const SAMPLES: Readonly<Record<SampleName, () => ReactElement>> = {
+export const SAMPLES = {
   "settings-row": () => (
     <SettingsRow
       label="Label"
@@ -33,7 +33,7 @@ export const SAMPLES: Readonly<Record<SampleName, () => ReactElement>> = {
       control={<Switch defaultChecked aria-label="Toggle" />}
     />
   ),
-  switch: () => <Switch defaultChecked aria-label="Toggle" />,
+  switch: (checked = true) => <Switch defaultChecked={checked} aria-label="Toggle" />,
   select: () => <Select label="Select" defaultValue="a" options={OPTIONS} />,
   search: () => <SearchField value="" onChange={noop} placeholder="Search" label="Search" />,
   menu: () => (
@@ -43,13 +43,14 @@ export const SAMPLES: Readonly<Record<SampleName, () => ReactElement>> = {
     </Menu>
   ),
   "list-row": () => <ListRow label="Row" onClick={noop} />,
+  "emphasized-row": () => <ListRow label="Row" onClick={noop} emphasis />,
   "section-header": () => <SectionHeader title="Section" />,
   tooltip: () => (
     <Tooltip content="Tooltip">
       <button type="button">Trigger</button>
     </Tooltip>
   ),
-}
+} as const satisfies Readonly<Record<SampleName, () => ReactElement>>
 
 const VARIANTS: ReadonlyArray<IntentVariant> = ["solid", "soft", "outline", "ghost"]
 const SIZES: ReadonlyArray<ButtonSize> = ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"]

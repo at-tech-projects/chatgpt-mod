@@ -11,6 +11,7 @@ import { Effect, FileSystem, Path } from "effect"
 
 import { bundle } from "./bundle.ts"
 import { effectImportMetaPlugin } from "./import-meta.ts"
+import { writeRegistry } from "./registry.ts"
 import { pluginEntryPlugin, sharedExports, sharedModulesPlugin } from "./shared-modules.ts"
 import { type PluginWorkspace, pluginWorkspaces } from "./workspaces.ts"
 
@@ -90,14 +91,19 @@ const buildPlugin = (
 export const buildAll = (root: string, outDir?: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
+    const fs = yield* FileSystem.FileSystem
     const loaderDir = path.join(root, "packages", "loader")
     const dist = outDir ?? path.join(root, "dist")
     yield* buildLoader(loaderDir, path.join(dist, "loader"))
     const shared = yield* sharedExports(loaderDir)
     const plugins = yield* pluginWorkspaces(root)
+    // An interrupted first build must never look like an unsigned legacy plugin directory.
+    yield* fs.writeFileString(path.join(dist, "registry.sig"), "")
     for (const plugin of plugins) {
       yield* buildPlugin(plugin, path.join(dist, "plugins", plugin.id), shared)
     }
+    // Isolated builds keep their pin with their fixtures and never replace the CLI's trust root.
+    yield* writeRegistry(dist, outDir ?? path.join(root, "apps", "patcher", "dist"), plugins)
     yield* Effect.logInfo(
       `built loader, renderer host and ${plugins.length} plugin(s) into ${dist}`,
     )

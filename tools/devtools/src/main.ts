@@ -6,6 +6,8 @@ import { FetchHttpClient } from "effect/http"
 
 import { buildAll } from "./build/build.ts"
 import { dev } from "./dev.ts"
+import { loadPluginGuides } from "./docs.ts"
+import { checkSdkDocs } from "./sdk-docs.ts"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..", "..", "..")))
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
@@ -17,6 +19,30 @@ const port = Flag.Int("port").pipe(
 const build = Command.make("build", {}, () =>
   root.pipe(Effect.flatMap(buildAll), Effect.flatMap(print)),
 )
+
+const docsCatalog = Command.make("docs-catalog", {}, () =>
+  root.pipe(Effect.flatMap(loadPluginGuides), Effect.flatMap(print)),
+).pipe(Command.withDescription("Print the official plugin guides as JSON, including Markdown text"))
+
+const docsCheck = Command.make(
+  "docs-check",
+  {
+    base: Flag.String("base").pipe(Flag.withDefault("HEAD")),
+    staged: Flag.Boolean("staged").pipe(
+      Flag.withDescription(
+        "Check SDK and reference changes in the index only. Read plugin guides from disk.",
+      ),
+      Flag.withDefault(false),
+    ),
+  },
+  ({ base, staged }) =>
+    Effect.gen(function* () {
+      const dir = yield* root
+      yield* checkSdkDocs(dir, { base, staged })
+      const guides = yield* loadPluginGuides(dir)
+      yield* print({ base, guides: guides.map(({ id, pages }) => ({ id, pages: pages.length })) })
+    }),
+).pipe(Command.withDescription("Check official plugin guides and SDK documentation changes"))
 
 const devCommand = Command.make(
   "dev",
@@ -69,7 +95,16 @@ const reload = Command.make("reload", { port }, (options) =>
 
 const cli = Command.make("devtools").pipe(
   Command.withDescription("Build chatgpt-mod and drive a running patched copy over CDP"),
-  Command.withSubcommands([build, devCommand, evalCommand, status, shot, reload]),
+  Command.withSubcommands([
+    build,
+    devCommand,
+    docsCatalog,
+    docsCheck,
+    evalCommand,
+    status,
+    shot,
+    reload,
+  ]),
 )
 
 const DevtoolsLive = Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)

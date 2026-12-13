@@ -11,6 +11,7 @@ export type SampleName =
   | "search"
   | "menu"
   | "list-row"
+  | "emphasized-row"
   | "section-header"
   | "tooltip"
 
@@ -29,11 +30,13 @@ export interface FidelityReference {
   /** First visible match is the reference; on "menu" and "tooltip" it is searched after opening. */
   readonly codex: string
   readonly sample: SampleName
+  readonly matchChecked?: true
   readonly parts: ReadonlyArray<FidelityPart>
 }
 
 export interface FidelityProfile {
-  /** A native popover menu trigger (command="toggle-popover") opened for the "menu" scene. */
+  /** Native trigger and interaction used for the menu scene. */
   readonly menuTrigger: string
+  readonly menuInteraction?: "keyboard"
   readonly references: ReadonlyArray<FidelityReference>
 }

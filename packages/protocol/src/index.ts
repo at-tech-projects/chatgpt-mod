@@ -17,7 +17,17 @@ export {
   SHARED_MODULES,
   type SharedModule,
 } from "./contract.ts"
-export { HostBoot, ModConfig, PluginManifest, SettingsWrite, WindowOpen } from "./schemas.ts"
+export * from "./storage.ts"
+export * from "./tracker.ts"
+export * from "./worktree.ts"
+export {
+  HostBoot,
+  ModConfig,
+  PluginId,
+  PluginManifest,
+  SettingsWrite,
+  WindowOpen,
+} from "./schemas.ts"
 export {
   findComputerUsePipe,
   findCopyDirs,

@@ -40,6 +40,8 @@ export const Anchors = {
     ProjectRow: anchor<{ readonly projectId: string }>("sidebar.project-row"),
   },
   Composer: {
+    /** Full-width block above the current thread's native composer. */
+    Above: anchor("composer.above"),
     /** Next to the composer's leading buttons (attachments, permissions). */
     Toolbar: anchor("composer.toolbar"),
   },

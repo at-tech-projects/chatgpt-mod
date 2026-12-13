@@ -1,6 +1,7 @@
 import { dirname } from "node:path"
 
 import { Effect } from "effect"
+import * as electron from "electron"
 import {
   app,
   BrowserWindow,
@@ -15,8 +16,40 @@ import { type AppPage, PageScriptError } from "./inject.ts"
 
 const APP_ORIGIN = "app://"
 
-const toPage = (contents: WebContents, url: string): AppPage => ({
+const pagePlugins = new WeakMap<WebContents, ReadonlySet<string>>()
+
+// A reload gets a fresh set even when it injects the same plugins.
+export const pageIdentity = (sender: WebContents) => pagePlugins.get(sender)
+
+export const hasPagePlugin = (sender: WebContents, plugin: string) =>
+  pagePlugins.get(sender)?.has(plugin) === true
+
+export const confirmWorktreeAccess = (sender: WebContents, plugin: string, root: string) =>
+  Effect.tryPromise(async () => {
+    const parent = BrowserWindow.fromWebContents(sender)
+    if (parent === null || !parent.isFocused() || !sender.isFocused()) return false
+    const { response } = await electron.dialog.showMessageBox(parent, {
+      type: "question",
+      title: "Codex Mod",
+      message: "Autoriser les agents à travailler dans ce dépôt ?",
+      detail: [
+        root,
+        "Le plugin " +
+          plugin +
+          " demande l’accès Git pour ce projet. Les plugins actifs pourront créer et retirer des copies de travail et enregistrer des commits locaux sur leurs branches.",
+        "Votre choix sera mémorisé pour ce projet.",
+      ].join("\n\n"),
+      buttons: ["Annuler", "Autoriser"],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    })
+    return response === 1 && !parent.isDestroyed() && !sender.isDestroyed()
+  })
+
+const toPage = (contents: WebContents, url: string, plugins: Set<string>): AppPage => ({
   url,
+  plugins,
   run: (script) =>
     Effect.tryPromise({
       try: (): Promise<unknown> => contents.executeJavaScript(script, true),
@@ -27,9 +60,15 @@ const toPage = (contents: WebContents, url: string): AppPage => ({
 /** Calls `handler` each time an app:// page (main or detached window) finishes loading its DOM. */
 export const onAppPage = (handler: (page: AppPage) => void) => {
   app.on("web-contents-created", (_event, contents) => {
+    contents.on("did-navigate", () => {
+      pagePlugins.delete(contents)
+    })
     contents.on("dom-ready", () => {
       const url = contents.getURL()
-      if (url.startsWith(APP_ORIGIN)) handler(toPage(contents, url))
+      if (!url.startsWith(APP_ORIGIN)) return
+      const plugins = new Set<string>()
+      pagePlugins.set(contents, plugins)
+      handler(toPage(contents, url, plugins))
     })
   })
 }
@@ -110,10 +149,22 @@ const preloadOf = (opener: WebContents): string | undefined => {
 
 export const openWindow = (opener: WebContents, request: WindowRequest) => {
   const preload = preloadOf(opener)
+  const { screen } = electron
+  const parent = BrowserWindow.fromWebContents(opener)
+  const display =
+    parent === null ? screen.getPrimaryDisplay() : screen.getDisplayMatching(parent.getBounds())
+  const area = display.workArea
+  const width = Math.min(request.width, area.width)
+  const height = Math.min(request.height, area.height)
   const window = new BrowserWindow({
     title: request.title,
-    width: request.width,
-    height: request.height,
+    width,
+    height,
+    minWidth: Math.min(320, area.width),
+    minHeight: Math.min(240, area.height),
+    x: area.x + Math.floor((area.width - width) / 2),
+    y: area.y + Math.floor((area.height - height) / 2),
+    resizable: true,
     autoHideMenuBar: true,
     webPreferences: {
       session: opener.session,

@@ -1,0 +1,97 @@
+import type { Plugin } from "@chatgpt-mod/runtime"
+import { Effect } from "effect"
+import { act } from "react"
+
+import type { SessionEvent } from "../sessions.ts"
+import type { WorktreeAccessReply } from "../worktrees.ts"
+import { simulatedSessions } from "./simulated-sessions.ts"
+import { simulatedWorktrees } from "./simulated-worktrees.ts"
+import { fakeStorage } from "./storage.ts"
+import { testCore } from "./test-core.tsx"
+import { fakeTrackers } from "./trackers.ts"
+
+interface SimulatorOptions {
+  readonly projectId?: string
+  readonly chatId?: string
+  /** Explicitly simulate an engine capable of creating a separate, restricted parent. */
+  readonly allowProtectedSession?: boolean
+  readonly allowGuardedSession?: boolean
+  readonly allowWorktrees?: boolean
+  readonly requestWorktreeAccess?: WorktreeAccessReply
+  readonly trackers?: ReturnType<typeof fakeTrackers>
+  readonly storage?: ReturnType<typeof fakeStorage>
+}
+
+type Server = ReturnType<typeof simulatedSessions>
+
+const controls = (core: ReturnType<typeof testCore>, server: Server) => {
+  const emit = async (event: SessionEvent) => {
+    await act(async () => {
+      core.sessions.emit(event)
+      await Effect.runPromise(Effect.yieldNow)
+    })
+  }
+  return {
+    emit,
+    finish: async (...args: Parameters<Server["finish"]>) => {
+      const event = server.finish(...args)
+      await emit(event)
+      return event
+    },
+    destroy: async (id: string) => {
+      const event = server.destroy(id)
+      await emit(event)
+      return event
+    },
+  }
+}
+
+/** A persistent in-memory Codex fixture. Each spawn starts a fresh plugin host. */
+export const createCodexSimulator = (options: SimulatorOptions = {}) => {
+  const {
+    projectId = "project",
+    chatId = "chat",
+    allowProtectedSession = false,
+    allowWorktrees = false,
+  } = options
+  const readOnly = new Set<string>()
+  const trees = simulatedWorktrees(
+    projectId,
+    allowWorktrees,
+    readOnly,
+    options.requestWorktreeAccess,
+  )
+  if (allowProtectedSession && options.allowGuardedSession === true)
+    throw new Error("Choose one simulated session policy")
+  const server = simulatedSessions(
+    projectId,
+    chatId,
+    allowProtectedSession,
+    readOnly,
+    allowProtectedSession || options.allowGuardedSession === true ? trees.service : undefined,
+  )
+  const storage = options.storage ?? fakeStorage()
+  const trackers = options.trackers ?? fakeTrackers()
+  const spawn = async (...plugins: readonly Plugin[]) => {
+    const core = testCore({ storage, trackers, worktrees: trees.service, sessions: server.service })
+    core.workspace.projects.set({
+      status: "ready",
+      value: [{ id: projectId, name: projectId, roots: [server.thread(chatId).cwd] }],
+    })
+    const host = await core.start(...plugins)
+    core.showChat(chatId)
+    return {
+      core,
+      statuses: host.statuses,
+      ...controls(core, server),
+      close: async () => {
+        try {
+          await host.close()
+        } finally {
+          core.dispose()
+        }
+      },
+    }
+  }
+  return { spawn, server, trees }
+}

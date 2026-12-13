@@ -1,6 +1,9 @@
 import type { FidelityProfile } from "./fidelity/types.ts"
 import type { ConformanceProfile, ReactProfile } from "./profiles.ts"
 
+const THREAD_ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu
+const localChat = (id: string) => (THREAD_ID.test(id) ? `/local/${id}` : null)
+
 /** Codex 26.1201: the app's React, components, icons and routes (inspected on 2026-12-11). */
 export const REACT_26_1201: ReactProfile = {
   runtimeExport: "__webpack_require__",
@@ -15,7 +18,17 @@ export const REACT_26_1201: ReactProfile = {
       props: ["content", "forceOpen"],
     },
   },
-  routes: { home: "/", settings: "/settings/general-settings" },
+  routes: {
+    home: "/",
+    settings: "/settings/general-settings",
+    localChat,
+    // A chat started here can keep a client key in the URL after its server id is known.
+    isSource: (path, chatId, scope) =>
+      (scope === chatId && path === localChat(chatId)) ||
+      (/^client-new-thread[:-]/u.test(scope) &&
+        THREAD_ID.test(scope.slice("client-new-thread:".length)) &&
+        path === `/local/${scope}`),
+  },
   icons: {
     module: "bVeK",
     names: {
@@ -84,7 +97,10 @@ export const CONFORMANCE_26_1201: ConformanceProfile = {
   ],
   optional: ["sidebar.project-row"],
   settings: ["settings.section"],
-  contextual: { "message.actions": "needs an open chat (not opened by the probe)" },
+  contextual: {
+    "composer.above": "needs a thread composer (not opened by the probe)",
+    "message.actions": "needs an open chat (not opened by the probe)",
+  },
   request: "model/list",
 }
 

@@ -1,0 +1,145 @@
+import {
+  assignedTasks,
+  readyTasks,
+  replayWorkflow,
+  transitionWorkflow,
+  WorkflowEvent,
+  type WorkflowState,
+  type WorkflowTask,
+} from "@chatgpt-mod/sdk"
+import { Effect, Schema } from "effect"
+
+export const specialists = [
+  {
+    id: "scope",
+    label: "Périmètre",
+    brief: "Analyse le besoin, le modèle de données et les cas limites.",
+  },
+  {
+    id: "quality",
+    label: "Validation",
+    brief: "Définis les critères d’acceptation, les tests et les risques de régression.",
+  },
+  {
+    id: "design",
+    label: "Expérience",
+    brief: "Étudie les parcours utilisateur, les interactions et l’accessibilité.",
+  },
+  {
+    id: "risks",
+    label: "Risques",
+    brief: "Examine les erreurs, les limites de sécurité et les scénarios de reprise.",
+  },
+]
+export const isMission = (id: string) => specialists.some((item) => item.id === id)
+
+export const requiresReadOnly = (task: WorkflowTask) =>
+  isMission(task.id) || (task.id === "spec" && task.dependsOn.length > 0)
+
+export const labels: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(specialists.map(({ id, label }) => [id, label])),
+  spec: "Spécification",
+  dev: "Développement",
+  tests: "Tests",
+  review: "Revue",
+}
+
+const tasks = (count: number) => {
+  const members = specialists.slice(0, count).map(({ id }) => ({ id, maxCorrections: 3 }))
+  return [
+    ...members,
+    { id: "spec", dependsOn: members.map(({ id }) => id), gates: ["approval"], maxCorrections: 3 },
+    { id: "dev", dependsOn: ["spec"], gates: ["artifact"], maxCorrections: 3 },
+    { id: "tests", dependsOn: ["dev"], gates: ["artifact"], maxCorrections: 3 },
+    { id: "review", dependsOn: ["tests"], gates: ["artifact"], maxCorrections: 3 },
+  ]
+}
+
+export const SpecialistCount = Schema.Literals([0, 2, 3, 4])
+export const Entry = Schema.Struct({
+  runId: Schema.NonEmptyString,
+  specialists: Schema.optionalKey(SpecialistCount),
+  base: Schema.optionalKey(Schema.NonEmptyString),
+  objective: Schema.NonEmptyString,
+  events: Schema.Array(WorkflowEvent),
+})
+export interface Run {
+  readonly specialists?: typeof SpecialistCount.Type
+  readonly base?: string
+  readonly revision: number
+  readonly history: readonly (typeof Entry.Type)[]
+  readonly objective: string
+  readonly flow: WorkflowState
+}
+
+export const restore = (revision: number, history: Run["history"], current?: typeof Entry.Type) =>
+  Effect.gen(function* () {
+    const runId = current?.runId ?? String(revision + 1)
+    const count = current?.specialists ?? 0
+    const flow = yield* Effect.fromResult(
+      replayWorkflow({ runId, tasks: tasks(count) }, current?.events ?? []),
+    )
+    return {
+      revision,
+      history,
+      objective: current?.objective ?? "",
+      flow,
+      ...(count > 0 && { specialists: count }),
+      ...(current?.base !== undefined && { base: current.base }),
+    } satisfies Run
+  })
+
+export const entry = ({ objective, flow, specialists: count, base }: Run) => ({
+  ...(count !== undefined && count > 0 && { specialists: count }),
+  ...(base !== undefined && { base }),
+  objective,
+  runId: flow.runId,
+  events: flow.events,
+})
+
+type Body<E> = E extends WorkflowEvent ? Omit<E, "runId" | "id" | "revision"> : never
+export type Action = Body<WorkflowEvent>
+
+export const advance = (run: Run, actions: readonly Action[]) =>
+  Effect.gen(function* () {
+    let flow = run.flow
+    for (const action of actions) {
+      const { revision, runId } = flow
+      flow = yield* Effect.fromResult(
+        transitionWorkflow(flow, {
+          ...action,
+          id: String(revision),
+          runId,
+          revision,
+        }),
+      )
+    }
+    return { ...run, flow }
+  })
+
+export const active = (run: Run) => assignedTasks(run.flow)[0]
+
+export const treeKey = (run: Run, taskId: string) =>
+  isMission(taskId) ? run.flow.runId + "/" + taskId : run.flow.runId
+
+export const currentTask = (run: Run) => {
+  return run.flow.status === "cancelled"
+    ? undefined
+    : (run.flow.tasks.find((task) => ["waiting", "failed", "exhausted"].includes(task.status)) ??
+        active(run) ??
+        readyTasks(run.flow)[0])
+}
+
+export const jobId = (run: Run, task: WorkflowTask, attempt = task.attempt) =>
+  [run.flow.runId, task.id, attempt].join("/")
+
+export const development = (run: Run) => run.flow.tasks.find((task) => task.id === "dev")
+
+export const refused = ({ result }: WorkflowTask) =>
+  result !== null && typeof result === "object" && "refused" in result && result["refused"] === true
+
+export const correctionTarget = (run: Run, task: WorkflowTask) =>
+  !refused(task) && (task.id === "tests" || task.id === "review") ? development(run) : task
+
+export const eligible = (run: Run, task: WorkflowTask, id: string) =>
+  (task.id !== "tests" && task.id !== "review") || development(run)?.assignee !== id

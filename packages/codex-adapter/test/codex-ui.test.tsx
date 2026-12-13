@@ -7,6 +7,7 @@ import * as React from "react"
 import * as ReactDom from "react-dom"
 import * as ReactDomClient from "react-dom/client"
 
+import { appContext } from "../src/codex-react/fiber.ts"
 import { setFakeModules } from "./fixtures/fake-app-runtime.ts"
 import { startCore } from "./harness.ts"
 
@@ -105,6 +106,19 @@ const startApp = () => {
 }
 
 const reportOf = (reports: Map<string, unknown>) => reports.get("codexUi")
+
+test("the Mods page can return home when a plugin button precedes the app's router", () => {
+  const view = render(
+    <button type="button" data-color="primary">
+      Mods
+    </button>,
+  )
+  expect(appContext(document, "button[data-color]")).toBeNull()
+  startApp()
+  expect(document.querySelector("button[data-color]")).toBe(view.getByText("Mods"))
+  expect(appContext(document, "button[data-color]")?.router.path()).toBe("/")
+  view.unmount()
+})
 
 test("the core draws kit icons with the app's glyphs and adopts its button shape", async () => {
   startApp()

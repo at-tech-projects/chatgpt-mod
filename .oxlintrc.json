@@ -301,6 +301,26 @@
       }
     },
     {
+      "files": ["apps/docs/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**"],
+                "message": "Read the documentation catalog instead of importing workspace code."
+              },
+              {
+                "regex": "^(\\.\\./){2,}",
+                "message": "Keep the portal independent of other workspace sources."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/patcher/**"],
       "rules": {
         "no-restricted-imports": [

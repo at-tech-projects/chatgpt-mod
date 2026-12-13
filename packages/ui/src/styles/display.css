@@ -154,6 +154,9 @@
 .cgm-row[data-interactive] {
   cursor: pointer;
 }
+.cgm-row[data-emphasis] {
+  color: var(--cgm-text-emphasis);
+}
 .cgm-row[data-interactive]:hover {
   background: var(--cgm-fill-hover);
 }

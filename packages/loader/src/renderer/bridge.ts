@@ -1,6 +1,8 @@
 import type { CoreBridge } from "@chatgpt-mod/codex-adapter"
 import { BRIDGE_GLOBAL, BridgeChannels, PANEL_QUERY } from "@chatgpt-mod/protocol"
 
+const { tracker, worktree, worktreeAccess, ...legacyChannels } = BridgeChannels
+
 const method = (target: object, name: string) => {
   const value: unknown = Reflect.get(target, name)
   return typeof value === "function" ? value : undefined
@@ -36,7 +38,15 @@ export const readBridge = (global: object): CoreBridge | undefined => {
     },
     intercept: wrap(intercept),
     ...(interceptReply === undefined ? {} : { interceptReply: wrap(interceptReply) }),
-    channels: BridgeChannels,
+    channels: {
+      ...legacyChannels,
+      ...(Reflect.get(raw, "tracker") === tracker ? { tracker } : {}),
+      ...(Reflect.get(raw, "worktree") === worktree ? { worktree } : {}),
+      ...(Reflect.get(raw, "worktree") === worktree &&
+      Reflect.get(raw, "worktreeAccess") === worktreeAccess
+        ? { worktreeAccess }
+        : {}),
+    },
   }
 }
 
