@@ -128,7 +128,13 @@ test("Git redirections, a malformed HEAD and bare repositories are refused witho
       yield* fs.writeFileString(branch, "ref: refs/heads/another\n")
       yield* Effect.flip(allow)
       yield* fs.writeFileString(branch, "1".repeat(40) + "\n")
-      for (const name of ["commondir", "gitdir", "objects/info/alternates", "config.worktree"]) {
+      for (const name of [
+        "commondir",
+        "gitdir",
+        "objects/info/alternates",
+        "objects/info/http-alternates",
+        "config.worktree",
+      ]) {
         const pointer = path.join(git, name)
         yield* fs.writeFileString(pointer, "elsewhere")
         yield* Effect.flip(allow)

@@ -1,11 +1,12 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 
-import { plugin } from "@chatgpt-mod/plugin-example-turn-log"
 import { Conversation } from "@chatgpt-mod/sdk"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { act } from "@testing-library/react"
 import { Effect } from "effect"
+
+import { plugin } from "../src/index.tsx"
 
 const tick = () =>
   act(async () => {

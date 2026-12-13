@@ -1,5 +1,5 @@
 import { open, rename, unlink } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { dirname } from "node:path"
 
 import { ModConfig, type WorktreeAccessReply, WorktreeAccessRequest } from "@chatgpt-mod/protocol"
 import { Effect, Option, Schema, Semaphore } from "effect"
@@ -7,17 +7,9 @@ import type { WebContents } from "electron"
 
 import { confirmWorktreeAccess, hasPagePlugin, pageIdentity } from "./electron.ts"
 import { readStorageFile } from "./storage-files.ts"
-import {
-  absent,
-  canonical,
-  conflict,
-  digest,
-  identity,
-  localPath,
-  samePath,
-  unavailable,
-} from "./worktree-files.ts"
+import { absent, conflict, identity, samePath, unavailable } from "./worktree-files.ts"
 import { repository, runGit } from "./worktree-git.ts"
+import { inspectRepositoryRoot } from "./worktrees/metadata.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeAccessRequest, { onExcessProperty: "error" })
 const document = Schema.decodeUnknownEffect(
@@ -25,40 +17,6 @@ const document = Schema.decodeUnknownEffect(
 )
 const config = Schema.decodeUnknownEffect(ModConfig)
 const notRepository = () => "NotRepository" as const
-
-// Before consent, inspect plain metadata only. Never search ancestor repositories.
-const candidate = (cwd: string) =>
-  Effect.gen(function* () {
-    if (!localPath(cwd) || /(?:^|[\\/])windowsapps(?:[\\/]|$)|[\p{Cf}\p{Zl}\p{Zp}]/iu.test(cwd))
-      return yield* Effect.fail(notRepository())
-    const root = yield* canonical(resolve(cwd))
-    if (dirname(root) === root) return yield* Effect.fail(notRepository())
-    const git = join(root, ".git")
-    const id = digest(yield* identity(root), yield* identity(git))
-    for (const dir of ["objects", "refs"]) yield* identity(join(git, dir))
-    for (const dir of ["objects/info", "refs/heads", "worktrees"]) {
-      const path = join(git, dir)
-      if (!(yield* absent(path))) yield* identity(path)
-    }
-    for (const name of [
-      "commondir",
-      "gitdir",
-      "config.worktree",
-      "objects/info/alternates",
-      "objects/info/http-alternates",
-    ]) {
-      if (!(yield* absent(join(git, name)))) return yield* Effect.fail(notRepository())
-    }
-    const text = yield* readStorageFile(join(git, "config"))
-    if (
-      text === undefined ||
-      !/^\s*\[core\]/imu.test(text) ||
-      /^\s*(?:\[\s*include(?:if)?\b|worktree\b|bare\b(?!\s*=\s*false\s*$))/imu.test(text)
-    )
-      return yield* Effect.fail(notRepository())
-    yield* identity(join(git, "HEAD"), true)
-    return { root, id: digest(id, text) }
-  }).pipe(Effect.mapError(notRepository))
 
 const snapshot = (file: string, sender: WebContents, request: WorktreeAccessRequest) =>
   Effect.gen(function* () {
@@ -116,13 +74,13 @@ const grant = (
   Effect.gen(function* () {
     const page = pageIdentity(sender)
     const before = yield* snapshot(file, sender, request)
-    const repo = yield* candidate(request.cwd)
+    const repo = yield* inspectRepositoryRoot(request.cwd)
     if (before.previous !== undefined)
       return samePath(before.previous, repo.root) ? ("Available" as const) : ("Conflict" as const)
     if (page !== pageIdentity(sender)) return yield* Effect.fail(conflict())
     if (!(yield* confirmWorktreeAccess(sender, request.plugin, repo.root)))
       return "Cancelled" as const
-    if (page !== pageIdentity(sender) || (yield* candidate(request.cwd)).id !== repo.id)
+    if (page !== pageIdentity(sender) || (yield* inspectRepositoryRoot(request.cwd)).id !== repo.id)
       return yield* Effect.fail(conflict())
     // Verify that HEAD resolves to an actual commit before persisting a grant.
     yield* repository(runGit, repo.root).pipe(Effect.mapError(notRepository))

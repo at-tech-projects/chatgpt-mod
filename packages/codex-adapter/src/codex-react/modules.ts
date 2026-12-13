@@ -22,6 +22,7 @@ export const loadModuleCache = (doc: Document, runtimeExport: string) =>
   Effect.gen(function* () {
     const scripts = doc.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')
     for (const script of scripts) {
+      // oxlint-disable-next-line workspace/isolation -- Read the app’s already loaded runtime script (ADR 0016).
       const loaded = yield* Effect.tryPromise((): Promise<unknown> => import(script.src)).pipe(
         Effect.orElseSucceed((): unknown => null),
       )

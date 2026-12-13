@@ -13,24 +13,28 @@ Monorepo Bun (workspaces, `linker = "isolated"`, versions exactes, `bun.lock` co
 
 Chaque workspace expose une entrée publique via `exports` et déclare ses dépendances directes. Le graphe est acyclique et imposé par `no-restricted-imports` (un override par workspace dans `.oxlintrc.json`), qui interdit aussi les imports profonds (`@chatgpt-mod/x/src/...`) et les imports relatifs qui sortent du workspace.
 
-| Workspace                | Rôle                                                               | Peut importer                             |
-| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------- |
-| `packages/protocol`      | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                         |
-| `packages/runtime`       | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                         |
-| `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime                                   |
-| `packages/ui`            | Kit UI React public                                                | —                                         |
-| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk, ui (runtime en test)                 |
-| `packages/cdp`           | Client CDP partagé (ADR 0017)                                      | —                                         |
-| `packages/loader`        | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter |
-| `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp                             |
-| `apps/preview`           | Plugin de preview du design system                                 | sdk, ui                                   |
-| `plugins/*`              | Plugins                                                            | sdk, ui                                   |
-| `tools/devtools`         | Build Bun.build et commandes CDP de dev                            | protocol, cdp                             |
-| `tools/visual`           | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)      |
+| Workspace                | Rôle                                                               | Peut importer                                     |
+| ------------------------ | ------------------------------------------------------------------ | ------------------------------------------------- |
+| `packages/protocol`      | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                                 |
+| `packages/shared`        | Règles internes pures ([ADR 0034](0034-partage-et-isolation.md))   | —                                                 |
+| `packages/runtime`       | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                                 |
+| `packages/sdk`           | API publique des plugins (ADR 0006)                                | runtime                                           |
+| `packages/ui`            | Kit UI React public                                                | —                                                 |
+| `packages/codex-adapter` | Connaissance du build Codex (ADR 0006), interne                    | sdk, ui (runtime en test)                         |
+| `packages/cdp`           | Client CDP partagé (ADR 0017)                                      | —                                                 |
+| `packages/loader`        | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter, shared |
+| `apps/patcher`           | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp, shared                             |
+| `apps/docs`              | Portail et lecture du catalogue JSON                               | —                                                 |
+| `apps/preview`           | Plugin de preview du design system                                 | sdk, ui                                           |
+| `plugins/*`              | Plugins                                                            | sdk, ui                                           |
+| `tools/devtools`         | Build Bun.build et commandes CDP de dev                            | protocol, cdp                                     |
+| `tools/visual`           | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)              |
 
 ```mermaid
 graph TD
   patcher[apps/patcher] --> protocol
+  patcher --> shared[packages/shared]
+  loader --> shared
   devtools[tools/devtools] --> protocol
   devtools --> cdp[packages/cdp]
   patcher --> cdp

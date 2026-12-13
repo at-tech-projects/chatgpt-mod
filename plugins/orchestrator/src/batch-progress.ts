@@ -2,7 +2,7 @@ import type { WorkflowEvent, WorkflowTask } from "@chatgpt-mod/sdk"
 import type { Schema } from "effect"
 
 import type { Work } from "./batch-journal.ts"
-import type { TicketProgress, TicketState } from "./board.ts"
+import { contributionCount, type TicketProgress, type TicketState } from "./board.ts"
 import {
   isMission,
   active,
@@ -134,7 +134,6 @@ export const progress = (work: Work): TicketProgress => {
   const missions = missionRows(run)
   const preparing = task !== undefined && isMission(task.id)
   const state = stateOf(work, task)
-  const received = missions.filter((mission) => mission.state === "done").length
   return {
     id,
     revision: run.revision,
@@ -148,7 +147,7 @@ export const progress = (work: Work): TicketProgress => {
     ...assignmentOf(run),
     detail:
       preparing && state === "active" && run.flow.status !== "cancelling"
-        ? String(received) + "/" + String(missions.length) + " contributions"
+        ? contributionCount(missions) + " contributions"
         : problem || detail(run, task),
     history: run.flow.events.map(historyLine),
     steps: run.flow.tasks

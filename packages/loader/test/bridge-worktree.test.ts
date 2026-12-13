@@ -318,6 +318,21 @@ test("invalid roots and unknown senders cannot open the grant dialog", async () 
   expect(ask).not.toHaveBeenCalled()
 })
 
+test("redirected Git metadata is refused before native consent", async () => {
+  await using f = await fixture(() => Effect.succeed(ready))
+  await using repo = await checkout()
+  const request = await initRepository(repo.root)
+  const config = join(repo.root, ".git", "config")
+  ask.mockClear()
+  await Bun.write(config, '[core]\nbare = false\n[includeIf "x"]\npath = other\n')
+  expect(await f.access(request)).toBe("NotRepository")
+  await Bun.write(config, "[core]\nbare = false\n")
+  await Bun.write(join(repo.root, ".git", "objects", "info", "http-alternates"), "other")
+  expect(await f.access(request)).toBe("NotRepository")
+  expect(ask).not.toHaveBeenCalled()
+  expect(await f.readConfig()).toEqual(f.config)
+})
+
 test("an outstanding native dialog cannot queue another grant or restore a stale mapping", async () => {
   await using f = await fixture(() => Effect.succeed(ready))
   await using repo = await checkout()

@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
   "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "jsPlugins": ["./isolation.config.ts"],
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
   "categories": {
     "correctness": "error",
@@ -102,6 +103,12 @@
   },
   "overrides": [
     {
+      "files": ["apps/**", "packages/**", "plugins/**"],
+      "rules": {
+        "workspace/isolation": "error"
+      }
+    },
+    {
       "files": ["**/test/**/*.ts", "**/test/**/*.tsx", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "max-lines": [
@@ -134,12 +141,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -154,12 +157,24 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/cdp"],
+                "group": ["npm:@chatgpt-mod/**", "@chatgpt-mod/**", "!@chatgpt-mod/cdp"],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
-              },
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
               {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
+                "group": ["npm:@chatgpt-mod/**", "@chatgpt-mod/**", "!@chatgpt-mod/shared"],
+                "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               }
             ]
           }
@@ -178,12 +193,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -202,12 +213,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -226,12 +233,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -256,12 +259,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -283,17 +282,14 @@
                   "!@chatgpt-mod/runtime",
                   "!@chatgpt-mod/sdk",
                   "!@chatgpt-mod/ui",
-                  "!@chatgpt-mod/codex-adapter"
+                  "!@chatgpt-mod/codex-adapter",
+                  "!@chatgpt-mod/shared"
                 ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -308,7 +304,7 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**"],
+                "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Read the documentation catalog instead of importing workspace code."
               },
               {
@@ -332,17 +328,14 @@
                   "@chatgpt-mod/*",
                   "!@chatgpt-mod/patcher",
                   "!@chatgpt-mod/protocol",
-                  "!@chatgpt-mod/cdp"
+                  "!@chatgpt-mod/cdp",
+                  "!@chatgpt-mod/shared"
                 ],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -366,7 +359,7 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
               },
               {
@@ -396,7 +389,11 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/preview/gallery"],
+                "group": [
+                  "@chatgpt-mod/*/**",
+                  "npm:@chatgpt-mod/**",
+                  "!@chatgpt-mod/preview/gallery"
+                ],
                 "message": "Import a workspace through its public entry, not a deep path (the gallery is a public subpath of the preview, docs/adr/0017)."
               },
               {
@@ -416,21 +413,12 @@
           {
             "patterns": [
               {
-                "group": [
-                  "@chatgpt-mod/*",
-                  "!@chatgpt-mod/sdk",
-                  "!@chatgpt-mod/ui",
-                  "!@chatgpt-mod/plugin-*"
-                ],
+                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/sdk", "!@chatgpt-mod/ui"],
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -540,12 +528,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ],
             "paths": [
@@ -588,12 +572,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ]
           }
@@ -703,12 +683,8 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Import a workspace through its public entry, not a deep path."
-              },
-              {
-                "regex": "^(\\.\\./){2,}",
-                "message": "Do not reach outside the current workspace with relative imports; depend on the package instead."
               }
             ],
             "paths": [

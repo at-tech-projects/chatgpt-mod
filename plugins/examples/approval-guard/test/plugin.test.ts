@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 
-import { plugin } from "@chatgpt-mod/plugin-example-approval-guard"
 import type { ApprovalRequest } from "@chatgpt-mod/sdk"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
+
+import { plugin } from "../src/index.ts"
 
 beforeAll(() => {
   GlobalRegistrator.register()

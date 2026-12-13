@@ -8,6 +8,7 @@
     "@chatgpt-mod/protocol": "workspace:*",
     "@chatgpt-mod/runtime": "workspace:*",
     "@chatgpt-mod/sdk": "workspace:*",
+    "@chatgpt-mod/shared": "workspace:*",
     "@chatgpt-mod/ui": "workspace:*",
     "effect": "4.0.6",
     "react": "19.3.1"

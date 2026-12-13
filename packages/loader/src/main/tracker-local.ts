@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto"
 import { type TrackerRequest, TrackerTicket } from "@chatgpt-mod/protocol"
 import { Effect, Schema } from "effect"
 
-import { corrupt, digest } from "./tracker-files.ts"
+import { digest } from "./persistence/digest.ts"
+import { corrupt } from "./tracker-files.ts"
 
 const localId = /^[a-f0-9]{32}$/u
 const Hex = Schema.String.check(Schema.isPattern(localId))

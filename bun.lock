@@ -37,6 +37,7 @@
       "dependencies": {
         "@chatgpt-mod/cdp": "workspace:*",
         "@chatgpt-mod/protocol": "workspace:*",
+        "@chatgpt-mod/shared": "workspace:*",
         "@effect/platform-bun": "4.0.6",
         "effect": "4.0.6",
       },
@@ -93,6 +94,7 @@
         "@chatgpt-mod/protocol": "workspace:*",
         "@chatgpt-mod/runtime": "workspace:*",
         "@chatgpt-mod/sdk": "workspace:*",
+        "@chatgpt-mod/shared": "workspace:*",
         "@chatgpt-mod/ui": "workspace:*",
         "effect": "4.0.6",
         "react": "19.3.1",
@@ -135,6 +137,10 @@
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
       },
+    },
+    "packages/shared": {
+      "name": "@chatgpt-mod/shared",
+      "version": "0.0.0",
     },
     "packages/ui": {
       "name": "@chatgpt-mod/ui",
@@ -453,6 +459,8 @@
     "@chatgpt-mod/runtime": ["@chatgpt-mod/runtime@workspace:packages/runtime"],
 
     "@chatgpt-mod/sdk": ["@chatgpt-mod/sdk@workspace:packages/sdk"],
+
+    "@chatgpt-mod/shared": ["@chatgpt-mod/shared@workspace:packages/shared"],
 
     "@chatgpt-mod/ui": ["@chatgpt-mod/ui@workspace:packages/ui"],
 

@@ -19,6 +19,11 @@ export interface MissionProgress {
   readonly jobId?: string
 }
 
+export const contributionCount = (missions: readonly MissionProgress[]) =>
+  String(missions.filter((mission) => mission.state === "done").length) +
+  "/" +
+  String(missions.length)
+
 export interface TicketProgress {
   readonly stopping?: boolean
   readonly ticketVersion?: string

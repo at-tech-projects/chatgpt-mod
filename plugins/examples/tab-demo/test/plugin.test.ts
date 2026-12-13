@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 
-import { plugin } from "@chatgpt-mod/plugin-example-tab"
 import { testCore } from "@chatgpt-mod/sdk/testing"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { act, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
+
+import { plugin } from "../src/index.tsx"
 
 beforeAll(() => {
   GlobalRegistrator.register()

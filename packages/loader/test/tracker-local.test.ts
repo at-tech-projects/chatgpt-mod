@@ -23,6 +23,10 @@ for (const kind of ["sqlite", "markdown"] as const) {
       expect(page(await t.send(read)).tickets).toEqual([])
       const [one, two] = await Promise.all([t.send(add), t.send(add)])
       const ticket = saved(one)
+      // These IDs address existing tickets on disk. A change would orphan them on upgrade.
+      expect(ticket.id).toBe(
+        kind === "sqlite" ? "c3da38f1b2b4d4a00c090be72ca7410f" : "c2f4342324627894db9f3a382de0ff53",
+      )
       expect(two).toEqual(one)
       expect(ticket).toMatchObject({ title: add.title, body: add.body, state: "open" })
       expect(await t.send({ ...add, title: "different" })).toEqual(conflict)

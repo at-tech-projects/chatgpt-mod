@@ -15,7 +15,14 @@ import {
 import { Effect } from "effect"
 
 import { outcome, prompt, requestedPaths } from "./evidence.ts"
-import { type Action, eligible, isMission, jobId, requiresReadOnly, type Run } from "./journal.ts"
+import {
+  type Action,
+  eligible,
+  jobId,
+  requiresReadOnly,
+  type Run,
+  steeringTarget,
+} from "./journal.ts"
 
 const unknown = "Tour non confirmé. Vérifiez l’enfant puis actualisez. Aucun renvoi automatique."
 
@@ -35,9 +42,7 @@ export type Resources = {
 
 export const steer = (resources: Resources, run: Run, text: string, missionId?: string) =>
   Effect.gen(function* () {
-    const task = assignedTasks(run.flow).find((item) =>
-      missionId === undefined ? !isMission(item.id) : item.id === missionId && isMission(item.id),
-    )
+    const task = steeringTarget(run, missionId)
     if (run.flow.status !== "running" || task?.status !== "running" || !text.trim())
       return yield* Effect.fail(unknown)
     const id = jobId(run, task)
