@@ -16,6 +16,8 @@ Les deux questions acceptent un contexte facultatif. Le résultat de `ask` conti
 
 Le [lecteur des demandes](../../../plugins/orchestrator/src/progress/clarifications.ts) reconnaît aussi les questions en prose, y compris « Ticket incomplet. Faut-il restaurer le texte après redémarrage ? ». Il conserve alors le message entier. La ponctuation interrogative et quelques formulations explicites comme « à confirmer » servent d’indices. Cette heuristique peut suspendre une citation interrogative ou manquer une incertitude implicite. Utiliser les statuts JSON pour lever l’ambiguïté. Les spécialistes peuvent rendre une contribution en prose.
 
+Un rapport peut être précédé d’une phrase, comme le fait Sonnet, par exemple « Le commit a été refusé par les permissions Git, donc HEAD n’a pas changé. » suivi de l’objet JSON. Le lecteur retient alors l’objet qui termine le message, seul ou dans un bloc de code. Si la phrase exprime un doute, le message reste une question. Un texte placé après l’objet empêche de le lire. Les [tests du rapport final](../../../plugins/orchestrator/test/progress/trailing-report.test.ts) couvrent ces cas.
+
 Le prompt associe chaque réponse explicite `answer.answer` à la demande du même cycle, de la même tâche, tentative et attribution. Les choix sont transmis dans l’ordre des réponses à tous les rôles du ticket. Les questions sans réponse, les échanges de discussion et les cycles archivés sont exclus. Le rejeu utilise uniquement les événements de la mission courante.
 
 ## Fixture pour les nouvelles missions

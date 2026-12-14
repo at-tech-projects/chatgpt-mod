@@ -39,9 +39,28 @@ export const expressesDoubt = (message: string) =>
   ) ||
   /(?:needs? (?:clarification|input)|please (?:clarify|confirm))/iu.test(message)
 
+// Some models introduce the JSON report with a sentence. Only an object that ends the message counts.
+const trailingJson = (raw: string) => {
+  const fenced = /```(?:json)?\s*(\{[\s\S]*\})\s*```\s*$/iu.exec(raw)
+  if (fenced?.[1] !== undefined && fenced.index > 0)
+    return { prose: raw.slice(0, fenced.index), json: fenced[1] }
+  for (let at = raw.indexOf("\n{"); at >= 0; at = raw.indexOf("\n{", at + 1)) {
+    const json = raw.slice(at + 1)
+    if (Result.isSuccess(decodeJson(json))) return { prose: raw.slice(0, at), json }
+  }
+  return null
+}
+
 export const readReply = (raw: string) => {
   const json = raw.replace(/^```(?:json)?\s*/iu, "").replace(/\s*```$/u, "")
   const decoded = decodeJson(json)
+  const tail = Result.isFailure(decoded) ? trailingJson(raw) : null
+  if (tail !== null) {
+    // A doubt written before the report still stops the work, as for prose alone.
+    if (expressesDoubt(tail.prose)) return question(tail.prose.trim())
+    const value = decodeJson(tail.json)
+    if (Result.isSuccess(value)) return readValue(value.success)
+  }
   if (Result.isFailure(decoded)) {
     if (expressesDoubt(json)) return question(json)
     if (json.startsWith("{")) return "Réponse JSON invalide."
