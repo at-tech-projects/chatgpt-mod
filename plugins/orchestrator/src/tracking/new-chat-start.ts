@@ -15,9 +15,9 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
+import { sessionCapacity } from "../batch/places.ts"
 import { discuss, followUp } from "./discussion.ts"
 import type { Hub } from "./hub.ts"
-import { sessionCapacity } from "./local-guard.ts"
 
 interface NewChatServices {
   readonly refresh: Effect.Effect<void>

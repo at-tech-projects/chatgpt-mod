@@ -70,6 +70,18 @@ const handoff = (context: Context, run: Run) =>
 const pinBase = (run: Run, task: WorkflowTask) =>
   run.specialists !== undefined &&
   (isMission(task.id) || task.id === "spec" || (task.id === "dev" && task.attempt === 0))
+
+// Only a guarded root can be reloaded to free the places of finished agents.
+const spawn = (context: Context, requestId: string, retryRefused: boolean) =>
+  context.guarded === true
+    ? context.places.spawn(context.jobs.spawnAgent, requestId, {
+        sessions: context.sessions,
+        chatId: context.scope.chatId,
+        retryRefused,
+        concurrency: context.concurrency,
+      })
+    : context.jobs.spawnAgent(requestId, { retryRefused })
+
 const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: boolean) =>
   Effect.gen(function* () {
     const { run } = work
@@ -88,9 +100,7 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
     yield* checkSpace(context)
     if (context.assertTickets) yield* context.assertTickets([work])
     yield* context.beforeSend(run)
-    const agent = yield* context.jobs.spawnAgent(jobId(run, task, task.attempt + 1), {
-      retryRefused,
-    })
+    const agent = yield* spawn(context, jobId(run, task, task.attempt + 1), retryRefused)
     const reused = context
       .all()
       .some((item) =>
