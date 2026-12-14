@@ -21,7 +21,11 @@ export const ready = (reply: WorktreeReply) => {
 }
 
 /** `wrap` can observe or fail the host's Git commands to inject faults. */
-export const repository = async (wrap: (git: Git) => Git = (same) => same) => {
+export const repository = async (
+  wrap: (git: Git) => Git = (same) => same,
+  // The person's line-ending settings change stored bytes. Tests opt in explicitly.
+  lineEndings = false,
+) => {
   const temp = await realpath(await mkdtemp(join(tmpdir(), "codex-worktree-bases-")))
   const home = join(temp, "home")
   const root = join(temp, "main repo")
@@ -35,7 +39,7 @@ export const repository = async (wrap: (git: Git) => Git = (same) => same) => {
   }
   await run(root, "init", "--quiet", "--template=", "--initial-branch=main")
   const first = await commit(root, "readme.txt", "start\n")
-  const handler = makeWorktreeHandler(home, wrap(runGit))
+  const handler = makeWorktreeHandler(home, wrap(runGit), { lineEndings })
   const send = (request: WorktreeRequest) => Effect.runPromise(handler(root, request))
   const acquire = (key: string, bases?: string[]) =>
     send({ _tag: "Acquire", ...scope, agentId: "agent-" + key, key, ...(bases && { bases }) })

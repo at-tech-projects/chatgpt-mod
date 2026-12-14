@@ -129,7 +129,9 @@ L’adaptateur coupe l’attente à 120 secondes pour `Shelve`, `Checkpoint`, `P
 
 ## Fins de ligne
 
-L’hôte ignore la configuration Git globale et système, sauf `core.autocrlf` et `core.eol`. Si le dépôt ne les définit pas, il reprend la valeur de la configuration de la personne, pour que les fichiers enregistrés aient les mêmes fins de ligne que ceux de ses propres commits. Les autres réglages restent ignorés.
+L’hôte ignore la configuration Git globale et système, sauf `core.autocrlf` et `core.eol`. Si le dépôt ne les définit pas, il reprend la valeur de la configuration de la personne, pour que les fichiers enregistrés aient les mêmes fins de ligne que ceux de ses propres commits. Git for Windows règle souvent `core.autocrlf=true` dans sa configuration système. Sans cet import, un fichier CRLF écrit par un agent entrerait tel quel dans la branche. Les autres réglages restent ignorés, et seules les valeurs reconnues (`true`, `false`, `input` et `lf`, `crlf`, `native`) sont reprises.
+
+Les [tests des fins de ligne](../../packages/loader/test/worktrees/line-endings.test.ts) simulent une configuration système et vérifient la conversion à l’enregistrement et à la reprise, ainsi que la priorité du réglage du dépôt. Des [tests réservés à Windows](../../packages/loader/test/worktrees/windows.test.ts), exécutés par la CI `windows-latest`, lisent la vraie configuration de Git for Windows et verrouillent un fichier pendant le nettoyage ou le déplacement des fichiers ignorés. Rien ne doit être perdu et la demande répétée doit aboutir une fois le verrou levé.
 
 ## Compatibilité
 

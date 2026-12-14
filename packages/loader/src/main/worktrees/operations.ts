@@ -10,6 +10,7 @@ import type { Ticket } from "./restore.ts"
 import { dropSaved, inspectSaved, listSaved } from "./saved.ts"
 import { type Lease, shelve } from "./shelve.ts"
 
+export { withLineEndings } from "./line-endings.ts"
 export { restoreInto, restorePlan } from "./restore-checkout.ts"
 
 type SavedRequest = Extract<WorktreeRequest, { _tag: "ListSaved" | "InspectSaved" | "DropSaved" }>

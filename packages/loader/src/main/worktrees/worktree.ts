@@ -40,6 +40,7 @@ import {
   restoreInto,
   restorePlan,
   savedRequest,
+  withLineEndings,
 } from "./operations.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
@@ -241,27 +242,30 @@ const execute = (home: string, run: Git, root: string, request: Operation) =>
   })
 
 export const makeWorktreeHandler =
-  (home: string, run: Git) =>
-  (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
-    Effect.gen(function* () {
-      const input = yield* decode(request).pipe(Effect.mapError(invalid))
-      if (input._tag === "Available") return yield* Effect.fail(invalid())
-      if (input._tag === "Capabilities") return { _tag: "Capabilities", features } as const
-      if (!localPath(root) || !localPath(home) || basename(resolve(root)) === "")
-        return yield* Effect.fail(invalid())
-      const base = join(home, ".codex", "worktrees")
-      const path = relative(root, base)
-      if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep))
-        return yield* Effect.fail(conflict())
-      return yield* execute(yield* canonical(home), run, yield* canonical(root), input)
-    }).pipe(
-      Effect.uninterruptible,
-      Semaphore.withPermit(lock),
-      Effect.catch((code) => Effect.succeed({ _tag: "Error", code } as const)),
-      Effect.catchDefect(() =>
-        Effect.succeed({
-          _tag: "Error",
-          code: mutating.has(request._tag) ? uncertain() : unavailable(),
-        } as const),
-      ),
-    )
+  // The installed host imports the person's line endings. Tests choose explicitly.
+  (home: string, run: Git, { lineEndings = false }: { readonly lineEndings?: boolean } = {}) =>
+    (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
+      Effect.gen(function* () {
+        const input = yield* decode(request).pipe(Effect.mapError(invalid))
+        if (input._tag === "Available") return yield* Effect.fail(invalid())
+        if (input._tag === "Capabilities") return { _tag: "Capabilities", features } as const
+        if (!localPath(root) || !localPath(home) || basename(resolve(root)) === "")
+          return yield* Effect.fail(invalid())
+        const base = join(home, ".codex", "worktrees")
+        const path = relative(root, base)
+        if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep))
+          return yield* Effect.fail(conflict())
+        const repo = yield* canonical(root)
+        const lined = lineEndings ? yield* withLineEndings(run, repo) : run
+        return yield* execute(yield* canonical(home), lined, repo, input)
+      }).pipe(
+        Effect.uninterruptible,
+        Semaphore.withPermit(lock),
+        Effect.catch((code) => Effect.succeed({ _tag: "Error", code } as const)),
+        Effect.catchDefect(() =>
+          Effect.succeed({
+            _tag: "Error",
+            code: mutating.has(request._tag) ? uncertain() : unavailable(),
+          } as const),
+        ),
+      )

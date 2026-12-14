@@ -10,7 +10,7 @@ import { runGit } from "./git.ts"
 import { makeWorktreeHandler } from "./worktree.ts"
 
 const handleWorktree = (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
-  makeWorktreeHandler(homedir(), runGit)(root, request)
+  makeWorktreeHandler(homedir(), runGit, { lineEndings: true })(root, request)
 export type WorktreeBackend = typeof handleWorktree
 const strict = { onExcessProperty: "error" } as const
 const unavailable = { _tag: "Error", code: "Unavailable" } as const
