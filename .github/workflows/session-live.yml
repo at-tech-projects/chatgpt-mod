@@ -41,7 +41,10 @@ jobs:
         run: |
           prefix="$RUNNER_TEMP/codex-cli"
           npm install --prefix "$prefix" --no-save --no-audit --no-fund "@openai/codex@$CODEX_CLI_VERSION"
-          binary=$(node .github/scripts/codex-binary.mjs "$prefix")
+          # The tests need the native binary of the platform package, without the Node launcher.
+          binary=$(find "$prefix/node_modules/@openai" -type f -path '*/vendor/*/bin/*' \( -name codex.exe -o -name codex \) | head -n 1)
+          if [ -z "$binary" ]; then echo "No native Codex binary under $prefix" >&2; exit 1; fi
+          if command -v cygpath > /dev/null; then binary=$(cygpath -w "$binary"); fi
           "$binary" --version
           echo "CHATGPT_MOD_SESSION_BINARY=$binary" >> "$GITHUB_ENV"
       # The runner is disposable. Only this job loses PowerShell 7.
