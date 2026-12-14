@@ -2,7 +2,7 @@ import { useReadable } from "@chatgpt-mod/sdk"
 import { Button } from "@chatgpt-mod/ui"
 import { useRef } from "react"
 
-import type { BoardProps } from "./model.ts"
+import { type BoardProps, countLabel, waitingKind } from "./model.ts"
 
 export { Preferences } from "./settings/project-settings.tsx"
 export { RootSummary } from "./tracking/root-summary.tsx"
@@ -62,14 +62,16 @@ type SummaryProps = BoardProps & ToggleProps
 
 export const Summary = ({ board, expanded, onOpen }: SummaryProps) => {
   const { progress } = useReadable(board.view)
-  const waiting = progress.filter(({ state }) => state === "waiting").length
+  const kinds = progress.map(waitingKind)
+  const questions = kinds.filter((kind) => kind === "question").length
+  const waiting = kinds.length - questions - kinds.filter((kind) => kind === undefined).length
   const running = progress.filter(({ state }) => state === "active").length
+  const pending = [
+    waiting > 0 ? String(waiting) + " à valider" : "",
+    questions > 0 ? countLabel(questions, "question", "questions") : "",
+  ].filter(Boolean)
   const label =
-    waiting > 0
-      ? String(waiting) + " à valider"
-      : running > 0
-        ? String(running) + " en cours"
-        : "Suivi"
+    pending.length > 0 ? pending.join(" · ") : running > 0 ? String(running) + " en cours" : "Suivi"
   return (
     <TrackingButton expanded={expanded} onOpen={onOpen}>
       {label}

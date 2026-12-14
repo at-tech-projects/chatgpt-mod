@@ -13,6 +13,14 @@ Chaque fin de tour d’un agent est signalée à la conversation de pilotage. El
 
 ## Une réponse est attendue
 
+L’état du ticket indique ce qui vous est demandé.
+
+- **Spécification à valider.** Une spécification attend votre relecture. Ouvrez **Relire la spécification**, puis choisissez **Valider** ou **Demander une correction**.
+- **Question en attente.** Un agent vous pose une question sur le besoin. Sa question s’affiche en tête du suivi.
+- **Décision requise.** Une autre étape attend votre choix. Lisez le détail affiché sous l’étape.
+
+Le bouton de l’en-tête compte ces attentes séparément, par exemple **1 à valider · 1 question**.
+
 Pour une [question sur le besoin](questions.md), choisissez **Je veux en discuter** pour ouvrir l’agent concerné ou **Répondre** pour confirmer votre décision. Pour une [demande de Codex](attentes.md), ouvrez la carte native. Une clarification ne compte pas comme correction. Une spécification incomplète doit être corrigée avant de pouvoir être validée.
 
 ## Que faut-il vérifier à chaque étape ?
@@ -57,11 +65,15 @@ Si le ticket attend juste après une étape, dépliez **Pourquoi cette attente ?
 
 ## Le code, les tests ou la revue restent bloqués
 
+**Le tour a échoué chez le fournisseur du modèle.** Le fournisseur a arrêté le tour de l’agent avant tout rapport, par exemple pendant une surcharge. **Le tour a été interrompu avant sa fin** signale un arrêt du tour sans rapport. Dans les deux cas, les fichiers laissés sans commit sont conservés comme décrit plus bas. Choisissez **Reprendre** pour relancer l’étape. Le statut brut, le message éventuel du fournisseur et l’identifiant du tour restent dans **Détails techniques**, le bouton en forme de chevrons à côté du titre du ticket.
+
+Les refus de l’hôte sur une copie de travail sont aussi décrits par une phrase, par exemple « La copie de travail est déjà occupée, ou ses modifications ne se combinent pas avec la branche du ticket. » Le code d’origine, comme `Worktree · Conflict`, reste dans **Détails techniques** pour un signalement.
+
 **Aucun commit confirmé.** Même si l’agent annonce que les tests passent, ses modifications peuvent se trouver uniquement dans sa copie de travail. Inspectez et sauvegardez les fichiers utiles. Gardez le dossier tant que le travail n’est pas en sécurité. Sans nouveau commit vérifié, les tests du parcours ne démarrent pas.
 
 **Le rapport mentionne une écriture Git refusée.** Dans une session encadrée, le développeur peut demander l’enregistrement local des fichiers modifiés sur la branche du ticket. Si le suivi affiche **Commit local vérifié**, l’enregistrement a été confirmé après le rapport initial. Les tests peuvent alors porter sur ce commit local dès que la branche et une place sont libres.
 
-**Une tentative échoue en laissant des fichiers sans commit.** C’est le cas d’un rapport rejeté, d’un blocage ou d’un tour interrompu par une erreur ou par vous. Avant de libérer la copie, le suivi déplace les fichiers ignorés par Git, par exemple un dossier `node_modules` créé par une installation, dans un dossier voisin sous `~/.codex/worktrees/codex-mod-ignored/`. Rien n’est supprimé. Il enregistre ensuite les autres fichiers dans un commit de sauvegarde, sous la référence `refs/codex-mod/saved/` du dépôt. La fiche affiche par exemple **La tentative 1 a laissé 2 fichiers sans commit · conservés dans 3f9c2a1**, la liste des fichiers et **Voir les modifications**, qui ouvre le diff en lecture seule. Elle indique aussi le dossier des fichiers ignorés déplacés.
+**Une tentative échoue en laissant des fichiers sans commit.** C’est le cas d’un rapport rejeté, d’un blocage ou d’un tour interrompu par une erreur ou par vous. Avant de libérer la copie, le suivi déplace les fichiers ignorés par Git, par exemple un dossier `node_modules` créé par une installation, dans un dossier voisin sous `~/.codex/worktrees/codex-mod-ignored/`. Rien n’est supprimé. Il enregistre ensuite les autres fichiers dans un commit de sauvegarde, sous la référence `refs/codex-mod/saved/` du dépôt. Sous les étapes, la fiche affiche par exemple **La tentative 1 a laissé 2 fichiers sans commit · conservés dans 3f9c2a1**, la liste des fichiers et **Voir les modifications**, qui ouvre le diff en lecture seule. Elle indique aussi le dossier des fichiers ignorés déplacés. Ce bloc défile avec la fiche. Seuls les boutons d’action restent visibles en bas du panneau.
 
 Choisissez **Reprendre**, ou **Demander une correction** pour préciser ce qui manque. Une fenêtre vous demande ce que devient ce travail.
 

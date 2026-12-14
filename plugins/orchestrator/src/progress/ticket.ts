@@ -16,6 +16,7 @@ import { contributionCount, type TicketProgress, type TicketState } from "../tra
 import {
   opaqueReference,
   joinParts,
+  plainText,
   proofBody,
   rawProof,
   reference,
@@ -178,6 +179,15 @@ const preparingCount = (
     ? contributionCount(missions)
     : undefined
 
+// The raw problem stays in the technical details. The card shows a sentence.
+const details = (problem: string, run: Run, task: WorkflowTask | undefined) => {
+  const shown = plainText(problem)
+  return {
+    detail: problem || detail(run, task),
+    ...(shown !== problem && { displayDetail: shown }),
+  }
+}
+
 export const progress = (work: Work): TicketProgress => {
   const { id, run, problem } = work
   const task = currentTask(run)
@@ -201,7 +211,7 @@ export const progress = (work: Work): TicketProgress => {
     agent: preparing ? null : (task?.assignee ?? null),
     ...(missions.length > 0 && { missions }),
     ...assignmentOf(run),
-    detail: problem || detail(run, task),
+    ...details(problem, run, task),
     history: run.flow.events.map((event) => historyLine(event, true)),
     visibleHistory: run.flow.events.map((event) => historyLine(event, false)),
     steps: run.flow.tasks

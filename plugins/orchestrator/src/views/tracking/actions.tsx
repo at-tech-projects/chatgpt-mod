@@ -243,10 +243,16 @@ const TicketControls = (props: ControlsProps) => {
   )
 }
 
-export const Controls = (props: ControlsProps) =>
+/** Saves kept for the ticket. A sticky action bar shows them in the flow, before the bar. */
+export const TicketSaves = ({ board, ticket, progress }: ControlsProps) =>
+  progress.integrated === undefined ? (
+    <SavesPanel board={board} ticketId={ticket.id} progress={progress} />
+  ) : null
+
+export const Controls = ({ saves = true, ...props }: ControlsProps & { saves?: boolean }) =>
   props.progress.integrated === undefined ? (
     <>
-      <SavesPanel board={props.board} ticketId={props.ticket.id} progress={props.progress} />
+      {saves && <TicketSaves {...props} />}
       <TicketControls {...props} />
     </>
   ) : (

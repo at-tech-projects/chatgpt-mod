@@ -43,6 +43,8 @@ export const RefinementState = Schema.Struct({
       ticketIds: Schema.Array(Schema.NonEmptyString),
     }),
   ),
+  /** Key of the split proposed in the chat that the results come from. */
+  plan: Schema.optionalKey(Schema.String),
 })
 export type RefinementState = typeof RefinementState.Type
 

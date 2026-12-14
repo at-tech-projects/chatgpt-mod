@@ -297,6 +297,12 @@ test("a developer turn failed by the provider still saves, archives and restores
     await failWith(run, { status: "failed", items: [] })
     const text = ui.panel().textContent
     expect(text).toContain("La tentative 1 a laissé 2 fichiers sans commit")
+    // The card explains the failure. The status and the turn stay in the technical details.
+    expect(text).toContain("Le tour a échoué chez le fournisseur du modèle.")
+    expect(text).not.toMatch(/failed/u)
+    await ui.press("Détails techniques")
+    expect(dialog().getByText("failed · turn-2")).toBeDefined()
+    fireEvent.keyDown(within(document.body).getByRole("dialog"), { key: "Escape" })
     expect(text).not.toContain("Worktree · Conflict")
     expect(text).not.toContain("Archivage de l’agent non confirmé")
     expect(sim.trees.released).toContain(dev)

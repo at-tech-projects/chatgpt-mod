@@ -2,10 +2,10 @@ import { Button, Checkbox, TextArea, TextField } from "@chatgpt-mod/ui"
 
 import { ticketLabel, ticketNumber } from "../views/model.ts"
 import { ErrorMessage, line, secondary, stack } from "../views/presentation.tsx"
-import { outcomes, proposal, split } from "./guidance.ts"
+import { proposal, split } from "./guidance.ts"
 import { linksFor, matchesPart, planError, remaining } from "./plan.ts"
 import { type Part, replacePart, started } from "./state.ts"
-import { ticketPlan } from "./ticket-table.ts"
+import { suggested } from "./suggest.ts"
 import type { Fields } from "./use-sheet.ts"
 
 const Recovery = ({ state, view, save, index, busy }: Fields & { index: number }) => {
@@ -144,36 +144,8 @@ const Row = (props: Fields & { part: Part; index: number }) => {
   )
 }
 
-const suggested = (state: Fields["state"]) => {
-  const plan = ticketPlan(state.outcome) ?? ticketPlan(state.idea)
-  if (plan) {
-    const base = split(
-      state,
-      plan.rows.map((row) => row.title),
-    )
-    return base.map((part, i) => {
-      const row = plan.rows[i]
-      if (!row) return part
-      const context = plan.context
-        ? "## Contexte commun (seul le périmètre ci-dessus est à réaliser)\n" + plan.context
-        : ""
-      const body = [row.body, context, proposal({ ...state, idea: "", outcome: "" })]
-        .filter(Boolean)
-        .join("\n\n")
-      return Object.assign({}, part, {
-        body,
-        depends: [...row.depends],
-        ...(row.unresolved === "" ? {} : { unresolved: row.unresolved }),
-      })
-    })
-  }
-  const results = outcomes(state.outcome)
-  const titles = results.length > 1 ? results : outcomes(state.idea)
-  return split(state, titles)
-}
-
 const Offer = ({ state, busy, change }: Fields) => {
-  const suggestions = suggested(state)
+  const { parts: suggestions, plan } = suggested(state)
   return (
     <div style={stack}>
       {suggestions.length > 1 && (
@@ -184,7 +156,11 @@ const Offer = ({ state, busy, change }: Fields) => {
       <Button
         disabled={busy}
         onClick={() => {
-          change({ ...state, parts: suggestions.length > 1 ? suggestions : split(state, ["", ""]) })
+          change(
+            suggestions.length > 1
+              ? { ...state, parts: suggestions, ...(plan === undefined ? {} : { plan }) }
+              : { ...state, parts: split(state, ["", ""]) },
+          )
         }}
       >
         {suggestions.length > 1 ? "Examiner le découpage" : "Découper en tickets"}
@@ -221,7 +197,8 @@ export const Parts = (props: Fields & { create: () => void; blocked: boolean }) 
           <Button
             disabled={busy}
             onClick={() => {
-              change({ ...state, parts: [] })
+              const { plan: _plan, ...need } = state
+              change({ ...need, parts: [] })
             }}
           >
             Revenir au besoin

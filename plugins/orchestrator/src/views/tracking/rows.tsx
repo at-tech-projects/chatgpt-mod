@@ -8,9 +8,11 @@ import {
   type Item,
   type PanelProps,
   preview,
+  progressLabel,
   stateLabel,
   ticketLabel,
   ticketRef,
+  waitingKind,
 } from "../model.ts"
 import {
   ErrorMessage,
@@ -30,7 +32,10 @@ import { specification } from "./timeline.tsx"
 const phaseLabel = (progress: TicketProgress) => {
   if (progress.stopping === true) return "Arrêt en cours"
   const { state, phase } = progress
-  if (state === "waiting") return "À décider"
+  const kind = waitingKind(progress)
+  if (kind === "question") return "Question"
+  if (kind === "specification") return "À valider"
+  if (kind === "decision") return "À décider"
   if (state === "active" && phase !== "") return phase
   return stateLabel[state]
 }
@@ -76,7 +81,7 @@ const Columns = ({ item }: { readonly item?: Item }) => {
             <>
               <span
                 role="img"
-                aria-label={stateLabel[item.progress.state]}
+                aria-label={progressLabel(item.progress)}
                 aria-hidden={item.progress.stopping}
               >
                 <StepIcon state={item.progress.state} />

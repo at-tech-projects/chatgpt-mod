@@ -8,6 +8,7 @@ import {
   type Item,
   type PanelProps,
   ticketLabel,
+  progressLabel,
   stateLabel,
   blockReason,
 } from "../model.ts"
@@ -21,7 +22,7 @@ import {
   StepIcon,
 } from "../presentation.tsx"
 import { Archive, LinkedTickets } from "../project/relations.tsx"
-import { Controls, ticketWarning, ApprovalSelection } from "./actions.tsx"
+import { Controls, ticketWarning, ApprovalSelection, TicketSaves } from "./actions.tsx"
 import { AgentButton, TicketTimeline } from "./contributions.tsx"
 import { Edit } from "./editor.tsx"
 
@@ -39,7 +40,7 @@ const statusTitle = (
 ) => {
   if (ticket.state === "closed" && progress.steps.length === 0) return "Fermé"
   if (visit && state === "ready" && progress.steps.length === 0) return "Prêt"
-  return stateLabel[state]
+  return progressLabel(progress, state)
 }
 
 const TechnicalDetails = ({ ticket, progress, view }: Item & Pick<PanelProps, "view">) => {
@@ -117,6 +118,23 @@ const showDetail = (
   steps: Item["progress"]["steps"],
   phase: string,
 ) => detail !== "" && detail !== stateLabel[state] && !steps.some((s) => s.label === phase)
+
+// Saves can list many files. They stay in the flow so that the sticky actions never cover the steps.
+const Footer = (props: PanelProps & Item & { visit?: (id: string) => void }) => (
+  <>
+    <TicketSaves {...props} />
+    <div
+      style={{
+        position: "sticky",
+        bottom: 0,
+        background: props.visit ? cssVar("surface-elevated-secondary") : cssVar("surface"),
+      }}
+    >
+      <Controls {...props} saves={false} />
+    </div>
+  </>
+)
+
 export const TicketDetails = (props: PanelProps & Item & { visit?: (id: string) => void }) => {
   const { board, view, ticket, progress } = props
   const { detail, steps, phase } = progress
@@ -146,17 +164,7 @@ export const TicketDetails = (props: PanelProps & Item & { visit?: (id: string) 
       {steps.length > 0 && <TicketTimeline {...props} />}
       {extra && <Markdown text={progress.displayDetail ?? detail} />}
       <QueueHelp view={view} progress={progress} />
-      {board.projectOnly !== true && !hidden && (
-        <div
-          style={{
-            position: "sticky",
-            bottom: 0,
-            background: props.visit ? cssVar("surface-elevated-secondary") : cssVar("surface"),
-          }}
-        >
-          <Controls {...props} />
-        </div>
-      )}
+      {board.projectOnly !== true && !hidden && <Footer {...props} />}
     </section>
   )
 }

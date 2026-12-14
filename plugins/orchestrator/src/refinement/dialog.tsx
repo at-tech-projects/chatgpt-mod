@@ -1,25 +1,29 @@
 import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { Button, Dialog } from "@chatgpt-mod/ui"
 
-import { itemsFor, ticketLabel, type PanelProps } from "../views/model.ts"
+import type { PanelProps } from "../views/model.ts"
 import { ErrorMessage, secondary, stack } from "../views/presentation.tsx"
 import { destination, Editor, useTicketDialog } from "../views/tracking/editor.tsx"
-import { questionsOf } from "../views/tracking/root-tickets.ts"
+import { SheetForm } from "./created.tsx"
 import { Exploration } from "./exploration.tsx"
-import { Form } from "./form.tsx"
-import { initialState, type RefinementState } from "./state.ts"
-import { useSheet } from "./use-sheet.ts"
+import type { RefinementState } from "./state.ts"
+import { openingSheet, useSheet } from "./use-sheet.ts"
 
 interface Props extends PanelProps {
   ticket?: TrackerTicket
   seed?: string
   label?: string
   origin?: string
+  /** A reply proposing a split. The sheet opens on its results. */
+  proposal?: string
+  /** Told when the sheet opens and closes, so that its trigger can stay mounted meanwhile. */
+  onOpenChange?: (open: boolean) => void
 }
 interface Content extends PanelProps {
   chatId: string
   seed: RefinementState
   close: () => void
+  proposal?: string | undefined
 }
 const Review = ({
   board,
@@ -52,9 +56,9 @@ const Review = ({
   </>
 )
 
-const Content = ({ board, view, seed, chatId, close }: Content) => {
+const Content = ({ board, view, seed, chatId, close, proposal }: Content) => {
   const { sheet, status, error, busy, write, setSheet, setStatus, setBatch, edit, review } =
-    useSheet({ board, view }, chatId, seed)
+    useSheet({ board, view }, chatId, seed, proposal)
   if (!sheet) return <span>{error || "Chargement de la fiche…"}</span>
   const state = sheet.value
   if (edit) return <Review {...{ board, view, state, edit, close }} />
@@ -73,8 +77,8 @@ const Content = ({ board, view, seed, chatId, close }: Content) => {
           setStatus("")
         }}
       />
-      <Form
-        {...{ board, view, seed, state, busy }}
+      <SheetForm
+        {...{ board, view, seed, state, busy, close }}
         change={(value) => {
           setSheet({ ...sheet, value })
           setStatus("")
@@ -101,25 +105,30 @@ export const Refinement = ({
   seed = "",
   label = "Affiner un besoin",
   origin,
+  proposal,
+  onOpenChange,
 }: Props) => {
-  const [initial, show, close] = useTicketDialog<RefinementState>({ board, view })
+  const [initial, open, dismiss] = useTicketDialog<RefinementState>({ board, view })
   const chatId = view.protectedSession?.chatId
   if (chatId === undefined || !board.createRefinement) return null
+  const show = (value: RefinementState) => {
+    open(value)
+    onOpenChange?.(true)
+  }
+  const close = () => {
+    dismiss()
+    onOpenChange?.(false)
+  }
   return (
     <>
       <Button
         size="sm"
-        variant="ghost"
+        variant={proposal === undefined ? "ghost" : "solid"}
+        color={proposal === undefined ? "secondary" : "primary"}
         aria-haspopup="dialog"
         disabled={view.busy}
         onClick={() => {
-          show(
-            initialState(
-              seed,
-              origin ?? (ticket ? "Ticket · " + ticket.title : "Saisie personnelle"),
-              ticket,
-            ),
-          )
+          show(openingSheet({ seed, origin, ticket, proposal }))
         }}
       >
         {label}
@@ -133,36 +142,9 @@ export const Refinement = ({
           onOpenChange={close}
           dismissible={!view.busy}
         >
-          <Content key={chatId} {...{ board, view, chatId, close }} seed={initial} />
+          <Content key={chatId} {...{ board, view, chatId, close, proposal }} seed={initial} />
         </Dialog>
       )}
     </>
   )
 }
-
-export const ScopeChanges = ({ board, view }: PanelProps) =>
-  itemsFor(view).flatMap((item) => {
-    const { ticket, progress } = item
-    if (!ticket.version || ticket.version !== progress.ticketVersion || ticket.state !== "open")
-      return []
-    return questionsOf(item)
-      .filter((q) => q.scopeChange)
-      .map((q) => (
-        <Refinement
-          key={JSON.stringify([ticket.id, q.jobId, q.attempt])}
-          board={board}
-          view={view}
-          ticket={ticket}
-          seed={[q.question, q.context].filter(Boolean).join("\n\n")}
-          origin={
-            "Changement de périmètre · " +
-            ticketLabel(ticket) +
-            " · " +
-            q.taskId +
-            " · Passage " +
-            String(q.attempt)
-          }
-          label={"Revoir le périmètre · " + ticketLabel(ticket)}
-        />
-      ))
-  })

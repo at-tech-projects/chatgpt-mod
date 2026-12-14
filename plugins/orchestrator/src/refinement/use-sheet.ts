@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { PanelProps } from "../views/model.ts"
 import { proposal } from "./guidance.ts"
-import { refinementStore, type RefinementState } from "./state.ts"
+import { initialState, refinementStore, type RefinementState } from "./state.ts"
+import { fromProposal } from "./suggest.ts"
 
 const explain = (error: StorageError) =>
   error.code === "Conflict"
@@ -24,7 +25,39 @@ const useMounted = () => {
   return mounted
 }
 type Review = { revision: number; ticket: TrackerTicket | undefined; text: string }
-const useDocument = ({ view }: PanelProps, chatId: string, initial: RefinementState) => {
+
+interface Opening {
+  seed: string
+  origin: string | undefined
+  ticket: TrackerTicket | undefined
+  /** A reply proposing a split. The sheet opens on its results. */
+  proposal: string | undefined
+}
+
+/** The sheet shown while the stored one loads. */
+export const openingSheet = ({ seed, origin, ticket, proposal: reply }: Opening) =>
+  reply === undefined
+    ? initialState(
+        seed,
+        origin ?? (ticket ? "Ticket · " + ticket.title : "Saisie personnelle"),
+        ticket,
+      )
+    : fromProposal(reply)
+
+/** Builds the opened sheet from the stored one, for example from a split proposed in the chat. */
+type Prepare = (stored: RefinementState | undefined) => RefinementState
+const usePrepare = (reply: string | undefined): Prepare | undefined =>
+  useMemo(
+    () => (reply === undefined ? undefined : (stored) => fromProposal(reply, stored)),
+    [reply],
+  )
+
+const useDocument = (
+  { view }: PanelProps,
+  chatId: string,
+  initial: RefinementState,
+  prepare?: Prepare,
+) => {
   const db = useStorage({ projectId: view.projectId, chatId })
   const store = useMemo(() => refinementStore(view.source), [view.source])
   const [sheet, setSheet] = useState<Document>()
@@ -39,8 +72,10 @@ const useDocument = ({ view }: PanelProps, chatId: string, initial: RefinementSt
       db.read(store).pipe(
         Effect.match({
           onSuccess: ({ value, revision }) => {
-            setSheet({ value: value ?? initial, revision })
-            setStatus(value ? "Fiche enregistrée" : "")
+            const stored = value ?? undefined
+            const opened = prepare ? prepare(stored) : (stored ?? initial)
+            setSheet({ value: opened, revision })
+            setStatus(stored !== undefined && opened === stored ? "Fiche enregistrée" : "")
             setBatch(false)
           },
           onFailure: (e) => {
@@ -54,7 +89,7 @@ const useDocument = ({ view }: PanelProps, chatId: string, initial: RefinementSt
     return () => {
       controller.abort()
     }
-  }, [batch, db, store, initial, view.busy, sheet])
+  }, [batch, db, store, initial, prepare, view.busy, sheet])
   return {
     sheet,
     status,
@@ -67,12 +102,18 @@ const useDocument = ({ view }: PanelProps, chatId: string, initial: RefinementSt
   }
 }
 
-export const useSheet = (props: PanelProps, chatId: string, initial: RefinementState) => {
+export const useSheet = (
+  props: PanelProps,
+  chatId: string,
+  initial: RefinementState,
+  reply?: string,
+) => {
   const { board, view } = props
   const { sheet, status, error, batch, setBatch, setSheet, setStatus, storage } = useDocument(
     props,
     chatId,
     initial,
+    usePrepare(reply),
   )
   const { db, store, setError, mounted } = storage
   const [edit, show] = useState<Review>()

@@ -224,7 +224,9 @@ test("selective creation preserves multiple dependencies and recovers after a pa
   try {
     await next.press("Affiner un besoin")
     await press("Créer la sélection (2)")
-    expect(form().getByText(/#3 · Export CSV · Créé/u)).toBeDefined()
+    expect(form().getByText("3 tickets créés")).toBeDefined()
+    expect(form().getByText(/#3 · Export CSV/u)).toBeDefined()
+    expect(form().getByRole("button", { name: "Revoir les résultats non créés" })).toBeDefined()
     expect(next.panel().textContent).not.toContain("#4 Bonus")
     expect(next.panel().textContent).toMatch(/Bloqué par (API, Import|Import, API)/u)
     await waitFor(() => {
@@ -291,7 +293,8 @@ test("an uncertain first creation cannot replay on reopening, even with no links
     await press("J’ai vérifié que ce ticket n’existe pas")
     expect(back.panel().textContent).toContain("Ajoutez un ticket")
     await press("Créer la sélection (2)")
-    expect(form().getByText(/#2 · importer les commandes · Créé/u)).toBeDefined()
+    expect(form().getByText("2 tickets créés")).toBeDefined()
+    expect(form().getByText(/#2 · importer les commandes/u)).toBeDefined()
     expect(sim.server.turns).toEqual([])
   } finally {
     await back.close()
