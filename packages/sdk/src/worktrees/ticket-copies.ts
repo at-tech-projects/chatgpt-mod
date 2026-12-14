@@ -26,9 +26,12 @@ const is =
   (reply: WorktreeReply): reply is Reply<T> =>
     reply._tag === tag
 
-/** Capabilities announced by the host. An older host announces none. */
+/**
+ * Capabilities announced by the host. An older host announces none. Built lazily: the request
+ * only leaves when a caller runs the effect, never when the service is assembled.
+ */
 const featuresOf = (host: Host, scope: AgentScope, plugin: string) =>
-  host({ _tag: "Capabilities", ...scope, plugin }).pipe(
+  Effect.suspend(() => host({ _tag: "Capabilities", ...scope, plugin })).pipe(
     Effect.map((reply) =>
       reply._tag === "Capabilities"
         ? new Set<WorktreeFeature>(reply.features.filter(known))

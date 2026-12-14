@@ -4,7 +4,7 @@ Quand une tentative échoue avec des fichiers sans commit, [la mise de côté](w
 
 ## Capacités de l’hôte
 
-`trees.features` renvoie `Effect<ReadonlySet<WorktreeFeature>>`. Le SDK interroge l’hôte avec la requête `Capabilities` à chaque lecture.
+`trees.features` renvoie `Effect<ReadonlySet<WorktreeFeature>>`. Le SDK interroge l’hôte avec la requête `Capabilities` à chaque lecture, et seulement à ce moment. L’assemblage du service par `openAgentWorktrees` et un `acquire` sans `restore` n’envoient aucune requête `Capabilities`, même vers un hôte qui agit dès l’appel de `execute`. Le [test de reprise du SDK](../../packages/sdk/test/worktrees/restore.test.ts) protège cette garantie.
 
 | Capacité        | Méthodes concernées                         |
 | --------------- | ------------------------------------------- |

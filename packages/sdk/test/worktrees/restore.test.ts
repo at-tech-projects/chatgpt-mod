@@ -167,3 +167,18 @@ test("a lost shelve reply is recovered by the listing and the repeated request",
   expect(result.after).toEqual([])
   expect(sim.trees.dropped).toEqual([result.repeated?.revision ?? ""])
 })
+
+test("assembling the service and a plain acquire never ask the host for its capabilities", async () => {
+  const sim = createCodexSimulator({ allowWorktrees: true })
+  const tags: string[] = []
+  const { run } = client((request) => {
+    // A host that does its work when called, before the effect runs.
+    tags.push(request._tag)
+    return sim.trees.service.execute(request)
+  })
+  await run((trees) => trees.acquire("one", "142"))
+  expect(tags).toEqual(["Acquire"])
+  await run((trees) => trees.features)
+  expect(tags).toEqual(["Acquire", "Capabilities"])
+})
+
