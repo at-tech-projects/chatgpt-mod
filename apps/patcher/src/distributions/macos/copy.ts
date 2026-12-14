@@ -6,7 +6,14 @@ import { Layout } from "../../layout.ts"
 import { installationBuild, seedPlugins } from "../../registry/index.ts"
 import { macInventory, removeInventory } from "./files.ts"
 import { bundleSeal, signCopy } from "./integrity.ts"
-import { bundleName, deliveryKey, macBootstrap, MacCopyError, macId } from "./layout.ts"
+import {
+  bundleName,
+  deliveryKey,
+  macBootstrap,
+  MacCopyError,
+  macId,
+  updaterSwitch,
+} from "./layout.ts"
 import { macCommand, requireStopped } from "./processes.ts"
 import { detectMac, inspectMacArchive } from "./source.ts"
 
@@ -41,6 +48,19 @@ export const prepareMac = Effect.gen(function* () {
 
 type Plan = Effect.Success<typeof prepareMac>
 
+/** The bootstrap turns Sparkle off only if the build still reads the switch. */
+export const requireDisabledUpdater = (plan: Plan) =>
+  plan.patched.updaterDisabled
+    ? Effect.void
+    : Effect.fail(
+        new MacCopyError({
+          message:
+            "This build no longer reads " +
+            updaterSwitch +
+            ". The copy could start the official updater. Update the patcher for this build.",
+        }),
+      )
+
 const verifyCopy = (bundle: string, plan: Plan) =>
   Effect.gen(function* () {
     yield* checkDirectory(bundle + "/Contents/Resources")
@@ -64,7 +84,7 @@ export const verifyInstalledMac = (plan: Plan) =>
 export const macStatus = Effect.gen(function* () {
   const plan = yield* prepareMac
   const { location, version, build } = plan.source
-  const { entry, originalHeaderHash, patchedHeaderHash } = plan.patched
+  const { entry, originalHeaderHash, patchedHeaderHash, updaterDisabled } = plan.patched
   const installed = (yield* fileType(plan.bundle)) !== undefined
   if (installed) yield* verifyInstalledMac(plan)
   return {
@@ -72,7 +92,7 @@ export const macStatus = Effect.gen(function* () {
     version,
     build,
     installed: installed ? plan.bundle : null,
-    simulation: { entry, originalHeaderHash, patchedHeaderHash },
+    simulation: { entry, originalHeaderHash, patchedHeaderHash, updaterDisabled },
   }
 })
 
@@ -139,6 +159,7 @@ export const installMac = Effect.gen(function* () {
     readFile(distLoaderDir + "/" + name).pipe(Effect.map((bytes) => ({ name, bytes }))),
   )
   const plan = yield* prepareMac
+  yield* requireDisabledUpdater(plan)
   yield* fs.makeDirectory(root, { recursive: true, mode: 0o700 })
   yield* copyBundle(plan)
   yield* fs.makeDirectory(loaderDir, { recursive: true, mode: 0o700 })

@@ -13,6 +13,12 @@ export class MacCopyError extends Schema.TaggedError<
 export const macId = "local.chatgpt-mod.desktop"
 export const bundleName = "ChatGPT Mods.app"
 
+/**
+ * Codex starts Sparkle unless this variable is "false". The official updater targets the signed
+ * release and cannot update the ad hoc copy. A new build is installed with detect and install.
+ */
+export const updaterSwitch = "CODEX_SPARKLE_ENABLED"
+
 export const deliveryKey = (
   source: { location: string; version: string; build: string; headerHash: string },
   patchedHeaderHash: string,
@@ -72,6 +78,7 @@ export const macBootstrap = (root: string, loader: string) => (source: Uint8Arra
              env.CFFIXED_USER_HOME || !env.CODEX_HOME)) process.exit(1)
   if (env.CODEX_ELECTRON_USER_DATA_PATH !== profile ||
       !process.argv.includes("--user-data-dir=" + profile)) process.exit(1)
+  env[${JSON.stringify(updaterSwitch)}] = "false"
   const { app } = require("electron")
   app.setPath("userData", profile)
   app.setAsDefaultProtocolClient = () => false

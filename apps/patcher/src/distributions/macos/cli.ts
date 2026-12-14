@@ -2,7 +2,13 @@ import { Console, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { addCommand } from "../../registry/index.ts"
-import { installMac, macStatus, prepareMac, verifyInstalledMac } from "./copy.ts"
+import {
+  installMac,
+  macStatus,
+  prepareMac,
+  requireDisabledUpdater,
+  verifyInstalledMac,
+} from "./copy.ts"
 import { stopHelpers } from "./helpers.ts"
 import { MacCopyError } from "./layout.ts"
 import { requireStopped, runningMac, setupDevKeychain, startMac, stopMac } from "./processes.ts"
@@ -63,6 +69,7 @@ const launch = Command.make(
       // A helper left by an earlier copy could still hold the debug port.
       yield* stopHelpers
       const plan = yield* prepareMac
+      yield* requireDisabledUpdater(plan)
       yield* verifyInstalledMac(plan)
       if (automation) yield* pruneMacAutomation(true)
       const started = yield* startMac({
