@@ -73,7 +73,7 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 - Un prérequis peut citer un titre, une partie de titre sans ambiguïté ou un numéro de ligne, comme « 2 et 3 » ou « Ticket 1 ».
 - Tout prérequis non résolu, ambigu ou qui vise un élément suivant reste soumis à la vérification d’une personne. Deux découpages dans la même réponse n’importent rien.
 
-**Tests.** Les [tests de l’import](../../../plugins/orchestrator/test/refinement/ticket-table.test.ts) couvrent les synonymes, les références par numéro et les variantes de liste. Le [scénario du plugin](../../../plugins/orchestrator/test/e2e/refinement-table.e2e.test.ts) reprend la réponse réelle déjà enregistrée et sa version en liste. C4 est livré côté import. La consigne de la racine est traitée à part.
+**Tests.** Les [tests de l’import](../../../plugins/orchestrator/test/refinement/ticket-table.test.ts) couvrent les synonymes, les références par numéro et les variantes de liste. Le [scénario du plugin](../../../plugins/orchestrator/test/e2e/refinement-table.e2e.test.ts) reprend la réponse réelle déjà enregistrée et sa version en liste. C4 est livré. La consigne de format de la racine est livrée avec C2, dans les consignes de création et dans les consignes par tour.
 
 ## C5 · Lancer plusieurs tickets
 
@@ -97,3 +97,7 @@ Chaque livraison met à jour la référence du SDK, le guide du plugin et cette 
 ## Recette finale
 
 Sur la copie macOS de développement, avec un dépôt jetable et une base vide, reprendre l’idée du devis de location. Créer les quatre tickets depuis la réponse de la racine, lancer le premier, puis **Lancer les tickets prêts** pour les deux suivants. Le quatrième doit partir d’une base contenant les trois autres. Vérifier qu’aucun accusé de réception n’apparaît dans la conversation, qu’aucun refus de place ne survient, que le compactage est confirmé et que **Intégrer** avance la branche principale du dépôt jetable. La recette consomme du quota de modèle. Ne la lancer qu’avec l’accord de la personne qui possède le compte.
+
+## État au 14 décembre 2026
+
+C1 à C5 sont livrés et protégés par les tests cités. `bun run check`, les scénarios de bout en bout, les captures visuelles et le test de session avec le vrai CLI réussissent. Deux vérifications restent à faire dans la copie de développement. La première porte sur la réaction de la fenêtre au rechargement de la racine. La seconde est la recette finale avec de vrais modèles, qui seule mesure les messages visibles de la racine. Les deux consomment du quota de modèle.
