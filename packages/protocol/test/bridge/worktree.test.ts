@@ -127,3 +127,73 @@ test("shelving targets one lease and replies with bounded saved changes", () => 
   ])
     expect(Option.isNone(reply({ _tag: "Shelved", saved: { ...saved, ...patch } }))).toBe(true)
 })
+
+test("restoring and reading saves use bounded revisions and replies", () => {
+  const decode = Schema.decodeUnknownOption(WorktreeRequest, strict)
+  const revision = "a".repeat(40)
+  const { agentId: _, key: __, ...scope } = target
+  expect(Option.isSome(decode({ ...acquire, restore: revision }))).toBe(true)
+  expect(Option.isNone(decode({ ...acquire, restore: "HEAD" }))).toBe(true)
+  expect(Option.isSome(decode({ ...scope, _tag: "Capabilities" }))).toBe(true)
+  expect(Option.isNone(decode({ ...scope, _tag: "Capabilities", key: "k" }))).toBe(true)
+  for (const _tag of ["Checkpoint", "ParkIgnored"])
+    expect(Option.isSome(decode({ ...target, _tag }))).toBe(true)
+  for (const _tag of ["InspectSaved", "DropSaved"]) {
+    expect(Option.isSome(decode({ ...scope, _tag, key: "k", revision }))).toBe(true)
+    expect(Option.isNone(decode({ ...scope, _tag, key: "k", revision: "main" }))).toBe(true)
+  }
+  expect(Option.isSome(decode({ ...scope, _tag: "ListSaved", key: "k" }))).toBe(true)
+  const reply = Schema.decodeUnknownOption(WorktreeReply, strict)
+  const restored = {
+    saved: revision,
+    from: "b".repeat(40),
+    merged: false,
+    paths: ["a.txt"],
+    total: 1,
+    skipped: [".env"],
+    skippedTotal: 1,
+  }
+  const ready = { _tag: "Ready", cwd: "C:/w", branch: "b", head: revision }
+  expect(Option.isSome(reply({ ...ready, restored }))).toBe(true)
+  expect(Option.isNone(reply({ ...ready, restored: { ...restored, skippedTotal: -1 } }))).toBe(true)
+  expect(Option.isSome(reply({ _tag: "Error", code: "Diverged" }))).toBe(true)
+  expect(Option.isSome(reply({ _tag: "Capabilities", features: ["restore"] }))).toBe(true)
+  expect(Option.isSome(reply({ _tag: "Dropped" }))).toBe(true)
+  const file = {
+    path: "a.txt",
+    change: "added",
+    binary: false,
+    added: 1,
+    removed: 0,
+    restorable: true,
+    atHead: "missing",
+  }
+  const view = {
+    _tag: "SavedChanges",
+    revision,
+    base: "b".repeat(40),
+    applies: "direct",
+    files: [file],
+    total: 1,
+    patch: "+a\n",
+    truncated: false,
+  }
+  expect(Option.isSome(reply(view))).toBe(true)
+  expect(Option.isNone(reply({ ...view, patch: "x".repeat(262_145) }))).toBe(true)
+  expect(Option.isNone(reply({ ...view, files: [{ ...file, change: "renamed" }] }))).toBe(true)
+  expect(Option.isSome(reply({ _tag: "Parked", parked: null }))).toBe(true)
+  const parked = {
+    path: "/h/.codex/worktrees/codex-mod-ignored/x-1",
+    entries: ["node_modules/"],
+    total: 1,
+  }
+  expect(Option.isSome(reply({ _tag: "Parked", parked }))).toBe(true)
+  const checkpointed = {
+    _tag: "Checkpointed",
+    saved: null,
+    head: revision,
+    skipped: [],
+    skippedTotal: 0,
+  }
+  expect(Option.isSome(reply(checkpointed))).toBe(true)
+})

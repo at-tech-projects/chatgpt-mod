@@ -12,17 +12,17 @@ export type Lease = Target & { readonly file: string; readonly receipt: Receipt 
 const dirty = () => "Dirty" as const
 const uncertain = () => "Unconfirmed" as const
 const author = ["-c", "user.name=Codex Mod", "-c", "user.email=codex-mod@localhost"]
-const trimmed = (output: string) => output.replace(/\r?\n$/u, "")
+export const trimmed = (output: string) => output.replace(/\r?\n$/u, "")
 const visible = /^[^\p{Cc}\s](?:[^\p{Cc}]{0,510}[^\p{Cc}\s])?$/u
-const saveMessage = "Save uncommitted changes of a ticket attempt"
+export const saveMessage = "Save uncommitted changes of a ticket attempt"
 
-const entries = (output: string) => (output === "" ? [] : output.slice(0, -1).split("\0"))
+export const entries = (output: string) => (output === "" ? [] : output.slice(0, -1).split("\0"))
 
-const savedRef = (branch: string, revision: string) =>
+export const savedRef = (branch: string, revision: string) =>
   "refs/codex-mod/saved/" + branch.slice("codex-mod/".length) + "/" + revision.slice(0, 16)
 
 /** Paths shown to clients: at most 64 printable paths and the total count. */
-const listed = (paths: readonly string[]) => ({
+export const listed = (paths: readonly string[]) => ({
   paths: paths.filter((path) => visible.test(path)).slice(0, 64),
   total: paths.length,
 })
@@ -60,7 +60,7 @@ const inspectChanges = (lease: Lease) =>
  * Record every tracked change and untracked file of the checkout in a tree, through a private
  * index. The checkout's own index and files are untouched. Objects without a ref may remain.
  */
-const workingTree = (lease: Lease, admin: string, head: string) =>
+export const workingTree = (lease: Lease, admin: string, head: string) =>
   Effect.gen(function* () {
     const { run, cwd } = lease
     const index = join(admin, "codex-mod-shelve")
@@ -78,7 +78,7 @@ const workingTree = (lease: Lease, admin: string, head: string) =>
     }).pipe(Effect.ensuring(Effect.promise(() => unlink(index).catch(() => null))))
   })
 
-const treeOf = (run: Git, cwd: string, revision: string) =>
+export const treeOf = (run: Git, cwd: string, revision: string) =>
   git(run, cwd, "rev-parse", "--verify", revision + "^{tree}").pipe(
     Effect.map(trimmed),
     Effect.filterOrFail((tree) => oid.test(tree), unavailable),
@@ -90,7 +90,7 @@ const changedPaths = (run: Git, cwd: string, from: string, to: string) =>
   )
 
 /** Describe a saved commit whose single parent is `base`. */
-const describeSaved = (
+export const describeSaved = (
   lease: Pick<Lease, "run" | "cwd" | "branch">,
   revision: string,
   base: string,
@@ -148,7 +148,7 @@ const between = (run: Git, cwd: string, head: string, current: string, saved: st
  * changed since `from` was recorded and never touches a file it does not know. On refusal, the
  * checkout's index returns to the branch head and no file has changed.
  */
-const settle = (lease: Lease, from: string, to: string) =>
+export const settle = (lease: Lease, from: string, to: string) =>
   Effect.gen(function* () {
     const { run, cwd } = lease
     const refresh: Git = (args) => run(args, { accept: 1 })
@@ -175,22 +175,22 @@ const decodeEntry = Schema.decodeUnknownEffect(Schema.fromJsonString(Entry), {
   onExcessProperty: "error",
 })
 
-const registryFile = (lease: Pick<Lease, "file" | "receipt">, kind: "saved" | "restore") =>
+export const registryFile = (lease: Pick<Lease, "file" | "receipt">, kind: "saved" | "restore") =>
   join(dirname(lease.file), kind + "-" + lease.receipt.owner + ".json")
 
-const readRegistry = (file: string) =>
+export const readRegistry = (file: string) =>
   readStorageFile(file).pipe(
     Effect.flatMap((raw) => (raw === undefined ? Effect.succeed(null) : decodeEntry(raw))),
     Effect.mapError(uncertain),
   )
 
-const writeRegistry = (file: string, entry: RegistryEntry) =>
+export const writeRegistry = (file: string, entry: RegistryEntry) =>
   publishStorageFile(file, new TextEncoder().encode(JSON.stringify(entry))).pipe(
     Effect.mapError(uncertain),
   )
 
 /** An active lease whose agent is at rest, with its checkout verified. */
-const activeCheckout = (lease: Lease) =>
+export const activeCheckout = (lease: Lease) =>
   Effect.gen(function* () {
     const { receipt, file } = lease
     if (receipt.phase !== "active" || receipt.proof === null) return yield* Effect.fail(conflict())

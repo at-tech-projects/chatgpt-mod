@@ -260,7 +260,7 @@ export const verifyThreadGuard = Effect.gen(function* () {
   const host: Worktrees["Service"] = {
     execute: (request) =>
       Effect.succeed(
-        request.key === "proof"
+        "key" in request && request.key === "proof"
           ? { _tag: "Ready", cwd: worktree, branch: "test", head: "1234567" }
           : { _tag: "Error", code: "Conflict" },
       ),

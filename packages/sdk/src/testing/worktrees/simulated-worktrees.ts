@@ -29,7 +29,6 @@ interface SimulatedAcquisition {
 }
 
 type Integrate = Extract<WorktreeRequest, { _tag: "Integrate" }>
-type Shelve = Extract<WorktreeRequest, { _tag: "Shelve" }>
 type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
 
 const needsClean = (request: WorktreeRequest) =>
@@ -107,7 +106,12 @@ const state = () => {
   }
 }
 type State = ReturnType<typeof state>
-const branchOf = ({ plugin, projectId, chatId, key }: WorktreeRequest) =>
+const branchOf = ({
+  plugin,
+  projectId,
+  chatId,
+  key,
+}: Exclude<WorktreeRequest, { _tag: "Capabilities" }>) =>
   JSON.stringify([plugin, projectId, chatId, key])
 
 const chooseHead = ({ owners, heads, graph }: State, bases: readonly string[], branch: string) => {
@@ -135,7 +139,7 @@ const serviceFor = (
 ): Worktrees["Service"] => {
   const { owners, released, currentHead, record } = store
   const lease = (
-    request: Exclude<WorktreeRequest, Integrate | Shelve | { turnId: string }>,
+    request: Extract<WorktreeRequest, { _tag: "Acquire" | "Release" | "Check" | "Preflight" }>,
   ): WorktreeReply => {
     const branch = branchOf(request)
     const { agentId } = request
@@ -164,6 +168,8 @@ const serviceFor = (
       return store.graph.integrate(store.heads.get(branchOf(request)), request)
     }
     if (request._tag === "Shelve") return shelveIn(store, request, branchOf(request))
+    if (!("agentId" in request) || request._tag === "Checkpoint" || request._tag === "ParkIgnored")
+      return invalid
     return "turnId" in request ? record(request, branchOf(request)) : lease(request)
   }
   return { execute: (request) => Effect.sync(() => execute(request)) }

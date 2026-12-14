@@ -32,7 +32,15 @@ import {
   type Target,
   verify,
 } from "./git.ts"
-import { shelve } from "./shelve.ts"
+import {
+  features,
+  isSavedRequest,
+  mutating,
+  restoreInto,
+  restorePlan,
+  savedRequest,
+  shelve,
+} from "./operations.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
 const invalid = () => "InvalidRequest" as const
@@ -168,7 +176,45 @@ const startAt = (
 const integrateTicket = (repo: Repository, branch: string, previous: Receipt | null, to: string) =>
   previous === null ? Effect.fail(conflict()) : integrate(repo, branch, to)
 
-const execute = (home: string, run: Git, root: string, request: WorktreeRequest) =>
+type Operation = Exclude<WorktreeRequest, { _tag: "Available" | "Capabilities" }>
+type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
+interface Fresh {
+  readonly repo: Repository
+  readonly keyed: Repository & { readonly branch: string }
+  readonly file: string
+  readonly lease: (receipt: Receipt) => Lease
+  readonly previous: Receipt | null
+  readonly fresh: Pick<Receipt, "ticket" | "owner" | "repository" | "slot">
+}
+
+// A save that cannot apply is refused before any checkout exists.
+const acquireFresh = ({ repo, keyed, file, lease, previous, fresh }: Fresh, request: Acquire) =>
+  Effect.gen(function* () {
+    const { restore } = request
+    if (restore !== undefined) {
+      if (previous === null) return yield* Effect.fail(invalid())
+      yield* restorePlan(keyed, request, previous.head, restore)
+    }
+    const head = yield* startAt(repo, request, previous)
+    const receipt = { ...fresh, phase: "adding", proof: null, head } as const
+    const created = yield* acquire(lease(receipt), previous)
+    if (restore === undefined) return created
+    const current = yield* readReceipt(file)
+    if (current?.phase !== "active") return yield* Effect.fail(uncertain())
+    return yield* restoreInto(lease(current), request, restore)
+  })
+
+// The lease holder alone can save, restore or resume its checkout.
+const forOwner = (lease: Lease, request: Exclude<Operation, { turnId: string }>) => {
+  if (request._tag === "Shelve") return shelve(lease)
+  if (request._tag === "Acquire" && request.restore !== undefined) {
+    if (lease.receipt.phase !== "active") return Effect.fail(uncertain())
+    return restoreInto(lease, request, request.restore)
+  }
+  return resume(lease, request)
+}
+
+const execute = (home: string, run: Git, root: string, request: Operation) =>
   Effect.gen(function* () {
     const repo = yield* repository(run, root)
     const { base, records } = yield* storage(home, request._tag === "Acquire")
@@ -180,6 +226,8 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
       return yield* Effect.fail(conflict())
     if (request._tag === "Integrate")
       return yield* integrateTicket(repo, branch, previous, request.revision)
+    const keyed = { ...repo, branch }
+    if (isSavedRequest(request)) return yield* savedRequest(keyed, previous, request)
     const owner = ownerDigest(ticket, request.agentId)
     const lease = (receipt: Receipt): Lease => ({
       ...repo,
@@ -189,25 +237,13 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
       cwd: join(base, receipt.slot, basename(root)),
     })
     if (request._tag === "Acquire" && (previous === null || previous.phase === "released")) {
-      const head = yield* startAt(repo, request, previous)
-      return yield* acquire(
-        lease({
-          ticket,
-          owner,
-          repository: repo.id,
-          slot: randomBytes(16).toString("hex"),
-          phase: "adding",
-          proof: null,
-          head,
-        }),
-        previous,
-      )
+      const fresh = { ticket, owner, repository: repo.id, slot: randomBytes(16).toString("hex") }
+      return yield* acquireFresh({ repo, keyed, file, lease, previous, fresh }, request)
     }
     if (previous === null) return yield* Effect.fail(conflict())
     if ("turnId" in request) return yield* worktreeCommit(lease(previous), owner, request)
     if (previous.owner !== owner) return yield* Effect.fail(conflict())
-    if (request._tag === "Shelve") return yield* shelve(lease(previous))
-    return yield* resume(lease(previous), request)
+    return yield* forOwner(lease(previous), request)
   })
 
 export const makeWorktreeHandler =
@@ -216,6 +252,7 @@ export const makeWorktreeHandler =
     Effect.gen(function* () {
       const input = yield* decode(request).pipe(Effect.mapError(invalid))
       if (input._tag === "Available") return yield* Effect.fail(invalid())
+      if (input._tag === "Capabilities") return { _tag: "Capabilities", features } as const
       if (!localPath(root) || !localPath(home) || basename(resolve(root)) === "")
         return yield* Effect.fail(invalid())
       const base = join(home, ".codex", "worktrees")
@@ -230,14 +267,7 @@ export const makeWorktreeHandler =
       Effect.catchDefect(() =>
         Effect.succeed({
           _tag: "Error",
-          code:
-            request._tag === "Acquire" ||
-            request._tag === "Release" ||
-            request._tag === "Commit" ||
-            request._tag === "Integrate" ||
-            request._tag === "Shelve"
-              ? uncertain()
-              : unavailable(),
+          code: mutating.has(request._tag) ? uncertain() : unavailable(),
         } as const),
       ),
     )

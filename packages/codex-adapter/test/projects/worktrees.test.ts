@@ -294,3 +294,48 @@ test("saving waits two minutes before an uncertain answer, short operations thir
     }).pipe(Effect.provide(TestClock.layer())),
   )
 })
+
+test("a restore needs the exact save in its reply and waits two minutes", async () => {
+  const revision = "c".repeat(40)
+  const restored = {
+    saved: revision,
+    from: "d".repeat(40),
+    merged: false,
+    paths: ["a.txt"],
+    total: 1,
+    skipped: [],
+    skippedTotal: 0,
+  }
+  const replies = [
+    { ...ready, head: revision, restored },
+    { ...ready, head: revision },
+    { ...ready, head: revision, restored: { ...restored, saved: "e".repeat(40) } },
+    { ...ready, restored },
+  ]
+  const { execute } = setup(() => replies.shift())
+  const restore = { ...request, restore: revision }
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute(restore)).toEqual({ ...ready, head: revision, restored })
+  expect(await execute(restore)).toEqual(uncertain)
+  expect(await execute(restore)).toEqual(uncertain)
+  expect(await execute(request)).toEqual(uncertain)
+})
+
+test("new reads stay repeatable and new writes stay unconfirmed on an ambiguous reply", async () => {
+  const { execute } = setup(() => ({ _tag: "Released" }))
+  const { agentId: _, ...keyed } = request
+  const { key: __, ...scope } = keyed
+  const revision = "c".repeat(40)
+  const unavailable = { _tag: "Error", code: "Unavailable" } as const
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute({ ...scope, _tag: "Capabilities" })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "ListSaved" })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "InspectSaved", revision })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "DropSaved", revision })).toEqual(uncertain)
+  expect(await execute({ ...request, _tag: "Checkpoint" })).toEqual(uncertain)
+  expect(await execute({ ...request, _tag: "ParkIgnored" })).toEqual(uncertain)
+  const answers = setup(() => ({ _tag: "Dropped" }))
+  expect(await answers.execute({ ...keyed, _tag: "DropSaved", revision })).toEqual({
+    _tag: "Dropped",
+  })
+})

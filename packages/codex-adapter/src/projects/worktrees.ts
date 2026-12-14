@@ -27,10 +27,31 @@ const success = {
   Available: "Available",
   Integrate: "Integrated",
   Shelve: "Shelved",
-} as const
+  Capabilities: "Capabilities",
+  Checkpoint: "Checkpointed",
+  ParkIgnored: "Parked",
+  InspectSaved: "SavedChanges",
+  ListSaved: "SavedList",
+  DropSaved: "Dropped",
+} as const satisfies Record<WorktreeRequest["_tag"], WorktreeReply["_tag"]>
+// A lost read can be repeated. Every other operation may have changed the repository.
+const readOnly = new Set<WorktreeRequest["_tag"]>([
+  "Check",
+  "Preflight",
+  "PreviewCommit",
+  "CommitReceipt",
+  "Available",
+  "Capabilities",
+  "InspectSaved",
+  "ListSaved",
+])
 
 // Saving and cleaning runs about ten Git commands, each limited to 20 seconds by the host.
-const longRunning = (request: WorktreeRequest) => request._tag === "Shelve"
+const longRunning = (request: WorktreeRequest) =>
+  request._tag === "Shelve" ||
+  request._tag === "Checkpoint" ||
+  request._tag === "ParkIgnored" ||
+  (request._tag === "Acquire" && request.restore !== undefined)
 const timeoutFor = (request: WorktreeRequest) =>
   longRunning(request) ? "120 seconds" : "30 seconds"
 
@@ -51,10 +72,19 @@ const matchesCommit = (
   )
 }
 
+// A restore must report the exact save it took. Any other Ready reply must not claim one.
+const matchesRestore = (
+  request: WorktreeRequest,
+  reply: Extract<WorktreeReply, { _tag: "Ready" }>,
+) => {
+  const asked = request._tag === "Acquire" ? request.restore : undefined
+  return asked === undefined ? reply.restored === undefined : reply.restored?.saved === asked
+}
+
 const matches = (request: WorktreeRequest, reply: WorktreeReply) =>
   reply._tag === "Error" ||
   (reply._tag === success[request._tag] &&
-    (reply._tag !== "Ready" || matchesCommit(request, reply)))
+    (reply._tag !== "Ready" || (matchesCommit(request, reply) && matchesRestore(request, reply))))
 
 const accessFor = (bridge: CoreBridge | undefined): Pick<Worktrees["Service"], "requestAccess"> => {
   const channel = bridge?.channels.worktreeAccess
@@ -84,14 +114,7 @@ export const makeWorktrees = (bridge: CoreBridge | undefined): Worktrees["Servic
       const request = decodeRequest(input)
       if (Option.isNone(request)) return Effect.succeed({ _tag: "Error", code: "InvalidRequest" })
       const operation = request.value._tag
-      const failure =
-        operation === "Acquire" ||
-        operation === "Release" ||
-        operation === "Commit" ||
-        operation === "Integrate" ||
-        operation === "Shelve"
-          ? unconfirmed
-          : unavailable
+      const failure = readOnly.has(operation) ? unavailable : unconfirmed
       return Effect.tryPromise(() => bridge.invoke(channel, request.value)).pipe(
         Effect.timeout(timeoutFor(request.value)),
         Effect.flatMap(decodeReply),
