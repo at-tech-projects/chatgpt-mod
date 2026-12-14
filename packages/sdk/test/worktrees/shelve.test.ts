@@ -16,9 +16,10 @@ import { scope, thread } from "../fixtures/agent-fixture.ts"
 
 type Execute = (request: WorktreeRequest) => Effect.Effect<WorktreeReply>
 
-// One child bound to its copy. `busy` simulates a turn still running.
+// One child bound to its copy. `busy` simulates a turn still running, `failed` a turn that
+// the provider ended with an error.
 const client = (execute: Execute) => {
-  const state = { busy: false }
+  const state = { busy: false, failed: false }
   const paths = new Map<string, string>()
   const { service } = makeTestSessions({
     read: (id) =>
@@ -26,6 +27,7 @@ const client = (execute: Execute) => {
         ...thread(id),
         cwd: paths.get(id) ?? "/project",
         ...(state.busy && id !== scope.chatId && { status: { type: "active", activeFlags: [] } }),
+        ...(state.failed && id !== scope.chatId && { status: { type: "systemError" } }),
       }),
     bindWorktree: (id, cwd) =>
       Effect.sync(() => {
@@ -123,4 +125,20 @@ test("host refusals keep their code and an unexpected reply is unconfirmed", asy
     "Worktree · Unconfirmed",
   ])
   expect(sim.trees.active().map(({ dirty }) => dirty)).toEqual([true])
+})
+
+test("a child whose last turn failed at the provider can still save its files", async () => {
+  const sim = createCodexSimulator({ allowWorktrees: true })
+  const { run, state } = client(sim.trees.service.execute)
+  const saved = await run((trees) =>
+    Effect.gen(function* () {
+      yield* trees.acquire("one", "142")
+      sim.trees.write("one", "src/reminders.js", "export const remind = 1\n")
+      sim.trees.write("one", "test/reminders.test.js", "// test\n")
+      state.failed = true
+      return yield* trees.shelve("one", "142")
+    }),
+  )
+  expect(saved?.paths.toSorted()).toEqual(["src/reminders.js", "test/reminders.test.js"])
+  expect(sim.trees.files("one")).toEqual({})
 })

@@ -17,7 +17,10 @@ import {
 type Host = Worktrees["Service"]["execute"]
 type Reply<T extends WorktreeReply["_tag"]> = Extract<WorktreeReply, { _tag: T }>
 const refused = (reason: string) => Effect.fail("Worktree · " + reason)
-const atRest = (status: string) => status === "idle" || status === "notLoaded"
+// No turn runs. A provider failure leaves the child in systemError: exactly when its files must be
+// saved before another attempt.
+const atRest = (status: string) =>
+  status === "idle" || status === "notLoaded" || status === "systemError"
 const failure = (result: WorktreeReply) =>
   refused(result._tag === "Error" ? result.code : "Unconfirmed")
 const known = Schema.is(WorktreeFeature)

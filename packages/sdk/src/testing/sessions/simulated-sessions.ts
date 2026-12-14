@@ -148,7 +148,8 @@ const finish = (state: State, id: string, result: Result) => {
   }
   state.threads.set(id, {
     ...current,
-    status: { type: "idle" },
+    // Like Codex: a turn that failed at the provider leaves the thread in systemError.
+    status: { type: turn.status === "failed" ? "systemError" : "idle" },
     turns: current.turns.with(current.turns.length - 1, turn),
   })
   return { kind: "turn-completed" as const, threadId: id, turn }
