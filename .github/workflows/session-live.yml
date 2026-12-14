@@ -69,6 +69,29 @@ jobs:
           mv "/c/Program Files/PowerShell/7" "/c/Program Files/PowerShell/7-hidden"
           if command -v pwsh; then exit 1; fi
       # Temporary diagnostic of PreToolUse start-up on Windows.
+      - name: Time Windows PowerShell 5.1 directly
+        if: matrix.powershell == 'Desktop'
+        continue-on-error: true
+        shell: bash
+        run: |
+          ps='C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+          payload='{"tool_name":"exec_command"}'
+          script='$c = [Console]::In.ReadToEnd() | ConvertFrom-Json; $c.tool_name'
+          run() {
+            label=$1; shift
+            start=$(date +%s%N)
+            out=$(printf '%s' "$payload" | timeout 40 "$@" 2>&1); code=$?
+            echo "$label: exit $code in $(( ($(date +%s%N) - start) / 1000000 )) ms: $(echo "$out" | tr -d '\r' | head -c 200)"
+          }
+          for round in 1 2; do
+            h=$(cygpath -w "$(mktemp -d)")
+            base=(env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" PSModulePath="$PSModulePath" USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h")
+            proxies=(HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 ALL_PROXY=http://127.0.0.1:1 NO_PROXY=127.0.0.1)
+            run "minimal, -NonInteractive" "${base[@]}" "$ps" -NoProfile -NonInteractive -Command "$script"
+            run "minimal, CLI arguments" "${base[@]}" "$ps" -NoProfile -Command "$script"
+            run "minimal + proxies, CLI arguments" "${base[@]}" "${proxies[@]}" "$ps" -NoProfile -Command "$script"
+            run "full env + proxies, CLI arguments" env "${proxies[@]}" "$ps" -NoProfile -Command "$script"
+          done
       - name: Diagnose PreToolUse start-up
         if: runner.os == 'Windows'
         continue-on-error: true
