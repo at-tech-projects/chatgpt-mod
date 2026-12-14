@@ -6,6 +6,7 @@ Orchestrator relie un ticket à des tentatives de travail dans des conversations
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Comment passer d’une idée à la validation, y compris si un agent a un doute ? | [Spécification du refinement](refinement.md) et [rapports des agents](agent-reports.md) |
 | Qui possède le ticket, le journal et les décisions après redémarrage ?        | [Suivi de plusieurs tickets](multi-ticket.md)                                           |
+| Pourquoi un cycle à plusieurs tickets peut-il bloquer, et comment l’éviter ?  | [Limites du cycle à plusieurs tickets](multi-ticket-limits.md)                          |
 | Deux agents peuvent-ils travailler sur le même ticket ?                       | [Cadrage parallèle et synthèse](parallel-stages.md)                                     |
 | Qui attribue, archive et restitue une copie de travail ?                      | [Séquences d’affectation et de restitution](sequences.md)                               |
 | Que démontrent le simulateur et les tests de plateforme ?                     | [Qualification](testing.md)                                                             |
