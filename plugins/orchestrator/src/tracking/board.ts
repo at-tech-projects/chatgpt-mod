@@ -6,6 +6,7 @@ import type {
   SessionError,
   SessionProtection,
   Readable,
+  SavedChangesView,
 } from "@chatgpt-mod/sdk"
 import type { Effect } from "effect"
 
@@ -55,6 +56,28 @@ export interface AgentQuestion {
   readonly discussing?: boolean
 }
 
+/** One save of a ticket as shown on its card. */
+export interface SaveRow {
+  readonly revision: string
+  readonly attempt: number
+  readonly paths: readonly string[]
+  readonly total: number
+  readonly state: "pending" | "restored" | "discarded" | "agent" | "leftover" | "dropped"
+  readonly next?: number
+  readonly restored?: {
+    readonly merged: boolean
+    readonly total: number
+    readonly skipped: readonly string[]
+    readonly skippedTotal: number
+  }
+  /** Restored files that the next accepted commit no longer contains. */
+  readonly removed?: readonly string[]
+  /** Saves the next development attempt still has to settle. */
+  readonly pending?: true
+  /** The choice proposed by default, null when the person must choose. */
+  readonly choice?: "restore" | null
+}
+
 export interface TicketProgress {
   readonly answers?: readonly { jobId: string; agentId: string; answer: string }[]
   readonly questions?: readonly AgentQuestion[]
@@ -75,8 +98,15 @@ export interface TicketProgress {
   readonly revision?: number
   /** Branch of the main checkout fast-forwarded to the reviewed revision. */
   readonly integrated?: { readonly branch: string; readonly head: string }
-  /** Uncommitted changes of a failed development attempt, saved for the next one. */
-  readonly shelved?: { readonly revision: string; readonly attempt: number; readonly total: number }
+  /** Uncommitted changes saved by the host for this ticket, oldest first. */
+  readonly saves?: readonly SaveRow[]
+  /** Files ignored by Git moved out of a copy. */
+  readonly parked?: readonly {
+    readonly attempt: number
+    readonly path: string
+    readonly entries: readonly string[]
+    readonly total: number
+  }[]
   readonly detail: string
   readonly steps: readonly {
     label: string
@@ -135,6 +165,14 @@ export type TicketAction =
   | "correct"
   | "steer"
   | "integrate"
+  /** Relaunch after a failed development and take its saved changes. */
+  | "restoreSaved"
+  /** Relaunch without the saved changes. */
+  | "discardSaved"
+  /** Relaunch and let the agent reconcile the saved changes itself. */
+  | "delegateSaved"
+  /** Remove a save on explicit request. The note carries its revision. */
+  | "dropSaved"
 
 export interface Board {
   readonly view: Readable<TrackingView>
@@ -163,6 +201,11 @@ export interface Board {
   readonly protect: () => void
   /** Visible coordination models for the project settings. Absent on an older host. */
   readonly coordinationModels?: Effect.Effect<readonly string[], SessionError>
+  /** Read-only view of a save of a ticket in this chat. Absent outside a chat. */
+  readonly inspectSaved?: (
+    ticketId: string,
+    revision: string,
+  ) => Effect.Effect<SavedChangesView, string>
   readonly localGuard?: {
     readonly create: (maxConcurrentThreads?: number) => void
     readonly resume: () => void

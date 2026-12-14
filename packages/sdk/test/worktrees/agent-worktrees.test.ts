@@ -41,6 +41,7 @@ const setup = (storage = fakeStorage()) => {
       if (req._tag === "Preflight" && flags.dirty) return { _tag: "Error", code: "Dirty" }
       if (req._tag === "Integrate")
         return { _tag: "Integrated", branch: "main", head: req.revision }
+      if (!("agentId" in req)) return { _tag: "Error", code: "InvalidRequest" }
       return {
         _tag: "Ready",
         cwd: "/trees/" + req.agentId,

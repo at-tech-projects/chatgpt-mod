@@ -287,7 +287,8 @@ const protectedHost = (
         Effect.sync((): WorktreeReply => {
           if (!f.options.authorized) return { _tag: "Error", code: "PermissionDenied" }
           if (request._tag === "Available") return { _tag: "Available" }
-          if (request._tag === "Integrate") return { _tag: "Error", code: "InvalidRequest" }
+          if (request._tag === "Integrate" || !("agentId" in request))
+            return { _tag: "Error", code: "InvalidRequest" }
           if (request._tag === "Release") {
             cwds.delete(request.agentId)
             return { _tag: "Released" }

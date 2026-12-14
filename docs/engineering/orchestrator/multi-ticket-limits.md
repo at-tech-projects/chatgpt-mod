@@ -150,7 +150,68 @@ La seconde option est retenue. Les fichiers ignorés par Git ne sont jamais supp
 
 **Tests.** [Tests de l’hôte](../../../packages/loader/test/worktrees/shelve.test.ts) sur un dépôt Git temporaire. [Tests du SDK et du double](../../../packages/sdk/test/worktrees/shelve.test.ts). [Scénarios du plugin](../../../plugins/orchestrator/test/e2e/failed-attempt.e2e.test.ts) couvrant un rapport rejeté avec fichiers non suivis puis **Demander une correction**, la même situation puis **Reprendre**, des fichiers ignorés qui bloquent puis la reprise une fois déplacés, et une question suivie d’une réponse au même agent. Chaque parcours aboutit à un commit et à la suite du cycle.
 
-**Limites.** Le prochain agent doit exécuter la commande pour retrouver les fichiers. Les fichiers ignorés et les dépôts imbriqués restent à déplacer à la main. Si la réponse de l’hôte se perd après le nettoyage, la sauvegarde reste sous `refs/codex-mod/saved/`, mais la consigne suivante ne la mentionne pas. Un hôte antérieur répond `InvalidRequest` et le message demande un déplacement manuel. Les références de sauvegarde ne sont jamais supprimées automatiquement.
+**Limites.** Le prochain agent devait exécuter la commande pour retrouver les fichiers. Les fichiers ignorés et les dépôts imbriqués restaient à déplacer à la main. Si la réponse de l’hôte se perdait après le nettoyage, la sauvegarde restait sous `refs/codex-mod/saved/` sans être mentionnée par la consigne suivante. La section C8 lève ces limites. Un hôte antérieur répond `InvalidRequest` et le message demande un déplacement manuel. Les références de sauvegarde ne sont jamais supprimées automatiquement.
+
+## C8 · Reprise par l’hôte des modifications conservées
+
+**Constat.** Depuis C7, l’hôte met de côté les fichiers d’une tentative échouée, mais la tentative suivante recevait seulement une commande `git diff --binary <base> <sauvegarde> | git apply` à lancer elle-même. La reprise dépendait du modèle. Une revue de la conception a relevé cinq autres défauts.
+
+- Un fichier écrit entre l’instantané et le nettoyage par `reset --hard` et `clean -f -d` était écrasé ou supprimé.
+- Après une question, le même agent perdait ses fichiers et devait les réappliquer.
+- Le journal ne gardait qu’une sauvegarde, et une réponse perdue la faisait disparaître du suivi. Le délai de 30 secondes de l’adaptateur rendait ce cas probable sur un gros dépôt ou sous Windows.
+- La consigne de revue pouvait se lire comme limitée au dernier commit.
+- Un simple `npm install` bloquait la mise de côté et la libération, puisque l’hôte refuse les fichiers ignorés.
+
+**Garantie.** Après l’échec d’une tentative avec des modifications sans commit, la personne choisit entre les reprendre, repartir sans elles et les consulter. Si elle choisit de les reprendre, les fichiers sont présents dans la copie de l’agent suivant avant son premier tour, sans aucune action de sa part. Un agent qui pose une question retrouve ses fichiers en place. Aucun fichier n’est supprimé, ignorés compris.
+
+**Choix.** L’hôte avance la branche du ticket jusqu’au commit de sauvegarde au moment où il crée la copie suivante. Si la branche a avancé sans recouvrement, il crée un commit déterministe qui combine les deux. Sinon il refuse avec `Diverged` sans rien changer. Les chemins qu’il refuserait de committer pour l’agent ne sont jamais repris. La décision et les options écartées sont décrites dans l’[ADR 0041](../../adr/0041-reprise-des-modifications-conservees.md) et le contrat dans [la reprise des modifications conservées](../../specs/worktree-restore.md).
+
+Décisions prises avec la personne qui possède le dépôt.
+
+- Les commits de sauvegarde et de reprise entrent dans l’historique du ticket puis, par avance rapide, dans la branche principale. Ils sont signés `Codex Mod` et leur message les décrit.
+- Les chemins refusés par `safePaths` (fichiers commençant par un point, `.env`, `node_modules`, clés…) ne sont jamais repris. Ils sont listés comme écartés et restent dans la référence de sauvegarde.
+- Aucune référence n’est supprimée automatiquement.
+
+**Livré.**
+
+| Partie     | Contenu                                                                                                                                                                                                                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hôte       | `Shelve` nettoie par `git read-tree -m -u` et tient un registre. Une demande répétée renvoie la même sauvegarde. Ajout de `Capabilities`, `Acquire.restore`, `Checkpoint`, `ParkIgnored`, `InspectSaved`, `ListSaved`, `DropSaved` et du code `Diverged`. Import de `core.autocrlf` et `core.eol`                       |
+| Adaptateur | Contrôle des nouvelles réponses et délai de 120 secondes pour les opérations longues                                                                                                                                                                                                                                    |
+| SDK        | `features`, options d’acquisition, `origin`, `checkpoint`, `parkIgnored`, `inspectSaved`, `savedChanges`, `dropSaved` et l’erreur `Unsupported`. Le double de test modélise le contenu des fichiers                                                                                                                     |
+| Plugin     | Journal de toutes les sauvegardes avec leur état, choix à la relance avec valeur par défaut selon la cause, consignes reformulées, verdict comparé à la tête avant reprise, revue sur la plage complète du ticket, fichiers ignorés déplacés et listés, sauvegardes visibles et supprimables dans **Copies de travail** |
+
+Valeur proposée par défaut selon la cause.
+
+| Cause de l’échec                                                  | Choix proposé                                                               |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Rapport refusé, révision absente, tour en erreur, blocage déclaré | Reprendre les modifications                                                 |
+| Tour interrompu par la personne dans la conversation de l’agent   | Aucun, le choix est obligatoire                                             |
+| Sauvegarde en conflit avec la branche                             | Reprise indisponible. Repartir sans, ou confier la réconciliation à l’agent |
+| Limite de corrections atteinte                                    | Pas de relance. Consulter ou supprimer la sauvegarde                        |
+
+**Fichiers ignorés.** Le comportement antérieur a été mesuré sur un vrai dépôt avant tout changement. Un `node_modules` ignoré faisait refuser `Shelve`, `Preflight` et `Release` avec `Dirty`, et seul un déplacement à la main libérait la copie. Le déplacement par l’hôte est retenu, car il ne supprime rien. Chaque entrée ignorée est renommée vers un dossier neuf sous `~/.codex/worktrees/codex-mod-ignored/`, sur le même volume. Un volume différent, un verrou ou un renommage refusé arrête l’opération avec `Dirty`. Les entrées déjà déplacées restent dans le dossier, les autres dans la copie. Le journal du ticket garde le dossier et les entrées, et la fiche les affiche.
+
+**Recette réelle à mener.** Elle consomme du quota de modèle et ne se lance qu’avec l’accord de la personne qui possède le compte. Utiliser la copie macOS de développement avec un profil jetable préparé par `--seed`, le proxy opencodex, un dépôt jetable sans dépendances et une seule tâche simultanée. Aucune interaction avec la fenêtre officielle. Dans une session encadrée, l’agent ne peut pas committer lui-même, donc tout échec avant le rapport laisse ses fichiers sans commit. Pour attendre ce moment sans écrire dans l’index de la copie, surveiller `git --no-optional-locks -C <copie> status --porcelain` jusqu’à au moins deux lignes.
+
+1. **Tour en erreur.** Dès que les fichiers apparaissent, arrêter le proxy et le laisser arrêté jusqu’à l’échec affiché par le suivi. Relancer le proxy, puis **Reprendre** avec **Reprendre les modifications**, proposé par défaut.
+2. **Interruption.** Même surveillance, puis interrompre le tour dans la conversation de l’agent. **Arrêter** termine le suivi du ticket et ne permet pas de relancer. Vérifier qu’aucun choix n’est proposé par défaut, puis choisir **Repartir sans**.
+3. **Question.** Une spécification qui laisse un point ouvert, l’arrondi par exemple. Ce déclencheur dépend du modèle.
+
+Après chaque déclencheur, vérifier les points suivants.
+
+- `git log --oneline codex-mod/<branche>` montre la sauvegarde, ou le commit de reprise, puis le commit de la tentative suivante.
+- `git for-each-ref refs/codex-mod/saved` liste les sauvegardes attendues, et la fiche les affiche avec leur état.
+- Le premier tour de la tentative suivante ne contient aucune commande de récupération. `git diff --stat <sauvegarde> <révision finale>` mesure ce que le modèle a gardé ou réécrit.
+- Après **Repartir sans**, la copie suivante ne contient pas les fichiers et le modèle ne les cherche pas dans les références.
+- Après la question, le même agent continue sans perdre ses fichiers.
+- La consigne de revue cite la plage complète du ticket.
+- **Intégrer** avance la branche principale du dépôt jetable.
+- Avec un `npm install` dans la copie, `node_modules` est déplacé sous `~/.codex/worktrees/codex-mod-ignored/` et la fiche l’indique.
+
+Terminer par `stop`, puis `prune` en aperçu seulement.
+
+**Limites.** Un travail déjà repris ne s’annule pas d’un clic. Les dossiers vides sont perdus, car Git ne les suit pas. **Arrêter** termine le suivi du ticket. Ses sauvegardes restent consultables et supprimables dans **Copies de travail**, sans relance possible. Les fichiers ignorés déplacés ne sont jamais remis dans une copie. Un hôte antérieur répond `Unsupported` et la consigne revient à la commande, dans une forme sûre sous Windows. Le comportement sous Windows est couvert par des tests réservés à la CI Windows. Seule une recette réelle mesure la réaction d’un vrai modèle aux fichiers repris.
 
 ## Ordre de livraison
 
@@ -166,4 +227,4 @@ Sur la copie macOS de développement, avec un dépôt jetable et une base vide, 
 
 ## État au 14 décembre 2026
 
-C1 à C5 sont livrés et protégés par les tests cités. `bun run check`, les scénarios de bout en bout, les captures visuelles et le test de session avec le vrai CLI réussissent. Deux vérifications restent à faire dans la copie de développement. La première porte sur la réaction de la fenêtre au rechargement de la racine. La seconde est la recette finale avec de vrais modèles, qui seule mesure les messages visibles de la racine. Les deux consomment du quota de modèle.
+C1 à C5 sont livrés et protégés par les tests cités. C7 et C8 sont livrés et couverts par les tests de l’hôte sur dépôt réel, les tests du SDK et les scénarios du simulateur. Les tests réservés à Windows de C8 tournent sur la CI `windows-latest`. `bun run check`, les scénarios de bout en bout, les captures visuelles et le test de session avec le vrai CLI réussissent. Deux vérifications restent à faire dans la copie de développement. La première porte sur la réaction de la fenêtre au rechargement de la racine. La seconde est la recette finale avec de vrais modèles, qui seule mesure les messages visibles de la racine. Les deux consomment du quota de modèle.

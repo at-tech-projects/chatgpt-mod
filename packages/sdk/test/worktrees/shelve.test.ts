@@ -65,7 +65,8 @@ test("shelve saves the changes of a child at rest once and leaves a clean copy w
         "Worktree · Dirty",
       )
       const saved = yield* trees.shelve("one", "142")
-      expect(yield* trees.shelve("one", "142")).toBeNull()
+      // A repeated request, after a lost reply, returns the same save.
+      expect(yield* trees.shelve("one", "142")).toEqual(saved)
       const after = yield* trees.preflight("one", "142")
       return { tree, saved, after }
     }),

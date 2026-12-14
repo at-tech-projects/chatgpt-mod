@@ -4,11 +4,13 @@ import { Effect } from "effect"
 import { assign } from "../agent/jobs.ts"
 import { progress } from "../progress/ticket.ts"
 import { approve, canAutoApprove } from "./approval.ts"
-import type { Context } from "./context.ts"
-import { isolated, verify } from "./decisions.ts"
-import { keepChanges } from "./shelve.ts"
-import { baseFailure, type Work } from "./store.ts"
+import type { Context, Work } from "./context.ts"
+import { acquireFor, causeOf, planRestore } from "./restore.ts"
+import { keepChanges, keepForAnswer } from "./shelve.ts"
+import { isolated, verify } from "./verdict.ts"
 import { isMission, jobId, treeKey, type Run } from "./workflow.ts"
+
+export { checkedCommit } from "./verdict.ts"
 
 // A 24 KiB result can appear in both the workflow and the evidence log. This is headroom, not a reservation.
 const checkSpace = ({ usage, all }: Context) =>
@@ -40,7 +42,7 @@ const terminalJob = (run: Run, agentId: string, key: string) => {
   const last = event.type === "ask" ? run.exchanges?.findLast((e) => e.jobId === id) : undefined
   if (event.type === "ask" && run.flow.status !== "cancelled" && run.flow.status !== "cancelling")
     return
-  return { id: last?.id ?? id, taskId: event.taskId, attempt: event.attempt }
+  return { id: last?.id ?? id, taskId: event.taskId, attempt: event.attempt, cause: causeOf(event) }
 }
 
 // Only guarded sessions own the entire lifecycle of the worker. Uncommitted changes are saved
@@ -111,7 +113,10 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
     if (context.assertTickets) yield* context.assertTickets([work])
     // Reviewed prerequisites shape only the first checkout of each key. Read them before spawning.
     const bases = context.bases ? yield* context.bases(work) : []
-    yield* context.beforeSend(run)
+    // A pending save is checked before any agent or copy exists.
+    const restoring =
+      task.id === "dev" ? yield* planRestore(context, run, task.attempt + 1) : { run }
+    yield* context.beforeSend(restoring.run)
     const agent = yield* spawn(context, jobId(run, task, task.attempt + 1), retryRefused)
     const reused = context
       .all()
@@ -121,12 +126,10 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
     if (reused) return yield* Effect.fail("Cet enfant a déjà reçu une autre tentative.")
     // Native provisioning can take a full turn. Recheck before allocating or sending any work.
     if (context.assertTickets) yield* context.assertTickets([work])
-    yield* context.beforeSend(run)
-    const tree = yield* context.trees
-      .acquire(agent.id, key, bases)
-      .pipe(Effect.mapError(baseFailure(bases)))
+    yield* context.beforeSend(restoring.run)
+    const { tree, run: noted } = yield* acquireFor(context, restoring, task, agent.id, bases)
     const checkBase = pinBase(run, task)
-    const pinned = checkBase ? yield* context.pin(run, tree.head) : run
+    const pinned = checkBase ? yield* context.pin(noted, tree.head) : noted
     const beforeSend = (started: Run) =>
       Effect.gen(function* () {
         // The worker can finish before dispatch returns. Publish its identity first.
@@ -192,9 +195,10 @@ const continueMission = (
     if (thread.status.type === "notLoaded") yield* context.jobs.resumeAgent(id)
     const key = treeKey(run, task.id)
     // A question can leave files behind. The answer turn needs a clean copy and the saved changes.
-    const kept = yield* keepChanges(context, run, id, key, {
+    const kept = yield* keepForAnswer(context, run, id, key, {
       taskId: task.id,
       attempt: task.attempt,
+      cause: "question",
     })
     yield* context.trees.preflight(id, key)
     const beforeSend = (started: Run) =>

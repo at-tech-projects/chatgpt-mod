@@ -16,7 +16,8 @@ import {
   type ControlsProps,
 } from "./action-options.ts"
 import { ReviewApproval } from "./approval.tsx"
-import { IntegratedStatus, IntegrationPrompt, ShelfNote } from "./integration.tsx"
+import { IntegratedStatus, IntegrationPrompt } from "./integration.tsx"
+import { needsChoice, pendingSave, SavedChoiceForm, SavesPanel } from "./saved-choice.tsx"
 
 export { ApprovalSelection } from "./approval.tsx"
 export { ticketWarning } from "./action-options.ts"
@@ -131,6 +132,17 @@ const PromptForm = (props: PromptProps) => {
   )
 }
 
+// A pending save turns Reprendre and Demander une correction into an explicit choice.
+const RequestForm = (props: PromptProps) => {
+  const { request, reason, close } = props
+  const save = pendingSave(props.progress)
+  if (request.action === "integrate")
+    return <IntegrationPrompt {...props} reason={reason} close={close} />
+  if (save && (request.action === "resume" || request.action === "correct"))
+    return <SavedChoiceForm {...props} action={request.action} save={save} />
+  return <PromptForm {...props} />
+}
+
 export const useTicketActions = (props: ControlsProps) => {
   const { board, view, ticket } = props
   const [request, setRequest] = useState<Request>()
@@ -139,7 +151,8 @@ export const useTicketActions = (props: ControlsProps) => {
   }
   const run = (action: TicketAction, mission?: MissionProgress) => {
     if (board.view.get() !== view) return
-    if (opensDialog(action)) setRequest(prepare(props, action, mission))
+    if (opensDialog(action) || (action === "resume" && needsChoice(props.progress, action)))
+      setRequest(prepare(props, action, mission))
     else board.act(ticket.id, action)
   }
   const stale = request && request.signature !== signature(props, request.missionId)
@@ -152,21 +165,14 @@ export const useTicketActions = (props: ControlsProps) => {
       open={request !== undefined}
       onOpenChange={close}
     >
-      {request &&
-        (request.action === "integrate" ? (
-          <IntegrationPrompt
-            {...props}
-            reason={actionBlock(props, request.action) || warning}
-            close={close}
-          />
-        ) : (
-          <PromptForm
-            {...props}
-            request={request}
-            reason={actionBlock(props, request.action) || warning}
-            close={close}
-          />
-        ))}
+      {request && (
+        <RequestForm
+          {...props}
+          request={request}
+          reason={actionBlock(props, request.action) || warning}
+          close={close}
+        />
+      )}
     </Dialog>
   )
   // Another launch can join the queue while one is in progress.
@@ -240,7 +246,7 @@ const TicketControls = (props: ControlsProps) => {
 export const Controls = (props: ControlsProps) =>
   props.progress.integrated === undefined ? (
     <>
-      {props.progress.shelved && <ShelfNote shelf={props.progress.shelved} />}
+      <SavesPanel board={props.board} ticketId={props.ticket.id} progress={props.progress} />
       <TicketControls {...props} />
     </>
   ) : (

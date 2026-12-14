@@ -2,6 +2,9 @@ import { expect, test, setDefaultTimeout } from "bun:test"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { Effect } from "effect"
+
+import type { Git } from "../../src/main/worktrees/git.ts"
 import { executable, ready, repository, scope } from "./git-repository.ts"
 
 // Each scenario runs several Git processes, which can exceed Bun’s default timeout on Windows CI.
@@ -42,8 +45,9 @@ real(
     expect(await readFile(join(tree.cwd, "readme.txt"), "utf8")).toBe("start\n")
     expect((await repo.run(tree.cwd, "rev-parse", "HEAD")).trim()).toBe(tree.head)
     expect((await repo.main()).status).toBe("")
-    // The copy is clean again. Repeating changes nothing and the lease can be released.
-    expect(await repo.send(shelve)).toEqual({ _tag: "Shelved", saved: null })
+    // The copy is clean again. A repeated request, after a lost reply, returns the same save.
+    expect(await repo.send(shelve)).toEqual({ _tag: "Shelved", saved })
+    expect(await status()).toBe("")
     expect(await repo.send({ ...target, _tag: "Release" })).toEqual({ _tag: "Released" })
     // The next agent starts from the branch head and can apply the saved changes itself.
     const next = ready(
@@ -81,3 +85,97 @@ real("only the agent holding the lease can save its copy", async () => {
   expect(await repo.send(shelve)).toEqual({ _tag: "Error", code: "PermissionDenied" })
   expect(await status()).toBe("?? notes.md\n")
 })
+
+// Run a hook before the host's command, or fail it, to reproduce a concurrent write or a crash.
+const faults = () => {
+  const state: {
+    before?: ((args: readonly string[]) => Promise<void>) | undefined
+    fail?: ((args: readonly string[]) => boolean) | undefined
+  } = {}
+  const wrap =
+    (run: Git): Git =>
+    (args, options) =>
+      Effect.gen(function* () {
+        if (state.before) yield* Effect.promise(() => state.before?.(args) ?? Promise.resolve())
+        if (state.fail?.(args) === true) return yield* Effect.fail("Unavailable" as const)
+        return yield* run(args, options)
+      })
+  return { state, wrap }
+}
+const twoTrees = (args: readonly string[]) => args.includes("read-tree") && args.includes("-u")
+const saves = (repo: Awaited<ReturnType<typeof repository>>) =>
+  repo
+    .run(repo.root, "for-each-ref", "--format=%(objectname)", "refs/codex-mod/saved/")
+    .then((out) => out.trim().split("\n").filter(Boolean))
+
+real(
+  "a file rewritten during cleaning keeps its new content and the copy keeps its files",
+  async () => {
+    const { state, wrap } = faults()
+    const repo = await repository(wrap)
+    await using _ = repo
+    const tree = ready(await repo.acquire("one"))
+    await writeFile(join(tree.cwd, "readme.txt"), "first\n")
+    await writeFile(join(tree.cwd, "notes.md"), "draft\n")
+    state.before = async (args) => {
+      if (twoTrees(args)) await writeFile(join(tree.cwd, "readme.txt"), "late\n")
+    }
+    expect(await repo.send(shelve)).toEqual({ _tag: "Error", code: "Dirty" })
+    state.before = undefined
+    expect(await readFile(join(tree.cwd, "readme.txt"), "utf8")).toBe("late\n")
+    expect(await readFile(join(tree.cwd, "notes.md"), "utf8")).toBe("draft\n")
+    // The index is back on the head. Nothing was staged or removed.
+    expect(await repo.run(tree.cwd, "diff", "--cached", "--name-only")).toBe("")
+    const [first] = await saves(repo)
+    expect(await repo.run(repo.root, "show", first + ":readme.txt")).toBe("first\n")
+    const reply = await repo.send(shelve)
+    if (reply._tag !== "Shelved" || reply.saved === null) throw new Error(JSON.stringify(reply))
+    expect(reply.saved.revision).not.toBe(first)
+    expect(await repo.run(repo.root, "show", reply.saved.revision + ":readme.txt")).toBe("late\n")
+    expect((await saves(repo)).toSorted()).toEqual([first ?? "", reply.saved.revision].toSorted())
+    expect(await repo.run(tree.cwd, "status", "--porcelain=v1", "--untracked-files=all")).toBe("")
+  },
+)
+
+real("a file created during cleaning is never removed and stays visible", async () => {
+  const { state, wrap } = faults()
+  const repo = await repository(wrap)
+  await using _ = repo
+  const tree = ready(await repo.acquire("one"))
+  await writeFile(join(tree.cwd, "notes.md"), "draft\n")
+  state.before = async (args) => {
+    if (twoTrees(args)) await writeFile(join(tree.cwd, "extra.txt"), "late\n")
+  }
+  expect(await repo.send(shelve)).toEqual({ _tag: "Error", code: "Dirty" })
+  state.before = undefined
+  expect(await readFile(join(tree.cwd, "extra.txt"), "utf8")).toBe("late\n")
+  const [first] = await saves(repo)
+  expect(await repo.run(repo.root, "show", first + ":notes.md")).toBe("draft\n")
+  const reply = await repo.send(shelve)
+  if (reply._tag !== "Shelved" || reply.saved === null) throw new Error(JSON.stringify(reply))
+  expect(reply.saved.paths).toEqual(["extra.txt"])
+  expect(await repo.run(tree.cwd, "status", "--porcelain=v1", "--untracked-files=all")).toBe("")
+})
+
+real.each([false, true])(
+  "an interrupted cleaning resumes from the registry and returns the same save (partly reverted %p)",
+  async (partly) => {
+    const { state, wrap } = faults()
+    const repo = await repository(wrap)
+    await using _ = repo
+    const tree = ready(await repo.acquire("one"))
+    await writeFile(join(tree.cwd, "readme.txt"), "changed\n")
+    await writeFile(join(tree.cwd, "notes.md"), "draft\n")
+    // The checkout index holds the save, then the host stops before touching any file.
+    state.fail = (args) => args.includes("--refresh")
+    expect(await repo.send(shelve)).toEqual({ _tag: "Error", code: "Unconfirmed" })
+    state.fail = undefined
+    const [first] = await saves(repo)
+    if (partly) await writeFile(join(tree.cwd, "readme.txt"), "start\n")
+    const reply = await repo.send(shelve)
+    if (reply._tag !== "Shelved" || reply.saved === null) throw new Error(JSON.stringify(reply))
+    expect(reply.saved.revision).toBe(first ?? "")
+    expect(await repo.run(tree.cwd, "status", "--porcelain=v1", "--untracked-files=all")).toBe("")
+    expect(await saves(repo)).toEqual([reply.saved.revision])
+  },
+)

@@ -174,7 +174,7 @@ const checkBeforeSend =
       yield* check
     }).pipe(Effect.mapError(explain))
 
-type Notes = Pick<Run, "integrated" | "shelved">
+type Notes = Pick<Run, "integrated" | "shelves" | "parked" | "checkpoints" | "origin">
 const updateRun =
   (
     current: () => readonly Work[],

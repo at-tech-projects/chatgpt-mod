@@ -10,7 +10,7 @@ import { runGit } from "./git.ts"
 import { makeWorktreeHandler } from "./worktree.ts"
 
 const handleWorktree = (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
-  makeWorktreeHandler(homedir(), runGit)(root, request)
+  makeWorktreeHandler(homedir(), runGit, { lineEndings: true })(root, request)
 export type WorktreeBackend = typeof handleWorktree
 const strict = { onExcessProperty: "error" } as const
 const unavailable = { _tag: "Error", code: "Unavailable" } as const
@@ -29,7 +29,22 @@ const replies = {
   Available: "Available",
   Integrate: "Integrated",
   Shelve: "Shelved",
+  Capabilities: "Capabilities",
+  Checkpoint: "Checkpointed",
+  ParkIgnored: "Parked",
+  InspectSaved: "SavedChanges",
+  ListSaved: "SavedList",
+  DropSaved: "Dropped",
 } as const satisfies Record<WorktreeRequest["_tag"], WorktreeReply["_tag"]>
+
+// A lost read can be repeated. Every other operation may have changed the repository.
+const readOnly = new Set<WorktreeRequest["_tag"]>([
+  "Check",
+  "Preflight",
+  "Capabilities",
+  "InspectSaved",
+  "ListSaved",
+])
 
 const worktreeHandler =
   (configFile: string, backend = handleWorktree) =>
@@ -47,8 +62,7 @@ const worktreeHandler =
       )
       if (request._tag === "Available") return { _tag: "Available" } as const
       const expected = replies[request._tag]
-      const failure =
-        request._tag === "Check" || request._tag === "Preflight" ? unavailable : unconfirmed
+      const failure = readOnly.has(request._tag) ? unavailable : unconfirmed
       return yield* Effect.suspend(() => backend(root, request)).pipe(
         Effect.flatMap(decodeWorktreeReply),
         Effect.map((reply) =>
