@@ -1,7 +1,5 @@
 name: Session live
-on:
-  push:
-    branches: [codex/windows-live]
+on: pull_request
 permissions:
   contents: read
 
