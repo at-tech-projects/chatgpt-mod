@@ -95,7 +95,7 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 **Livré.**
 
 - Une racine en `systemError` est au repos. Le contrôle local, la reprise, le recyclage et les envois l’acceptent. `sessionAtRest` porte cette règle dans le SDK.
-- Seul un appel `spawnAgent` en échec sans destinataire, dans un tour sans erreur, reste `SpawnRefused` et déclenche le recyclage. Un tour `failed` sans appel d’outil devient `DispatchFailed`. Il ne recycle rien et une nouvelle demande avec la même clé le renouvelle.
+- Seul un appel `spawnAgent` en échec sans destinataire, dans un tour sans erreur, reste `SpawnRefused` et déclenche le recyclage. Un tour terminé sans appel d’outil devient `DispatchFailed`, qu’il soit `failed` ou `completed`. La recette avec Sonnet a montré le second cas, quand le modèle de coordination refuse une demande qu’il prend pour du texte collé. Il ne recycle rien et une nouvelle demande avec la même clé le renouvelle.
 - Après un recyclage raté ou `blocked`, le SDK relance un contrôle `protection`. La réservation ne reste plus bloquée tant que l’hôte confirme le contrôle local.
 - En mode automatique, l’adaptateur suit le tour de délégation jusqu’au premier élément. S’il échoue avant, il renouvelle une seule fois avec le modèle v1 suivant, puis mémorise ce modèle dans le reçu `guarded-parent`. Le motif de `protection` nomme le modèle retenu.
 - Le réglage **Modèle de coordination** du projet propose **Automatique** ou un modèle v1 visible. Un choix explicite est utilisé seul, sans repli.

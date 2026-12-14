@@ -108,7 +108,6 @@ test("a guarded creation needs a known request and one distinct child, whatever 
     [[input, created], "summary"],
     [[input, { ...created, receiverThreadIds: ["parent"] }], "full"],
     [[input, { ...created, receiverThreadIds: ["child", "other"] }], "full"],
-    [[input], "full"],
     [[created], "full"],
     [[{ kind: "user-message", id: "u", text: "codex_mod_dispatch" }, created], "full"],
   ]
@@ -161,7 +160,6 @@ test("a refusal with any ambiguity stays blocked even on manual retry", async ()
         agentThreadId: "child",
       },
     ],
-    [input, { kind: "agent-message", id: "m", text: "Agent limit reached" }],
     [input, { ...call, agentsStates: { child: { status: "errored", message: null } } }],
   ]
   await Effect.runPromise(
@@ -179,7 +177,7 @@ test("a refusal with any ambiguity stays blocked even on manual retry", async ()
   )
 })
 
-test("a guarded turn that failed before any output is not a refusal and is renewed without option", async () => {
+test("a guarded turn without any tool call is not a refusal and is renewed without option", async () => {
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
@@ -187,9 +185,14 @@ test("a guarded turn that failed before any output is not a refusal and is renew
           [input],
           [input, { kind: "reasoning", id: "r", summary: "" }],
           [input, { kind: "agent-message", id: "m", text: "partial" }],
+          [input, { kind: "agent-message", id: "m", text: "Agent limit reached" }],
         ]
-        for (const items of silent) {
-          const { jobs, history } = yield* scenario(items, "full", "failed")
+        // A provider error and a model that declines both leave no recorded call.
+        for (const [items, status] of silent.flatMap((content) => [
+          [content, "failed"] as const,
+          [content, "completed"] as const,
+        ])) {
+          const { jobs, history } = yield* scenario(items, "full", status)
           expect(yield* Effect.flip(jobs.spawnAgent("one"))).toMatchObject({
             reason: "DispatchFailed",
           })

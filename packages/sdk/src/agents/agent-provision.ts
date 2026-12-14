@@ -50,10 +50,10 @@ const refused = (parentId: string, turn: SessionTurn) => {
   )
 }
 
-// A provider error without any tool call: Codex records a spawn_agent call as soon as it runs,
-// so a failed turn holding only the request, reasoning or text created no child.
+// Codex records a spawn_agent call as soon as it runs. A finished turn holding only the
+// request, reasoning or text created no child, whether the provider failed or the model declined.
 const failedWithoutTool = (turn: SessionTurn, guarded: boolean) =>
-  turn.status === "failed" &&
+  (turn.status === "failed" || turn.status === "completed") &&
   turn.itemsView === "full" &&
   turn.items.some((item) => matchesDispatch(item, guarded)) &&
   turn.items.every(
