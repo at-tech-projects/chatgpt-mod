@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test"
+
+import { AGENT_PROVISION_PROMPT, PREVIOUS_AGENT_PROVISION_PROMPTS } from "@chatgpt-mod/sdk"
+import { makeTestSessions } from "@chatgpt-mod/sdk/testing"
+import { Deferred, Effect, Fiber } from "effect"
+
+import { turn } from "../fixtures/agent-fixture.ts"
+
+const guarded = { status: "guarded", chatId: "parent", reason: "local" } as const
+
+const host = () => {
+  const state = {
+    reloads: 0,
+    proof: guarded as { status: "guarded" | "blocked"; chatId: string; reason: string },
+    requests: 0,
+  }
+  const pending = Deferred.makeUnsafe<boolean>()
+  const { service } = makeTestSessions({
+    protection: () => Effect.succeed(guarded),
+    createGuarded: () => Effect.succeed(guarded),
+    requestAgent: () =>
+      Effect.gen(function* () {
+        state.requests++
+        yield* Deferred.await(pending)
+        return turn
+      }),
+    recycleGuarded: () =>
+      Effect.sync(() => {
+        state.reloads++
+        return state.proof
+      }),
+  })
+  return { service, state, pending }
+}
+
+test("only a reserved root confirmed as guarded can be reloaded", async () => {
+  const { service, state } = host()
+  const reload = service.recycleGuarded
+  if (!reload) throw new Error("Missing reload")
+  expect((await Effect.runPromise(Effect.flip(reload("parent")))).reason).toBe("invalid")
+  expect((await Effect.runPromise(Effect.flip(reload(" ")))).reason).toBe("invalid")
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* service.requireDelegation("parent")
+        expect((yield* Effect.flip(reload("parent"))).reason).toBe("invalid")
+        yield* service.protection("parent")
+        expect(yield* reload("parent")).toEqual(guarded)
+      }),
+    ),
+  )
+  expect(state.reloads).toBe(1)
+  expect(makeTestSessions().service.recycleGuarded).toBeUndefined()
+})
+
+test("an agent request in flight postpones the reload, a blocked reload stops the next request", async () => {
+  const { service, state, pending } = host()
+  const reload = service.recycleGuarded
+  if (!reload) throw new Error("Missing reload")
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* service.requireDelegation("parent")
+        yield* service.protection("parent")
+        const request = yield* Effect.forkChild(service.requestAgent("parent"))
+        yield* Effect.yieldNow
+        expect(state.requests).toBe(1)
+        const postponed = yield* Effect.flip(reload("parent"))
+        expect(postponed.reason).toBe("unavailable")
+        expect(state.reloads).toBe(0)
+        yield* Deferred.succeed(pending, true)
+        yield* Fiber.join(request)
+        state.proof = { ...guarded, status: "blocked" }
+        expect((yield* reload("parent")).status).toBe("blocked")
+        expect((yield* Effect.flip(service.requestAgent("parent"))).reason).toBe("invalid")
+        expect(state.requests).toBe(1)
+        state.proof = guarded
+        yield* service.protection("parent")
+        yield* service.requestAgent("parent")
+        expect(state.requests).toBe(2)
+      }),
+    ),
+  )
+})
+
+test("the fixed request forbids replies to notifications, the previous text stays recognizable", () => {
+  expect(AGENT_PROVISION_PROMPT).toContain("subagent_notification")
+  expect(AGENT_PROVISION_PROMPT).toContain("Write no text in this turn.")
+  expect(PREVIOUS_AGENT_PROVISION_PROMPTS).not.toContain(AGENT_PROVISION_PROMPT)
+  for (const previous of PREVIOUS_AGENT_PROVISION_PROMPTS)
+    expect(AGENT_PROVISION_PROMPT.startsWith(previous)).toBe(true)
+})

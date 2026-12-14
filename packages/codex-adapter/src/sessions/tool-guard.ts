@@ -8,92 +8,28 @@ import {
   type Worktrees,
   WorktreeRequest,
 } from "@chatgpt-mod/sdk"
-import { Effect, type Result, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import * as coordination from "./coordination-models.ts"
+import {
+  blocked,
+  canOpen,
+  failed,
+  guarded,
+  installed,
+  matchesOpen,
+  matchesParent,
+  opened,
+  recheck,
+  refused,
+} from "./guard-checks.ts"
 import { type GuardScope, type LocalGuard, sessionFlags, worktreePolicy } from "./guard-config.ts"
 import { guardableRoot, managedWorktree, unchangedRoot } from "./protection.ts"
-import { Empty, Thread } from "./protocol.ts"
+import { Empty } from "./protocol.ts"
+import { recycleParent } from "./recycle.ts"
 
 type Service = Sessions["Service"]
 type Host = Worktrees["Service"]
-
-const list = Schema.decodeUnknownEffect(
-  Schema.Struct({
-    data: Schema.Tuple([
-      Schema.Struct({
-        cwd: Schema.String,
-        hooks: Schema.Array(Schema.Unknown),
-        errors: Schema.Tuple([]),
-        warnings: Schema.Tuple([]),
-      }),
-    ]),
-  }),
-)
-const opened = Schema.decodeUnknownEffect(
-  Schema.Struct({
-    thread: Thread,
-    sandbox: Schema.Struct({
-      type: Schema.Literal("readOnly"),
-      networkAccess: Schema.Literal(false),
-    }),
-    approvalPolicy: Schema.Literal("never"),
-  }),
-)
-const failed = () =>
-  new SessionError({ reason: "unavailable", message: "Contrôle local non confirmé." })
-
-const installed = (server: AppServer["Service"], guard: LocalGuard, thread: SessionThread) =>
-  server.request("hooks/list", { threadId: thread.id }).pipe(
-    Effect.flatMap(list),
-    Effect.map(
-      ({ data: [entry] }) =>
-        entry.cwd === thread.cwd && entry.hooks.filter(guard.installed).length === 1,
-    ),
-    Effect.orElseSucceed(() => false),
-  )
-
-const blocked = (
-  chatId: string,
-  reason = "Contrôle local absent ou non vérifié. Ce chat garde ses permissions.",
-) => ({
-  chatId,
-  status: "blocked" as const,
-  reason,
-})
-
-// Catalog availability and the installed guard are independent, especially on cold resume.
-const guarded = (chatId: string, choice: Result.Result<{ model: string }, SessionError>) => ({
-  chatId,
-  status: "guarded" as const,
-  coordinationAvailable: choice._tag === "Success",
-  reason:
-    choice._tag === "Failure"
-      ? choice.failure.message
-      : `Le parent ne peut utiliser ses outils locaux que pour créer des agents. La coordination utilise ${choice.success.model} (v1). Le travail conserve votre choix de modèle.`,
-})
-
-const canOpen = (t: SessionThread, resume: boolean) =>
-  guardableRoot(t) && t.status.type === (resume ? "notLoaded" : "idle")
-
-const recheck = (
-  server: AppServer["Service"],
-  guard: LocalGuard,
-  read: Service["read"],
-  parent: SessionThread,
-) =>
-  Effect.gen(function* () {
-    const current = yield* read(parent.id)
-    return unchangedRoot(parent, current) && (yield* installed(server, guard, current))
-  })
-
-const matchesOpen = (source: SessionThread, thread: typeof Thread.Type, resume: boolean) =>
-  guardableRoot(thread) &&
-  thread.cwd === source.cwd &&
-  (resume ? thread.id === source.id : thread.id !== source.id && thread.turns.length === 0)
-
-const matchesParent = (parent: SessionThread, source: SessionThread) =>
-  canOpen(parent, false) && parent.cwd === source.cwd
 
 const COORDINATION = "Coordination des agents"
 
@@ -134,9 +70,6 @@ const openParent =
       }
       return guarded(parent.id, choice)
     }).pipe(Effect.mapError(failed))
-
-const refused = (message = "Contrôle local non confirmé.") =>
-  Effect.fail(new SessionError({ reason: "unavailable", message }))
 
 /** The same dedicated parent as openParent, started in a project folder without a source chat. */
 const openTarget =
@@ -220,7 +153,7 @@ const worktreeTurn =
 export const toolGuard = (
   server: AppServer["Service"],
   read: Service["read"],
-  { worktrees: host, guard }: GuardScope,
+  { worktrees: host, guard, saved }: GuardScope,
   send: coordination.Send,
 ) => {
   const protection: Service["protection"] = (id) =>
@@ -250,6 +183,7 @@ export const toolGuard = (
       createGuarded: openParent(server, guard, read, false),
       createGuardedAt: openTarget(server, guard, read),
       resumeGuarded: openParent(server, guard, read, true),
+      ...(saved && { recycleGuarded: recycleParent(server, guard, read, saved) }),
       startWorktreeTurn: start(false),
       startReadOnlyWorktreeTurn: start(true),
     },

@@ -84,6 +84,7 @@ export const stateFor = (projectId: string, chatId: string, readOnly: Set<string
     steers: [] as Call[],
     interrupts: [] as string[],
     compacted: [] as string[],
+    recycled: [] as string[],
     create,
     get,
   }

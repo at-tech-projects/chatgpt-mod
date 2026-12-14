@@ -1,5 +1,5 @@
-import type { GuardedSessionOptions, Worktrees } from "@chatgpt-mod/sdk"
-import { Schema } from "effect"
+import type { GuardedSessionOptions, SessionError, Worktrees } from "@chatgpt-mod/sdk"
+import { type Effect, Schema } from "effect"
 
 // Only the dedicated thread receives these session flags. Never persist trust or accept a
 // command, hash, path or allow-list from the plugin or a hooks/list response.
@@ -193,6 +193,10 @@ export const localGuards: Readonly<Record<LocalGuardPlatform, LocalGuard>> = {
 export interface GuardScope {
   readonly worktrees: Worktrees["Service"]
   readonly guard: LocalGuard
+  /** Private receipt of a guarded root. Without it, the host never reloads a root. */
+  readonly saved?: (
+    chatId: string,
+  ) => Effect.Effect<{ readonly options?: GuardedSessionOptions } | undefined, SessionError>
 }
 
 export const sessionFlags = (

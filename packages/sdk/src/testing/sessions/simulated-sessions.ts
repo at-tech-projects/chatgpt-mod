@@ -168,6 +168,10 @@ export const simulatedSessions = (
     },
     thread: state.get,
     threadCapacity: (id: string) => state.capacities.get(id)?.limit,
+    /** Places taken since creation or the last reload, undefined without a limit. */
+    usedPlaces: (id: string) => state.capacities.get(id)?.used,
+    /** Roots reloaded by recycleGuarded, in order. */
+    recycled: state.recycled as readonly string[],
     created: state.created as readonly string[],
     turns: state.calls as readonly Call[],
     steering: state.steers as readonly Call[],

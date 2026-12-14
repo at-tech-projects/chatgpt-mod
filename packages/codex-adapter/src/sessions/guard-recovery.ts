@@ -150,7 +150,7 @@ const remember =
     })
 
 export const withGuardRecovery = (sessions: Service, storage: StorageClient): Service => {
-  const { createGuarded, createGuardedAt, resumeGuarded } = sessions
+  const { createGuarded, createGuardedAt, resumeGuarded, recycleGuarded } = sessions
   if (!createGuarded) return sessions
   return {
     ...sessions,
@@ -168,6 +168,17 @@ export const withGuardRecovery = (sessions: Service, storage: StorageClient): Se
         ),
     }),
     ...(resumeGuarded && { resumeGuarded: remember(sessions, storage, resumeGuarded, true) }),
+    // Like a cold resume, Codex can reload the model of the last coordination turn.
+    ...(recycleGuarded && {
+      recycleGuarded: (id) =>
+        Effect.gen(function* () {
+          const proof = yield* recycleGuarded(id)
+          if (proof.status !== "guarded") return proof
+          const snapshot = yield* storage.read(record).pipe(Effect.catch(storageWarning))
+          if (snapshot?.value?.id !== id) return blocked(id)
+          return (yield* restoreWorkModel(sessions, snapshot.value)) ?? blocked(id)
+        }),
+    }),
     requestAgent: (id) =>
       sessions.requestAgent(id).pipe(
         Effect.provideService(SaveDispatch, (parent, dispatch) =>
@@ -233,16 +244,25 @@ export const recoverGuards = (
   ...args: Parameters<typeof makeSessions>
 ) =>
   Effect.gen(function* () {
-    const sessions = makeSessions(...args)
-    const guard = args[2]?.guard
-    if (!sessions.createGuarded || !guard || bridge?.channels.storage === undefined) return sessions
+    const [server, policy, scope] = args
+    if (!scope || bridge?.channels.storage === undefined) return makeSessions(...args)
+    const { guard } = scope
     const storage = yield* openStorage({ projectId: "codex-adapter", chatId: null }).pipe(
       Effect.provideService(Storage, makeStorage(bridge)),
     )
+    // Only the receipt of this exact root may supply the options of a reload.
+    const saved = (id: string) =>
+      storage.read(record).pipe(
+        Effect.map(({ value }) => (value?.id === id ? value : undefined)),
+        Effect.mapError(
+          () => new SessionError({ reason: "unavailable", message: "Reçu de session illisible." }),
+        ),
+      )
+    const sessions = makeSessions(server, policy, { ...scope, saved })
     yield* storage.read(record).pipe(
       Effect.flatMap(({ value }) =>
         value
-          ? restoreBeforeNavigation(args[0], value.id, restoreGuard(sessions, value), guard)
+          ? restoreBeforeNavigation(server, value.id, restoreGuard(sessions, value), guard)
           : Effect.void,
       ),
       Effect.catch(() =>

@@ -42,6 +42,7 @@ const provision = (state: State) => (id: string) =>
     return Effect.succeed(turn)
   })
 
+// Like Codex, archiving a child frees no place in its parent's session.
 const archive = (state: State) => (id: string) =>
   Effect.suspend(() => {
     const current = state.get(id)
@@ -49,6 +50,29 @@ const archive = (state: State) => (id: string) =>
       return unavailable("Cannot archive")
     state.threads.set(id, { ...current, status: { type: "notLoaded" } })
     return Effect.void
+  })
+
+// Like Codex, reloading a root at rest forgets its created agents. Running children continue.
+const recycle = (state: State) => (id: string) =>
+  Effect.suspend(() => {
+    const item = state.threads.get(id)
+    if (
+      !item ||
+      item.parentThreadId !== null ||
+      item.status.type !== "idle" ||
+      item.turns.at(-1)?.status === "inProgress" ||
+      !state.protectedIds.has(id)
+    )
+      return unavailable("Root busy or unguarded")
+    const capacity = state.capacities.get(id)
+    if (capacity) capacity.used = 0
+    state.recycled.push(id)
+    return Effect.succeed({
+      chatId: id,
+      status: "guarded" as const,
+      reason: "Simulator",
+      coordinationAvailable: true,
+    })
   })
 
 const validTarget = (value: unknown) =>
@@ -112,6 +136,7 @@ const guarded = (state: State): Partial<Sessions["Service"]> => {
       }),
     requestAgent: provision(state),
     archive: archive(state),
+    recycleGuarded: recycle(state),
     resumeGuarded: (id, options) =>
       Effect.sync(() => {
         const item = state.get(id)
