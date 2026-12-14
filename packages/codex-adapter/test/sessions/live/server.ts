@@ -14,6 +14,10 @@ export const enabled =
 const environment = (home: string, codexHome: string) => ({
   PATH: Bun.env["PATH"],
   SystemRoot: Bun.env["SystemRoot"],
+  // Hooks inherit this environment. Without a module path, Windows PowerShell 5.1 needs about
+  // 22 s to autoload ConvertFrom-Json and every 5 s PreToolUse hook times out. Desktop passes
+  // the user's full environment, so the module path is always set there.
+  PSModulePath: Bun.env["PSModulePath"],
   CODEX_HOME: codexHome,
   HOME: home,
   USERPROFILE: home,
