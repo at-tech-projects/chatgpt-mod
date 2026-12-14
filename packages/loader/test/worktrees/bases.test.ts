@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test, setDefaultTimeout } from "bun:test"
 import { strict as assert } from "node:assert"
 import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -10,6 +10,9 @@ import { Effect } from "effect"
 import { git, runGit } from "../../src/main/worktrees/git.ts"
 import { makeWorktreeHandler } from "../../src/main/worktrees/worktree.ts"
 import { cleanup } from "./fixture.ts"
+
+// Each scenario runs several Git processes, which can exceed Bun’s default timeout on Windows CI.
+setDefaultTimeout(30_000)
 
 const executable = Bun.which("git")
 const scope = { plugin: "demo", projectId: "project", chatId: "chat" } as const

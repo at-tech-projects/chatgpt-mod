@@ -1,10 +1,13 @@
-import { afterAll, afterEach, expect, test } from "bun:test"
+import { afterAll, afterEach, expect, test, setDefaultTimeout } from "bun:test"
 
 import type { PluginContext as Owner, Storage as Persistence } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
 import { checks, development, review, specification } from "../turns.ts"
+
+// The diamond replays four full ticket cycles, which can exceed Bun’s default timeout on Windows CI.
+setDefaultTimeout(20_000)
 
 GlobalRegistrator.register()
 const { openStorage, PluginContext, Storage } = await import("@chatgpt-mod/sdk")
