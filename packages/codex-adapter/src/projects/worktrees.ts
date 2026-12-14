@@ -26,6 +26,7 @@ const success = {
   CommitReceipt: "Ready",
   Available: "Available",
   Integrate: "Integrated",
+  Shelve: "Shelved",
 } as const
 
 const matchesCommit = (
@@ -82,7 +83,8 @@ export const makeWorktrees = (bridge: CoreBridge | undefined): Worktrees["Servic
         operation === "Acquire" ||
         operation === "Release" ||
         operation === "Commit" ||
-        operation === "Integrate"
+        operation === "Integrate" ||
+        operation === "Shelve"
           ? unconfirmed
           : unavailable
       return Effect.tryPromise(() => bridge.invoke(channel, request.value)).pipe(

@@ -4,7 +4,7 @@ Lors de la [restitution de l’agent](agent-retirement.md), le loader répond `R
 
 ## Retrait d’une copie active
 
-Le loader retrouve le [bail](../adr/0027-projets-et-worktrees.md) à partir du dépôt autorisé, du plugin, du projet, de la conversation et de la clé. Seul l’agent propriétaire peut demander `Release`. Le loader vérifie la preuve de création, l’inscription Git, la branche et le HEAD avant et après le contrôle de propreté. Des changements suivis, non suivis ou ignorés, un verrou ou une identité incertaine bloquent le retrait.
+Le loader retrouve le [bail](../adr/0027-projets-et-worktrees.md) à partir du dépôt autorisé, du plugin, du projet, de la conversation et de la clé. Seul l’agent propriétaire peut demander `Release`. Le loader vérifie la preuve de création, l’inscription Git, la branche et le HEAD avant et après le contrôle de propreté. Des changements suivis, non suivis ou ignorés, un verrou ou une identité incertaine bloquent le retrait. Pour libérer une copie qui contient des changements sans commit, les [mettre de côté](worktree-shelve.md) d’abord.
 
 Avant `git worktree remove -- <chemin>`, le loader enregistre la phase `removing`, le SHA complet observé et une empreinte `directory` du dossier et de son parent immédiat. Cette empreinte reste vérifiable après disparition du fichier `.git`. La commande s’exécute sans forçage. Le loader ne supprime ni branche ni dossier résiduel.
 

@@ -4,7 +4,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { type WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 
-import { digest } from "../persistence/digest.ts"
 import { localPath } from "../persistence/local-path.ts"
 import { integrate, ticketBase } from "./branches.ts"
 import { worktreeCommit } from "./commit.ts"
@@ -13,12 +12,14 @@ import {
   canonical,
   conflict,
   createDirectory,
+  ownerDigest,
   readReceipt,
   type Receipt,
   remainingDirectory,
   saveReceipt,
   stillOwned,
   storage,
+  ticketDigest,
   unavailable,
 } from "./files.ts"
 import {
@@ -31,6 +32,7 @@ import {
   type Target,
   verify,
 } from "./git.ts"
+import { shelve } from "./shelve.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
 const invalid = () => "InvalidRequest" as const
@@ -170,7 +172,7 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
   Effect.gen(function* () {
     const repo = yield* repository(run, root)
     const { base, records } = yield* storage(home, request._tag === "Acquire")
-    const ticket = digest(root, request.plugin, request.projectId, request.chatId, request.key)
+    const ticket = ticketDigest(root, request)
     const branch = "codex-mod/" + ticket.slice(0, 32)
     const file = join(records, ticket + ".json")
     const previous = yield* readReceipt(file)
@@ -178,7 +180,7 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
       return yield* Effect.fail(conflict())
     if (request._tag === "Integrate")
       return yield* integrateTicket(repo, branch, previous, request.revision)
-    const owner = digest(ticket, request.agentId)
+    const owner = ownerDigest(ticket, request.agentId)
     const lease = (receipt: Receipt): Lease => ({
       ...repo,
       receipt,
@@ -204,6 +206,7 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
     if (previous === null) return yield* Effect.fail(conflict())
     if ("turnId" in request) return yield* worktreeCommit(lease(previous), owner, request)
     if (previous.owner !== owner) return yield* Effect.fail(conflict())
+    if (request._tag === "Shelve") return yield* shelve(lease(previous))
     return yield* resume(lease(previous), request)
   })
 
@@ -231,7 +234,8 @@ export const makeWorktreeHandler =
             request._tag === "Acquire" ||
             request._tag === "Release" ||
             request._tag === "Commit" ||
-            request._tag === "Integrate"
+            request._tag === "Integrate" ||
+            request._tag === "Shelve"
               ? uncertain()
               : unavailable(),
         } as const),

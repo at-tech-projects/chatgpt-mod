@@ -18,6 +18,18 @@ const unconfirmed = { _tag: "Error", code: "Unconfirmed" } as const
 const worktreeLock = Semaphore.makeUnsafe(1)
 const decodeWorktree = Schema.decodeUnknownEffect(WorktreeRequest, strict)
 const decodeWorktreeReply = Schema.decodeUnknownEffect(WorktreeReply, strict)
+const replies = {
+  Acquire: "Ready",
+  Release: "Released",
+  Check: "Ready",
+  Preflight: "Ready",
+  PreviewCommit: "Ready",
+  Commit: "Ready",
+  CommitReceipt: "Ready",
+  Available: "Available",
+  Integrate: "Integrated",
+  Shelve: "Shelved",
+} as const satisfies Record<WorktreeRequest["_tag"], WorktreeReply["_tag"]>
 
 const worktreeHandler =
   (configFile: string, backend = handleWorktree) =>
@@ -34,12 +46,7 @@ const worktreeHandler =
         request.projectId,
       )
       if (request._tag === "Available") return { _tag: "Available" } as const
-      const expected =
-        request._tag === "Release"
-          ? "Released"
-          : request._tag === "Integrate"
-            ? "Integrated"
-            : "Ready"
+      const expected = replies[request._tag]
       const failure =
         request._tag === "Check" || request._tag === "Preflight" ? unavailable : unconfirmed
       return yield* Effect.suspend(() => backend(root, request)).pipe(

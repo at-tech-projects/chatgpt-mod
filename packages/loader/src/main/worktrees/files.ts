@@ -122,6 +122,14 @@ export const storage = (home: string, create: boolean) =>
   })
 
 export const oid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u
+
+/** A ticket lease belongs to one repository root, plugin, project, parent chat and key. */
+export const ticketDigest = (
+  root: string,
+  scope: { plugin: string; projectId: string; chatId: string; key: string },
+) => digest(root, scope.plugin, scope.projectId, scope.chatId, scope.key)
+
+export const ownerDigest = (ticket: string, agentId: string) => digest(ticket, agentId)
 const Hash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
 const Receipt = Schema.Struct({
   ticket: Hash,

@@ -17,7 +17,6 @@ import {
   advance,
   Entry,
   entry,
-  type Integration,
   restore,
   type Run,
   type SpecialistCount,
@@ -175,6 +174,7 @@ const checkBeforeSend =
       yield* check
     }).pipe(Effect.mapError(explain))
 
+type Notes = Pick<Run, "integrated" | "shelved">
 const updateRun =
   (
     current: () => readonly Work[],
@@ -188,7 +188,7 @@ const updateRun =
     actions: readonly Action[],
     base = run.base,
     exchanges = run.exchanges,
-    integrated = run.integrated,
+    notes: Notes = {},
   ) =>
     Effect.gen(function* () {
       const previous = current().find((item) => item.run === run)
@@ -198,14 +198,14 @@ const updateRun =
         problem === previous.problem &&
         base === run.base &&
         exchanges === run.exchanges &&
-        integrated === run.integrated
+        Object.keys(notes).length === 0
       )
         return run
       const next = {
         ...(yield* advance(run, actions)),
         ...(exchanges && { exchanges }),
         ...(base !== undefined && { base }),
-        ...(integrated !== undefined && { integrated }),
+        ...notes,
         revision: revision() + 1,
       }
       yield* write(
@@ -258,8 +258,9 @@ export const loadBatch = (
           : update(run, "", [], head),
       commit: (run: Run, ...actions: readonly Action[]) => update(run, "", actions),
       mark: (run: Run, problem: string) => update(run, problem, []),
-      integrated: ({ run, problem }: Work, integration: Integration) =>
-        update(run, problem, [], run.base, run.exchanges, integration),
+      /** Record an integration or saved changes on the ticket without a workflow transition. */
+      note: ({ run, problem }: Work, notes: Notes) =>
+        update(run, problem, [], run.base, run.exchanges, notes),
       beforeSend: checkBeforeSend(storage, source, check),
       places: agentPlaces(storage),
     }

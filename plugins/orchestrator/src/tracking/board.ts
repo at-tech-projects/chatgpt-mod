@@ -75,6 +75,8 @@ export interface TicketProgress {
   readonly revision?: number
   /** Branch of the main checkout fast-forwarded to the reviewed revision. */
   readonly integrated?: { readonly branch: string; readonly head: string }
+  /** Uncommitted changes of a failed development attempt, saved for the next one. */
+  readonly shelved?: { readonly revision: string; readonly attempt: number; readonly total: number }
   readonly detail: string
   readonly steps: readonly {
     label: string

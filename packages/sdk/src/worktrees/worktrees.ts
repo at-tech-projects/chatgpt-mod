@@ -39,6 +39,13 @@ export type WorktreeAccessReply = typeof WorktreeAccessReply.Type
 const Revision = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u))
 const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
 const Bases = Schema.Array(Revision).check(Schema.isBetweenLength(1, 16))
+const Saved = Schema.Struct({
+  revision: Revision,
+  base: Revision,
+  ref: Id,
+  paths: Schema.Array(Id).check(Schema.isMaxLength(64)),
+  total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+})
 const turn = { ...target, turnId: Id }
 const Commit = Schema.Struct({
   turnId: Id,
@@ -58,6 +65,7 @@ export const WorktreeRequest = Schema.Union([
   Schema.TaggedStruct("CommitReceipt", turn),
   Schema.TaggedStruct("Available", target),
   Schema.TaggedStruct("Integrate", { ...scope, key: Id, revision: Revision }),
+  Schema.TaggedStruct("Shelve", target),
 ])
 export type WorktreeRequest = typeof WorktreeRequest.Type
 
@@ -71,6 +79,7 @@ export const WorktreeReply = Schema.Union([
   Schema.TaggedStruct("Released", {}),
   Schema.TaggedStruct("Available", {}),
   Schema.TaggedStruct("Integrated", { branch: Id, head: Revision }),
+  Schema.TaggedStruct("Shelved", { saved: Schema.NullOr(Saved) }),
   Schema.TaggedStruct("Error", {
     code: Schema.Literals([
       "PermissionDenied",
@@ -86,6 +95,8 @@ export type WorktreeReply = typeof WorktreeReply.Type
 
 export type WorktreeCommitPreview = Pick<typeof Commit.Type, "base" | "fingerprint" | "paths">
 export type WorktreeCommitReceipt = WorktreeCommitPreview & { readonly revision: string }
+/** Uncommitted changes saved by the host. `paths` lists at most 64 of the `total` paths. */
+export type ShelvedChanges = typeof Saved.Type
 
 /** Reuse the same opaque key for the same worktree. Only the host chooses the repository. */
 export class Worktrees extends Context.Service<

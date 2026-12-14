@@ -66,7 +66,18 @@ const Exchange = Schema.Struct({
 export type Exchange = typeof Exchange.Type
 const Approval = Schema.Literals(["review", "manual", "automatic"])
 const Integration = Schema.Struct({ branch: Schema.NonEmptyString, head: Schema.NonEmptyString })
-export type Integration = typeof Integration.Type
+type Integration = typeof Integration.Type
+// Uncommitted changes of an attempt, saved by the host on a dedicated ref before release.
+const Shelf = Schema.Struct({
+  taskId: Schema.NonEmptyString,
+  attempt: Schema.Int,
+  revision: Schema.NonEmptyString,
+  base: Schema.NonEmptyString,
+  ref: Schema.NonEmptyString,
+  paths: Schema.Array(Schema.String),
+  total: Schema.Int,
+})
+type Shelf = typeof Shelf.Type
 export const overBudget = (task: WorkflowTask) =>
   task.attempt - (task.clarifications ?? 0) > task.maxCorrections
 export const Entry = Schema.Struct({
@@ -77,6 +88,7 @@ export const Entry = Schema.Struct({
   specialists: Schema.optionalKey(SpecialistCount),
   base: Schema.optionalKey(Schema.NonEmptyString),
   integrated: Schema.optionalKey(Integration),
+  shelved: Schema.optionalKey(Shelf),
   objective: Schema.NonEmptyString,
   events: Schema.Array(WorkflowEvent),
 })
@@ -87,6 +99,7 @@ export interface Run {
   readonly specialists?: typeof SpecialistCount.Type
   readonly base?: string
   readonly integrated?: Integration
+  readonly shelved?: Shelf
   readonly revision: number
   readonly history: readonly (typeof Entry.Type)[]
   readonly objective: string
@@ -98,7 +111,10 @@ const policies = (current?: typeof Entry.Type) => ({
   ...(current?.approval && { approval: current.approval }),
   ...(current?.exchanges && { exchanges: current.exchanges }),
   ...(current?.base !== undefined && { base: current.base }),
+})
+const notes = (current?: typeof Entry.Type) => ({
   ...(current?.integrated !== undefined && { integrated: current.integrated }),
+  ...(current?.shelved !== undefined && { shelved: current.shelved }),
 })
 export const restore = (revision: number, history: Run["history"], current?: typeof Entry.Type) =>
   Effect.gen(function* () {
@@ -111,6 +127,7 @@ export const restore = (revision: number, history: Run["history"], current?: typ
       revision,
       history,
       ...policies(current),
+      ...notes(current),
       objective: current?.objective ?? "",
       flow,
       ...(count > 0 && { specialists: count }),
@@ -123,6 +140,7 @@ export const entry = ({
   specialists: count,
   base,
   integrated,
+  shelved,
   approval,
   structured,
   exchanges,
@@ -133,6 +151,7 @@ export const entry = ({
   ...(count !== undefined && count > 0 && { specialists: count }),
   ...(base !== undefined && { base }),
   ...(integrated !== undefined && { integrated }),
+  ...(shelved !== undefined && { shelved }),
   objective,
   runId: flow.runId,
   events: flow.events,
@@ -181,6 +200,16 @@ export const jobId = (run: Run, task: WorkflowTask, attempt = task.attempt) =>
   [run.flow.runId, task.id, attempt].join("/")
 
 export const development = (run: Run) => run.flow.tasks.find((task) => task.id === "dev")
+
+/** Saved changes of a development attempt that no later development has committed yet. */
+export const pendingShelf = (run: Run, task: Pick<WorkflowTask, "id">) => {
+  const shelf = run.shelved
+  if (task.id !== "dev" || shelf?.taskId !== "dev") return
+  const committed = run.flow.events.some(
+    (event) => event.type === "succeed" && event.taskId === "dev" && event.attempt >= shelf.attempt,
+  )
+  return committed ? undefined : shelf
+}
 
 const fullRevision = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u
 
