@@ -112,7 +112,8 @@ const bind = (
             return yield* Effect.fail(stale)
           if (target && !matchesWork(target, context.scope, work, missionId))
             return yield* Effect.fail(stale)
-          if (action !== "stop" && action !== "pause") {
+          // Integration concerns reviewed code. A later edit or closure of the ticket does not block it.
+          if (action !== "stop" && action !== "pause" && action !== "integrate") {
             if (work.version !== ticket.version || ticket.state !== "open")
               return yield* Effect.fail(stale)
             if (context.assertTickets) yield* context.assertTickets([work])
@@ -151,7 +152,7 @@ export const openBatch = (
   chatId: string,
   source: TrackerSource,
   concurrency: number,
-  resources: Pick<BatchContext, "trees" | "evidence" | "onAssigned" | "assertTickets">,
+  resources: Pick<BatchContext, "trees" | "evidence" | "onAssigned" | "assertTickets" | "bases">,
   projectId: string,
   specialists = 0,
   approval: NonNullable<Run["approval"]> = "review",

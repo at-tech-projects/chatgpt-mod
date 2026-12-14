@@ -11,6 +11,7 @@ import { Worktrees, worktreesAvailable, type WorktreeReply } from "./worktrees.t
 
 type Host = Worktrees["Service"]["execute"]
 type Ready = Extract<WorktreeReply, { _tag: "Ready" }>
+type Integrated = Omit<Extract<WorktreeReply, { _tag: "Integrated" }>, "_tag">
 const refused = (reason: string) => Effect.fail("Worktree · " + reason)
 
 const failure = (result: Exclude<WorktreeReply, Ready>) =>
@@ -83,6 +84,33 @@ const ownerOf = (storage: StorageClient) => (key: string) =>
     Effect.mapError(() => "Worktree · Unconfirmed"),
   )
 
+// Integration is bound to the plugin, project, parent and key. No agent has to remain.
+const integrateWith =
+  (host: Host, scope: AgentScope, plugin: string, mutex: Semaphore.Semaphore) =>
+  (key: string, revision: string) =>
+    host({ _tag: "Integrate", ...scope, plugin, key, revision }).pipe(
+      Effect.flatMap((result) =>
+        result._tag === "Integrated"
+          ? Effect.succeed({ branch: result.branch, head: result.head })
+          : refused(result._tag === "Error" ? result.code : "Unconfirmed"),
+      ),
+      Semaphore.withPermit(mutex),
+    )
+
+type Operation = "Acquire" | "Check" | "Preflight"
+const requestFor = (
+  scope: AgentScope,
+  plugin: string,
+  agentId: string,
+  key: string,
+  operation: Operation,
+  bases: readonly string[],
+) => {
+  const target = { ...scope, plugin, agentId, key }
+  if (operation !== "Acquire" || bases.length === 0) return { ...target, _tag: operation }
+  return { ...target, _tag: operation, bases }
+}
+
 const management = (
   storage: StorageClient,
   host: Host,
@@ -90,7 +118,12 @@ const management = (
   plugin: string,
   sessions: Sessions["Service"],
 ) => {
-  const inspect = (agentId: string, key: string, operation: "Acquire" | "Check" | "Preflight") =>
+  const inspect = (
+    agentId: string,
+    key: string,
+    operation: Operation,
+    bases: readonly string[] = [],
+  ) =>
     Effect.gen(function* () {
       const acquire = operation === "Acquire"
       const { parent, agent } = yield* verifyAgent(sessions, scope, agentId, storage)
@@ -101,13 +134,7 @@ const management = (
       }
       const lease = yield* validate(storage, agentId, key)
       if (!acquire && !lease.binding) return yield* refused("Unconfirmed")
-      const result = yield* host({
-        ...scope,
-        plugin,
-        agentId,
-        key,
-        _tag: operation,
-      })
+      const result = yield* host(requestFor(scope, plugin, agentId, key, operation, bases))
       if (result._tag !== "Ready") return yield* failure(result)
       if (result.cwd === parent.cwd) return yield* refused("Conflict")
       if (!lease.binding) yield* sessions.bindWorktree(agentId, result.cwd)
@@ -134,7 +161,15 @@ const management = (
 
 export interface AgentWorktrees {
   readonly available: Effect.Effect<boolean>
-  readonly acquire: (agentId: string, key: string) => Effect.Effect<Ready, string>
+  /**
+   * `bases` lists reviewed revisions that the first checkout of this key must contain.
+   * The host ignores them once the key already has a branch.
+   */
+  readonly acquire: (
+    agentId: string,
+    key: string,
+    bases?: readonly string[],
+  ) => Effect.Effect<Ready, string>
   readonly check: (agentId: string, key: string) => Effect.Effect<Ready, string>
   readonly preflight: (
     agentId: string,
@@ -145,6 +180,8 @@ export interface AgentWorktrees {
   readonly commitReceipt: ReturnType<typeof worktreeCommits>["commitReceipt"]
   readonly owner: (key: string) => Effect.Effect<string | undefined, string>
   readonly retained: Effect.Effect<readonly Lease[], string>
+  /** Fast-forward the main checkout's branch to this key's revision. Never pushes. */
+  readonly integrate: (key: string, revision: string) => Effect.Effect<Integrated, string>
   /** Archive a confirmed terminal child, then release only its clean checkout. */
   readonly finish: Handoff
 }
@@ -213,11 +250,13 @@ export const openAgentWorktrees = (
     )
     return {
       available,
-      acquire: (id, key) => inspect(id, key, "Acquire").pipe(Semaphore.withPermit(mutex)),
+      acquire: (id: string, key: string, bases?: readonly string[]) =>
+        inspect(id, key, "Acquire", bases).pipe(Semaphore.withPermit(mutex)),
       check: (id, key) => inspect(id, key, "Check").pipe(Semaphore.withPermit(mutex)),
       preflight: (id, key) => inspect(id, key, "Preflight").pipe(Semaphore.withPermit(mutex)),
       ...worktreeCommits(scope, plugin, sessions, storage, execute, mutex),
       owner: ownerOf(storage),
+      integrate: integrateWith(execute, scope, plugin, mutex),
       finish: finishWorker(scope, sessions, storage, inspect, releaseOne, mutex),
       retained,
     } satisfies AgentWorktrees

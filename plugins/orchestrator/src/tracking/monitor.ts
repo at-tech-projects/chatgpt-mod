@@ -235,7 +235,7 @@ export const monitor = (
         chatId,
         source,
         concurrency,
-        { ...resources, assertTickets: yield* data.validation },
+        { ...resources, assertTickets: yield* data.validation, bases: yield* data.bases },
         location.projectId,
         specialists,
         approval,

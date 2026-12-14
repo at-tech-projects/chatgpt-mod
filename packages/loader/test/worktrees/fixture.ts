@@ -18,7 +18,7 @@ import { Effect, Schema } from "effect"
 import type { Git } from "../../src/main/worktrees/git.ts"
 import { makeWorktreeHandler } from "../../src/main/worktrees/worktree.ts"
 
-const cleanup = async (dir: string): Promise<void> => {
+export const cleanup = async (dir: string): Promise<void> => {
   const entries = await readdir(dir, { withFileTypes: true })
   await Promise.all(
     entries.map((entry) => {

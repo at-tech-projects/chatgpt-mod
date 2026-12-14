@@ -239,3 +239,19 @@ test.each([
   expect(results).toEqual(reads.map(() => ({ _tag: "Error", code: "Unavailable" }) as const))
   expect(invoked).toHaveLength(5)
 })
+
+test("integration needs its own success and an Acquire forwards reviewed bases unchanged", async () => {
+  const revision = "c".repeat(40)
+  const integrated = { _tag: "Integrated", branch: "main", head: revision } as const
+  const replies = [integrated, ready, { _tag: "Error", code: "Dirty" }, ready]
+  const { execute, invoked } = setup(() => replies.shift())
+  const { agentId: _, ...scope } = request
+  const integrate = { ...scope, _tag: "Integrate", revision } as const
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute(integrate)).toEqual(integrated)
+  expect(await execute(integrate)).toEqual(uncertain)
+  expect(await execute(integrate)).toEqual({ _tag: "Error", code: "Dirty" })
+  const based = { ...request, bases: [revision] }
+  expect(await execute(based)).toEqual(ready)
+  expect(invoked.map(({ payload }) => payload)).toEqual([integrate, integrate, integrate, based])
+})

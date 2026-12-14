@@ -90,8 +90,8 @@ export const prerequisites = (book: Catalog, id: string) => {
   return [...deps]
 }
 
-export const complete = (history: readonly SessionRow[], ticket: TrackerTicket) =>
-  history.some(
+const completedRow = (history: readonly SessionRow[], ticket: TrackerTicket) =>
+  history.find(
     ({ progress: p }) =>
       p.id === ticket.id &&
       p.ticketVersion === ticket.version &&
@@ -99,6 +99,18 @@ export const complete = (history: readonly SessionRow[], ticket: TrackerTicket) 
       p.steps.some((s) => s.label === "Revue" && s.state === "done") &&
       p.steps.every((s) => s.state === "done"),
   )
+
+export const complete = (history: readonly SessionRow[], ticket: TrackerTicket) =>
+  completedRow(history, ticket) !== undefined
+
+/** The revision approved by the review of a completed ticket, possibly from another session. */
+export const reviewedRevisionOf = (history: readonly SessionRow[], ticket: TrackerTicket) => {
+  const row = completedRow(history, ticket)
+  const version = row?.progress.steps.find((s) => s.label === "Revue")?.proof?.version
+  return version !== undefined && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(version)
+    ? version
+    : undefined
+}
 
 export const unmet = (library: Library, tickets: readonly TrackerTicket[], id: string) => {
   const byId = new Map(tickets.map((t) => [t.id, t]))

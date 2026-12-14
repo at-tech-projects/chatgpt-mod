@@ -38,6 +38,7 @@ export type WorktreeAccessReply = typeof WorktreeAccessReply.Type
 
 const Revision = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u))
 const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
+const Bases = Schema.Array(Revision).check(Schema.isBetweenLength(1, 16))
 const turn = { ...target, turnId: Id }
 const Commit = Schema.Struct({
   turnId: Id,
@@ -48,7 +49,7 @@ const Commit = Schema.Struct({
 })
 
 export const WorktreeRequest = Schema.Union([
-  Schema.TaggedStruct("Acquire", target),
+  Schema.TaggedStruct("Acquire", { ...target, bases: Schema.optionalKey(Bases) }),
   Schema.TaggedStruct("Release", target),
   Schema.TaggedStruct("Check", target),
   Schema.TaggedStruct("Preflight", target),
@@ -56,6 +57,7 @@ export const WorktreeRequest = Schema.Union([
   Schema.TaggedStruct("Commit", { ...turn, base: Revision, fingerprint: Fingerprint }),
   Schema.TaggedStruct("CommitReceipt", turn),
   Schema.TaggedStruct("Available", target),
+  Schema.TaggedStruct("Integrate", { ...scope, key: Id, revision: Revision }),
 ])
 export type WorktreeRequest = typeof WorktreeRequest.Type
 
@@ -68,6 +70,7 @@ export const WorktreeReply = Schema.Union([
   }),
   Schema.TaggedStruct("Released", {}),
   Schema.TaggedStruct("Available", {}),
+  Schema.TaggedStruct("Integrated", { branch: Id, head: Revision }),
   Schema.TaggedStruct("Error", {
     code: Schema.Literals([
       "PermissionDenied",

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto"
-import { homedir } from "node:os"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 import { type WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
@@ -7,6 +6,7 @@ import { Effect, Schema, Semaphore } from "effect"
 
 import { digest } from "../persistence/digest.ts"
 import { localPath } from "../persistence/local-path.ts"
+import { integrate, ticketBase } from "./branches.ts"
 import { worktreeCommit } from "./commit.ts"
 import {
   absent,
@@ -28,7 +28,6 @@ import {
   type Git,
   registration,
   repository,
-  runGit,
   type Target,
   verify,
 } from "./git.ts"
@@ -151,17 +150,35 @@ const resume = (lease: Lease, request: WorktreeRequest) =>
     }
   })
 
+type Repository = Effect.Success<ReturnType<typeof repository>>
+
+// Prerequisites only shape the first checkout. A later lease resumes the branch.
+const startAt = (
+  repo: Repository,
+  request: Extract<WorktreeRequest, { _tag: "Acquire" }>,
+  previous: Receipt | null,
+) => {
+  if (previous !== null) return Effect.succeed(previous.head)
+  return request.bases === undefined ? Effect.succeed(repo.head) : ticketBase(repo, request.bases)
+}
+
+// Integration is not bound to an agent. Only a branch created for this ticket qualifies.
+const integrateTicket = (repo: Repository, branch: string, previous: Receipt | null, to: string) =>
+  previous === null ? Effect.fail(conflict()) : integrate(repo, branch, to)
+
 const execute = (home: string, run: Git, root: string, request: WorktreeRequest) =>
   Effect.gen(function* () {
     const repo = yield* repository(run, root)
     const { base, records } = yield* storage(home, request._tag === "Acquire")
     const ticket = digest(root, request.plugin, request.projectId, request.chatId, request.key)
     const branch = "codex-mod/" + ticket.slice(0, 32)
-    const owner = digest(ticket, request.agentId)
     const file = join(records, ticket + ".json")
     const previous = yield* readReceipt(file)
     if (previous !== null && (previous.ticket !== ticket || previous.repository !== repo.id))
       return yield* Effect.fail(conflict())
+    if (request._tag === "Integrate")
+      return yield* integrateTicket(repo, branch, previous, request.revision)
+    const owner = digest(ticket, request.agentId)
     const lease = (receipt: Receipt): Lease => ({
       ...repo,
       receipt,
@@ -170,6 +187,7 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
       cwd: join(base, receipt.slot, basename(root)),
     })
     if (request._tag === "Acquire" && (previous === null || previous.phase === "released")) {
+      const head = yield* startAt(repo, request, previous)
       return yield* acquire(
         lease({
           ticket,
@@ -178,7 +196,7 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
           slot: randomBytes(16).toString("hex"),
           phase: "adding",
           proof: null,
-          head: previous?.head ?? repo.head,
+          head,
         }),
         previous,
       )
@@ -210,14 +228,12 @@ export const makeWorktreeHandler =
         Effect.succeed({
           _tag: "Error",
           code:
-            request._tag === "Acquire" || request._tag === "Release" || request._tag === "Commit"
+            request._tag === "Acquire" ||
+            request._tag === "Release" ||
+            request._tag === "Commit" ||
+            request._tag === "Integrate"
               ? uncertain()
               : unavailable(),
         } as const),
       ),
     )
-
-export const handleWorktree = (
-  root: string,
-  request: WorktreeRequest,
-): Effect.Effect<WorktreeReply> => makeWorktreeHandler(homedir(), runGit)(root, request)

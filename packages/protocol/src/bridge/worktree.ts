@@ -36,6 +36,8 @@ export type WorktreeAccessReply = typeof WorktreeAccessReply.Type
 
 const Revision = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u))
 const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u))
+// Reviewed revisions merged into a ticket's first checkout. Older hosts reject the key.
+const Bases = Schema.Array(Revision).check(Schema.isBetweenLength(1, 16))
 const turn = { ...target, turnId: OpaqueId }
 const Commit = Schema.Struct({
   turnId: OpaqueId,
@@ -46,7 +48,7 @@ const Commit = Schema.Struct({
 })
 
 export const WorktreeRequest = Schema.Union([
-  Schema.TaggedStruct("Acquire", target),
+  Schema.TaggedStruct("Acquire", { ...target, bases: Schema.optionalKey(Bases) }),
   Schema.TaggedStruct("Release", target),
   Schema.TaggedStruct("Check", target),
   Schema.TaggedStruct("Preflight", target),
@@ -54,6 +56,14 @@ export const WorktreeRequest = Schema.Union([
   Schema.TaggedStruct("Commit", { ...turn, base: Revision, fingerprint: Fingerprint }),
   Schema.TaggedStruct("CommitReceipt", turn),
   Schema.TaggedStruct("Available", target),
+  // Fast-forward the main checkout's branch to a ticket revision. Never pushes.
+  Schema.TaggedStruct("Integrate", {
+    plugin: target.plugin,
+    projectId: OpaqueId,
+    chatId: OpaqueId,
+    key: OpaqueId,
+    revision: Revision,
+  }),
 ])
 export type WorktreeRequest = typeof WorktreeRequest.Type
 
@@ -70,6 +80,7 @@ export const WorktreeReply = Schema.Union([
   }),
   Schema.TaggedStruct("Released", {}),
   Schema.TaggedStruct("Available", {}),
+  Schema.TaggedStruct("Integrated", { branch: OpaqueId, head: Revision }),
   Schema.TaggedStruct("Error", {
     code: Schema.Literals([
       "PermissionDenied",

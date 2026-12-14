@@ -3,48 +3,23 @@ import { useState } from "react"
 
 import { targetOf } from "../../agent/target.ts"
 import { acceptsLaunch, type MissionProgress, type TicketAction } from "../../tracking/board.ts"
-import {
-  blockReason,
-  agentName,
-  executionBlock,
-  type Item,
-  sourceKey,
-  ticketLabel,
-} from "../model.ts"
+import { blockReason, executionBlock, sourceKey, ticketLabel } from "../model.ts"
 import { ErrorMessage, line, stack } from "../presentation.tsx"
-import { available, ticketWarning, type ControlsProps } from "./action-options.ts"
+import {
+  available,
+  labels,
+  opensDialog,
+  type Prompt,
+  promptTarget as target,
+  ticketWarning,
+  titles,
+  type ControlsProps,
+} from "./action-options.ts"
 import { ReviewApproval } from "./approval.tsx"
+import { IntegratedStatus, IntegrationPrompt } from "./integration.tsx"
 
 export { ApprovalSelection } from "./approval.tsx"
 export { ticketWarning } from "./action-options.ts"
-
-const labels = {
-  start: "Lancer",
-  steer: "Préciser à l’agent",
-  pause: "Pause",
-  resume: "Reprendre",
-  approve: "Valider",
-  reviewed: "Confirmer la validation",
-  discuss: "Je veux en discuter",
-  answer: "Répondre",
-  correct: "Demander une correction",
-  stop: "Arrêter",
-}
-
-type Prompt = "correct" | "steer" | "stop"
-
-const target = ({ ticket, progress }: Item, mission?: MissionProgress) => {
-  const step = mission ?? progress.steps.find((s) => s.label === progress.phase)
-  const name = mission?.label ?? agentName(progress)
-  return [
-    ticketLabel(ticket),
-    name === progress.phase ? null : name,
-    progress.phase,
-    step === undefined || step.attempt === 0 ? "" : "passage " + String(step.attempt),
-  ]
-    .filter(Boolean)
-    .join(" · ")
-}
 
 const signature = ({ view, ticket, progress }: ControlsProps, missionId?: string) =>
   JSON.stringify([
@@ -75,16 +50,16 @@ const prepare = (props: ControlsProps, action: Prompt, mission?: MissionProgress
     missionId,
     assignment: action === "steer" ? steeringTarget(props) : undefined,
     hint: mission && "La synthèse attendra la nouvelle contribution. Une note est obligatoire.",
-    title: mission ? "Redemander une contribution" : labels[action],
+    title: mission ? "Redemander une contribution" : titles[action],
     signature: signature(props, missionId),
-    target: action === "stop" ? ticketLabel(props.ticket) : target(props, mission),
+    target:
+      action === "stop" || action === "integrate"
+        ? ticketLabel(props.ticket)
+        : target(props, mission),
   }
 }
 
 type Request = ReturnType<typeof prepare>
-
-const opensDialog = (action: TicketAction): action is Prompt =>
-  action === "steer" || action === "correct" || action === "stop"
 
 interface PromptProps extends ControlsProps {
   readonly request: Request
@@ -99,7 +74,7 @@ const actionBlock = (props: ControlsProps, action: TicketAction) => {
     return "Actualisez la liste des modèles."
   if (action !== "start" && props.view.worktreesAvailable === false)
     return "Rétablissez l’accès au dépôt pour continuer."
-  if (action === "pause" || action === "stop") return ""
+  if (action === "pause" || action === "stop" || action === "integrate") return ""
   const blocked = blockReason(props.view, props.ticket.id)
   if (blocked) return blocked
   if (props.ticket.state === "closed") return "Ce ticket est fermé."
@@ -177,14 +152,21 @@ export const useTicketActions = (props: ControlsProps) => {
       open={request !== undefined}
       onOpenChange={close}
     >
-      {request && (
-        <PromptForm
-          {...props}
-          request={request}
-          reason={actionBlock(props, request.action) || warning}
-          close={close}
-        />
-      )}
+      {request &&
+        (request.action === "integrate" ? (
+          <IntegrationPrompt
+            {...props}
+            reason={actionBlock(props, request.action) || warning}
+            close={close}
+          />
+        ) : (
+          <PromptForm
+            {...props}
+            request={request}
+            reason={actionBlock(props, request.action) || warning}
+            close={close}
+          />
+        ))}
     </Dialog>
   )
   // Another launch can join the queue while one is in progress.
@@ -204,7 +186,7 @@ const launchStatus = ({ view, ticket }: ControlsProps) => {
   if (view.queued?.includes(ticket.id) === true) return "Lancement prévu après celui en cours…"
   return ""
 }
-export const Controls = (props: ControlsProps) => {
+const TicketControls = (props: ControlsProps) => {
   const { ticket } = props
   const { run, dialog, disabled } = useTicketActions(props)
   const actions = available(props)
@@ -254,6 +236,13 @@ export const Controls = (props: ControlsProps) => {
     </div>
   )
 }
+
+export const Controls = (props: ControlsProps) =>
+  props.progress.integrated === undefined ? (
+    <TicketControls {...props} />
+  ) : (
+    <IntegratedStatus integration={props.progress.integrated} />
+  )
 
 export const wrapButton = {
   maxWidth: "100%",

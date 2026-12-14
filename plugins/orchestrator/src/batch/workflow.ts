@@ -65,6 +65,8 @@ const Exchange = Schema.Struct({
 })
 export type Exchange = typeof Exchange.Type
 const Approval = Schema.Literals(["review", "manual", "automatic"])
+const Integration = Schema.Struct({ branch: Schema.NonEmptyString, head: Schema.NonEmptyString })
+export type Integration = typeof Integration.Type
 export const overBudget = (task: WorkflowTask) =>
   task.attempt - (task.clarifications ?? 0) > task.maxCorrections
 export const Entry = Schema.Struct({
@@ -74,6 +76,7 @@ export const Entry = Schema.Struct({
   exchanges: Schema.optionalKey(Schema.Array(Exchange)),
   specialists: Schema.optionalKey(SpecialistCount),
   base: Schema.optionalKey(Schema.NonEmptyString),
+  integrated: Schema.optionalKey(Integration),
   objective: Schema.NonEmptyString,
   events: Schema.Array(WorkflowEvent),
 })
@@ -83,6 +86,7 @@ export interface Run {
   readonly exchanges?: readonly Exchange[]
   readonly specialists?: typeof SpecialistCount.Type
   readonly base?: string
+  readonly integrated?: Integration
   readonly revision: number
   readonly history: readonly (typeof Entry.Type)[]
   readonly objective: string
@@ -93,6 +97,8 @@ const policies = (current?: typeof Entry.Type) => ({
   ...(current?.structured !== undefined && { structured: current.structured }),
   ...(current?.approval && { approval: current.approval }),
   ...(current?.exchanges && { exchanges: current.exchanges }),
+  ...(current?.base !== undefined && { base: current.base }),
+  ...(current?.integrated !== undefined && { integrated: current.integrated }),
 })
 export const restore = (revision: number, history: Run["history"], current?: typeof Entry.Type) =>
   Effect.gen(function* () {
@@ -108,7 +114,6 @@ export const restore = (revision: number, history: Run["history"], current?: typ
       objective: current?.objective ?? "",
       flow,
       ...(count > 0 && { specialists: count }),
-      ...(current?.base !== undefined && { base: current.base }),
     } satisfies Run
   })
 
@@ -117,6 +122,7 @@ export const entry = ({
   flow,
   specialists: count,
   base,
+  integrated,
   approval,
   structured,
   exchanges,
@@ -126,6 +132,7 @@ export const entry = ({
   ...(exchanges && { exchanges }),
   ...(count !== undefined && count > 0 && { specialists: count }),
   ...(base !== undefined && { base }),
+  ...(integrated !== undefined && { integrated }),
   objective,
   runId: flow.runId,
   events: flow.events,
@@ -174,6 +181,17 @@ export const jobId = (run: Run, task: WorkflowTask, attempt = task.attempt) =>
   [run.flow.runId, task.id, attempt].join("/")
 
 export const development = (run: Run) => run.flow.tasks.find((task) => task.id === "dev")
+
+const fullRevision = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u
+
+/** The revision approved by the review of a completed run, when it is a full Git identifier. */
+export const reviewedRevision = (run: Run) => {
+  const review = run.flow.tasks.find((task) => task.id === "review")
+  const version = review?.status === "succeeded" ? review.version : null
+  return run.flow.status === "completed" && version !== null && fullRevision.test(version)
+    ? version
+    : undefined
+}
 
 export const refused = ({ result }: WorkflowTask) =>
   result !== null && typeof result === "object" && "refused" in result && result["refused"] === true

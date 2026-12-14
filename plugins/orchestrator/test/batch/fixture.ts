@@ -143,6 +143,7 @@ export const fixture = (storage = fakeStorage()) => {
     commitReceipt: () => Effect.die("Unexpected receipt"),
     owner: () => Effect.succeed(options.owner || undefined),
     retained: Effect.succeed([]),
+    integrate: () => Effect.die("Unexpected integration"),
   }
   const open = (concurrency = 3, source?: TrackerSource, assertTickets?: TicketCheck) =>
     openAgentEvidence({ chatId: "A", projectId: options.project }).pipe(

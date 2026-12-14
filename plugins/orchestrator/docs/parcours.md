@@ -126,7 +126,7 @@ sequenceDiagram
     end
 ```
 
-Une revue défavorable confirmée peut aussi renvoyer le ticket au développement. Chaque tâche admet trois corrections au maximum. Un envoi dont la réception reste incertaine ne déclenche pas de deuxième envoi automatique. Le suivi s’arrête à la revue locale. Vous gardez la main sur la publication, la fusion et la mise en production.
+Une revue défavorable confirmée peut aussi renvoyer le ticket au développement. Chaque tâche admet trois corrections au maximum. Un envoi dont la réception reste incertaine ne déclenche pas de deuxième envoi automatique. Le suivi s’arrête à la revue locale. La fusion dans votre branche de départ attend votre commande **Intégrer**. Vous gardez la main sur la publication et la mise en production.
 
 Dans un long échange, le suivi peut enregistrer un point de reprise quand le chat encadré est au repos et que l’usage connu atteint 75 % de son contexte. Il vérifie la sauvegarde avant de demander à Codex de raccourcir la conversation. Les preuves restent consultables dans le suivi.
 

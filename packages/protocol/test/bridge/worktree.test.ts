@@ -78,3 +78,28 @@ test("only the confirmation contract can carry a candidate directory", () => {
   expect(Schema.is(WorktreeAccessReply)("Available")).toBe(true)
   expect(Schema.is(WorktreeAccessReply)({ approved: true })).toBe(false)
 })
+
+test("ticket bases and integration accept only full revisions without agent or path", () => {
+  const decode = Schema.decodeUnknownOption(WorktreeRequest, strict)
+  const revision = "a".repeat(40)
+  expect(Option.isSome(decode({ ...acquire, bases: [revision, "b".repeat(64)] }))).toBe(true)
+  for (const bases of [[], ["abc"], ["A".repeat(40)], Array.from({ length: 17 }, () => revision)])
+    expect(Option.isNone(decode({ ...acquire, bases }))).toBe(true)
+  const { agentId: _, ...scope } = target
+  const integrate = { ...scope, _tag: "Integrate", revision }
+  expect(Option.isSome(decode(integrate))).toBe(true)
+  for (const patch of [
+    { agentId: "a" },
+    { revision: "HEAD" },
+    { branch: "main" },
+    { bases: [revision] },
+  ])
+    expect(Option.isNone(decode({ ...integrate, ...patch }))).toBe(true)
+  expect(Option.isNone(decode({ ...target, _tag: "Check", bases: [revision] }))).toBe(true)
+  const reply = Schema.decodeUnknownOption(WorktreeReply, strict)
+  expect(Option.isSome(reply({ _tag: "Integrated", branch: "main", head: revision }))).toBe(true)
+  expect(Option.isNone(reply({ _tag: "Integrated", branch: "main", head: "abc" }))).toBe(true)
+  expect(
+    Option.isNone(reply({ _tag: "Integrated", branch: "main", head: revision, cwd: "C:/x" })),
+  ).toBe(true)
+})
