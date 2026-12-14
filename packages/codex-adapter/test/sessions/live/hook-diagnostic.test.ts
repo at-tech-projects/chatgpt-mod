@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
 
-import { Effect, Schema } from "effect"
+import { Effect, Schedule, Schema } from "effect"
 
 import { makeSessions } from "../../../src/sessions/host.ts"
-import { completed, probeProvider } from "./parent-hooks.ts"
+import { probeProvider } from "./parent-hooks.ts"
 import { prompts } from "./provider.ts"
 import { connectProfile, enabled, liveProfile } from "./server.ts"
 
@@ -60,17 +60,23 @@ const diagnose = Effect.gen(function* () {
   const sessions = makeSessions(live.server)
   const parent = yield* sessions.create({ cwd: live.cwd })
   for (const round of [1, 2]) {
+    const reportFile = Bun.file(profile.home + "/hook-diagnostic.txt")
+    if (yield* Effect.promise(() => reportFile.exists()))
+      yield* Effect.promise(() => reportFile.delete())
     const key = "read_" + crypto.randomUUID()
     probe.pending.add(key)
     const sent = Date.now()
-    const turn = yield* sessions.startTurn(parent.id, key + " " + prompts.finish)
-    yield* completed(sessions, parent.id, turn.id).pipe(Effect.timeout("90 seconds"))
-    const report = yield* Effect.promise(() =>
-      Bun.file(profile.home + "/hook-diagnostic.txt").text(),
+    yield* sessions.startTurn(parent.id, key + " " + prompts.finish)
+    const report = yield* Effect.promise(async () =>
+      (await reportFile.exists()) ? reportFile.text() : undefined,
+    ).pipe(
+      Effect.repeat({ schedule: Schedule.spaced("250 millis"), until: (v) => v !== undefined }),
+      Effect.timeout("70 seconds"),
     )
     yield* Effect.logInfo(
-      `Hook round ${round}, turn sent at ${new Date(sent).toISOString()}\n${report}`,
+      `Hook round ${round}, sent ${new Date(sent).toISOString()}, report after ${Date.now() - sent} ms\n${report ?? ""}`,
     )
+    yield* Effect.sleep("2 seconds")
   }
 })
 
