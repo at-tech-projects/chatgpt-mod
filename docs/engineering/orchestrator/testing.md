@@ -39,7 +39,7 @@ Le [contrat du patcher](../../specs/patcher.md) décrit l’option `--seed` et s
 
 ## Contrôles continus du CLI
 
-Le workflow [Session live](../../../.github/workflows/session-live.yml) lance le CLI officiel `0.177.1` du paquet npm sur chaque pull request, avec un fournisseur de modèle sur la boucle locale et un profil jetable. Sous Windows, deux jobs séparent PowerShell 7 et Windows PowerShell 5.1, car le CLI choisit le premier s’il est installé.
+Le workflow `.github/workflows/session-live.yml` lance le CLI officiel `0.177.1` du paquet npm sur chaque pull request, avec un fournisseur de modèle sur la boucle locale et un profil jetable. Sous Windows, deux jobs séparent PowerShell 7 et Windows PowerShell 5.1, car le CLI choisit le premier s’il est installé.
 
 | Contrat                                                        | Windows, PowerShell 7 et 5.1 | macOS                                     |
 | -------------------------------------------------------------- | ---------------------------- | ----------------------------------------- |
