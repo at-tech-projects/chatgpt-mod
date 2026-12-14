@@ -10,8 +10,10 @@ import { connectProfile, liveProfile } from "./server.ts"
 type Live = Effect.Success<ReturnType<typeof connectProfile>>
 type Service = Sessions["Service"]
 
-// The Windows CLI runs this synchronous hook in PowerShell. No input is evaluated as code.
-const command = `$call = [Console]::In.ReadToEnd() | ConvertFrom-Json
+// The Windows CLI runs this synchronous hook in PowerShell. No input is evaluated as code. The
+// explicit import spares Windows PowerShell 5.1 a scan of every module, as in the guard.
+const command = `Import-Module Microsoft.PowerShell.Utility
+$call = [Console]::In.ReadToEnd() | ConvertFrom-Json
 if (!$call.agent_id -and $call.tool_name -ne 'spawn_agent') {
   @{hookSpecificOutput=@{hookEventName='PreToolUse';permissionDecision='deny';permissionDecisionReason=('parent-hooks-denied-'+$call.tool_name)}} | ConvertTo-Json -Compress
 } else { Write-Output '{}' }`

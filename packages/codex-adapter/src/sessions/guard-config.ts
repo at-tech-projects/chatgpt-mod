@@ -6,8 +6,12 @@ import { developerInstructions } from "./root-instructions.ts"
 // Only the dedicated thread receives these session flags. Never persist trust or accept a
 // command, hash, path or allow-list from the plugin or a hooks/list response.
 
-// The Windows CLI runs the command in PowerShell. Its bytes and hash must not change.
+// The Windows CLI runs the command in PowerShell 7 when installed, else in Windows PowerShell 5.1.
+// Its bytes and hash must not change. 5.1 autoloads ConvertFrom-Json through its module analysis
+// cache. Without that cache it scanned every installed module for 12 to 21 s on a CI runner, beyond
+// the 5 s timeout, and every call was blocked. Importing the module by name took 0.2 s.
 const windowsCommand = String.raw`$ErrorActionPreference = 'Stop'
+Import-Module Microsoft.PowerShell.Utility
 $pass = $false
 try {
   $c = [Console]::In.ReadToEnd() | ConvertFrom-Json
@@ -128,7 +132,7 @@ export const localGuards: Readonly<Record<LocalGuardPlatform, LocalGuard>> = {
     "windows",
     windowsCommand,
     String.raw`C:\<session-flags>\config.toml:pre_tool_use:0:0`,
-    "sha256:ccd7119bd32c510c4df91770ad8f72ac246a005cff872914eff8ed6e5bc3589f",
+    "sha256:2e433349f77471e03c474a208c67721a9b1fca4dc81f95394c097f607929b0e7",
     windowsDrive,
     (left, right) => windowsFolder(left) === windowsFolder(right),
   ),
