@@ -22,7 +22,8 @@ import { matches, type Parent, receiptOf, record, update } from "./guard-receipt
 import { makeSessions } from "./host.ts"
 
 type Service = Sessions["Service"]
-// Only the fixed system request may have chosen the coordination model, never a prompt.
+// Only the fixed system request may have chosen the coordination model, never a prompt. The
+// receipt names this exact turn, so a request carried by its instructions alone counts too.
 const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: string) => {
   const [last] = data
   return (
@@ -31,7 +32,7 @@ const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: stri
     last.status === "completed" &&
     last.error === null &&
     last.itemsView === "full" &&
-    createdChild(last.items, id, ({ kind }) => kind === "agent-dispatch") !== null
+    createdChild(last.items, id, ({ kind }) => kind === "agent-dispatch", true) !== null
   )
 }
 
@@ -173,8 +174,13 @@ export const withGuardRecovery = (sessions: Service, storage: StorageClient): Se
         Effect.provideService(SaveDispatch, (parent, dispatch) =>
           update(storage, parent, { dispatch }, "Could not save dispatch for recovery."),
         ),
-        Effect.provideService(RememberCoordination, (parent, coordination) =>
-          update(storage, parent, { coordination }, "Could not remember the coordination model."),
+        Effect.provideService(RememberCoordination, (parent, { model, channel }) =>
+          update(
+            storage,
+            parent,
+            { ...(model !== undefined && { coordination: model }), ...(channel && { channel }) },
+            "Could not remember the coordination model.",
+          ),
         ),
       ),
   }

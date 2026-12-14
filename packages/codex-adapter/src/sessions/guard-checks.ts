@@ -62,6 +62,7 @@ export const blocked = (
 export const guarded = (
   chatId: string,
   choice: Result.Result<{ model: string }, SessionError>,
+  channel?: "instructions",
 ) => ({
   chatId,
   status: "guarded" as const,
@@ -69,7 +70,7 @@ export const guarded = (
   reason:
     choice._tag === "Failure"
       ? choice.failure.message
-      : `Le parent ne peut utiliser ses outils locaux que pour créer des agents. La coordination utilise ${choice.success.model} (v1). Le travail conserve votre choix de modèle.`,
+      : `Le parent ne peut utiliser ses outils locaux que pour créer des agents. La coordination utilise ${choice.success.model} (v1). ${channel === undefined ? "" : "La demande passe par les consignes du tour. "}Le travail conserve votre choix de modèle.`,
 })
 
 // A loaded root is at rest when idle, or in systemError after a failed provider turn.

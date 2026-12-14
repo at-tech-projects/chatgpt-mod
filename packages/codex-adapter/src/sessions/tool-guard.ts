@@ -168,11 +168,13 @@ export const toolGuard = (
         return blocked(id)
       // A failed provider turn leaves systemError. The root still accepts work and keeps its hook.
       const receipt = saved ? yield* Effect.option(saved(id)) : Option.none()
-      const preferred = Option.getOrUndefined(receipt)?.coordination
+      const memory = Option.getOrUndefined(receipt)
       const choice = yield* Effect.result(
-        coordination.coordinationModels(server, t.model, preferred),
+        coordination.coordinationModels(server, t.model, memory?.coordination),
       )
-      return (yield* recheck(server, guard, read, t)) ? guarded(id, choice) : blocked(id)
+      return (yield* recheck(server, guard, read, t))
+        ? guarded(id, choice, memory?.channel)
+        : blocked(id)
     }).pipe(Effect.orElseSucceed(() => blocked(id)))
 
   const start = worktreeTurn(server, guard, read, host, send)

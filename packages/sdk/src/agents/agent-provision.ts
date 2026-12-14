@@ -32,14 +32,22 @@ const matchesDispatch = (input: SessionTurn["items"][number], guarded: boolean) 
   (guarded && input.kind === "agent-dispatch") ||
   (input.kind === "user-message" && recognizedPrompts.has(input.text))
 
+// A guarded host can carry the request in the instructions of the turn alone, without any
+// input item. Only the turn returned by requestAgent is read here, and a user turn always
+// holds its message, so an ordinary turn never counts as a request.
+const implicitRequest = (turn: SessionTurn, guarded: boolean) =>
+  guarded && turn.items.every(({ kind }) => kind !== "user-message" && kind !== "agent-dispatch")
+const carried: SessionTurn["items"][number] = { kind: "agent-dispatch", id: "" }
+
 // A failed dispatch is definitive only when the full turn has no sign of a child.
 // Unlike a creation, any agent activity makes the refusal ambiguous.
-const refused = (parentId: string, turn: SessionTurn) => {
+const refused = (parentId: string, turn: SessionTurn, implicit: boolean) => {
   const actions = turn.items.filter(({ kind }) => kind !== "reasoning" && kind !== "agent-message")
-  const [input, call] = actions
+  const steps = implicit ? [carried, ...actions] : actions
+  const [input, call] = steps
   return (
     turn.error === null &&
-    actions.length === 2 &&
+    steps.length === 2 &&
     input?.kind === "agent-dispatch" &&
     call?.kind === "agent-call" &&
     call.tool === "spawnAgent" &&
@@ -55,7 +63,7 @@ const refused = (parentId: string, turn: SessionTurn) => {
 const failedWithoutTool = (turn: SessionTurn, guarded: boolean) =>
   (turn.status === "failed" || turn.status === "completed") &&
   turn.itemsView === "full" &&
-  turn.items.some((item) => matchesDispatch(item, guarded)) &&
+  (implicitRequest(turn, guarded) || turn.items.some((item) => matchesDispatch(item, guarded))) &&
   turn.items.every(
     (item) =>
       matchesDispatch(item, guarded) || item.kind === "reasoning" || item.kind === "agent-message",
@@ -65,9 +73,15 @@ const confirmedChild = (parentId: string, turn: SessionTurn, guarded: boolean) =
   if (failedWithoutTool(turn, guarded)) return Effect.fail(issue("DispatchFailed"))
   if (turn.status !== "completed" || turn.itemsView !== "full")
     return Effect.fail(issue("Unconfirmed"))
-  if (guarded && refused(parentId, turn)) return Effect.fail(issue("SpawnRefused"))
+  const implicit = implicitRequest(turn, guarded)
+  if (guarded && refused(parentId, turn, implicit)) return Effect.fail(issue("SpawnRefused"))
   // Neither a new list entry nor assistant text proves which child this request created.
-  const id = createdChild(turn.items, parentId, (input) => matchesDispatch(input, guarded))
+  const id = createdChild(
+    turn.items,
+    parentId,
+    (input) => matchesDispatch(input, guarded),
+    implicit,
+  )
   return id === null ? Effect.fail(issue("Unconfirmed")) : Effect.succeed(id)
 }
 

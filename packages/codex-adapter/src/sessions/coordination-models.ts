@@ -21,9 +21,14 @@ export const DispatchReceipt = Schema.Struct({
 export const SaveDispatch = Context.Reference<
   (parent: SessionThread, dispatch: typeof DispatchReceipt.Type) => Effect.Effect<void>
 >("codex-adapter/SaveDispatch", { defaultValue: () => () => Effect.void })
-/** Keep for this parent the coordination model that worked after a fallback. */
+/** What worked for this parent after a renewal: the channel without tool output, a model or both. */
+export interface Memory {
+  readonly model?: string
+  readonly channel?: "instructions"
+}
+/** Keep for this parent what worked after a renewal. */
 export const RememberCoordination = Context.Reference<
-  (parent: SessionThread, model: string) => Effect.Effect<void>
+  (parent: SessionThread, memory: Memory) => Effect.Effect<void>
 >("codex-adapter/RememberCoordination", { defaultValue: () => () => Effect.void })
 
 const page = Schema.decodeUnknownEffect(
@@ -97,7 +102,7 @@ export const coordinationModels = (
   })
 
 // turn/start persists model. thread/settings/update only changes subsequent turns.
-export const restoreModel = (
+const restoreModel = (
   server: Server,
   read: Service["read"],
   threadId: string,

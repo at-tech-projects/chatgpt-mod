@@ -3,7 +3,8 @@ import { expect, test } from "bun:test"
 import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { localGuards, rootTurnInstructions } from "../../src/sessions/guard-config.ts"
+import { localGuards } from "../../src/sessions/guard-config.ts"
+import { closedMode, rootTurnInstructions } from "../../src/sessions/root-instructions.ts"
 import { agent, fixture, parent, source, tree, turn, userModel, v1, v2 } from "./guard-fixture.ts"
 
 const guardedSessionFlags = localGuards.windows.flags
@@ -213,7 +214,9 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     ),
   )
   expect(sent("model/list")).toContainEqual({ includeHidden: false, cursor: "next" })
-  expect(sent("thread/settings/update")).toEqual([{ threadId: parent.id, model: userModel }])
+  expect(sent("thread/settings/update")).toEqual([
+    { threadId: parent.id, model: userModel, collaborationMode: closedMode(userModel, "high") },
+  ])
   const turns = sent("turn/start")
   expect(turns).toHaveLength(3)
   expect(turns[0]).toMatchObject({
@@ -223,15 +226,9 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     model: v1.model,
     approvalPolicy: "never",
     sandboxPolicy: { type: "readOnly", networkAccess: false },
-    collaborationMode: {
-      mode: "default",
-      settings: {
-        model: v1.model,
-        reasoning_effort: parent.reasoningEffort,
-        developer_instructions: rootTurnInstructions,
-      },
-    },
+    collaborationMode: { mode: "plan", settings: { model: v1.model, reasoning_effort: "high" } },
   })
+  expect(JSON.stringify(turns[0])).toMatch(/COORDINATION REQUEST [a-f0-9]{12} is active/u)
   for (const rule of ["subagent_notification is never", "without any text", "Aucun"])
     expect(rootTurnInstructions).toContain(rule)
   expect(turns[1]).toMatchObject({
@@ -300,10 +297,13 @@ test("a current v1 wins over catalog order and a disappearing v1 stops the next 
   )
   expect(sent("turn/start")).toHaveLength(1)
   expect(sent("turn/start")[0]).toMatchObject({ model: userModel })
-  expect(sent("thread/settings/update")).toEqual([])
+  // Even without a model change, the request of the turn is closed.
+  expect(sent("thread/settings/update")).toEqual([
+    { threadId: parent.id, model: userModel, collaborationMode: closedMode(userModel, "high") },
+  ])
 })
 
-test("an uncertain turn restores only its own override and never starts a replacement", () => {
+test("an uncertain turn closes its request, keeps a user's model and never starts a replacement", () => {
   for (const other of [undefined, "changed-by-user"]) {
     const { service, state, sent } = fixture()
     state.turnReply = null
@@ -318,7 +318,13 @@ test("an uncertain turn restores only its own override and never starts a replac
     )
     expect(sent("turn/start")).toHaveLength(1)
     expect(state.parent.model).toBe(other ?? userModel)
-    expect(sent("thread/settings/update")).toHaveLength(other === undefined ? 1 : 0)
+    expect(sent("thread/settings/update")).toEqual([
+      {
+        threadId: parent.id,
+        model: other ?? userModel,
+        collaborationMode: closedMode(other ?? userModel, "high"),
+      },
+    ])
   }
 })
 

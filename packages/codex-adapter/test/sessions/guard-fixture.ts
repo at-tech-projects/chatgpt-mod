@@ -45,7 +45,11 @@ export const fixture = (
   guard: LocalGuard = localGuards.windows,
   receipts?: ReadonlyMap<
     string,
-    { readonly options?: GuardedSessionOptions; readonly coordination?: string }
+    {
+      readonly options?: GuardedSessionOptions
+      readonly coordination?: string
+      readonly channel?: "instructions"
+    }
   >,
 ) => {
   const sends: string[] = []
@@ -139,6 +143,7 @@ export const fixture = (
     "turn/start": start,
     "thread/unsubscribe": () => state.unsubscribeReply,
     "thread/turns/list": latest,
+    "thread/revert": () => ({}),
   }
   const server: AppServer["Service"] = {
     request: (method, params) =>

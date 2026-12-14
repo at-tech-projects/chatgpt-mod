@@ -3,8 +3,18 @@ import { Effect, Option, Schema } from "effect"
 
 // Use a built-in tool catalog including apply_patch. The provider remains local and scripted.
 export const editModel = "gpt-5.5"
-// Stands for a provider that refuses a tool output without call_id, like a translation to Anthropic.
+// Stands for a provider that refuses every coordination request before any output: the tool
+// output without call_id, and the request carried by the turn instructions alone.
 export const strictModel = "strict"
+// Stand for a proxy that turns a tool output without call_id into user text, like opencodex. The
+// second one belongs to the CLI's bundled catalog, which gives it its own mode messages.
+export const proxiedModel = "proxied"
+export const catalogModel = "gpt-6.2-sol"
+// Like Sonnet through opencodex: an output without call_id is rejected, never shown as text.
+export const anthropicModel = "anthropic/claude-sonnet-5-5"
+const proxied = [proxiedModel, catalogModel, anthropicModel]
+const rejecting = new Set([strictModel, anthropicModel])
+const ready = "Reply READY only. Do not use any tools or do any work."
 
 const emptyCallId = (input: readonly unknown[]) =>
   input.some((item) => {
@@ -16,6 +26,39 @@ const emptyCallId = (input: readonly unknown[]) =>
     )(item)
     return Option.isSome(entry) && (entry.value.call_id ?? "") === ""
   })
+
+const Item = Schema.Struct({
+  type: Schema.optionalKey(Schema.String),
+  role: Schema.optionalKey(Schema.String),
+  call_id: Schema.optionalKey(Schema.String),
+  output: Schema.optionalKey(Schema.String),
+  content: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ text: Schema.optionalKey(Schema.String) })),
+  ),
+})
+const flatten = (input: readonly unknown[]) =>
+  input.map((raw) => {
+    const item = Option.getOrUndefined(Schema.decodeUnknownOption(Item)(raw))
+    if (item?.type === "function_call_output" && (item.call_id ?? "") === "")
+      return {
+        type: "message",
+        role: "user",
+        text: "[tool output for unknown call]\n" + item.output,
+      }
+    const text = (item?.content ?? []).map((part) => part.text ?? "").join("")
+    return { type: item?.type, role: item?.role, text }
+  })
+// The scripted model acts only on a request in the latest mode message of the developer.
+const requestToken = (input: readonly unknown[]) => {
+  const items = flatten(input)
+  const last = items.at(-1)
+  if (last?.type === "function_call_output") return "done"
+  if (last?.text.trim() === ready) return "ready"
+  const mode = items
+    .toReversed()
+    .find((item) => item.role === "developer" && item.text.includes("<collaboration_mode>"))
+  return /COORDINATION REQUEST ([a-f0-9]{12}) is active/u.exec(mode?.text ?? "")?.[1] ?? "none"
+}
 const rejected = () =>
   new Response(
     JSON.stringify({
@@ -46,13 +89,12 @@ const Namespace = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   tools: Schema.optionalKey(Schema.Array(Tool)),
 })
-const decode = Schema.decodeUnknownOption(
-  Schema.Struct({
-    model: Schema.String,
-    input: Schema.Array(Schema.Unknown),
-    tools: Schema.optionalKey(Schema.Array(Namespace)),
-  }),
-)
+const Body = Schema.Struct({
+  model: Schema.String,
+  input: Schema.Array(Schema.Unknown),
+  tools: Schema.optionalKey(Schema.Array(Namespace)),
+})
+const decode = Schema.decodeUnknownOption(Body)
 
 const headers = { "Content-Type": "text/event-stream" }
 
@@ -91,11 +133,42 @@ const hold = () =>
     { headers },
   )
 
+const known = new Set(["offline", editModel, strictModel, ...proxied])
+
+const say = (text: string) => {
+  const answer = crypto.randomUUID()
+  return complete("resp_" + answer, {
+    type: "message",
+    id: "msg_" + answer,
+    role: "assistant",
+    content: [{ type: "output_text", text }],
+  })
+}
+
+const startProxy = () => {
+  const tokens: string[] = []
+  let declined = 0
+  const answer = (input: readonly unknown[]) => {
+    const token = requestToken(input)
+    if (token === "done") return say("")
+    if (token === "ready") return say("READY")
+    if (token === "none") {
+      declined++
+      return say("Aucun agent créé.")
+    }
+    tokens.push(token)
+    return spawnAgent("request" + tokens.length, ready)
+  }
+  return { answer, tokens, declined: () => declined }
+}
+
 const startProvider = () => {
+  const proxy = startProxy()
   const seen = new Set<string>()
   const bodies: string[] = []
   const models = new Map<string, number>()
   let requests = 0
+  let rejections = 0
   const spawnSchemas: unknown[] = []
   let spawned = false
   let provisioned = 0
@@ -111,10 +184,7 @@ const startProvider = () => {
     spawnSchemas.push(tool.parameters)
     if (requested) {
       provisioned++
-      return spawnAgent(
-        "new" + provisioned,
-        "Reply READY only. Do not use any tools or do any work.",
-      )
+      return spawnAgent("new" + provisioned, ready)
     }
     spawned = true
     return spawnAgent("initial", prompts.child)
@@ -128,18 +198,7 @@ const startProvider = () => {
       slow
     ) {
       if (slow) await Bun.sleep(2500)
-      const answer = crypto.randomUUID()
-      return complete("resp_" + answer, {
-        type: "message",
-        id: "msg_" + answer,
-        role: "assistant",
-        content: [
-          {
-            type: "output_text",
-            text: input.includes(prompts.finish) || slow ? "verified result" : "READY",
-          },
-        ],
-      })
+      return say(input.includes(prompts.finish) || slow ? "verified result" : "READY")
     }
     return hold()
   }
@@ -147,6 +206,21 @@ const startProvider = () => {
     for (const prompt of Object.values(prompts)) {
       if (input.includes(prompt)) seen.add(prompt)
     }
+  }
+  const answer = (body: typeof Body.Type) => {
+    models.set(body.model, (models.get(body.model) ?? 0) + 1)
+    const request = body.model === strictModel && requestToken(body.input).length === 12
+    if (request || (rejecting.has(body.model) && emptyCallId(body.input))) {
+      rejections++
+      return rejected()
+    }
+    if (proxied.includes(body.model)) return proxy.answer(body.input)
+    const input = JSON.stringify(body.input)
+    record(input)
+    const requested = asks(JSON.stringify(body.input.at(-1) ?? null))
+    if (requested || (!spawned && input.includes(prompts.delegate)))
+      return spawn(requested, body.tools)
+    return reply(input)
   }
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -159,18 +233,9 @@ const startProvider = () => {
       requests++
       const raw: unknown = await request.json()
       bodies.push(JSON.stringify(raw))
-      const body = decode(raw)
-      if (Option.isNone(body) || !["offline", editModel, strictModel].includes(body.value.model)) {
-        return new Response(null, { status: 400 })
-      }
-      models.set(body.value.model, (models.get(body.value.model) ?? 0) + 1)
-      if (body.value.model === strictModel && emptyCallId(body.value.input)) return rejected()
-      const input = JSON.stringify(body.value.input)
-      record(input)
-      const requested = asks(JSON.stringify(body.value.input.at(-1) ?? null))
-      if (requested || (!spawned && input.includes(prompts.delegate)))
-        return spawn(requested, body.value.tools)
-      return reply(input)
+      const body = Option.getOrUndefined(decode(raw))
+      if (body === undefined || !known.has(body.model)) return new Response(null, { status: 400 })
+      return answer(body)
     },
   })
   return {
@@ -184,6 +249,12 @@ const startProvider = () => {
     spawnSchemas,
     /** Requests received for this model. */
     requestsFor: (model: string) => models.get(model) ?? 0,
+    /** Requests refused for a tool output without call_id. */
+    rejections: () => rejections,
+    /** Request tokens on which the proxied models created a child. */
+    coordinationTokens: proxy.tokens,
+    /** Proxied model turns that found no active request and created nothing. */
+    declined: proxy.declined,
     close: () => server.stop(true),
   }
 }

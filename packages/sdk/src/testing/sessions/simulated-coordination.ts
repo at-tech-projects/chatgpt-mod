@@ -8,12 +8,28 @@ import type { State } from "./simulated-state.ts"
 const unavailable = (message: string) =>
   Effect.fail(new SessionError({ reason: "unavailable", message }))
 
-/** Visible coordination models and providers that reject the dispatch before any output. */
+type Channel = "output" | "instructions"
+interface Attempt {
+  readonly model: string
+  readonly channel: Channel
+}
+
+/**
+ * Visible coordination models. `failing` models reject every dispatch before any output.
+ * `rejectsOutput` models only reject the request sent as a tool output without call_id.
+ */
 export const coordinationState = () => ({
   models: ["coordinator"] as string[],
   failing: new Set<string>(),
+  rejectsOutput: new Set<string>(),
   remembered: new Map<string, string>(),
-  attempts: [] as { readonly parentId: string; readonly model: string; readonly failed: boolean }[],
+  channels: new Map<string, "instructions">(),
+  attempts: [] as {
+    readonly parentId: string
+    readonly model: string
+    readonly channel: Channel
+    readonly failed: boolean
+  }[],
 })
 
 const record = (state: State, id: string, turn: SessionTurn, failed: boolean) => {
@@ -25,28 +41,28 @@ const record = (state: State, id: string, turn: SessionTurn, failed: boolean) =>
   })
 }
 
-// Like Codex with a provider that refuses the tool output: the turn fails with only the request.
-const fail = (state: State, id: string, model: string) => {
+// Without the tool output, the request travels in the turn's instructions and leaves no item.
+const requestItems = (channel: Channel, key: string): SessionTurn["items"] =>
+  channel === "output" ? [{ kind: "agent-dispatch", id: "dispatch-" + key }] : []
+
+// Like Codex with a provider that refuses the request: the turn fails before any output.
+const fail = (state: State, id: string, { model, channel }: Attempt) => {
   const key = "failed-" + String(state.coordination.attempts.length)
   const turn = state.begin("coordinate-" + key, AGENT_PROVISION_PROMPT)
-  state.coordination.attempts.push({ parentId: id, model, failed: true })
-  record(
-    state,
-    id,
-    {
-      ...turn,
-      status: "failed",
-      completedAt: 2,
-      error: "tool result requires a non-empty string call_id",
-      items: [{ kind: "agent-dispatch", id: "dispatch-" + key }],
-    },
-    true,
-  )
-  return turn
+  state.coordination.attempts.push({ parentId: id, model, channel, failed: true })
+  const failed = {
+    ...turn,
+    status: "failed" as const,
+    completedAt: 2,
+    error: "tool result requires a non-empty string call_id",
+    items: requestItems(channel, key),
+  }
+  record(state, id, failed, true)
+  return failed
 }
 
-const spawn = (state: State, id: string, model: string) => {
-  state.coordination.attempts.push({ parentId: id, model, failed: false })
+const spawn = (state: State, id: string, { model, channel }: Attempt) => {
+  state.coordination.attempts.push({ parentId: id, model, channel, failed: false })
   const capacity = state.capacities.get(id)
   const child = capacity && capacity.used >= capacity.limit ? undefined : state.create(id)
   if (capacity && child) capacity.used++
@@ -60,7 +76,7 @@ const spawn = (state: State, id: string, model: string) => {
       status: "completed",
       completedAt: 2,
       items: [
-        { kind: "agent-dispatch", id: "dispatch-" + key },
+        ...requestItems(channel, key),
         {
           kind: "agent-call",
           id: "call-" + key,
@@ -85,25 +101,60 @@ const coordinationFor = (state: State, id: string) => {
 }
 
 export const coordinationReason = (state: State, id: string) =>
-  "Simulator. La coordination utilise " + (coordinationFor(state, id) ?? "aucun modèle") + "."
+  "Simulator. La coordination utilise " +
+  (coordinationFor(state, id) ?? "aucun modèle") +
+  "." +
+  (state.coordination.channels.has(id) ? " La demande passe par les consignes du tour." : "")
 
-// Same rule as the host: one fallback to the next model in automatic mode, then remember it.
+const works = (state: State, { model, channel }: Attempt) =>
+  !state.coordination.failing.has(model) &&
+  !(channel === "output" && state.coordination.rejectsOutput.has(model))
+
+const remember = (state: State, id: string, first: Attempt, used: Attempt) => {
+  if (used.channel !== first.channel) state.coordination.channels.set(id, "instructions")
+  if (used.model !== first.model) state.coordination.remembered.set(id, used.model)
+}
+
+// Like the host, which removes a rejected tool output from the history before renewing.
+const withdraw = (state: State, id: string, turnId: string) => {
+  const parent = state.get(id)
+  state.threads.set(id, { ...parent, turns: parent.turns.filter((turn) => turn.id !== turnId) })
+}
+
+// The first attempt, then the renewals after a failure before any output.
+const attemptsFor = (state: State, id: string, explicit: string | undefined): Attempt[] => {
+  const model = explicit ?? coordinationFor(state, id)
+  if (model === undefined) return []
+  const first: Attempt = { model, channel: state.coordination.channels.get(id) ?? "output" }
+  const next =
+    explicit === undefined ? state.coordination.models.find((m) => m !== model) : undefined
+  return [
+    first,
+    ...(first.channel === "output" ? [{ model, channel: "instructions" as const }] : []),
+    ...(next === undefined ? [] : [{ model: next, channel: "instructions" as const }]),
+  ]
+}
+
+// Same rule as the host: after a failure before any output, the same model without the tool
+// output, then the next model in automatic mode. The parent keeps what worked.
 const provision = (state: State) => (id: string, options?: AgentRequestOptions) =>
   Effect.suspend(() => {
     if (!state.protectedIds.has(id)) return unavailable("Missing guard")
-    const { models, failing, remembered } = state.coordination
     const explicit = options?.coordinationModel
-    if (explicit !== undefined && !models.includes(explicit))
+    if (explicit !== undefined && !state.coordination.models.includes(explicit))
       return unavailable("Unknown coordination model")
-    const first = explicit ?? coordinationFor(state, id)
-    if (first === undefined) return unavailable("No coordination model")
-    if (!failing.has(first)) return Effect.succeed(spawn(state, id, first))
-    const failed = fail(state, id, first)
-    const next = explicit === undefined ? models.find((model) => model !== first) : undefined
-    if (next === undefined) return Effect.succeed(failed)
-    if (failing.has(next)) return Effect.succeed(fail(state, id, next))
-    remembered.set(id, next)
-    return Effect.succeed(spawn(state, id, next))
+    const attempts = attemptsFor(state, id, explicit)
+    const [first] = attempts
+    let last: SessionTurn | undefined
+    for (const attempt of attempts) {
+      if (works(state, attempt)) {
+        if (first && attempt !== first) remember(state, id, first, attempt)
+        return Effect.succeed(spawn(state, id, attempt))
+      }
+      last = fail(state, id, attempt)
+      if (attempt.channel === "output" && attempt !== attempts.at(-1)) withdraw(state, id, last.id)
+    }
+    return last === undefined ? unavailable("No coordination model") : Effect.succeed(last)
   })
 
 export const coordinationOperations = (state: State) => ({

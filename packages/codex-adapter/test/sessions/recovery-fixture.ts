@@ -82,11 +82,16 @@ export const fixture = () => {
       }),
     requestAgent: provisionAgent(
       {
-        request: () =>
-          Effect.succeed({
-            data: [{ model: coordinationModel, hidden: false, multiAgentVersion: "v1" }],
-            nextCursor: null,
-          }),
+        // The dispatch closes its request with thread/settings/update.
+        request: (method) =>
+          Effect.succeed(
+            method === "model/list"
+              ? {
+                  data: [{ model: coordinationModel, hidden: false, multiAgentVersion: "v1" }],
+                  nextCursor: null,
+                }
+              : {},
+          ),
         notifications: () => Effect.void,
         interceptRequests: () => Effect.die("unexpected"),
       },
