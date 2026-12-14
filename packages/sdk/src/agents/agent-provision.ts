@@ -3,6 +3,7 @@ import { Effect, Schedule, Schema } from "effect"
 
 import { defineStore, type StorageClient } from "../persistence/storage.ts"
 import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
+import type { AgentRequestOptions } from "../sessions/guard-options.ts"
 import {
   AGENT_PROVISION_PROMPT,
   PREVIOUS_AGENT_PROVISION_PROMPTS,
@@ -49,7 +50,19 @@ const refused = (parentId: string, turn: SessionTurn) => {
   )
 }
 
+// A provider error without any tool call: Codex records a spawn_agent call as soon as it runs,
+// so a failed turn holding only the request, reasoning or text created no child.
+const failedWithoutTool = (turn: SessionTurn, guarded: boolean) =>
+  turn.status === "failed" &&
+  turn.itemsView === "full" &&
+  turn.items.some((item) => matchesDispatch(item, guarded)) &&
+  turn.items.every(
+    (item) =>
+      matchesDispatch(item, guarded) || item.kind === "reasoning" || item.kind === "agent-message",
+  )
+
 const confirmedChild = (parentId: string, turn: SessionTurn, guarded: boolean) => {
+  if (failedWithoutTool(turn, guarded)) return Effect.fail(issue("DispatchFailed"))
   if (turn.status !== "completed" || turn.itemsView !== "full")
     return Effect.fail(issue("Unconfirmed"))
   if (guarded && refused(parentId, turn)) return Effect.fail(issue("SpawnRefused"))
@@ -154,13 +167,22 @@ const replay = (
       return yield* nativeChild(server, storage, scope, receipt.childId)
     }
     if (mode === "native" || receipt.turnId === null) return yield* issue("Unconfirmed")
+    // Renewing is safe after a confirmed refusal or a turn that failed before any output.
     return yield* observe(server, storage, scope, receipt.turnId, mode === "guarded").pipe(
       Effect.catchIf(
-        (error) => retryRefused && error.reason === "SpawnRefused",
+        (error) =>
+          error.reason === "DispatchFailed" || (retryRefused && error.reason === "SpawnRefused"),
         () => Effect.succeed(null),
       ),
     )
   })
+
+export interface SpawnOptions {
+  /** Renew after a confirmed refusal. A failure before any output is always renewed. */
+  readonly retryRefused?: boolean
+  /** Coordination model of a guarded root. Without it, the host chooses. */
+  readonly coordinationModel?: AgentRequestOptions["coordinationModel"]
+}
 
 /** Reserve the selected operation before sending. Never switch protocols on an uncertain result. */
 export const spawnAgent = (
@@ -168,9 +190,10 @@ export const spawnAgent = (
   storage: StorageClient,
   scope: AgentScope,
   requestId: string,
-  retryRefused: boolean,
+  { retryRefused = false, coordinationModel }: SpawnOptions = {},
 ) => {
   const parentId = scope.chatId
+  const options = coordinationModel === undefined ? undefined : { coordinationModel }
   const route = provisionRoute(server, parentId)
   return Effect.gen(function* () {
     if (!Schema.is(Id)(requestId)) return yield* issue("InvalidInput")
@@ -195,8 +218,12 @@ export const spawnAgent = (
     }
     const revision = yield* storage.compareAndSet(store, previous, { parentId, turnId: null })
     const turn = yield* server
-      .requestAgent(parentId)
-      .pipe(Effect.mapError(() => issue("Unconfirmed")))
+      .requestAgent(parentId, options)
+      .pipe(
+        Effect.mapError((error) =>
+          issue(error.reason === "invalid" ? "InvalidInput" : "Unconfirmed"),
+        ),
+      )
     yield* storage.compareAndSet(store, revision, { parentId, turnId: turn.id })
     return yield* observe(server, storage, scope, turn.id, mode === "guarded")
   })

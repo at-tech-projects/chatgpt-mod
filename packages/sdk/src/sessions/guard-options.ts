@@ -28,6 +28,15 @@ export const GuardedTarget = Schema.Struct({
 })
 export type GuardedTarget = typeof GuardedTarget.Type
 
+/** Per request, never stored by the SDK. Without a model, the host chooses (automatic). */
+export const AgentRequestOptions = Schema.Struct({
+  /** A visible coordination model from listCoordinationModels. No fallback when set. */
+  coordinationModel: Schema.optionalKey(
+    Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(200)),
+  ),
+})
+export type AgentRequestOptions = typeof AgentRequestOptions.Type
+
 export const parseGuardTarget = Schema.decodeUnknownEffect(GuardedTarget, {
   onExcessProperty: "error",
 })
@@ -85,4 +94,6 @@ export interface SessionGuardOperations {
   readonly startWorktreeTurn?: WorktreeTurn
   /** Separate capability so an older writable host cannot silently ignore the restriction. */
   readonly startReadOnlyWorktreeTurn?: WorktreeTurn
+  /** Visible models able to coordinate a guarded root, in catalog order. */
+  readonly listCoordinationModels?: Action<readonly string[]>
 }

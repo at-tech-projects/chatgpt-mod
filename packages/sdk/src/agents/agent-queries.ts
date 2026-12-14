@@ -1,20 +1,20 @@
 import { Effect } from "effect"
 
-import { findSessionTurn } from "../sessions/active-turn.ts"
+import { findSessionTurn, sessionAtRest } from "../sessions/active-turn.ts"
 import type { SessionPage, Sessions, SessionThread, SessionTurn } from "../sessions/sessions.ts"
 import type { AgentJob } from "./agent-jobs.ts"
 import { AgentJobError, type AgentScope, matchesAgent } from "./agent-scope.ts"
 
 const project = (thread: SessionThread) => thread.projectId ?? thread.cwd
 
-/** Use this for a coordinator that requires an idle top-level chat. */
+/** Use this for a coordinator that requires a top-level chat at rest (idle or systemError). */
 export const rootAgentScope = (sessions: Sessions["Service"], chatId: string) =>
   Effect.gen(function* () {
     const thread = yield* sessions.read(chatId)
     if (thread.id !== chatId || thread.parentThreadId !== null || !project(thread).trim()) {
       return yield* new AgentJobError({ reason: "WrongScope" })
     }
-    if (thread.status.type !== "idle") return yield* new AgentJobError({ reason: "Unavailable" })
+    if (!sessionAtRest(thread.status)) return yield* new AgentJobError({ reason: "Unavailable" })
     return { chatId, projectId: project(thread) }
   })
 

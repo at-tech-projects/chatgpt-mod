@@ -1,9 +1,9 @@
 import {
-  defineStore,
   GuardedSessionOptions,
   type AppServer,
   openStorage,
   SessionError,
+  sessionAtRest,
   type SessionProtection,
   type Sessions,
   type SessionThread,
@@ -16,23 +16,12 @@ import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 
 import { makeStorage } from "../projects/storage.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
-import { DispatchReceipt, SaveDispatch } from "./coordination-models.ts"
+import { RememberCoordination, SaveDispatch } from "./coordination-models.ts"
 import { type LocalGuard, sessionFlags } from "./guard-config.ts"
+import { matches, type Parent, receiptOf, record, update } from "./guard-receipt.ts"
 import { makeSessions } from "./host.ts"
-import { guardableRoot } from "./protection.ts"
 
 type Service = Sessions["Service"]
-const Parent = Schema.Struct({
-  id: Schema.NonEmptyString.check(Schema.isTrimmed()),
-  cwd: Schema.NonEmptyString,
-  options: Schema.optionalKey(GuardedSessionOptions),
-  dispatch: Schema.optionalKey(DispatchReceipt),
-})
-const record = defineStore("guarded-parent", 1, Parent)
-
-const matches = (thread: SessionThread, saved: typeof Parent.Type) =>
-  guardableRoot(thread) && thread.id === saved.id && thread.cwd === saved.cwd
-
 // Only the fixed system request may have chosen the coordination model, never a prompt.
 const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: string) => {
   const [last] = data
@@ -58,7 +47,7 @@ const confirm = (sessions: Service, id: string, saved?: typeof Parent.Type) =>
     if (proof.chatId !== id || proof.status !== "guarded") return
     // The catalog lookup can outlive the user's model selection.
     const parent = yield* sessions.read(id)
-    if (parent.status.type !== "idle" || !matches(parent, saved ?? { id, cwd: parent.cwd })) return
+    if (!sessionAtRest(parent.status) || !matches(parent, saved ?? { id, cwd: parent.cwd })) return
     return { parent, proof }
   })
 
@@ -179,14 +168,13 @@ export const withGuardRecovery = (sessions: Service, storage: StorageClient): Se
           return (yield* restoreWorkModel(sessions, snapshot.value)) ?? blocked(id)
         }),
     }),
-    requestAgent: (id) =>
-      sessions.requestAgent(id).pipe(
+    requestAgent: (id, options) =>
+      sessions.requestAgent(id, options).pipe(
         Effect.provideService(SaveDispatch, (parent, dispatch) =>
-          Effect.gen(function* () {
-            const { value, revision } = yield* storage.read(record)
-            if (value && matches(parent, value))
-              yield* storage.compareAndSet(record, revision, { ...value, dispatch })
-          }).pipe(Effect.catch(() => Effect.logWarning("Could not save dispatch for recovery."))),
+          update(storage, parent, { dispatch }, "Could not save dispatch for recovery."),
+        ),
+        Effect.provideService(RememberCoordination, (parent, coordination) =>
+          update(storage, parent, { coordination }, "Could not remember the coordination model."),
         ),
       ),
   }
@@ -239,6 +227,8 @@ export const restoreBeforeNavigation = (
     }),
   )
 
+export { receiptOf }
+
 export const recoverGuards = (
   bridge: CoreBridge | undefined,
   ...args: Parameters<typeof makeSessions>
@@ -250,15 +240,7 @@ export const recoverGuards = (
     const storage = yield* openStorage({ projectId: "codex-adapter", chatId: null }).pipe(
       Effect.provideService(Storage, makeStorage(bridge)),
     )
-    // Only the receipt of this exact root may supply the options of a reload.
-    const saved = (id: string) =>
-      storage.read(record).pipe(
-        Effect.map(({ value }) => (value?.id === id ? value : undefined)),
-        Effect.mapError(
-          () => new SessionError({ reason: "unavailable", message: "Reçu de session illisible." }),
-        ),
-      )
-    const sessions = makeSessions(server, policy, { ...scope, saved })
+    const sessions = makeSessions(server, policy, { ...scope, saved: receiptOf(storage) })
     yield* storage.read(record).pipe(
       Effect.flatMap(({ value }) =>
         value

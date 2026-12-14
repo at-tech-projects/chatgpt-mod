@@ -3,6 +3,7 @@ import { Effect, Schema, type Semaphore } from "effect"
 import { Id } from "../agents/agent-scope.ts"
 import {
   type Action,
+  AgentRequestOptions,
   type GuardOperation,
   parseGuardOptions,
   Result,
@@ -79,6 +80,16 @@ export const checks = (service: Service, reservations: Map<string, Reservation>)
   return { check, revoke }
 }
 
+const decodeRequest = Schema.decodeUnknownEffect(Schema.UndefinedOr(AgentRequestOptions), {
+  onExcessProperty: "error",
+})
+export const requestOptions = (options: unknown) =>
+  decodeRequest(options).pipe(
+    Effect.mapError(
+      () => new SessionError({ reason: "invalid", message: "Invalid agent request options" }),
+    ),
+  )
+
 /** Count an agent request of this reservation until the host replies. */
 export const inFlight = <A>(reservation: Reservation | undefined, send: Action<A>) => {
   if (!reservation) return send
@@ -103,5 +114,10 @@ export const recycling =
       if (current?.level !== "guarded") return refused
       if (current.provisioning > 0)
         return failure("unavailable", "Demande d’agent en cours. Rechargement reporté.")
-      return check("recycleGuarded")(id)
+      // A failed or blocked reload must not keep the reservation blocked. The host decides again.
+      const recheck = check("protection")(id).pipe(Effect.ignore)
+      return check("recycleGuarded")(id).pipe(
+        Effect.tapError(() => recheck),
+        Effect.tap((proof) => (proof.status === "guarded" ? Effect.void : recheck)),
+      )
     })

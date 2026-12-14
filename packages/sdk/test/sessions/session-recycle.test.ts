@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test"
 
-import { AGENT_PROVISION_PROMPT, PREVIOUS_AGENT_PROVISION_PROMPTS } from "@chatgpt-mod/sdk"
+import {
+  AGENT_PROVISION_PROMPT,
+  PREVIOUS_AGENT_PROVISION_PROMPTS,
+  SessionError,
+} from "@chatgpt-mod/sdk"
 import { makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Deferred, Effect, Fiber } from "effect"
 
@@ -12,11 +16,13 @@ const host = () => {
   const state = {
     reloads: 0,
     proof: guarded as { status: "guarded" | "blocked"; chatId: string; reason: string },
+    guard: "guarded" as "guarded" | "blocked",
+    failure: false,
     requests: 0,
   }
   const pending = Deferred.makeUnsafe<boolean>()
   const { service } = makeTestSessions({
-    protection: () => Effect.succeed(guarded),
+    protection: () => Effect.sync(() => ({ ...guarded, status: state.guard })),
     createGuarded: () => Effect.succeed(guarded),
     requestAgent: () =>
       Effect.gen(function* () {
@@ -25,9 +31,11 @@ const host = () => {
         return turn
       }),
     recycleGuarded: () =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         state.reloads++
-        return state.proof
+        return state.failure
+          ? Effect.fail(new SessionError({ reason: "unavailable", message: "uncertain" }))
+          : Effect.succeed(state.proof)
       }),
   })
   return { service, state, pending }
@@ -53,7 +61,7 @@ test("only a reserved root confirmed as guarded can be reloaded", async () => {
   expect(makeTestSessions().service.recycleGuarded).toBeUndefined()
 })
 
-test("an agent request in flight postpones the reload, a blocked reload stops the next request", async () => {
+test("an agent request in flight postpones the reload, a lost guard stops the next request", async () => {
   const { service, state, pending } = host()
   const reload = service.recycleGuarded
   if (!reload) throw new Error("Missing reload")
@@ -71,11 +79,36 @@ test("an agent request in flight postpones the reload, a blocked reload stops th
         yield* Deferred.succeed(pending, true)
         yield* Fiber.join(request)
         state.proof = { ...guarded, status: "blocked" }
+        state.guard = "blocked"
         expect((yield* reload("parent")).status).toBe("blocked")
         expect((yield* Effect.flip(service.requestAgent("parent"))).reason).toBe("invalid")
         expect(state.requests).toBe(1)
         state.proof = guarded
+        state.guard = "guarded"
         yield* service.protection("parent")
+        yield* service.requestAgent("parent")
+        expect(state.requests).toBe(2)
+      }),
+    ),
+  )
+})
+
+test("a failed or blocked reload never keeps a guard that the host still confirms blocked", async () => {
+  const { service, state, pending } = host()
+  const reload = service.recycleGuarded
+  if (!reload) throw new Error("Missing reload")
+  Effect.runSync(Deferred.succeed(pending, true))
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* service.requireDelegation("parent")
+        yield* service.protection("parent")
+        state.failure = true
+        expect((yield* Effect.flip(reload("parent"))).message).toBe("uncertain")
+        yield* service.requestAgent("parent")
+        state.failure = false
+        state.proof = { ...guarded, status: "blocked" }
+        expect((yield* reload("parent")).status).toBe("blocked")
         yield* service.requestAgent("parent")
         expect(state.requests).toBe(2)
       }),

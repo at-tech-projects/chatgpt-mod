@@ -10,7 +10,7 @@ import {
 import { fakeStorage, makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { provisionAgent } from "../../src/sessions/coordination-models.ts"
+import { provisionAgent } from "../../src/sessions/coordination-dispatch.ts"
 import { withGuardRecovery } from "../../src/sessions/guard-recovery.ts"
 import { thread } from "./threads.ts"
 

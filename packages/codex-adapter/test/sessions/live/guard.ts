@@ -32,26 +32,31 @@ const outsideDenied = macos ? "Operation not permitted" : "UnauthorizedAccess"
 const profileConfig = macos ? "" : '[windows]\nsandbox = "unelevated"\n'
 const nullDevice = macos ? "/dev/null" : "NUL"
 
+const entry = (model: string, multiAgentVersion: string | null) => ({
+  id: model,
+  model,
+  displayName: model,
+  hidden: false,
+  multiAgentVersion,
+  supportedReasoningEfforts: [],
+  defaultReasoningEffort: "medium",
+  serviceTiers: [],
+})
+
 // Only catalog discovery is simulated. The CLI still selects tools and creates the child.
-export const offlineCatalog = (live: Live): Live => ({
+// Other visible models have no multi-agent version. They can only do the work.
+export const offlineCatalog = (
+  live: Live,
+  v1: readonly string[] = ["offline"],
+  others: readonly string[] = [],
+): Live => ({
   ...live,
   server: {
     ...live.server,
     request: (method, params) =>
       method === "model/list"
         ? Effect.succeed({
-            data: [
-              {
-                id: "offline",
-                model: "offline",
-                displayName: "Offline",
-                hidden: false,
-                multiAgentVersion: "v1",
-                supportedReasoningEfforts: [],
-                defaultReasoningEffort: "medium",
-                serviceTiers: [],
-              },
-            ],
+            data: [...v1.map((model) => entry(model, "v1")), ...others.map((m) => entry(m, null))],
             nextCursor: null,
           })
         : live.server.request(method, params),
@@ -251,7 +256,7 @@ export const verifyThreadGuard = Effect.gen(function* () {
     codexHome,
     worktree,
     provider: { ...profile.provider, url: probe.url },
-  }).pipe(Effect.map(offlineCatalog))
+  }).pipe(Effect.map((live) => offlineCatalog(live)))
   const host: Worktrees["Service"] = {
     execute: (request) =>
       Effect.succeed(

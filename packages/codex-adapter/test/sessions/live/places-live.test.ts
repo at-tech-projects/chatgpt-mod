@@ -91,7 +91,7 @@ const exercise = (live: Live, sessions: Sessions["Service"], scope: AgentScope) 
 
 const verifyPlaces = Effect.gen(function* () {
   const profile = yield* liveProfile
-  const connect = connectProfile(profile).pipe(Effect.map(offlineCatalog))
+  const connect = connectProfile(profile).pipe(Effect.map((live) => offlineCatalog(live)))
   const scope = yield* Effect.scoped(
     Effect.gen(function* () {
       const live = yield* connect

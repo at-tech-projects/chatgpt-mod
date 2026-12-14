@@ -3,6 +3,29 @@ import { Effect, Option, Schema } from "effect"
 
 // Use a built-in tool catalog including apply_patch. The provider remains local and scripted.
 export const editModel = "gpt-5.5"
+// Stands for a provider that refuses a tool output without call_id, like a translation to Anthropic.
+export const strictModel = "strict"
+
+const emptyCallId = (input: readonly unknown[]) =>
+  input.some((item) => {
+    const entry = Schema.decodeUnknownOption(
+      Schema.Struct({
+        type: Schema.Literal("function_call_output"),
+        call_id: Schema.optionalKey(Schema.String),
+      }),
+    )(item)
+    return Option.isSome(entry) && (entry.value.call_id ?? "") === ""
+  })
+const rejected = () =>
+  new Response(
+    JSON.stringify({
+      error: {
+        message: "tool result requires a non-empty string call_id",
+        type: "invalid_request_error",
+      },
+    }),
+    { status: 400, headers: { "Content-Type": "application/json" } },
+  )
 
 export const prompts = {
   start: "session-fixture-initial",
@@ -71,6 +94,7 @@ const hold = () =>
 const startProvider = () => {
   const seen = new Set<string>()
   const bodies: string[] = []
+  const models = new Map<string, number>()
   let requests = 0
   const spawnSchemas: unknown[] = []
   let spawned = false
@@ -119,6 +143,11 @@ const startProvider = () => {
     }
     return hold()
   }
+  const record = (input: string) => {
+    for (const prompt of Object.values(prompts)) {
+      if (input.includes(prompt)) seen.add(prompt)
+    }
+  }
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -131,16 +160,13 @@ const startProvider = () => {
       const raw: unknown = await request.json()
       bodies.push(JSON.stringify(raw))
       const body = decode(raw)
-      if (
-        Option.isNone(body) ||
-        (body.value.model !== "offline" && body.value.model !== editModel)
-      ) {
+      if (Option.isNone(body) || !["offline", editModel, strictModel].includes(body.value.model)) {
         return new Response(null, { status: 400 })
       }
+      models.set(body.value.model, (models.get(body.value.model) ?? 0) + 1)
+      if (body.value.model === strictModel && emptyCallId(body.value.input)) return rejected()
       const input = JSON.stringify(body.value.input)
-      for (const prompt of Object.values(prompts)) {
-        if (input.includes(prompt)) seen.add(prompt)
-      }
+      record(input)
       const requested = asks(JSON.stringify(body.value.input.at(-1) ?? null))
       if (requested || (!spawned && input.includes(prompts.delegate)))
         return spawn(requested, body.value.tools)
@@ -156,6 +182,8 @@ const startProvider = () => {
     sentSince: (count: number, text: string) =>
       bodies.slice(count).some((body) => body.includes(JSON.stringify(text).slice(1, -1))),
     spawnSchemas,
+    /** Requests received for this model. */
+    requestsFor: (model: string) => models.get(model) ?? 0,
     close: () => server.stop(true),
   }
 }
