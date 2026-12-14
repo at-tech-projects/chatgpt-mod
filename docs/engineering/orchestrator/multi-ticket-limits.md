@@ -56,10 +56,11 @@ Côté plugin, la recette a aussi montré qu’un ticket dépendant part de la b
 **Garantie.** Un découpage proposé par la racine se retrouve dans la fiche sans recopie.
 
 - La consigne de la racine fixe le format d’une proposition à plusieurs tickets, un tableau `Ticket | Périmètre | Prérequis` avec « Aucun » pour l’absence de prérequis et les titres exacts des lignes précédentes.
-- L’import reconnaît aussi les synonymes courants des colonnes et une liste numérotée dont chaque élément porte une ligne « Prérequis ».
-- Tout prérequis non résolu reste soumis à la vérification d’une personne.
+- L’import reconnaît aussi les synonymes courants des colonnes, en français et en anglais, et une liste numérotée dont chaque élément porte une ligne « Prérequis ». Seul le premier élément peut l’omettre. Une ligne « Périmètre » facultative fournit la description.
+- Un prérequis peut citer un titre, une partie de titre sans ambiguïté ou un numéro de ligne, comme « 2 et 3 » ou « Ticket 1 ».
+- Tout prérequis non résolu, ambigu ou qui vise un élément suivant reste soumis à la vérification d’une personne. Deux découpages dans la même réponse n’importent rien.
 
-**Tests.** Tests unitaires de l’import sur les variantes. Scénario du plugin avec la réponse réelle déjà enregistrée et une réponse sous forme de liste.
+**Tests.** Les [tests de l’import](../../../plugins/orchestrator/test/refinement/ticket-table.test.ts) couvrent les synonymes, les références par numéro et les variantes de liste. Le [scénario du plugin](../../../plugins/orchestrator/test/e2e/refinement-table.e2e.test.ts) reprend la réponse réelle déjà enregistrée et sa version en liste. C4 est livré côté import. La consigne de la racine est traitée à part.
 
 ## C5 · Lancer plusieurs tickets
 

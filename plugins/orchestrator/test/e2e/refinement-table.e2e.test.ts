@@ -8,7 +8,7 @@ const { Anchors } = await import("@chatgpt-mod/sdk")
 const { within, fireEvent, waitFor } = await import("@testing-library/react")
 const { open } = await import("../orchestrator-driver.ts")
 const { click, required } = await import("../fixture.ts")
-const { rentalPlan } = await import("../refinement/rental-plan.ts")
+const { rentalList, rentalPlan } = await import("../refinement/rental-plan.ts")
 afterEach(() => {
   document.body.replaceChildren()
 })
@@ -65,27 +65,64 @@ test("a proposed ticket table becomes linked tickets with its examples as shared
   }
 })
 
-test("an unrecognized prerequisite blocks creation until a person checks it", async () => {
+test("a proposed numbered list creates the same linked tickets as the table", async () => {
   const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
   const ui = await open(sim)
   try {
     await guard(ui)
     await ui.press("Affiner un besoin")
-    field("Besoin", rentalPlan.replace("| Disponibilité et tarif |", "| Paiement |"))
+    field("Besoin", rentalList)
     await press("Examiner le découpage")
-    expect(box(/Prérequis de 4 · 2/u)).toHaveProperty("checked", false)
-    expect(form().getByText(/Vérifiez les prérequis non reconnus/u)).toBeDefined()
-    expect(form().getByRole("button", { name: "Créer la sélection (4)" })).toHaveProperty(
-      "disabled",
-      true,
+    expect(form().getByLabelText("Titre 1")).toHaveProperty(
+      "value",
+      "Valider une période de location",
     )
-    await click(box(/J’ai vérifié les prérequis non reconnus · Paiement/u))
+    const body = form().getByLabelText("Description 4").textContent
+    expect(body).toContain("fournir le détail du tarif")
+    expect(body).toContain("126 € total")
+    expect(body).not.toContain("Prérequis")
+    expect(box(/Prérequis de 2 · 1/u)).toHaveProperty("checked", true)
+    expect(box(/Prérequis de 3 · 1/u)).toHaveProperty("checked", true)
+    expect(box(/Prérequis de 4 · 1/u)).toHaveProperty("checked", false)
+    expect(box(/Prérequis de 4 · 2/u)).toHaveProperty("checked", true)
+    expect(box(/Prérequis de 4 · 3/u)).toHaveProperty("checked", true)
     expect(form().queryByText(/Vérifiez les prérequis non reconnus/u)).toBeNull()
-    expect(form().getByRole("button", { name: "Créer la sélection (4)" })).toHaveProperty(
-      "disabled",
-      false,
-    )
+    await press("Créer la sélection (4)")
+    expect(form().getByText(/#4 · Produire un devis de location · Créé/u)).toBeDefined()
+    expect(ui.panel().textContent).toMatch(/Produire un devis de locationBloqué par/u)
+    expect(sim.server.turns).toEqual([])
   } finally {
     await ui.close()
   }
 })
+
+test.each([
+  ["table", rentalPlan.replace("| Disponibilité et tarif |", "| Paiement |")],
+  ["list", rentalList.replace("Prérequis : 2 et 3", "Prérequis : 2 et Paiement")],
+])(
+  "an unrecognized prerequisite in a %s blocks creation until a person checks it",
+  async (_, reply) => {
+    const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
+    const ui = await open(sim)
+    try {
+      await guard(ui)
+      await ui.press("Affiner un besoin")
+      field("Besoin", reply)
+      await press("Examiner le découpage")
+      expect(box(/Prérequis de 4 · 3/u)).toHaveProperty("checked", false)
+      expect(form().getByText(/Vérifiez les prérequis non reconnus/u)).toBeDefined()
+      expect(form().getByRole("button", { name: "Créer la sélection (4)" })).toHaveProperty(
+        "disabled",
+        true,
+      )
+      await click(box(/J’ai vérifié les prérequis non reconnus · .*Paiement/u))
+      expect(form().queryByText(/Vérifiez les prérequis non reconnus/u)).toBeNull()
+      expect(form().getByRole("button", { name: "Créer la sélection (4)" })).toHaveProperty(
+        "disabled",
+        false,
+      )
+    } finally {
+      await ui.close()
+    }
+  },
+)
