@@ -25,6 +25,7 @@ export type Launch = (work: Effect.Effect<void>) => void
 
 const jobErrors: Record<AgentJobError["reason"], string> = {
   SpawnRefused: "Codex a refusé la création de l’agent.",
+  DispatchFailed: "Le fournisseur du modèle a refusé la demande d’agent.",
   Unconfirmed: "Tour non confirmé. Aucun renvoi automatique.",
   WrongScope: "Vérifiez la conversation parente, son projet et l’enfant lié.",
   Unavailable: "La conversation doit être au repos et l’enfant doit accepter les demandes.",

@@ -1,4 +1,5 @@
 import type { SessionThread, SessionTurn } from "../../sessions/sessions.ts"
+import { coordinationState } from "./simulated-coordination.ts"
 
 const thread = (id: string, projectId: string, parentThreadId: string | null): SessionThread => ({
   id,
@@ -85,6 +86,7 @@ export const stateFor = (projectId: string, chatId: string, readOnly: Set<string
     interrupts: [] as string[],
     compacted: [] as string[],
     recycled: [] as string[],
+    coordination: coordinationState(),
     create,
     get,
   }

@@ -3,9 +3,11 @@ import type {
   StorageClient,
   TrackerTicket,
   TrackerSource,
+  SessionError,
   SessionProtection,
   Readable,
 } from "@chatgpt-mod/sdk"
+import type { Effect } from "effect"
 
 import type { Target } from "../agent/target.ts"
 import type { Proof } from "../progress/proof.ts"
@@ -157,6 +159,8 @@ export interface Board {
     policies?: ProjectPolicies,
   ) => void
   readonly protect: () => void
+  /** Visible coordination models for the project settings. Absent on an older host. */
+  readonly coordinationModels?: Effect.Effect<readonly string[], SessionError>
   readonly localGuard?: {
     readonly create: (maxConcurrentThreads?: number) => void
     readonly resume: () => void

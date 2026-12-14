@@ -1,7 +1,6 @@
 import {
-  openAgentEvidence,
-  openAgentWorktrees,
   requestWorktreeAccess,
+  sessionAtRest,
   worktreesAvailable,
   type Sessions,
   type TrackerTicket,
@@ -9,11 +8,12 @@ import {
 import { Effect } from "effect"
 
 import { sameAttempt, type Target, targetOf } from "../agent/target.ts"
-import { openBatch } from "../batch/batch.ts"
+import type { openBatch } from "../batch/batch.ts"
 import { stale } from "../batch/store.ts"
 import { explorationControl, investigate } from "../refinement/investigation.ts"
 import { approvalKey, canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
 import type { dataSource, State } from "./data.ts"
+import { openBatchFor, openResources } from "./resources.ts"
 import type { Location } from "./tracking.ts"
 
 type Batch = Effect.Success<ReturnType<typeof openBatch>>
@@ -91,7 +91,7 @@ const idleRoot = (sessions: Sessions["Service"], chatId: string | null, view: St
     const thread = yield* sessions.read(chatId).pipe(Effect.mapError(() => unprotected))
     if (thread.id !== chatId || thread.parentThreadId !== null)
       return yield* Effect.fail(unprotected)
-    if (thread.status.type !== "idle")
+    if (!sessionAtRest(thread.status))
       return yield* Effect.fail(
         "Attendez la fin de la réponse dans la session principale, puis relancez le ticket.",
       )
@@ -188,30 +188,13 @@ const perform = (
   })
 }
 
-const openResources = (
-  state: State,
-  scope: { chatId: string; projectId: string },
-  released: () => void,
-) =>
-  Effect.gen(function* () {
-    const evidence = yield* openAgentEvidence(scope)
-    const trees = yield* openAgentWorktrees(
-      scope,
-      (error) => {
-        state.patch({ error: "Worktree conservé. Vérifiez les fichiers de l’agent. " + error })
-      },
-      released,
-    )
-    return { evidence, trees, onAssigned: state.progress }
-  })
-
 export const monitor = (
   state: State,
   location: Location,
   sessions: Sessions["Service"],
   data: ReturnType<typeof dataSource>,
 ) => {
-  let resources: Parameters<typeof openBatch>[3] | undefined
+  let resources: Effect.Success<ReturnType<typeof openResources>> | undefined
   let batch: Batch | undefined
   let key = ""
   const { protection, authorize, isAuthorized } = guard(state, location, sessions)
@@ -223,23 +206,22 @@ export const monitor = (
   const connect = Effect.gen(function* () {
     if (chatId === null) return
     yield* protection
-    const { source, concurrency, specialists, approval } = view.get()
-    const next = JSON.stringify([source, concurrency, specialists, approval, data.revision()])
+    const { source, concurrency, specialists, approval, coordination: model = null } = view.get()
+    const next = JSON.stringify([
+      source,
+      concurrency,
+      specialists,
+      approval,
+      model,
+      data.revision(),
+    ])
     if (batch === undefined || key !== next) {
       batch = undefined
       const scope = { chatId, projectId: location.projectId }
       resources ??= yield* openResources(state, scope, () => {
         state.run(data.check.pipe(Effect.andThen(reconcile)), true)
       })
-      batch = yield* openBatch(
-        chatId,
-        source,
-        concurrency,
-        { ...resources, assertTickets: yield* data.validation, bases: yield* data.bases },
-        location.projectId,
-        specialists,
-        approval,
-      )
+      batch = yield* openBatchFor(location, chatId, view.get(), resources, data)
       key = next
     }
     progress(yield* batch.read)

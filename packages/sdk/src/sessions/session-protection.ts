@@ -1,10 +1,17 @@
 import { Effect, Schema, Semaphore } from "effect"
 
 import { Id } from "../agents/agent-scope.ts"
-import { type Action, Result, type SessionProtection, type WorktreeTurn } from "./guard-options.ts"
+import {
+  type Action,
+  type AgentRequestOptions,
+  Result,
+  type SessionProtection,
+  type WorktreeTurn,
+} from "./guard-options.ts"
 import { checkDiscussion, checkTarget } from "./guard-target.ts"
 import {
   checks,
+  requestOptions,
   failure,
   inFlight,
   recycling,
@@ -103,12 +110,16 @@ const provisioning = (
   return { [route]: select, spawnChild: spawn }
 }
 
+interface Provisioners {
+  readonly provisionWithoutParentTurn?: Service["requestAgent"] | undefined
+  readonly guardedProvision?: Service["requestAgent"] | undefined
+}
+
 const reservedActions = (
   service: Service,
   reservations: Map<string, Reservation>,
   protection: Service["protection"],
-  provisionWithoutParentTurn?: Service["requestAgent"],
-  guardedProvision?: Service["requestAgent"],
+  { provisionWithoutParentTurn, guardedProvision }: Provisioners,
 ) => {
   const reserved = <A>(id: string, send: (status: SessionProtection["status"]) => Action<A>) => {
     const current = reservations.get(id)
@@ -126,15 +137,15 @@ const reservedActions = (
       ),
     )
   }
-  const provision = (id: string) =>
+  const provision = (id: string, options?: AgentRequestOptions) =>
     Effect.suspend(() =>
       inFlight(
         reservations.get(id),
         reserved(id, (status) => {
           if (status === "guarded" && service.createGuarded && guardedProvision)
-            return guardedProvision(id)
+            return guardedProvision(id, options)
           return status === "protected" && provisionWithoutParentTurn && !service.spawnChild
-            ? provisionWithoutParentTurn(id)
+            ? provisionWithoutParentTurn(id, options)
             : refused
         }),
       ),
@@ -175,13 +186,8 @@ export const withSessionProtection = (
   const { check, revoke } = checks(service, reservations)
   const inspect = check("protection", false)
   const { startWorktreeTurn: write, startReadOnlyWorktreeTurn: read, createGuardedAt } = service
-  const { worktree, provision } = reservedActions(
-    service,
-    reservations,
-    inspect,
-    provisionWithoutParentTurn,
-    guardedProvision,
-  )
+  const provisioners = { provisionWithoutParentTurn, guardedProvision }
+  const { worktree, provision } = reservedActions(service, reservations, inspect, provisioners)
   const guard = reservationGuard(reservations)
   return {
     ...service,
@@ -202,7 +208,12 @@ export const withSessionProtection = (
     }),
     startTurn: (id, text, options) => guard(id, () => service.startTurn(id, text, options)),
     steerTurn: (id, turnId, text) => guard(id, () => service.steerTurn(id, turnId, text)),
-    requestAgent: (id) => guard(id, () => service.requestAgent(id), provision(id)),
+    // Capture the reservation when the request is built, like the other sends.
+    requestAgent: (id, options) =>
+      Effect.andThen(
+        requestOptions(options),
+        guard(id, () => service.requestAgent(id, options), provision(id, options)),
+      ),
     resume: (id, options) =>
       Effect.andThen(
         Effect.sync(() => {

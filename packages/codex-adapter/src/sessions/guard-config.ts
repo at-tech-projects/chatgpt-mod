@@ -196,7 +196,10 @@ export interface GuardScope {
   /** Private receipt of a guarded root. Without it, the host never reloads a root. */
   readonly saved?: (
     chatId: string,
-  ) => Effect.Effect<{ readonly options?: GuardedSessionOptions } | undefined, SessionError>
+  ) => Effect.Effect<
+    { readonly options?: GuardedSessionOptions; readonly coordination?: string } | undefined,
+    SessionError
+  >
 }
 
 export const sessionFlags = (

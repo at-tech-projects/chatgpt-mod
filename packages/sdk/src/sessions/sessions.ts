@@ -2,7 +2,7 @@ import { Context, type Effect, Schema, type Scope } from "effect"
 
 import type { AppServerResults } from "../chat/app-server.ts"
 import type { ChatItem } from "../chat/conversation.ts"
-import type { SessionGuardOperations } from "./guard-options.ts"
+import type { AgentRequestOptions, SessionGuardOperations } from "./guard-options.ts"
 
 export type SessionStatus =
   | { readonly type: "idle" | "notLoaded" | "systemError" }
@@ -252,7 +252,7 @@ export class Sessions extends Context.Service<
     /** Block work on this chat in this host until the last requesting scope closes. */
     readonly requireDelegation: (threadId: string) => Effect.Effect<void, SessionError, Scope.Scope>
     /** Start the fixed provisioning turn. Its receipt alone does not prove child creation. */
-    readonly requestAgent: (threadId: string) => Action<SessionTurn>
+    readonly requestAgent: (threadId: string, options?: AgentRequestOptions) => Action<SessionTurn>
     /** Create a direct native child of a strictly reserved parent without starting a parent turn. */
     readonly spawnChild?: (threadId: string) => Action<string>
     readonly startTurn: (

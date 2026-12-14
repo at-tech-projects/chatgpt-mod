@@ -86,6 +86,24 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 
 **Tests.** Le [scénario des lancements](../../../plugins/orchestrator/test/e2e/launch-queue.e2e.test.ts) lance deux tickets pendant un lancement en cours, retenu par une demande d’accès sans réponse. Il vérifie l’ordre, l’unique demande d’accès et le retrait de la file après un refus. Il couvre aussi la commande groupée avec deux places, un ticket bloqué et une approbation propre à un ticket. C5 est livré.
 
+## C6 · Fournisseurs non OpenAI
+
+**Constat.** Recette réelle sur la copie de développement avec `anthropic/claude-sonnet-5-5`, servi par le proxy opencodex et déclaré multi-agent v1 dans son catalogue. La discussion de la racine fonctionnait et suivait le format du tableau. Le premier tour de délégation a échoué aussitôt avec « tool result requires a non-empty string call_id ». Le suivi affichait ensuite « Exécution bloquée · Contrôle local absent ou non vérifié » et « Protection de la conversation non confirmée ».
+
+**Cause.** `turn/start.toolOutput` n’a pas de champ `call_id`. Le CLI 0.177.1 envoie donc la sortie `codex_mod_dispatch` avec un `call_id` vide. Le backend ChatGPT l’accepte, la traduction d’opencodex vers Anthropic la refuse. La sonde du CLI montre la suite. Le tour passe à `failed` avec la seule sortie d’outil, et la racine passe en `systemError`. Le SDK classait ce tour en `Unconfirmed`, et non en `SpawnRefused`. Le recyclage n’a donc pas été déclenché. Le blocage venait du contrôle local de l’adaptateur, qui renvoyait `blocked` pour une racine en `systemError`. Ce statut ne disparaît qu’après un tour réussi, que le plugin ne pouvait plus envoyer.
+
+**Livré.**
+
+- Une racine en `systemError` est au repos. Le contrôle local, la reprise, le recyclage et les envois l’acceptent. `sessionAtRest` porte cette règle dans le SDK.
+- Seul un appel `spawnAgent` en échec sans destinataire, dans un tour sans erreur, reste `SpawnRefused` et déclenche le recyclage. Un tour `failed` sans appel d’outil devient `DispatchFailed`. Il ne recycle rien et une nouvelle demande avec la même clé le renouvelle.
+- Après un recyclage raté ou `blocked`, le SDK relance un contrôle `protection`. La réservation ne reste plus bloquée tant que l’hôte confirme le contrôle local.
+- En mode automatique, l’adaptateur suit le tour de délégation jusqu’au premier élément. S’il échoue avant, il renouvelle une seule fois avec le modèle v1 suivant, puis mémorise ce modèle dans le reçu `guarded-parent`. Le motif de `protection` nomme le modèle retenu.
+- Le réglage **Modèle de coordination** du projet propose **Automatique** ou un modèle v1 visible. Un choix explicite est utilisé seul, sans repli.
+
+**Tests.** [Classement des échecs](../../../packages/sdk/test/agents/agent-refusal.test.ts), [nouveau contrôle après recyclage](../../../packages/sdk/test/sessions/session-recycle.test.ts), [repli et mémorisation dans l’adaptateur](../../../packages/codex-adapter/test/sessions/coordination-dispatch.test.ts), [simulateur](../../../packages/sdk/test/sessions/simulated-coordination.test.ts) et [scénario du plugin](../../../plugins/orchestrator/test/e2e/coordination.e2e.test.ts). Le [test de session réel](../../../packages/codex-adapter/test/sessions/live/coordination-live.test.ts) utilise un fournisseur local qui refuse un `call_id` vide pour un modèle donné.
+
+**Limites.** Le repli coûte un tour échoué visible dans l’historique de la racine. Si tous les modèles v1 refusent, chaque lancement échoue avec `DispatchFailed`. Un correctif durable demanderait un `call_id` dans `turn/start.toolOutput`, côté Codex. La recette avec Sonnet reste à refaire sur la copie de développement. Elle consomme du quota.
+
 ## Ordre de livraison
 
 1. C1 et C2, qui touchent l’adaptateur des sessions et le SDK.

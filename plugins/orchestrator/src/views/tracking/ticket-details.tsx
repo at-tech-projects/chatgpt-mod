@@ -25,6 +25,14 @@ import { Controls, ticketWarning, ApprovalSelection } from "./actions.tsx"
 import { AgentButton, TicketTimeline } from "./contributions.tsx"
 import { Edit } from "./editor.tsx"
 
+// An explicit project choice replaces the host's automatic choice for every agent request.
+const Coordination = ({ view }: Pick<PanelProps, "view">) => {
+  const session = view.protectedSession
+  if (session?.status !== "guarded") return null
+  if (typeof view.coordination !== "string") return <div>{session.reason}</div>
+  return <div>La coordination utilise {view.coordination}, choisi dans les réglages du projet.</div>
+}
+
 const statusTitle = (
   { ticket, progress, visit }: Item & { visit?: (id: string) => void },
   state: Item["progress"]["state"],
@@ -50,7 +58,7 @@ const TechnicalDetails = ({ ticket, progress, view }: Item & Pick<PanelProps, "v
           <div>
             Ticket <code>{ticket.id}</code>
           </div>
-          {view.protectedSession?.status === "guarded" && <div>{view.protectedSession.reason}</div>}
+          <Coordination view={view} />
           {agent !== null && (
             <div>
               Agent <code>{agent}</code>

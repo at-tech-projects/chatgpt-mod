@@ -3,9 +3,9 @@ import { useMemo } from "react"
 
 import { defineStore, openStorage, type StorageClient, useStorage } from "../persistence/storage.ts"
 import { useService } from "../react/react-services.tsx"
-import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
+import { findSessionTurn, provisional, sessionAtRest } from "../sessions/active-turn.ts"
 import { Sessions, type SessionTurn, type SessionTurnOptions } from "../sessions/sessions.ts"
-import { spawnAgent } from "./agent-provision.ts"
+import { type SpawnOptions, spawnAgent } from "./agent-provision.ts"
 import { type AgentScope, Id, issue, matchesAgent, readyPair, verifyAgent } from "./agent-scope.ts"
 
 export { AgentJobError, type AgentScope } from "./agent-scope.ts"
@@ -43,7 +43,7 @@ export const resumeAgent = (
     const check = Effect.gen(function* () {
       const { parent, agent, cwd } = yield* verifyAgent(server, scope, agentId, storage)
       if (parent.parentThreadId !== null) return yield* issue("WrongScope")
-      if (parent.status.type !== "idle" || agent.ephemeral) return yield* issue("Unavailable")
+      if (!sessionAtRest(parent.status) || agent.ephemeral) return yield* issue("Unavailable")
       return { agent, cwd }
     })
     const { agent: before, cwd } = yield* check
@@ -174,8 +174,8 @@ const replay = (job: AgentJob, claim: AgentJob) => {
 
 const commands = (server: Sessions["Service"], storage: StorageClient, scope: AgentScope) => ({
   /** A durable claim precedes the request. An ambiguous timeout never retries silently. */
-  spawnAgent: (requestId: string, options?: { readonly retryRefused?: boolean }) =>
-    spawnAgent(server, storage, scope, requestId, options?.retryRefused === true),
+  spawnAgent: (requestId: string, options?: SpawnOptions) =>
+    spawnAgent(server, storage, scope, requestId, options),
   resumeAgent: (agentId: string) => resumeAgent(server, scope, agentId, storage),
   dispatch: (id: string, agentId: string, text: string, options?: DispatchOptions) =>
     Effect.gen(function* () {

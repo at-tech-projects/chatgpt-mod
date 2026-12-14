@@ -8,8 +8,9 @@ import {
   type Worktrees,
   WorktreeRequest,
 } from "@chatgpt-mod/sdk"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
+import { provisionAgent } from "./coordination-dispatch.ts"
 import * as coordination from "./coordination-models.ts"
 import {
   blocked,
@@ -162,11 +163,15 @@ export const toolGuard = (
       if (
         !guardableRoot(t) ||
         t.status.type === "notLoaded" ||
-        t.status.type === "systemError" ||
         !(yield* installed(server, guard, t))
       )
         return blocked(id)
-      const choice = yield* Effect.result(coordination.coordinationModels(server, t.model))
+      // A failed provider turn leaves systemError. The root still accepts work and keeps its hook.
+      const receipt = saved ? yield* Effect.option(saved(id)) : Option.none()
+      const preferred = Option.getOrUndefined(receipt)?.coordination
+      const choice = yield* Effect.result(
+        coordination.coordinationModels(server, t.model, preferred),
+      )
       return (yield* recheck(server, guard, read, t)) ? guarded(id, choice) : blocked(id)
     }).pipe(Effect.orElseSucceed(() => blocked(id)))
 
@@ -177,13 +182,14 @@ export const toolGuard = (
       : Effect.succeed(false)
   return {
     discussion: coordination.guardedDiscussion(server, read, verify),
-    provision: coordination.provisionAgent(server, read, send, verify),
+    provision: provisionAgent(server, read, send, verify, saved),
     operations: {
       protection,
       createGuarded: openParent(server, guard, read, false),
       createGuardedAt: openTarget(server, guard, read),
       resumeGuarded: openParent(server, guard, read, true),
       ...(saved && { recycleGuarded: recycleParent(server, guard, read, saved) }),
+      listCoordinationModels: coordination.listCoordinationModels(server),
       startWorktreeTurn: start(false),
       startReadOnlyWorktreeTurn: start(true),
     },

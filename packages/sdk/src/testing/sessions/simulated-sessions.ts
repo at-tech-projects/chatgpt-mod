@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { sessionAtRest } from "../../sessions/active-turn.ts"
 import {
   SessionError,
   type Sessions,
@@ -24,7 +25,7 @@ const startTurn =
   (id, text) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)
-      if (!item || item.status.type !== "idle" || (strict && state.protectedIds.has(id)))
+      if (!item || !sessionAtRest(item.status) || (strict && state.protectedIds.has(id)))
         return unavailable("Turn refused")
       const turn = state.begin("turn-" + String(state.calls.length + 1), text)
       if (readOnly) state.readOnly.add(id)
@@ -172,6 +173,8 @@ export const simulatedSessions = (
     usedPlaces: (id: string) => state.capacities.get(id)?.used,
     /** Roots reloaded by recycleGuarded, in order. */
     recycled: state.recycled as readonly string[],
+    /** Coordination catalog and providers. Edit models and failing before the first request. */
+    coordination: state.coordination,
     created: state.created as readonly string[],
     turns: state.calls as readonly Call[],
     steering: state.steers as readonly Call[],

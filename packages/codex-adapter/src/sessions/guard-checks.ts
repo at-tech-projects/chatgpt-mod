@@ -1,4 +1,10 @@
-import { type AppServer, SessionError, type Sessions, type SessionThread } from "@chatgpt-mod/sdk"
+import {
+  type AppServer,
+  SessionError,
+  sessionAtRest,
+  type Sessions,
+  type SessionThread,
+} from "@chatgpt-mod/sdk"
 import { Effect, type Result, Schema } from "effect"
 
 import type { LocalGuard } from "./guard-config.ts"
@@ -66,8 +72,9 @@ export const guarded = (
       : `Le parent ne peut utiliser ses outils locaux que pour créer des agents. La coordination utilise ${choice.success.model} (v1). Le travail conserve votre choix de modèle.`,
 })
 
+// A loaded root is at rest when idle, or in systemError after a failed provider turn.
 export const canOpen = (t: SessionThread, resume: boolean) =>
-  guardableRoot(t) && t.status.type === (resume ? "notLoaded" : "idle")
+  guardableRoot(t) && (resume ? t.status.type === "notLoaded" : sessionAtRest(t.status))
 
 export const recheck = (
   server: AppServer["Service"],

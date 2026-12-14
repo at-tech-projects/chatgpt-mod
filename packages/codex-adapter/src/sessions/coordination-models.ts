@@ -1,14 +1,6 @@
-import {
-  AGENT_PROVISION_PROMPT,
-  type AppServer,
-  SessionError,
-  type Sessions,
-  type SessionThread,
-} from "@chatgpt-mod/sdk"
+import { type AppServer, SessionError, type Sessions, type SessionThread } from "@chatgpt-mod/sdk"
 import { Context, Effect, Schema } from "effect"
 
-import { dispatchInput } from "./dispatch.ts"
-import { rootTurnInstructions } from "./guard-config.ts"
 import { Empty, Id, type ModelsQuery } from "./protocol.ts"
 
 type Server = AppServer["Service"]
@@ -20,7 +12,7 @@ export type Send = (
   policy: object,
 ) => ReturnType<Service["startTurn"]>
 
-const name = Id.check(Schema.isTrimmed(), Schema.isPattern(/^[^\p{Cc}]+$/u))
+export const name = Id.check(Schema.isTrimmed(), Schema.isPattern(/^[^\p{Cc}]+$/u))
 export const DispatchReceipt = Schema.Struct({
   turnId: Id,
   workModel: name,
@@ -29,6 +21,10 @@ export const DispatchReceipt = Schema.Struct({
 export const SaveDispatch = Context.Reference<
   (parent: SessionThread, dispatch: typeof DispatchReceipt.Type) => Effect.Effect<void>
 >("codex-adapter/SaveDispatch", { defaultValue: () => () => Effect.void })
+/** Keep for this parent the coordination model that worked after a fallback. */
+export const RememberCoordination = Context.Reference<
+  (parent: SessionThread, model: string) => Effect.Effect<void>
+>("codex-adapter/RememberCoordination", { defaultValue: () => () => Effect.void })
 
 const page = Schema.decodeUnknownEffect(
   Schema.Struct({
@@ -42,17 +38,17 @@ const page = Schema.decodeUnknownEffect(
     nextCursor: Schema.NullOr(Id),
   }),
 )
-const unavailable = (message: string) => new SessionError({ reason: "unavailable", message })
+export const unavailable = (message: string) => new SessionError({ reason: "unavailable", message })
 const invalidCatalog = () =>
   unavailable("Catalogue des modèles indisponible ou invalide. Aucune demande d’agent envoyée.")
 
 // The public SDK projects model/list without multiAgentVersion.
-export const coordinationModels = (server: Server, current: string | null) =>
+const coordinationCatalog = (server: Server) =>
   Effect.gen(function* () {
     let cursor: string | null = null
     const seen = new Set<string>()
-    let first: string | undefined
-    let child: string | undefined
+    const v1: string[] = []
+    const visible = new Set<string>()
     do {
       const params: typeof ModelsQuery.Type = {
         includeHidden: false,
@@ -63,10 +59,8 @@ export const coordinationModels = (server: Server, current: string | null) =>
         .pipe(Effect.flatMap(page), Effect.mapError(invalidCatalog))
       for (const entry of result.data) {
         if (entry.hidden) continue
-        if (entry.model === current) child = entry.model
-        if (entry.multiAgentVersion !== "v1") continue
-        if (entry.model === current) return { model: entry.model, child: undefined }
-        first ??= entry.model
+        visible.add(entry.model)
+        if (entry.multiAgentVersion === "v1" && !v1.includes(entry.model)) v1.push(entry.model)
       }
       cursor = result.nextCursor
       if (cursor !== null) {
@@ -74,15 +68,36 @@ export const coordinationModels = (server: Server, current: string | null) =>
         seen.add(cursor)
       }
     } while (cursor !== null)
+    return { v1, visible }
+  })
+
+/** Visible v1 models in catalog order, for an explicit choice. */
+export const listCoordinationModels = (server: Server) =>
+  coordinationCatalog(server).pipe(Effect.map(({ v1 }) => v1))
+
+// A preferred model (explicit or remembered) wins while it stays visible and v1. Then the current
+// model if it is v1, then the first v1 of the catalog. The others remain for a single fallback.
+export const coordinationModels = (
+  server: Server,
+  current: string | null,
+  preferred?: string | null,
+) =>
+  Effect.gen(function* () {
+    const { v1, visible } = yield* coordinationCatalog(server)
+    const [first] = v1
     if (first === undefined)
       return yield* unavailable(
         "Aucun modèle visible ne déclare le mode multi-agent v1. Aucune demande d’agent envoyée.",
       )
-    return { model: first, child }
+    const pick = [preferred, current].find((m) => m !== undefined && m !== null && v1.includes(m))
+    const model = pick ?? first
+    const child =
+      current !== null && visible.has(current) && current !== model ? current : undefined
+    return { model, child, alternatives: v1 }
   })
 
 // turn/start persists model. thread/settings/update only changes subsequent turns.
-const restoreModel = (
+export const restoreModel = (
   server: Server,
   read: Service["read"],
   threadId: string,
@@ -121,46 +136,4 @@ export const guardedDiscussion =
       return yield* start(id, text, { model }).pipe(
         Effect.onExit(() => restoreModel(server, read, id, model, original)),
       )
-    })
-
-// Pending subagent notifications reach the model in this turn. Per-turn instructions also update
-// roots created before the current rules, and Codex keeps them for the following turns.
-// The effort stays the parent's own. restoreModel then covers the persisted model.
-const coordinationMode = (model: string, effort: string | null) => ({
-  collaborationMode: {
-    mode: "default",
-    settings: { model, reasoning_effort: effort, developer_instructions: rootTurnInstructions },
-  },
-})
-
-export const provisionAgent =
-  (
-    server: Server,
-    read: Service["read"],
-    send: Send,
-    verify: (parent: SessionThread) => Effect.Effect<boolean>,
-  ): Service["requestAgent"] =>
-  (id) =>
-    Effect.gen(function* () {
-      const parent = yield* read(id)
-      const original = parent.model
-      if (!Schema.is(name)(original)) return yield* unavailable("Modèle du parent non confirmé.")
-      const { model } = yield* coordinationModels(server, original)
-      if (!(yield* verify(parent))) return yield* unavailable("Contrôle local non confirmé.")
-      const turn = yield* send(
-        id,
-        AGENT_PROVISION_PROMPT,
-        { model },
-        {
-          ...dispatchInput,
-          approvalPolicy: "never",
-          sandboxPolicy: { type: "readOnly", networkAccess: false },
-          ...coordinationMode(model, parent.reasoningEffort ?? null),
-        },
-      ).pipe(Effect.onExit(() => restoreModel(server, read, id, model, original)))
-      if (model !== original) {
-        const save = yield* SaveDispatch
-        yield* save(parent, { turnId: turn.id, workModel: original, coordinationModel: model })
-      }
-      return turn
     })

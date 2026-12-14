@@ -25,7 +25,11 @@ const call = {
   agentsStates: {},
 } as const
 
-const scenario = (items: SessionTurn["items"], itemsView: SessionTurn["itemsView"] = "full") =>
+const scenario = (
+  items: SessionTurn["items"],
+  itemsView: SessionTurn["itemsView"] = "full",
+  status: SessionTurn["status"] = "completed",
+) =>
   Effect.gen(function* () {
     const history: SessionTurn[] = []
     const guarded = { status: "guarded", chatId: "parent", reason: "local" } as const
@@ -36,9 +40,11 @@ const scenario = (items: SessionTurn["items"], itemsView: SessionTurn["itemsView
       listTurns: () => Effect.succeed({ data: history, nextCursor: null, backwardsCursor: null }),
       requestAgent: () =>
         Effect.sync(() => {
+          const first = history.length === 0
           const next: SessionTurn = {
             ...turn,
-            status: "completed",
+            status: first ? status : "completed",
+            error: first && status === "failed" ? "provider refused the request" : null,
             itemsView: history.length === 0 ? itemsView : "full",
             id: String(history.length),
             items:
@@ -163,6 +169,46 @@ test("a refusal with any ambiguity stays blocked even on manual retry", async ()
       Effect.forEach(cases, (items) =>
         Effect.gen(function* () {
           const { jobs, history } = yield* scenario(items)
+          const retry = jobs.spawnAgent("one", { retryRefused: true })
+          expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })
+          expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })
+          expect(history).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+})
+
+test("a guarded turn that failed before any output is not a refusal and is renewed without option", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const silent: SessionTurn["items"][] = [
+          [input],
+          [input, { kind: "reasoning", id: "r", summary: "" }],
+          [input, { kind: "agent-message", id: "m", text: "partial" }],
+        ]
+        for (const items of silent) {
+          const { jobs, history } = yield* scenario(items, "full", "failed")
+          expect(yield* Effect.flip(jobs.spawnAgent("one"))).toMatchObject({
+            reason: "DispatchFailed",
+          })
+          expect((yield* jobs.spawnAgent("one")).id).toBe("child")
+          expect(history).toHaveLength(2)
+        }
+      }),
+    ),
+  )
+  const outputs: SessionTurn["items"][] = [
+    [input, call],
+    [input, { ...call, status: "completed", receiverThreadIds: ["child"] }],
+    [{ kind: "agent-message", id: "m", text: "no request" }],
+  ]
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.forEach(outputs, (items) =>
+        Effect.gen(function* () {
+          const { jobs, history } = yield* scenario(items, "full", "failed")
           const retry = jobs.spawnAgent("one", { retryRefused: true })
           expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })
           expect(yield* Effect.flip(retry)).toMatchObject({ reason: "Unconfirmed" })

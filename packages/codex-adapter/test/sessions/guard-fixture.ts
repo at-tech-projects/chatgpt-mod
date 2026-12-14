@@ -43,7 +43,10 @@ const hookFlags = Schema.decodeUnknownSync(
 export const fixture = (
   sourceCwd = source.cwd,
   guard: LocalGuard = localGuards.windows,
-  receipts?: ReadonlyMap<string, { readonly options?: GuardedSessionOptions }>,
+  receipts?: ReadonlyMap<
+    string,
+    { readonly options?: GuardedSessionOptions; readonly coordination?: string }
+  >,
 ) => {
   const sends: string[] = []
   const calls: [string, unknown][] = []
@@ -59,6 +62,11 @@ export const fixture = (
     catalog: new Map<string, unknown>([["", { data: [v2, v1], nextCursor: null }]]),
     titleReply: {} as unknown,
     turnReply: { turn } as unknown,
+    /** Replies to the next turn/start calls, before turnReply. */
+    replies: [] as unknown[],
+    /** History of a started turn by id. A missing entry reads as completed. */
+    history: new Map<string, unknown>(),
+    lastTurn: "",
     unsubscribeReply: { status: "unsubscribed" } as unknown,
     concurrentModel: undefined as string | undefined,
   }
@@ -76,8 +84,20 @@ export const fixture = (
     const { threadId } = selection(params)
     if (threadId === parent.id) state.parent.model = state.concurrentModel ?? settings(params).model
     sends.push(threadId)
-    return state.turnReply
+    const reply = state.replies.shift() ?? state.turnReply
+    const started = Schema.decodeUnknownOption(
+      Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) }),
+    )(reply)
+    if (started._tag === "Some") state.lastTurn = started.value.turn.id
+    return reply
   }
+  const latest = () => ({
+    data: [
+      state.history.get(state.lastTurn) ?? { ...turn, id: state.lastTurn, status: "completed" },
+    ],
+    nextCursor: null,
+    backwardsCursor: null,
+  })
   const host: Worktrees["Service"] = {
     execute: () =>
       Effect.succeed(
@@ -113,20 +133,25 @@ export const fixture = (
       sandbox: { type: "readOnly", networkAccess: false },
     }
   }
+  const replies: Record<string, (params: unknown) => unknown> = {
+    "model/list": (params) => state.catalog.get(page(params).cursor ?? ""),
+    "thread/name/set": () => state.titleReply,
+    "turn/start": start,
+    "thread/unsubscribe": () => state.unsubscribeReply,
+    "thread/turns/list": latest,
+  }
   const server: AppServer["Service"] = {
     request: (method, params) =>
       Effect.sync(() => {
         calls.push([method, params])
         state.onRequest?.(method)
-        if (method === "model/list") return state.catalog.get(page(params).cursor ?? "")
-        if (method === "thread/name/set") return state.titleReply
-        if (method === "turn/start") return start(params)
+        const simple = replies[method]
+        if (simple) return simple(params)
         if (method === "thread/settings/update") {
           state.parent.model = settings(params).model
           return {}
         }
         if (method === "thread/start" || method === "thread/resume") return open(params)
-        if (method === "thread/unsubscribe") return state.unsubscribeReply
         const selected = selectedThread(params)
         if (method === "thread/read") return { thread: selected }
         if (method === "hooks/list")

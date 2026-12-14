@@ -41,7 +41,9 @@ export const recycleParent =
       const source = yield* read(id)
       if (!canOpen(source, false) || !(yield* installed(server, guard, source)))
         return yield* refused("Racine occupée ou contrôle local absent. Aucun rechargement.")
-      const choice = yield* Effect.result(coordination.coordinationModels(server, source.model))
+      const choice = yield* Effect.result(
+        coordination.coordinationModels(server, source.model, receipt.coordination),
+      )
       if (!unchangedRoot(source, yield* read(id)))
         return yield* refused("Racine occupée ou contrôle local absent. Aucun rechargement.")
       const child = choice._tag === "Success" ? choice.success.child : undefined

@@ -33,13 +33,15 @@ export const rememberCapacity = (storage: StorageClient, limit: number) =>
 
 type Spawn<E> = (
   requestId: string,
-  options: { readonly retryRefused: boolean },
+  options: { readonly retryRefused: boolean; readonly coordinationModel?: string },
 ) => Effect.Effect<SessionThread, E>
 
 interface Placement {
   readonly sessions: Sessions["Service"]
   readonly chatId: string
   readonly retryRefused: boolean
+  /** Explicit coordination model of the project. Absent for the host's automatic choice. */
+  readonly coordinationModel?: string
   /** Tasks the project may run at once. They need places while the root is reloaded. */
   readonly concurrency: number
 }
@@ -99,12 +101,13 @@ export const agentPlaces = (storage: StorageClient, defaultLimit = sessionCapaci
         const limit = before.limit ?? defaultLimit
         if (before.created > 0 && before.created >= Math.max(1, limit - placement.concurrency))
           yield* reload(placement, before)
-        const { retryRefused } = placement
-        const first = yield* Effect.result(spawnAgent(requestId, { retryRefused }))
+        const { retryRefused, coordinationModel } = placement
+        const model = coordinationModel === undefined ? {} : { coordinationModel }
+        const first = yield* Effect.result(spawnAgent(requestId, { retryRefused, ...model }))
         if (first._tag === "Success") return yield* counted(first.success)
         if (!refusal(first.failure)) return yield* Effect.fail(first.failure)
         if (!(yield* afterRefusal(placement))) return yield* Effect.fail(notReloaded)
-        return yield* counted(yield* spawnAgent(requestId, { retryRefused: true }))
+        return yield* counted(yield* spawnAgent(requestId, { retryRefused: true, ...model }))
       }),
   }
 }

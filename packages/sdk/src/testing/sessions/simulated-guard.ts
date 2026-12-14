@@ -1,47 +1,13 @@
 import { Effect, Schema } from "effect"
 
-import { AGENT_PROVISION_PROMPT } from "../../sessions/provision-prompt.ts"
+import { sessionAtRest } from "../../sessions/active-turn.ts"
 import { SessionError, type Sessions } from "../../sessions/sessions.ts"
 import { WorktreeRequest, type Worktrees } from "../../worktrees/worktrees.ts"
+import { coordinationOperations, coordinationReason } from "./simulated-coordination.ts"
 import type { State } from "./simulated-state.ts"
 
 const unavailable = (message: string) =>
   Effect.fail(new SessionError({ reason: "unavailable", message }))
-const provision = (state: State) => (id: string) =>
-  Effect.suspend(() => {
-    if (!state.protectedIds.has(id)) return unavailable("Missing guard")
-    const parent = state.get(id)
-    const capacity = state.capacities.get(id)
-    const child = capacity && capacity.used >= capacity.limit ? undefined : state.create(id)
-    if (capacity && child) capacity.used++
-    const key = child?.id ?? "refused-" + parent.turns.length
-    const turn = state.begin("coordinate-" + key, AGENT_PROVISION_PROMPT)
-    state.threads.set(id, {
-      ...parent,
-      turns: [
-        ...parent.turns,
-        {
-          ...turn,
-          status: "completed",
-          completedAt: 2,
-          items: [
-            { kind: "agent-dispatch", id: "dispatch-" + key },
-            {
-              kind: "agent-call",
-              id: "call-" + key,
-              tool: "spawnAgent",
-              status: child ? "completed" : "failed",
-              senderThreadId: id,
-              receiverThreadIds: child ? [child.id] : [],
-              agentsStates: {},
-            },
-          ],
-        },
-      ],
-    })
-    return Effect.succeed(turn)
-  })
-
 // Like Codex, archiving a child frees no place in its parent's session.
 const archive = (state: State) => (id: string) =>
   Effect.suspend(() => {
@@ -59,7 +25,7 @@ const recycle = (state: State) => (id: string) =>
     if (
       !item ||
       item.parentThreadId !== null ||
-      item.status.type !== "idle" ||
+      !sessionAtRest(item.status) ||
       item.turns.at(-1)?.status === "inProgress" ||
       !state.protectedIds.has(id)
     )
@@ -95,7 +61,7 @@ const worktreeTurn =
         result.cwd !== agent.cwd ||
         agent.parentThreadId !== target.chatId ||
         agent.canAcceptDirectInput !== true ||
-        state.threads.get(target.chatId)?.status.type !== "idle" ||
+        !sessionAtRest(state.threads.get(target.chatId)?.status ?? { type: "notLoaded" }) ||
         !state.protectedIds.has(target.chatId)
       )
         return yield* unavailable("Checkout unavailable")
@@ -106,7 +72,7 @@ const guarded = (state: State): Partial<Sessions["Service"]> => {
   const proof = (chatId: string) => ({
     chatId,
     status: state.protectedIds.has(chatId) ? ("guarded" as const) : ("blocked" as const),
-    reason: "Simulator",
+    reason: coordinationReason(state, chatId),
     ...(state.protectedIds.has(chatId) && { coordinationAvailable: true }),
   })
   return {
@@ -134,7 +100,7 @@ const guarded = (state: State): Partial<Sessions["Service"]> => {
         state.protectedIds.add(parent.id)
         return Effect.succeed(proof(parent.id))
       }),
-    requestAgent: provision(state),
+    ...coordinationOperations(state),
     archive: archive(state),
     recycleGuarded: recycle(state),
     resumeGuarded: (id, options) =>

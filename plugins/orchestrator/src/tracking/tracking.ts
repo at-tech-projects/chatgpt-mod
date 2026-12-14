@@ -123,10 +123,12 @@ export const createBoard = (
       insert: (text) => insertSummary(location, text, composer, conversation),
     })
     const sync = syncBoard(state, data, monitorState)
+    const models = sessions.listCoordinationModels
+    const listed = models ? { ...board, coordinationModels: models } : board
     return {
       board: guard
-        ? { ...board, localGuard: guard }
-        : { ...board, projectOnly: location.chatId === null },
+        ? { ...listed, localGuard: guard }
+        : { ...listed, projectOnly: location.chatId === null },
       location,
       authorize: monitorState.authorize,
       reload: () => {

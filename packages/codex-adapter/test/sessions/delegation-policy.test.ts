@@ -46,8 +46,7 @@ test("only requestAgent sends a fixed turn, with no plugin input, settings or pe
   const sessions = makeSessions(server)
   const other = makeSessions(server)
   const start = sessions.startTurn("A", AGENT_PROVISION_PROMPT)
-  const request: (id: string, extra: unknown) => ReturnType<typeof sessions.requestAgent> =
-    sessions.requestAgent
+
   const locked = Effect.scoped(
     Effect.gen(function* () {
       yield* sessions.requireDelegation("A")
@@ -55,7 +54,10 @@ test("only requestAgent sends a fixed turn, with no plugin input, settings or pe
       yield* Effect.flip(sessions.steerTurn("A", "T", "work"))
       yield* Effect.flip(sessions.requestAgent(" "))
       expect(calls).toEqual([])
-      expect(yield* request("A", { text: "work", model: "custom" })).toEqual(turn)
+      // Only a valid model name passes. The fixed text never changes.
+      const blank = sessions.requestAgent("A", { coordinationModel: " " })
+      expect((yield* Effect.flip(blank)).reason).toBe("invalid")
+      expect(yield* sessions.requestAgent("A")).toEqual(turn)
       expect(calls).toEqual([["turn/start", provision]])
       yield* other.startTurn("A", "independent")
       yield* sessions.startTurn("B", "child")
