@@ -92,6 +92,13 @@ test("a guarded creation needs a known request and one distinct child, whatever 
       { kind: "user-message", id: "u", text },
       created,
     ]),
+    // The guarded host can carry the request in the instructions of the turn alone.
+    [created],
+    [
+      { kind: "reasoning", id: "r", summary: "" },
+      created,
+      { kind: "agent-message", id: "m", text: "" },
+    ],
   ]
   await Effect.runPromise(
     Effect.scoped(
@@ -108,7 +115,8 @@ test("a guarded creation needs a known request and one distinct child, whatever 
     [[input, created], "summary"],
     [[input, { ...created, receiverThreadIds: ["parent"] }], "full"],
     [[input, { ...created, receiverThreadIds: ["child", "other"] }], "full"],
-    [[created], "full"],
+    [[created, { ...created, id: "second" }], "full"],
+    [[{ kind: "user-message", id: "u", text: "Crée un agent" }, created], "full"],
     [[{ kind: "user-message", id: "u", text: "codex_mod_dispatch" }, created], "full"],
   ]
   await Effect.runPromise(
@@ -186,6 +194,9 @@ test("a guarded turn without any tool call is not a refusal and is renewed witho
           [input, { kind: "reasoning", id: "r", summary: "" }],
           [input, { kind: "agent-message", id: "m", text: "partial" }],
           [input, { kind: "agent-message", id: "m", text: "Agent limit reached" }],
+          // Without the tool output, the request leaves no item at all.
+          [],
+          [{ kind: "agent-message", id: "m", text: "Aucun agent créé." }],
         ]
         // A provider error and a model that declines both leave no recorded call.
         for (const [items, status] of silent.flatMap((content) => [
@@ -205,7 +216,10 @@ test("a guarded turn without any tool call is not a refusal and is renewed witho
   const outputs: SessionTurn["items"][] = [
     [input, call],
     [input, { ...call, status: "completed", receiverThreadIds: ["child"] }],
-    [{ kind: "agent-message", id: "m", text: "no request" }],
+    [
+      { kind: "user-message", id: "u", text: "Crée un agent" },
+      { kind: "agent-message", id: "m", text: "no request" },
+    ],
   ]
   await Effect.runPromise(
     Effect.scoped(
@@ -218,6 +232,19 @@ test("a guarded turn without any tool call is not a refusal and is renewed witho
           expect(history).toHaveLength(1)
         }),
       ),
+    ),
+  )
+})
+
+test("a refusal of a request carried by the turn alone is a confirmed refusal", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { jobs, history } = yield* scenario([call])
+        expect(yield* Effect.flip(jobs.spawnAgent("one"))).toMatchObject({ reason: "SpawnRefused" })
+        expect((yield* jobs.spawnAgent("one", { retryRefused: true })).id).toBe("child")
+        expect(history).toHaveLength(2)
+      }),
     ),
   )
 })
