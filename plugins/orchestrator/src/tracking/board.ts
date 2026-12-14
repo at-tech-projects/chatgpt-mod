@@ -88,7 +88,10 @@ export const approvalKey = (source: TrackerSource, ticket: TrackerTicket) =>
   JSON.stringify([trackerSourceKey(source), ticket.id, ticket.version])
 export interface TrackingView extends Partial<ProjectPolicies> {
   readonly approvals?: ReadonlyMap<string, ProjectPolicies["approval"]>
+  /** Tickets of the launch in progress. */
   readonly launching?: readonly string[]
+  /** Tickets whose launch waits for the one in progress, in request order. */
+  readonly queued?: readonly string[]
   readonly investigation?: Investigation | null
   readonly library?: Library
   readonly projectId: string
@@ -106,6 +109,13 @@ export interface TrackingView extends Partial<ProjectPolicies> {
   readonly specialists?: number
   readonly summary: string
 }
+
+/** A launch is running or waiting. A new launch request joins the queue. */
+const launchOpen = ({ launching, queued }: TrackingView) =>
+  (launching?.length ?? 0) > 0 || (queued?.length ?? 0) > 0
+export const acceptsLaunch = (view: TrackingView) => !view.busy || launchOpen(view)
+export const launchPending = ({ launching, queued }: TrackingView, id: string) =>
+  launching?.includes(id) === true || queued?.includes(id) === true
 
 export type TicketAction =
   | "start"

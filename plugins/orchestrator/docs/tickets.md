@@ -38,7 +38,7 @@ Par exemple, si la publication attend une migration, ouvrez le ticket de publica
 
 **Changer de ticket** revient aux résultats. **Déjà lié** empêche d’ajouter deux fois le même rôle. La croix retire uniquement la relation correspondante. Si l’éditeur signale une boucle de parenté ou de dépendance, retirez le lien en cause avant d’enregistrer.
 
-Chaque prérequis, même indirect, doit avoir passé les tests et la revue pour sa version actuelle dans une session connue du profil. Fermer, archiver ou valider la seule spécification ne suffit pas. Dans **Préparer un lot**, les tickets bloqués ne sont pas sélectionnables. Une fois les prérequis terminés, vérifiez que le code nécessaire est intégré à votre base de départ, puis lancez le ticket. La revue ne fusionne aucune branche.
+Chaque prérequis, même indirect, doit avoir passé les tests et la revue pour sa version actuelle dans une session connue du profil. Fermer, archiver ou valider la seule spécification ne suffit pas. Dans **Préparer un lot**, les tickets bloqués ne sont pas sélectionnables. **Lancer les tickets prêts** les laisse aussi de côté. Une fois les prérequis terminés, vérifiez que le code nécessaire est intégré à votre base de départ, puis lancez le ticket. La revue ne fusionne aucune branche.
 
 ## Garder un brouillon ou enregistrer
 

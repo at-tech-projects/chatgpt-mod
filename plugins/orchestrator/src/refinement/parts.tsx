@@ -5,7 +5,7 @@ import { ErrorMessage, line, secondary, stack } from "../views/presentation.tsx"
 import { outcomes, proposal, split } from "./guidance.ts"
 import { linksFor, matchesPart, planError, remaining } from "./plan.ts"
 import { type Part, replacePart, started } from "./state.ts"
-import { ticketTable } from "./ticket-table.ts"
+import { ticketPlan } from "./ticket-table.ts"
 import type { Fields } from "./use-sheet.ts"
 
 const Recovery = ({ state, view, save, index, busy }: Fields & { index: number }) => {
@@ -145,7 +145,7 @@ const Row = (props: Fields & { part: Part; index: number }) => {
 }
 
 const suggested = (state: Fields["state"]) => {
-  const plan = ticketTable(state.outcome) ?? ticketTable(state.idea)
+  const plan = ticketPlan(state.outcome) ?? ticketPlan(state.idea)
   if (plan) {
     const base = split(
       state,

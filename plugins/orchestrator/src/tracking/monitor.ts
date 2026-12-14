@@ -158,7 +158,8 @@ const perform = (
   [ids, kind, note, missionId, target]: Command,
 ) => {
   const snapshot = view.get()
-  const tickets = snapshot.tickets.filter((item) => ids.includes(item.id))
+  // Keep the requested order. The journal starts the tickets in this order.
+  const tickets = ids.flatMap((id) => snapshot.tickets.filter((item) => item.id === id))
   const [first] = tickets
   const previous = snapshot.progress.find((item) => item.id === first?.id)
   const parent = snapshot.protectedSession?.chatId

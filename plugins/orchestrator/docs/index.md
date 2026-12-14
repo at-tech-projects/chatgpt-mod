@@ -31,7 +31,7 @@ Avec **GitHub Issues**, vérifiez le dépôt avant **Créer sur GitHub** ou **En
 
 ## Lancer et valider
 
-1. Une fois la réponse terminée, vérifiez le titre et [le mode d’approbation](projet.md) dans **Suivi**, puis choisissez **Lancer**. La mention **Lancement en cours…** indique que la demande est prise en charge. Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
+1. Une fois la réponse terminée, vérifiez le titre et [le mode d’approbation](projet.md) dans **Suivi**, puis choisissez **Lancer**. La mention **Lancement en cours…** indique que la demande est prise en charge. Vous pouvez déjà lancer un autre ticket prêt. Il partira ensuite, comme l’explique [Lancer plusieurs tickets](suivi.md#lancer-plusieurs-tickets). Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
 2. Si une [question de l’agent](questions.md) apparaît, choisissez **Je veux en discuter** ou répondez directement. Pour une [demande native de Codex](attentes.md), agissez sur sa carte. Une fois la spécification disponible, choisissez **Relire la spécification** avec le réglage initial. Si un critère manque, choisissez **Demander une correction** directement dans la fenêtre de relecture.
 3. **Valider** autorise le développement, puis les tests et la revue. Le code reste sur une branche locale. Vous pouvez continuer à discuter pendant le cycle. L’étape suivante peut attendre la fin d’une réponse sans que vous ayez à relancer le ticket.
 
@@ -39,7 +39,7 @@ Avec **GitHub Issues**, vérifiez le dépôt avant **Créer sur GitHub** ou **En
 
 1. Dans l’en-tête du chat, ouvrez **Orchestrator**, puis **Ajouter › Nouveau ticket**. Vous pouvez préparer plusieurs tickets. Le chat conserve ses permissions.
 2. Quand le chat est au repos, dépliez **Session distincte avec contrôle local**. Choisissez la [capacité de la nouvelle session](projet.md), puis **Créer la session encadrée**. Vérifiez **Contrôle local actif** dans la nouvelle conversation.
-3. Dans **Suivi › Ajouter › Préparer un lot**, cochez les tickets disponibles et vérifiez le nombre indiqué sur le bouton de lancement. Avec le réglage initial, chaque spécification attendra votre décision.
+3. Dans **Suivi › Ajouter › Préparer un lot**, cochez les tickets disponibles et vérifiez le nombre indiqué sur le bouton de lancement. Pour prendre tous les tickets dont les prérequis sont terminés, choisissez **Lancer les tickets prêts** dans l’onglet **Tickets**. Avec le réglage initial, chaque spécification attendra votre décision.
 
 ## En cas de doute
 

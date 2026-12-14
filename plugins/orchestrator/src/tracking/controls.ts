@@ -1,16 +1,19 @@
 import { Effect } from "effect"
 
 import { refinementControls } from "../refinement/convert.ts"
-import { approvalKey, type Board } from "./board.ts"
+import { acceptsLaunch, approvalKey, type Board, launchPending } from "./board.ts"
 import { edits, type dataSource, type State, type Prefs } from "./data.ts"
 import type { monitor } from "./monitor.ts"
 import { recoverLinks } from "./pending.ts"
+import { explain } from "./preferences.ts"
 import type { Command } from "./tracking.ts"
 
+// During a launch, the approval of a ticket that is not part of it can still change.
 const policies = ({ view, patch }: State): Pick<Board, "setApproval"> => ({
   setApproval: (ticket, choice) => {
     const current = view.get()
-    if (current.busy || !current.tickets.includes(ticket)) return
+    const locked = !acceptsLaunch(current) || launchPending(current, ticket.id)
+    if (locked || !current.tickets.includes(ticket)) return
     const approvals = new Map(current.approvals)
     const key = approvalKey(current.source, ticket)
     if (choice === null) approvals.delete(key)
@@ -18,22 +21,53 @@ const policies = ({ view, patch }: State): Pick<Board, "setApproval"> => ({
     patch({ approvals })
   },
 })
-const beginAction =
-  (state: State, action: ReturnType<typeof monitor>["action"]) =>
-  (...args: Parameters<ReturnType<typeof monitor>["action"]>) => {
-    const [ids, kind] = args
-    if (kind !== "start") return action(...args)
-    return Effect.sync(() => {
-      state.patch({ launching: ids })
+type Action = ReturnType<typeof monitor>["action"]
+
+const withdrawn = " Les lancements demandés ensuite ont été retirés. Relancez-les après correction."
+
+// A launch requested during another one waits its turn, in request order. Each request reads the
+// tickets and their approval when it starts. A failure withdraws the requests that follow, so a
+// refused repository access is never asked again without a new click.
+const launcher = (state: State, data: Controls["data"], action: Action) => {
+  const { view, patch, run, enqueue } = state
+  let round = 0
+  const launch = (ids: readonly string[], expected: number) =>
+    Effect.suspend(() => {
+      if (expected !== round) return Effect.void
+      const queued = (view.get().queued ?? []).filter((id) => !ids.includes(id))
+      patch({ launching: ids, queued })
+      return data.check.pipe(
+        Effect.andThen(action(ids, "start")),
+        Effect.andThen(data.library()),
+        Effect.asVoid,
+        Effect.mapError((error) => {
+          round++
+          const pending = (view.get().queued ?? []).length > 0
+          patch({ queued: [] })
+          return pending ? explain(error) + withdrawn : error
+        }),
+      )
     }).pipe(
-      Effect.andThen(action(...args)),
       Effect.ensuring(
         Effect.sync(() => {
-          state.patch({ launching: [] })
+          patch({ launching: [] })
         }),
       ),
     )
+  return (ids: readonly string[]) => {
+    const current = view.get()
+    if (!current.busy) {
+      patch({ launching: ids })
+      run(launch(ids, round))
+      return
+    }
+    if (!acceptsLaunch(current)) return
+    const fresh = ids.filter((id) => !launchPending(current, id))
+    if (fresh.length === 0) return
+    patch({ queued: [...(current.queued ?? []), ...fresh] })
+    enqueue(launch(fresh, round))
   }
+}
 
 interface Controls {
   state: State
@@ -62,18 +96,27 @@ const recover =
       ),
     )
   }
-export const controls = (input: Controls): Board => {
-  const { state, data, prefs, monitorState, load, changed, protect, insert } = input
-  const { view, patch, run } = state
-  const execute = (...args: Parameters<typeof monitorState.action>) => {
-    run(
+const executor = (state: State, data: Controls["data"], action: Action) => {
+  const launch = launcher(state, data, action)
+  return (...args: Parameters<Action>) => {
+    if (args[1] === "start") {
+      launch(args[0])
+      return
+    }
+    state.run(
       data.check.pipe(
-        Effect.andThen(beginAction(state, monitorState.action)(...args)),
+        Effect.andThen(action(...args)),
         Effect.andThen(data.library()),
         Effect.asVoid,
       ),
     )
   }
+}
+
+export const controls = (input: Controls): Board => {
+  const { state, data, prefs, monitorState, load, changed, protect, insert } = input
+  const { view, patch, run } = state
+  const execute = executor(state, data, monitorState.action)
   return {
     view,
     storage: data.reader.db,
