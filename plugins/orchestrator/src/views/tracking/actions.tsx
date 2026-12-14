@@ -2,7 +2,7 @@ import { Button, cssVar, Dialog, TextArea } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
 import { targetOf } from "../../agent/target.ts"
-import type { MissionProgress, TicketAction } from "../../tracking/board.ts"
+import { acceptsLaunch, type MissionProgress, type TicketAction } from "../../tracking/board.ts"
 import {
   blockReason,
   agentName,
@@ -187,8 +187,9 @@ export const useTicketActions = (props: ControlsProps) => {
       )}
     </Dialog>
   )
+  // Another launch can join the queue while one is in progress.
   const disabled = (action: TicketAction) =>
-    view.busy ||
+    (action === "start" ? !acceptsLaunch(view) : view.busy) ||
     actionBlock(props, action) !== "" ||
     (action === "steer" && steeringTarget(props) === undefined)
   return { run, dialog, disabled }
@@ -198,12 +199,17 @@ const canRestore = (props: ControlsProps, actions: readonly TicketAction[]) =>
   props.view.worktreesAvailable === false &&
   !actions.includes("start") &&
   actionBlock(props, "start") === ""
+const launchStatus = ({ view, ticket }: ControlsProps) => {
+  if (view.launching?.includes(ticket.id) === true) return "Lancement en cours…"
+  if (view.queued?.includes(ticket.id) === true) return "Lancement prévu après celui en cours…"
+  return ""
+}
 export const Controls = (props: ControlsProps) => {
   const { ticket } = props
   const { run, dialog, disabled } = useTicketActions(props)
   const actions = available(props)
-  if (props.view.launching?.includes(ticket.id) === true)
-    return <span role="status">Lancement en cours…</span>
+  const pending = launchStatus(props)
+  if (pending) return <span role="status">{pending}</span>
   if (actions.length === 0) return null
   const restore = canRestore(props, actions)
   const buttons: readonly TicketAction[] = restore ? ["start", ...actions] : actions

@@ -1,7 +1,7 @@
 import { Button, Dialog, Select } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
-import { approvalKey } from "../../tracking/board.ts"
+import { acceptsLaunch, approvalKey, launchPending } from "../../tracking/board.ts"
 import type { ApprovalPolicy } from "../../tracking/preferences.ts"
 import { ticketLabel } from "../model.ts"
 import { line, stack } from "../presentation.tsx"
@@ -119,7 +119,7 @@ export const ApprovalSelection = ({ board, view, ticket, progress }: ControlsPro
       <Select<ApprovalPolicy | "default">
         label="Approbation de ce ticket"
         value={mode ?? "default"}
-        disabled={view.busy}
+        disabled={!acceptsLaunch(view) || launchPending(view, ticket.id)}
         options={[
           { value: "default", label: "Projet · " + modes[view.approval ?? "review"] },
           { value: "review", label: modes.review },

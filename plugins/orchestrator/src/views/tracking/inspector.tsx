@@ -15,6 +15,7 @@ import {
 import { Activity } from "./activity.tsx"
 import { contributionBadge } from "./contributions.tsx"
 import { Interventions } from "./interventions.tsx"
+import { LaunchReady } from "./launch-ready.tsx"
 import { TicketDetails } from "./ticket-details.tsx"
 import { Add, TicketRow } from "./tickets.tsx"
 
@@ -32,6 +33,7 @@ const Tickets = ({ board, view }: PanelProps) => {
           {view.busy ? "Chargement des tickets…" : emptyBoard(view)}
         </div>
       )}
+      <LaunchReady board={board} view={view} />
       {(items.length > 1 || view.more) && (
         <div style={{ maxHeight: "min(38vh, 240px)", overflow: "auto" }}>
           {items.map((item) => (

@@ -69,14 +69,12 @@ export const stateFor = (location: Location, launch: Launch) => {
     view.set({ ...view.get(), ...change })
   }
   let queued: Command | undefined
+  // Requests made during another operation. Each runs in order and keeps the previous message.
+  const waiting: Command[] = []
   let inBackground = false
-  const run = (work: Command, background = false) => {
-    if (view.get().busy) {
-      if (background) queued = work
-      return
-    }
+  const begin = (work: Command, background: boolean, clear: boolean) => {
     inBackground = background
-    patch({ busy: true, ...(background ? {} : { error: "" }) })
+    patch({ busy: true, ...(clear ? { error: "" } : {}) })
     launch(
       Effect.gen(function* () {
         const result = yield* Effect.result(work)
@@ -84,11 +82,27 @@ export const stateFor = (location: Location, launch: Launch) => {
           busy: false,
           ...(result._tag === "Failure" ? { error: explain(result.failure) } : {}),
         })
+        const ahead = waiting.shift()
+        if (ahead) {
+          begin(ahead, false, false)
+          return
+        }
         const next = queued
         queued = undefined
         if (next) run(next, true)
       }),
     )
+  }
+  const run = (work: Command, background = false) => {
+    if (view.get().busy) {
+      if (background) queued = work
+      return
+    }
+    begin(work, background, !background)
+  }
+  const enqueue = (work: Command) => {
+    if (view.get().busy) waiting.push(work)
+    else begin(work, false, true)
   }
   const progress = (items: readonly TicketProgress[]) => {
     patch({
@@ -97,7 +111,7 @@ export const stateFor = (location: Location, launch: Launch) => {
       summary: describe(items),
     })
   }
-  return { view, patch, run, progress, isBackground: () => inBackground }
+  return { view, patch, run, enqueue, progress, isBackground: () => inBackground }
 }
 
 export type State = ReturnType<typeof stateFor>

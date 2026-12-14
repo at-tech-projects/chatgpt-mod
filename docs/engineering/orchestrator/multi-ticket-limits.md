@@ -66,11 +66,12 @@ Côté plugin, la recette a aussi montré qu’un ticket dépendant part de la b
 
 **Garantie.** Lancer un ticket ne bloque pas le lancement d’un autre ticket prêt.
 
-- Pendant un lancement, **Lancer** reste disponible sur les autres tickets prêts. Les demandes entrent dans une file traitée dans l’ordre, au rythme des places du projet.
-- **Lancer les tickets prêts** démarre en une fois tous les tickets dont les prérequis sont satisfaits, dans la limite des **Tâches simultanées**.
-- Chaque ticket garde sa propre approbation.
+- Pendant un lancement, **Lancer** reste disponible sur les autres tickets prêts. Les demandes entrent dans une file traitée dans l’ordre, au rythme des places du projet. Chaque demande relit les tickets et leur approbation au moment de partir. Le planificateur de lots démarre ensuite ce que les places permettent.
+- La file vit dans l’état du suivi (`stateFor` et `controls.ts`). Une demande en attente s’affiche **Lancement prévu après celui en cours…**. Si un lancement échoue, les demandes suivantes sont retirées et le message le dit. Un accès au dépôt refusé n’est ainsi jamais redemandé sans nouveau clic. Accordé, il couvre toute la file.
+- **Lancer les tickets prêts** apparaît dans l’onglet **Tickets** du suivi dès que deux tickets peuvent partir dans une session encadrée. Il passe par le même mécanisme que **Préparer un lot** et démarre en une fois tous les tickets dont les prérequis sont satisfaits, dans la limite des **Tâches simultanées**. Les autres attendent une place dans le journal du lot. Les tickets dont d’autres dépendent partent en premier.
+- Chaque ticket garde sa propre approbation. Le choix reste modifiable pendant un lancement pour un ticket qui n’y participe pas.
 
-**Tests.** Scénario du plugin avec deux tickets parallèles lancés pendant un lancement en cours et la commande groupée.
+**Tests.** Le [scénario des lancements](../../../plugins/orchestrator/test/e2e/launch-queue.e2e.test.ts) lance deux tickets pendant un lancement en cours, retenu par une demande d’accès sans réponse. Il vérifie l’ordre, l’unique demande d’accès et le retrait de la file après un refus. Il couvre aussi la commande groupée avec deux places, un ticket bloqué et une approbation propre à un ticket. C5 est livré.
 
 ## Ordre de livraison
 
