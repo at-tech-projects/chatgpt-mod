@@ -103,6 +103,31 @@ const decode = Schema.decodeUnknownOption(
 )
 
 const error = (method: string, message: string) => new AppServerError({ method, message })
+
+// A failed hook blocks the call with a generic message. Its output explains the failure. With
+// onFailure "block", the run may report "blocked" and carry the cause as an error entry.
+const failedHook = Schema.decodeUnknownOption(
+  Schema.Struct({
+    run: Schema.Struct({
+      status: Schema.String,
+      durationMs: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+      statusMessage: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      entries: Schema.Array(Schema.Struct({ kind: Schema.String, text: Schema.String })),
+    }),
+  }),
+)
+const reportFailedHook = (params: unknown) => {
+  const failed = failedHook(params)
+  if (Option.isNone(failed)) return
+  const { status, durationMs, statusMessage, entries } = failed.value.run
+  if (status !== "failed" && entries.every((entry) => entry.kind !== "error")) return
+  const output = entries.map((entry) => entry.kind + ": " + entry.text).join(" | ")
+  Effect.runSync(
+    Effect.logWarning(
+      `Hook ${status} after ${durationMs ?? "?"} ms: ${statusMessage ?? ""} ${output}`,
+    ),
+  )
+}
 const send = (cli: Cli, message: unknown) =>
   Effect.tryPromise({
     try: async () => {
@@ -220,6 +245,7 @@ export const connectProfile = ({
       onError: () => error("stdio", "Cannot read the test CLI"),
     }).pipe(Stream.decodeText, Stream.splitLines, Stream.runForEach(receive))
     yield* Effect.forkScoped(reader)
+    yield* server.notifications("hook/completed", reportFailedHook)
     const response = yield* server.request("initialize", {
       clientInfo: { name: "codex_mod_compat", title: "Session verification", version: "0.1.0" },
       capabilities: { experimentalApi: true },

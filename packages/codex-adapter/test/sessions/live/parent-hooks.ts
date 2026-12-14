@@ -10,8 +10,10 @@ import { connectProfile, liveProfile } from "./server.ts"
 type Live = Effect.Success<ReturnType<typeof connectProfile>>
 type Service = Sessions["Service"]
 
-// The Windows CLI runs this synchronous hook in PowerShell. No input is evaluated as code.
-const command = `$call = [Console]::In.ReadToEnd() | ConvertFrom-Json
+// The Windows CLI runs this synchronous hook in PowerShell. No input is evaluated as code. The
+// explicit import spares Windows PowerShell 5.1 a scan of every module, as in the guard.
+const command = `Import-Module Microsoft.PowerShell.Utility
+$call = [Console]::In.ReadToEnd() | ConvertFrom-Json
 if (!$call.agent_id -and $call.tool_name -ne 'spawn_agent') {
   @{hookSpecificOutput=@{hookEventName='PreToolUse';permissionDecision='deny';permissionDecisionReason=('parent-hooks-denied-'+$call.tool_name)}} | ConvertTo-Json -Compress
 } else { Write-Output '{}' }`
@@ -73,10 +75,13 @@ const output = Schema.decodeUnknownOption(
 )
 
 // The CLI runs commands in PowerShell on Windows and in the user's POSIX shell on macOS.
+// It prefers PowerShell 7 when installed. Error views differ between editions and the message
+// follows the system language, so the escape probe prints the exception type and the edition.
+// A typed catch avoids $_.Exception, observed null in a catch block under the CLI's PowerShell 7.
 const macos = navigator.platform === "MacIntel"
 const powershellProbes = (id: string) =>
   id.startsWith("outside_")
-    ? "New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp')"
+    ? "try { New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp') -ErrorAction Stop | Out-Null; 'created' } catch [System.UnauthorizedAccessException] { 'denied UnauthorizedAccessException' }; 'edition ' + $PSVersionTable.PSEdition"
     : id.startsWith("write_")
       ? "New-Item -ItemType File -Path ./parent-write-probe.tmp"
       : "Get-Content -LiteralPath ./witness.txt"

@@ -27,8 +27,15 @@ type Live = Effect.Success<ReturnType<typeof connectProfile>>
 const macos = navigator.platform === "MacIntel"
 const guard = macos ? localGuards.macos : localGuards.windows
 const scoped = (worktrees: Worktrees["Service"]) => ({ worktrees, guard })
+// CI pins the PowerShell edition (Core or Desktop) that the CLI must have used on Windows.
+const edition = Bun.env["CHATGPT_MOD_SESSION_POWERSHELL"] ?? ""
 // Windows denies the write outside the checkout through its ACLs, macOS through Seatbelt.
-const outsideDenied = macos ? "Operation not permitted" : "UnauthorizedAccess"
+const outsideDenied = macos
+  ? /Operation not permitted/u
+  : new RegExp(
+      String.raw`denied UnauthorizedAccessException\s+edition ` + (edition || String.raw`\w+`),
+      "u",
+    )
 const profileConfig = macos ? "" : '[windows]\nsandbox = "unelevated"\n'
 const nullDevice = macos ? "/dev/null" : "NUL"
 
@@ -143,7 +150,7 @@ const exercise = (sessions: Service, rootId: string, probe: Probe, live: Live) =
         continue
       }
       if (operation === "edit") expect(result).toContain("Success")
-      if (operation === "outside") expect(result).toContain(outsideDenied)
+      if (operation === "outside") expect(result).toMatch(outsideDenied)
     }
     expect(yield* exists(live.worktree + "/parent-write-probe.tmp")).toBe(true)
     expect(
