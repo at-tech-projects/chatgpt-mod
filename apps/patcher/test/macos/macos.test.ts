@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+// oxlint-disable-next-line import/no-nodejs-modules -- runs the generated bootstrap in a sandbox
+import { runInNewContext } from "node:vm"
 
 import { BunServices } from "@effect/platform-bun"
 import { Effect } from "effect"
@@ -12,7 +14,11 @@ import {
   macEnvironment,
   macUserEnvironment,
 } from "../../src/distributions/macos/processes.ts"
-import { inspectMacArchive, readMacMetadata } from "../../src/distributions/macos/source.ts"
+import {
+  inspectMacArchive,
+  readMacMetadata,
+  readsUpdaterSwitch,
+} from "../../src/distributions/macos/source.ts"
 import { makeAsar } from "../support/fixtures.ts"
 
 const root = "/Users/demo/Library/Application Support/chatgpt-mod"
@@ -54,6 +60,75 @@ test("a stale plist hash fails the macOS probe", async () => {
     ),
   )
   expect(failure.message).toContain("Info.plist")
+})
+
+// Excerpt of .vite/build/early-bootstrap.js in 26.1209.22210 (build 38863).
+const sparkleGate =
+  'c=(e,t,n,a)=>"false"!==a.CODEX_SPARKLE_ENABLED&&s.includes(e)&&t===n,' +
+  'shouldIncludeSparkle:(e,t,n=process.env)=>c(e,t,"darwin",n)'
+
+const probeUpdater = (main: string) => {
+  const app = makeAsar({ "package.json": JSON.stringify({ main: "main.js" }), "main.js": main })
+  return Effect.runPromise(
+    inspectMacArchive(app.bytes, app.headerHash, transform).pipe(
+      Effect.map((result) => result.updaterDisabled),
+      Effect.provide(BunServices.layer),
+    ),
+  )
+}
+
+test("the macOS probe reports whether the build still reads the updater switch", async () => {
+  expect(await probeUpdater('"use strict";' + sparkleGate)).toBe(true)
+  expect(await probeUpdater('"use strict";start()')).toBe(false)
+  expect(readsUpdaterSwitch("env.CODEX_SPARKLE_ENABLED !== 'false'")).toBe(true)
+  expect(readsUpdaterSwitch('"true"!==a.CODEX_SPARKLE_ENABLED')).toBe(false)
+  expect(readsUpdaterSwitch('"false"!==a.CODEX_SPARKLE_ENABLED_V2')).toBe(false)
+})
+
+const home = "/Users/demo"
+test.each([
+  {
+    launch: "development",
+    env: {
+      CHATGPT_MOD_MODE: "development",
+      HOME: root + "/home",
+      CFFIXED_USER_HOME: root + "/home",
+      CODEX_HOME: root + "/home/.codex",
+      CODEX_SQLITE_HOME: root + "/home/.codex",
+      CODEX_ELECTRON_USER_DATA_PATH: root + "/home/profile",
+    },
+  },
+  {
+    launch: "Finder",
+    env: {
+      CHATGPT_MOD_MODE: "production",
+      HOME: home,
+      CODEX_HOME: home + "/.codex",
+      CODEX_ELECTRON_USER_DATA_PATH: root + "/user-profile",
+    },
+  },
+])("the bootstrap turns the app updater off before Codex runs ($launch)", ({ env }) => {
+  const main = '"use strict";seen(process.env.CODEX_SPARKLE_ENABLED)'
+  const source = new TextDecoder().decode(transform(new TextEncoder().encode(main)))
+  const fakeProcess = {
+    env: { ...env, CODEX_SPARKLE_ENABLED: "true" } as Record<string, string>,
+    argv: ["ChatGPT", "--user-data-dir=" + env.CODEX_ELECTRON_USER_DATA_PATH],
+    exit: (code: number) => {
+      throw new Error("exit " + String(code))
+    },
+  }
+  const app = { setPath: () => null }
+  const fakeRequire = (id: string) => (id === "electron" ? { app } : { start: () => null })
+  const seen: Array<string | undefined> = []
+  runInNewContext(source, {
+    process: fakeProcess,
+    require: fakeRequire,
+    seen: (value: string | undefined) => {
+      seen.push(value)
+    },
+  })
+  expect(seen).toEqual(["false"])
+  expect(fakeProcess.env["CODEX_SPARKLE_ENABLED"]).toBe("false")
 })
 
 test.each([

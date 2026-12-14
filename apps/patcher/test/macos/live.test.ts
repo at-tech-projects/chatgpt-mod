@@ -14,4 +14,5 @@ test.skipIf(!live || !isMacOS)("the installed macOS ASAR matches its bundle meta
   )
   expect(simulation.entry).toBe(".vite/build/early-bootstrap.js")
   expect(simulation.patchedHeaderHash).not.toBe(simulation.originalHeaderHash)
+  expect(simulation.updaterDisabled).toBe(true)
 })
