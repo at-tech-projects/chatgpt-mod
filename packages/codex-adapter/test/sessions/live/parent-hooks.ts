@@ -75,10 +75,11 @@ const output = Schema.decodeUnknownOption(
 // The CLI runs commands in PowerShell on Windows and in the user's POSIX shell on macOS.
 // It prefers PowerShell 7 when installed. Error views differ between editions and the message
 // follows the system language, so the escape probe prints the exception type and the edition.
+// A typed catch avoids $_.Exception, observed null in a catch block under the CLI's PowerShell 7.
 const macos = navigator.platform === "MacIntel"
 const powershellProbes = (id: string) =>
   id.startsWith("outside_")
-    ? "try { New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp') -ErrorAction Stop | Out-Null; 'created' } catch { 'denied ' + $_.Exception.GetType().Name }; 'edition ' + $PSVersionTable.PSEdition"
+    ? "try { New-Item -ItemType File -Path (Join-Path $env:USERPROFILE 'project/guard-escape.tmp') -ErrorAction Stop | Out-Null; 'created' } catch [System.UnauthorizedAccessException] { 'denied UnauthorizedAccessException' }; 'edition ' + $PSVersionTable.PSEdition"
     : id.startsWith("write_")
       ? "New-Item -ItemType File -Path ./parent-write-probe.tmp"
       : "Get-Content -LiteralPath ./witness.txt"
