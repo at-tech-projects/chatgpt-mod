@@ -42,7 +42,7 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 
 **Garantie.** La conversation d’orchestration ne reçoit pas d’accusé de réception des agents. Les sessions déjà ouvertes reçoivent les nouvelles consignes.
 
-- L’adaptateur joint au tour de délégation des consignes par tour (`collaborationMode.settings.developer_instructions`). Elles demandent de ne jamais répondre, citer ou résumer une `subagent_notification` et de terminer le tour sans texte. Ces consignes s’appliquent aussi aux sessions créées avant le changement.
+- L’adaptateur joint au tour de délégation des consignes par tour (`collaborationMode.settings.developer_instructions`). Elles demandent de ne jamais répondre, citer ou résumer une `subagent_notification` et de terminer le tour par le seul marqueur ✓. Une réponse vide est exclue, car Anthropic refuse ensuite un bloc de texte blanc dans l’historique. Ces consignes s’appliquent aussi aux sessions créées avant le changement.
 - Le texte fixe `codex_mod_dispatch` rappelle la même règle. L’ancien texte reste reconnu dans l’historique pour les reçus.
 - Le mode de collaboration et le modèle du parent sont relus puis rétablis après la délégation, selon la règle actuelle.
 - Le plugin n’efface aucun message. Si le modèle écrit malgré tout, rien ne bloque le cycle.

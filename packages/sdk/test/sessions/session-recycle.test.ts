@@ -118,8 +118,10 @@ test("a failed or blocked reload never keeps a guard that the host still confirm
 
 test("the fixed request forbids replies to notifications, the previous text stays recognizable", () => {
   expect(AGENT_PROVISION_PROMPT).toContain("subagent_notification")
-  expect(AGENT_PROVISION_PROMPT).toContain("Write no text in this turn.")
+  expect(AGENT_PROVISION_PROMPT).toContain("End the turn with exactly ✓.")
   expect(PREVIOUS_AGENT_PROVISION_PROMPTS).not.toContain(AGENT_PROVISION_PROMPT)
-  for (const previous of PREVIOUS_AGENT_PROVISION_PROMPTS)
-    expect(AGENT_PROVISION_PROMPT.startsWith(previous)).toBe(true)
+  // Each version keeps the same fixed request and only changes the closing rule.
+  const request = "Call spawn_agent exactly once to create exactly one child."
+  for (const prompt of [AGENT_PROVISION_PROMPT, ...PREVIOUS_AGENT_PROVISION_PROMPTS])
+    expect(prompt.startsWith(request)).toBe(true)
 })

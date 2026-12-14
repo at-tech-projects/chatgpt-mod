@@ -229,7 +229,7 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     collaborationMode: { mode: "plan", settings: { model: v1.model, reasoning_effort: "high" } },
   })
   expect(JSON.stringify(turns[0])).toMatch(/COORDINATION REQUEST [a-f0-9]{12} is active/u)
-  for (const rule of ["subagent_notification is never", "without any text", "Aucun"])
+  for (const rule of ["subagent_notification is never", "exactly ✓ and nothing else", "Aucun"])
     expect(rootTurnInstructions).toContain(rule)
   expect(turns[1]).toMatchObject({
     threadId: agent.id,
