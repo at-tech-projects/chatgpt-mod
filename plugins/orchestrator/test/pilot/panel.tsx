@@ -16,6 +16,7 @@ import { Clarify, type Controls, Decision, Delegate, row } from "./forms.tsx"
 const states: Record<WorkflowState["status"] | WorkflowTask["status"], string> = {
   pending: "À faire",
   running: "En cours",
+  input: "En attente de réponse",
   waiting: "À valider",
   cancelled: "Arrêté",
   stopping: "Arrêt demandé",
@@ -156,7 +157,7 @@ const Journal = ({ run }: { readonly run: Run }) => {
                 ? "Version approuvée · " + event.version
                 : "Tour " + event.evidence)}
             {event.type === "correct" && "Correction demandée · " + event.reason}
-            {"result" in event && <ResultLine event={event} />}
+            {(event.type === "succeed" || event.type === "fail") && <ResultLine event={event} />}
             {event.type === "stopped" && "Arrêt confirmé"}
           </div>
         )

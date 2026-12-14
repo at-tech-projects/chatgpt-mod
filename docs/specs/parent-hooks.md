@@ -2,6 +2,8 @@
 
 Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome officiel `0.175.0` et sur le CLI `0.177.1` du paquet Store `26.1209.2770.0`. Le hook par fil a été porté sur macOS le 13 décembre, voir [l’essai sur macOS](#essai-sur-macos).
 
+Les consignes de coordination demandent à la racine d’explorer une idée vague avec une question à la fois et de distinguer les résultats vérifiables séparément. Ces indications sont fournies à la création du parent. Elles ne sont pas ajoutées au texte de la personne. Elles ne constituent aucune garantie sur la réponse du modèle ni sur les permissions.
+
 ## Contrôle local par conversation
 
 Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact `26.1209.22210` quand la fenêtre annonce `Win32` ou `MacIntel`. Chaque plateforme a sa propre garde, choisie par le profil ([ADR 0036](../adr/0036-controle-local-macos.md)). Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.
@@ -54,6 +56,8 @@ Sous réservation, un appel public à `protection(id)` ferme la voie ordinaire d
 ### Démarrage et reprise
 
 Le serveur reçoit une seule déclaration de hook dans les options du fil. La commande fixe de la plateforme lit un JSON sur son entrée standard, sans exécuter son contenu. C’est un script PowerShell sous Windows et un script JavaScript for Automation lancé par `osascript` sous macOS. Parmi les appels locaux du parent que le moteur soumet à `PreToolUse`, le hook accepte uniquement `spawn_agent` avec le seul message prévu. Pour un enfant, le hook exige une identité distincte et un chemin sous le répertoire des copies gérées. Il refuse une nouvelle délégation. La sandbox et la vérification de propriété restent indispensables.
+
+Le CLI Windows exécute le script avec PowerShell 7 s’il est installé, sinon avec Windows PowerShell 5.1, par `-NoProfile -Command`. Le script charge `Microsoft.PowerShell.Utility` par son nom avant de lire le JSON. Sans cet import, Windows PowerShell 5.1 cherchait `ConvertFrom-Json` dans tous les modules installés lorsque son cache d’analyse manquait. Sur un runner GitHub, chaque appel prenait de 12 à 21 secondes, au-delà du délai de 5 secondes, et le hook bloquait alors tous les outils, y compris ceux des enfants. Avec l’import, l’appel prend environ 0,2 seconde. L’empreinte inscrite dans la [garde](../../packages/codex-adapter/src/sessions/guard-config.ts) a été recalculée par le CLI `0.177.1`. Elle ne dépend que du contenu de la commande.
 
 La règle active est relue via `hooks/list` avec le seul `threadId`. La commande, son empreinte, sa provenance, son caractère synchrone, son activation et le répertoire doivent correspondre. La configuration initiale demande `read-only` et `never`. Seul un tour d’enfant vérifié reçoit `workspaceWrite` pour sa copie, sans racine supplémentaire déclarée, sans réseau ni extension automatique aux répertoires temporaires. Les restrictions plus fortes de la machine restent applicables.
 
@@ -145,4 +149,6 @@ bun run test:session-live -t "PreToolUse"
 bun run test:session-store
 ```
 
-Le premier script utilise le CLI du PATH. Le second rejoue le contrat complet sur le binaire du Store. Les tests avec CLI sont désactivés dans la suite courante. Seul l’essai du hook de profil exige Windows. Le hook par fil est aussi testé sous macOS.
+Le premier script utilise le binaire désigné par `CHATGPT_MOD_SESSION_BINARY`, ou à défaut le CLI du PATH. Le second rejoue le contrat complet sur le binaire du Store. Les tests avec CLI sont désactivés dans la suite courante. Seul l’essai du hook de profil exige Windows. Le hook par fil est aussi testé sous macOS.
+
+Le workflow Session live (`.github/workflows/session-live.yml`) exécute ces scénarios sur chaque pull request avec le CLI npm `0.177.1`. Sous Windows, un job utilise PowerShell 7 et un autre Windows PowerShell 5.1 seul. Avec `CHATGPT_MOD_SESSION_POWERSHELL` à `Core` ou `Desktop`, la garde par fil vérifie aussi l’édition qui a exécuté la commande de l’enfant. La sonde d’écriture hors de la copie affiche le type de l’exception .NET, identique dans les deux éditions et dans toutes les langues du système.

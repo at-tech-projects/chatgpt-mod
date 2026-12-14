@@ -45,6 +45,11 @@ const Thread = Schema.Struct({
   cwd: Schema.String,
   updatedAt: Schema.Finite,
   model: Nullable(Schema.String),
+  /**
+   * Provider of the thread, for example "openai" for the built-in provider. Absent from builds
+   * that do not report it. The value alone does not tell whether openai_base_url redirects it.
+   */
+  modelProvider: Schema.optionalKey(Nullable(Schema.String)),
   reasoningEffort: Nullable(Schema.String),
   status: Schema.Struct({ type: Schema.String }),
 })

@@ -1,6 +1,6 @@
 # Lire un ticket dans Suivi
 
-Dans l’en-tête du chat, cliquez sur **Orchestrator**. Une fois le suivi chargé, le même bouton indique **Suivi**, le nombre de tickets **en cours** ou, en priorité, le nombre de décisions **à valider**.
+Dans l’en-tête du chat, cliquez sur **Orchestrator**. Une fois le suivi chargé, le même bouton indique **Suivi** ou le nombre de tickets **en cours**. En priorité, il compte les spécifications **à valider** et les **questions** des agents, par exemple **1 à valider · 1 question**.
 
 - Un clic ouvre l’onglet **Suivi** à côté de la discussion ou le remet au premier plan. Si cet onglet est actif, un clic le ferme. Les autres onglets restent ouverts.
 - Sans onglets, le bouton ouvre ou ferme le panneau latéral. Fermer le suivi laisse les agents travailler et conserve le destinataire de votre saisie.
@@ -9,7 +9,7 @@ Le badge **Contrôle local actif** indique que la conversation principale est en
 
 ## Piloter depuis la discussion
 
-La barre au-dessus de la saisie résume les tickets chargés, hors archives. Avec un seul ticket, elle affiche son titre et son état ou son étape. Avec plusieurs, elle donne le total et la répartition, par exemple **4 tickets** et **1 décision · 1 bloqué · 1 en cours · 1 terminé**. La mention **tickets chargés** signale une liste partielle.
+La barre au-dessus de la saisie résume les tickets chargés, hors archives. Avec un seul ticket, elle affiche son titre et son état ou son étape. Avec plusieurs, elle donne le total et la répartition, par exemple **4 tickets** et **1 à valider · 1 bloqué · 1 en cours · 1 terminé**. Les questions des agents apparaissent à part, dans un badge **1 question**. La mention **tickets chargés** signale une liste partielle.
 
 Un ticket **fermé** dans la source sans exécution est compté séparément d’un ticket **terminé** après revue.
 
@@ -23,7 +23,7 @@ Un ticket **fermé** dans la source sans exécution est compté séparément d�
 
 - Choisissez **Plein écran** pour agrandir **Tickets**, puis **Réduire** pour retrouver le partage. Passez directement de l’onglet **Tickets** à **Suivi**. Vos filtres, votre recherche et le brouillon du chat sont conservés.
 - Si les onglets sont indisponibles, **Retour à la discussion** rouvre **Suivi** depuis le panneau latéral. Ce panneau ne propose pas de plein écran.
-- Filtrez par **À décider**, **Bloqués**, **En pause** ou **Arrêtés**. Dans **Rechercher**, saisissez un titre, un numéro, une étape ou un nom d’agent. Pour élargir les résultats, choisissez **Tous**, effacez la recherche et utilisez **Charger plus de tickets** si la liste est partielle.
+- Filtrez par **À décider**, **Bloqués**, **En pause** ou **Arrêtés**. **À décider** regroupe les spécifications **À valider** et les **Questions** des agents, que la colonne **Étape** distingue. Dans **Rechercher**, saisissez un titre, un numéro, une étape ou un nom d’agent. Pour élargir les résultats, choisissez **Tous**, effacez la recherche et utilisez **Charger plus de tickets** si la liste est partielle.
 - Ouvrez une carte ou une ligne pour consulter la fiche. Le crayon **Modifier le ticket** ouvre [l’éditeur du ticket](tickets.md). Pour consulter plusieurs sessions du projet, partez de **Détails du projet** dans la barre latérale.
 
 ## Ce que reçoit la conversation principale
@@ -36,7 +36,9 @@ Une fois le suivi chargé, fermer son onglet n’interrompt pas cet ajout aux me
 
 Dans la fiche, **Description** rappelle le besoin. Sous **Spécification**, la **Preuve** contient la proposition de l’agent. **Preuve v2** correspond à sa deuxième version. **Passage 2** désigne la deuxième tentative de l’étape. Dépliez la preuve pour lire le rapport complet.
 
-**Valider** autorise le développement. Si un critère manque, choisissez **Demander une correction**, écrivez une demande précise et cliquez sur **Envoyer**. Si la cible a changé pendant la saisie, fermez la fenêtre, actualisez et relisez la preuve avant de décider.
+Les [questions des agents](questions.md) et les [demandes de Codex](attentes.md) apparaissent dans **Suivi**, indépendamment du ticket sélectionné. Les échanges d’explication restent dans la vue de l’agent.
+
+Avec le [réglage initial](projet.md), ouvrez **Relire la spécification** pour voir la version complète. **Valider** autorise le développement. Si un critère manque, choisissez **Demander une correction**, écrivez une demande précise et cliquez sur **Envoyer**. Si la cible a changé pendant la saisie, fermez la fenêtre, actualisez et relisez la preuve avant de décider.
 
 Avec plusieurs spécialistes, dépliez **Contributions reçues**. **2/4** signifie que deux des quatre contributions ont abouti. Lisez la preuve de chaque mission. Si **Redemander** est proposé pour une contribution terminée ou bloquée, indiquez ce qu’il faut reprendre. Les autres contributions sont conservées. Vous ne pouvez pas redemander une contribution pendant la rédaction de la synthèse ni après sa validation. Si une synthèse était déjà prête à valider, attendez celle qui intégrera la contribution corrigée.
 

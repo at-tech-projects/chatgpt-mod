@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
-import { checks, development, review } from "../turns.ts"
+import { checks, development, review, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator, fakeTrackers } = await import("@chatgpt-mod/sdk/testing")
@@ -104,13 +104,13 @@ test("two tickets with four specialists share two slots, retain scope after rest
         const input = subject(j) + "-" + String(j)
         expect(synthesis.text.includes(input)).toBe(subject(i) === subject(j))
       }
-      await current.finish(synthesis.threadId, "Synthèse " + subject(i))
+      await current.finish(synthesis.threadId, specification("Synthèse " + subject(i)))
     })
     expect(sim.server.turns).toHaveLength(10)
     expect(sim.trees.active()).toEqual([])
     expect(sim.trees.released).toHaveLength(10)
     expect(current.core.composer.draft.get()).toBe("Brouillon intact")
-    expect(current.panel().textContent).toContain("Décision requise")
+    expect(current.panel().textContent).toContain("Spécification à valider")
   } finally {
     await current.close()
   }
@@ -154,11 +154,11 @@ test("an offline restart collects a missed completion without starting or approv
     await ui.press("Lancer")
     const spec = callAt(sim, 0)
     await ui.close()
-    sim.server.finish(spec.threadId, "Plan enregistré")
+    sim.server.finish(spec.threadId, specification("Plan enregistré"))
     offline = true
     ui = await open(sim, parent)
-    expect(ui.panel().textContent).toContain("Décision requise")
-    expect(ui.find("Valider").hasAttribute("disabled")).toBe(true)
+    expect(ui.panel().textContent).toContain("Spécification à valider")
+    expect(ui.find("Relire la spécification").hasAttribute("disabled")).toBe(true)
     expect(sim.trees.active()).toHaveLength(0)
     expect(sim.server.turns).toHaveLength(1)
     offline = false
@@ -215,19 +215,20 @@ test("steering only one specialist, replacing its proof and validating a single 
     await click(tab.getByRole("button", { name: "Retour à l’orchestration" }))
     const stale = await ui.finish(callAt(sim, 1).threadId, "Critères initiaux")
     await ui.finish(callAt(sim, 0).threadId, "Périmètre stable")
-    await ui.finish(callAt(sim, 2).threadId, "Synthèse initiale")
+    await ui.finish(callAt(sim, 2).threadId, specification("Synthèse initiale"))
     await ui.press("Redemander une contribution · Validation")
     await send("Correction demandée", "Préciser les pertes réseau")
     expect(callAt(sim, 3).text).toContain("Préciser les pertes réseau")
     await ui.emit(stale)
     expect(sim.server.turns).toHaveLength(4)
     expect(ui.panel().textContent).not.toContain("Valider")
+    expect(ui.panel().textContent).not.toContain("Relire la spécification")
     await ui.finish(callAt(sim, 3).threadId, "Critères révisés")
     const second = callAt(sim, 4)
     expect(second.text).toContain("Critères révisés")
     expect(second.text).toContain("Périmètre stable")
     expect(second.text).not.toContain("Critères initiaux")
-    await ui.finish(second.threadId, "Nouvelle synthèse")
+    await ui.finish(second.threadId, specification("Nouvelle synthèse"))
     await ui.press("Valider")
     const dev = callAt(sim, 5)
     expect(dev.readOnly).not.toBe(true)
@@ -290,7 +291,7 @@ test.each(["start", "approve"])(
       await ui.press("Créer la session encadrée")
       if (stage === "approve") {
         await ui.press("Lancer")
-        await ui.finish(callAt(sim, 0).threadId, "Synthèse ancienne")
+        await ui.finish(callAt(sim, 0).threadId, specification("Synthèse ancienne"))
       }
       const client = fromOtherWindow(trackers)
       const [ticket] = (await Effect.runPromise(client.list())).tickets
@@ -322,7 +323,7 @@ test("a ticket on a later page survives a restart and closure blocks the next au
     await ui.close()
     ui = await open(sim, parent)
     await ui.press(/En cours sur page deux/u)
-    await ui.finish(callAt(sim, 0).threadId, "Cadrage")
+    await ui.finish(callAt(sim, 0).threadId, specification("Cadrage"))
     await ui.press("Valider")
     const dev = callAt(sim, 1)
     const client = fromOtherWindow(trackers)

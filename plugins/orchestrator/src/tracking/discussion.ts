@@ -1,4 +1,4 @@
-import { openTracker, Sessions, trackerSourceKey } from "@chatgpt-mod/sdk"
+import { openTracker, sessionAtRest, Sessions, trackerSourceKey } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { opaqueReference } from "../progress/proof.ts"
@@ -19,7 +19,9 @@ const stage = (item: TicketProgress) => {
     case "done":
       return "terminé, tests réussis et revue validée, sans fusion"
     case "waiting":
-      return "spécification à valider ou à corriger"
+      return item.questions
+        ? "réponse attendue dans Suivi, ouvrir la question de l’agent"
+        : "spécification à valider ou à corriger"
     case "active":
       return item.phase + " en cours"
     case "ready":
@@ -122,7 +124,7 @@ export const discuss = (
   Effect.gen(function* () {
     const sessions = yield* Sessions
     const root = yield* sessions.read(chatId)
-    if (root.id !== chatId || root.parentThreadId !== null || root.status.type !== "idle")
+    if (root.id !== chatId || root.parentThreadId !== null || !sessionAtRest(root.status))
       return yield* Effect.fail("Session indisponible.")
     const page = yield* Effect.result(firstPage(root.projectId ?? root.cwd, selected))
     const context = page._tag === "Success" ? snapshot(boards, page.success) : "Suivi indisponible."

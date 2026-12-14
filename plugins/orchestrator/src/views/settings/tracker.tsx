@@ -16,6 +16,12 @@ import { useState } from "react"
 import { SpecialistCount } from "../../batch/workflow.ts"
 import { type BoardProps, type PanelProps, sourceKey } from "../model.ts"
 import { ErrorMessage, line, muted, stack, surface } from "../presentation.tsx"
+import {
+  CoordinationModel,
+  type CoordinationProps,
+  useCoordinationModels,
+} from "./coordination.tsx"
+import { Policies, usePolicies } from "./policies.tsx"
 
 type Kind = TrackerSource["kind"]
 
@@ -148,9 +154,10 @@ const Stepper = ({ value, change, disabled }: CountProps) => (
 interface AgentsProps {
   readonly count: CountProps
   readonly budget: CountProps
+  readonly coordination: CoordinationProps
 }
 
-const Agents = ({ count, budget }: AgentsProps) => (
+const Agents = ({ count, budget, coordination }: AgentsProps) => (
   <SettingsSection title="Agents">
     <SettingsRow
       label="Spécialistes du cadrage"
@@ -162,6 +169,7 @@ const Agents = ({ count, budget }: AgentsProps) => (
       description="Le parent doit être protégé pour déléguer."
       control={<Stepper {...budget} />}
     />
+    <CoordinationModel {...coordination} />
   </SettingsSection>
 )
 
@@ -196,15 +204,20 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
   const [repo, setRepo] = useState(initialRepo)
   const [value, change] = useState(concurrency)
   const [count, setCount] = useState(specialists)
+  const policies = usePolicies(view)
+  const models = useCoordinationModels(board)
+  const { coordination, setCoordination, changed: policiesChanged } = policies
   const next: TrackerSource = kind === "github" ? { kind, repo: repo.trim() } : { kind }
   const valid = validSource(next)
   const changed =
+    policiesChanged ||
     count !== specialists ||
     value !== concurrency ||
     kind !== source.kind ||
     (kind === "github" && repo.trim() !== initialRepo)
   const save = () => {
-    if (count === 0 && specialists === 0) board.configure(next, value)
+    if (policiesChanged) board.configure(next, value, count, policies.value)
+    else if (count === 0 && specialists === 0) board.configure(next, value)
     else board.configure(next, value, count)
   }
   return (
@@ -213,7 +226,9 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
       <Agents
         count={{ value: count, change: setCount, disabled: busy }}
         budget={{ value, change, disabled: busy }}
+        coordination={{ value: coordination, change: setCoordination, models, disabled: busy }}
       />
+      <Policies {...policies} disabled={busy} />
       <ErrorMessage error={view.error} />
       <Actions busy={busy} changed={changed} valid={valid} reset={reset} save={save} />
     </div>
@@ -225,7 +240,15 @@ export const TrackerSettings = ({ board }: BoardProps) => {
   const [reset, setReset] = useState(0)
   return (
     <Settings
-      key={[sourceKey(view), view.concurrency, view.specialists ?? 0, reset].join("/")}
+      key={[
+        sourceKey(view),
+        view.concurrency,
+        view.specialists ?? 0,
+        view.approval,
+        view.compaction,
+        view.coordination,
+        reset,
+      ].join("/")}
       board={board}
       view={view}
       reset={() => {

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { ChatItem } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { development, review } from "../turns.ts"
+import { development, review, specification } from "../turns.ts"
 import { fixture, ticket } from "./fixture.ts"
 
 const one = ticket("1")
@@ -27,10 +27,10 @@ const testing = async () => {
   const f = fixture()
   const batch = await Effect.runPromise(f.open())
   await Effect.runPromise(batch.start([one]))
-  f.finish("spec")
+  f.finish(specification("spec"))
   await Effect.runPromise(batch.reconcile)
   await Effect.runPromise(batch.read)
-  await Effect.runPromise(batch.act(one, "approve"))
+  await Effect.runPromise(batch.act(one, "reviewed"))
   f.options.head = revision
   f.finish(development(revision))
   await Effect.runPromise(batch.reconcile)

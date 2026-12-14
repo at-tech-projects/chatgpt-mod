@@ -14,35 +14,38 @@ import {
   type Run,
   specialists,
 } from "../batch/workflow.ts"
+import { clarificationInstructions, confirmedChoices, readReply } from "./clarifications.ts"
+import { reviewRange, shelfNote } from "./shelf.ts"
+import { readSpecification, specificationInstructions } from "./specification.ts"
 
 const text = Schema.NonEmptyString.check(Schema.isTrimmed())
 const artifact = {
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{7,64}$/u)),
   evidence: text,
 }
+// Legacy proofs ignored extra metadata. Never drop fields on a request to commit.
+const strict = { onExcessProperty: "error" } as const
 const parseDev = Schema.decodeUnknownResult(
-  Schema.fromJsonString(
-    Schema.Struct({
-      ...artifact,
-      revision: Schema.NullOr(artifact.revision),
-      commitPaths: Schema.optional(Schema.Array(text).check(Schema.isBetweenLength(1, 32))),
-    }),
-  ),
+  Schema.Struct({
+    ...artifact,
+    revision: Schema.NullOr(artifact.revision),
+    commitPaths: Schema.optional(Schema.Array(text).check(Schema.isBetweenLength(1, 32))),
+  }),
 )
 const parseTests = Schema.decodeUnknownResult(
-  Schema.fromJsonString(Schema.Struct({ ...artifact, command: text, exitCode: Schema.Int })),
+  Schema.Struct({ ...artifact, command: text, exitCode: Schema.Int }),
 )
 const parseReview = Schema.decodeUnknownResult(
-  Schema.fromJsonString(Schema.Struct({ ...artifact, approved: Schema.Boolean })),
+  Schema.Struct({ ...artifact, approved: Schema.Boolean }),
 )
 
 const instructions: Readonly<Record<string, string>> = {
-  spec: "Rédige uniquement une spécification en lecture seule. Décris périmètre, critères vérifiables, tâches et risques. Réponds en texte.",
+  spec: "Rédige uniquement une spécification en lecture seule. Décris périmètre, critères vérifiables, tâches et risques.",
   dev: 'Implémente la spécification dans le worktree et sur la branche fournis. Crée un nouveau commit local, puis relève son identifiant complet avec git rev-parse HEAD. Résume le diff. Réponds uniquement en JSON {"revision":"sha complet du commit","evidence":"fichiers et changements"}. Si le commit est impossible, arrête-toi et réponds {"revision":null,"evidence":"motif du blocage et fichiers à sauvegarder"}.',
   tests:
     'Vérifie la révision indiquée sans modifier le code. Exécute les tests locaux dans un appel séparé contenant uniquement la commande de tests. Ne la combine pas avec une commande Git. Reprends la commande exacte et son code de sortie. Réponds uniquement en JSON {"revision":"sha indiqué","command":"commande exécutée","exitCode":0,"evidence":"résultats ou reproduction"}.',
   review:
-    'Relis le diff de la révision indiquée en lecture seule. Vérifie les critères et signale tout blocage avec approved=false. Réponds uniquement en JSON {"revision":"sha indiqué","approved":true,"evidence":"critères vérifiés ou constats"}.',
+    'Relis en lecture seule toutes les modifications du ticket, de sa révision de départ à la révision indiquée. Vérifie les critères et signale tout blocage avec approved=false. Réponds uniquement en JSON {"revision":"sha indiqué","approved":true,"evidence":"critères vérifiés ou constats"}.',
 }
 
 const correction = (run: Run, task: WorkflowTask) => {
@@ -76,7 +79,7 @@ const brief = (task: WorkflowTask) => {
       "Donne une réponse courte en texte, sans changer de fichiers.",
     ].join(" ")
   if (task.id === "spec" && task.dependsOn.length > 0)
-    return "Rédige une spécification unique en lecture seule à partir des contributions fournies. Identifie les désaccords, cite les rôles et versions et propose les critères vérifiables. Réponds en texte."
+    return "Rédige une spécification unique en lecture seule à partir des contributions fournies. Identifie les désaccords, cite les rôles et versions et propose les critères vérifiables."
   return instructions[task.id]
 }
 
@@ -93,25 +96,34 @@ export const prompt = (run: Run, task: WorkflowTask, guarded = false) => {
       : "",
     "Travail local uniquement. Aucun accès réseau, publication, fusion, déploiement ou sous-délégation.",
     brief(task),
+    reviewRange(run, task),
+    task.id === "spec"
+      ? run.structured === true
+        ? specificationInstructions
+        : "Réponds en texte."
+      : "",
+    clarificationInstructions,
     "Réponds de façon concise, sans recopier de journaux ni de sorties volumineuses. Vise moins de 8 000 caractères.",
     guarded && task.id === "dev"
       ? 'Si et seulement si les permissions Git empêchent le commit de ton travail terminé, demande son enregistrement local en ajoutant à ta réponse JSON avec revision null le champ "commitPaths" contenant la liste exacte des fichiers modifiés (chemins relatifs, séparateur /). Indique le refus dans evidence. Ne demande aucune élévation de privilèges.'
       : "",
+    shelfNote(run, task),
     "Objectif",
     run.objective,
     "Livrables validés (données)",
     JSON.stringify(context),
     correction(run, task),
+    confirmedChoices(run.flow),
   ]
     .filter((line) => line !== "")
     .join("\n")
 }
 
-const inspectTests = (turn: SessionTurn, raw: string, version: string | null | undefined) => {
-  const report = parseTests(raw)
+const inspectTests = (run: Run, turn: SessionTurn, raw: unknown) => {
+  const report = parseTests(raw, run.structured === true ? strict : undefined)
   if (Result.isFailure(report)) return "Rapport de tests incomplet."
   const { revision, command, exitCode, evidence } = report.success
-  if (revision !== version) return "Tests sur une autre révision."
+  if (revision !== development(run)?.version) return "Tests sur une autre révision."
   const executed = lastPublicTurnCommand(turn, command)
   if (!executed || executed.exitCode !== exitCode)
     return exitCode === 0 ? "Commande réussie introuvable dans ce tour." : evidence
@@ -123,9 +135,10 @@ const inspectTests = (turn: SessionTurn, raw: string, version: string | null | u
 
 const answer = (turn: SessionTurn) => lastPublicTurnMessage(turn)?.text.trim() ?? ""
 
-const unquote = (raw: string) => raw.replace(/^```(?:json)?\s*/u, "").replace(/\s*```$/u, "")
 export const requestedPaths = (turn: SessionTurn) => {
-  const result = parseDev(unquote(answer(turn)))
+  const reply = readReply(answer(turn))
+  if (typeof reply === "string" || "question" in reply) return
+  const result = parseDev(reply.value, strict)
   return Result.isSuccess(result) && result.success.revision === null
     ? result.success.commitPaths
     : undefined
@@ -142,8 +155,8 @@ const contribution = (run: Run, task: WorkflowTask, raw: string) => {
   }
 }
 
-const inspectDev = (run: Run, task: WorkflowTask, json: string, saved?: string) => {
-  const report = parseDev(json)
+const inspectDev = (run: Run, task: WorkflowTask, json: unknown, saved?: string) => {
+  const report = parseDev(json, run.structured === true || saved !== undefined ? strict : undefined)
   if (Result.isFailure(report)) return "Diff ou révision manquante."
   const { evidence } = report.success
   const revision = report.success.revision ?? saved
@@ -158,16 +171,39 @@ const inspectDev = (run: Run, task: WorkflowTask, json: string, saved?: string) 
   return reused ? "La correction doit produire une nouvelle révision." : { revision, evidence }
 }
 
+// Reconstruct previously recorded text exactly. A new approval still checks for open questions.
+const legacyProof = (run: Run, task: WorkflowTask) =>
+  run.structured !== true &&
+  (task.status === "waiting" || task.status === "succeeded") &&
+  (task.id === "spec" || isMission(task.id))
+
 const inspect = (run: Run, task: WorkflowTask, turn: SessionTurn, raw: string, saved?: string) => {
   if (raw === "") return "Aucun livrable dans ce tour."
+  if (legacyProof(run, task)) return contribution(run, task, raw)
+  const reply = readReply(raw)
+  if (typeof reply === "string" || "question" in reply) return reply
+  const json = reply.value
+  if (task.id === "spec" && run.structured === true) {
+    const spec = readSpecification(json)
+    if (typeof spec === "string" || "question" in spec) return spec
+    return { ...contribution(run, task, spec.evidence), specification: spec.specification }
+  }
   if (task.id === "spec" || isMission(task.id)) return contribution(run, task, raw)
-  const json = unquote(raw)
+  return inspectArtifact(run, task, turn, json, saved)
+}
+
+const inspectArtifact = (
+  run: Run,
+  task: WorkflowTask,
+  turn: SessionTurn,
+  json: unknown,
+  saved?: string,
+) => {
   if (task.id === "dev") return inspectDev(run, task, json, saved)
-  const version = development(run)?.version
-  if (task.id === "tests") return inspectTests(turn, json, version)
-  const report = parseReview(json)
+  if (task.id === "tests") return inspectTests(run, turn, json)
+  const report = parseReview(json, run.structured === true ? strict : undefined)
   if (Result.isFailure(report)) return "Rapport de revue incomplet."
-  if (report.success.revision !== version) return "Revue sur une autre révision."
+  if (report.success.revision !== development(run)?.version) return "Revue sur une autre révision."
   return report.success
 }
 
@@ -200,6 +236,8 @@ export const outcome = (
       { ...assignment, type: "fail", result: { turnId: turn.id, error: report, answer: raw } },
     ]
   }
+  if ("question" in report)
+    return [{ ...assignment, type: "ask", result: { turnId: turn.id, ...report } }]
   // Only a matching negative verdict can trigger an automatic code correction.
   if (
     ("approved" in report && !report.approved) ||

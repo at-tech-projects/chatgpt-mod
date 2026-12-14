@@ -3,21 +3,28 @@ import { Badge, Button, cssVar, Icon } from "@chatgpt-mod/ui"
 
 import type { AgentFeed } from "../../agent/focus.ts"
 import { focusedAttempt, type Target } from "../../agent/target.ts"
-import type { Board } from "../../tracking/board.ts"
 import { Markdown } from "../markdown.tsx"
-import { agentName, stateLabel } from "../model.ts"
+import { agentName, type BoardProps, type PanelProps, stateLabel } from "../model.ts"
 import { between, ErrorMessage, heading, line, pane, secondary, stack } from "../presentation.tsx"
-import { Controls, ticketWarning } from "./actions.tsx"
+import { Controls, TicketSaves, ticketWarning } from "./actions.tsx"
+import { QuestionPanel } from "./question-panel.tsx"
 import { Timeline } from "./timeline.tsx"
 
-interface AgentProps {
-  readonly board: Board
+interface AgentProps extends BoardProps {
   readonly focus: Target
   readonly live: AgentFeed
   readonly onReturn: () => void
 }
 
-const attemptState = ({ active, proof, stopping }: ReturnType<typeof focusedAttempt>) => {
+const attemptState = ({
+  active,
+  proof,
+  stopping,
+  pending,
+  acknowledged,
+}: ReturnType<typeof focusedAttempt>) => {
+  if (acknowledged) return "Réponse enregistrée"
+  if (pending) return "Question en attente"
   if (active) return "En cours"
   if (proof) return stateLabel[proof.step.state]
   return stopping === true ? "Arrêt en cours" : "Lecture seule"
@@ -109,15 +116,42 @@ const AgentTitle = ({
   </div>
 )
 
+const Activity = ({
+  attemptView,
+  live,
+  focus,
+}: Pick<AgentProps, "live" | "focus"> & { attemptView: ReturnType<typeof focusedAttempt> }) => {
+  const { active, proof } = attemptView
+  if (active) return <Feed {...live} />
+  if (!proof || proof.step.evidence === "") return null
+  return (
+    <>
+      <Timeline {...proof.progress} phase={focus.phase} detail="" steps={[proof.step]} />
+      {live.items.length > 0 && <Feed {...live} status="ready" />}
+    </>
+  )
+}
+
+type Active = NonNullable<ReturnType<typeof focusedAttempt>["active"]>
+
+// Saves sit in the flow. The sticky header keeps only the actions.
+const ActiveNotes = ({ board, view, active }: PanelProps & { active: Active }) => (
+  <>
+    <div style={secondary}>
+      Utilisez « Préciser à l’agent » pour le guider. La saisie de Codex reste reliée au parent.
+    </div>
+    <ErrorMessage error={ticketWarning(active)} />
+    <TicketSaves board={board} view={view} {...active} />
+  </>
+)
+
 export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
   const view = useReadable(board.view)
   const attemptView = focusedAttempt(view, focus)
-  const { active, proof } = attemptView
+  const { active, pending } = attemptView
   const { chatId, ticketId, missionId, jobId, agentId, phase, attempt } = focus
   const key = JSON.stringify([chatId, ticketId, missionId, jobId, agentId, phase, attempt])
-  const hasProof = proof !== undefined && proof.step.evidence !== ""
   const name = active ? agentName(active.progress) : null
-  const showFeed = active !== undefined || (hasProof && live.items.length > 0)
   return (
     <section key={key} aria-label="Détail de l’agent" style={{ ...pane, scrollPaddingTop: 100 }}>
       <header style={{ position: "sticky", top: 0, zIndex: 1, background: cssVar("surface") }}>
@@ -125,23 +159,35 @@ export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
           <Button icon="arrow-left" variant="ghost" onClick={onReturn}>
             Retour à l’orchestration
           </Button>
-          {active && <Controls board={board} view={view} missionId={focus.missionId} {...active} />}
+          {active && (
+            <Controls
+              board={board}
+              view={view}
+              missionId={focus.missionId}
+              {...active}
+              saves={false}
+            />
+          )}
         </div>
       </header>
       <div style={{ ...column, gap: 16 }}>
         <AgentTitle name={name} state={attemptState(attemptView)} focus={focus} />
-        {active && (
-          <div style={secondary}>
-            Utilisez « Préciser à l’agent » pour le guider. La saisie de Codex reste reliée au
-            parent.
+        {active && <ActiveNotes board={board} view={view} active={active} />}
+        {(active ?? pending) && <ErrorMessage error={view.error} />}
+        {attemptView.acknowledged && (
+          <div style={stack}>
+            <strong>Décision transmise à la mission</strong>
+            <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {attemptView.acknowledged.answer}
+            </div>
+            <span style={secondary}>
+              Ce passage est clos. Retrouvez la suite dans le suivi du ticket.
+            </span>
+            <Button onClick={onReturn}>Voir la suite dans Suivi</Button>
           </div>
         )}
-        {active && <ErrorMessage error={ticketWarning(active)} />}
-        {active && <ErrorMessage error={view.error} />}
-        {hasProof && (
-          <Timeline {...proof.progress} phase={focus.phase} detail="" steps={[proof.step]} />
-        )}
-        {showFeed && <Feed {...live} status={hasProof ? "ready" : live.status} />}
+        {pending && <QuestionPanel board={board} view={view} {...pending} inAgent />}
+        <Activity attemptView={attemptView} live={live} focus={focus} />
       </div>
     </section>
   )

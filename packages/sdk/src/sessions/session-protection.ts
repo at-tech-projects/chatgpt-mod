@@ -3,28 +3,24 @@ import { Effect, Schema, Semaphore } from "effect"
 import { Id } from "../agents/agent-scope.ts"
 import {
   type Action,
-  type GuardOperation,
-  parseGuardOptions,
+  type AgentRequestOptions,
   Result,
   type SessionProtection,
   type WorktreeTurn,
 } from "./guard-options.ts"
 import { checkDiscussion, checkTarget } from "./guard-target.ts"
-import { SessionError, type Sessions } from "./sessions.ts"
+import {
+  checks,
+  requestOptions,
+  failure,
+  inFlight,
+  recycling,
+  refused,
+  type Reservation,
+} from "./protection-checks.ts"
+import type { SessionError, Sessions } from "./sessions.ts"
 
 type Service = Sessions["Service"]
-type Check = "protection" | "createProtected" | "createGuarded" | "resumeGuarded"
-// The selected level constrains the next check. It never authorizes a send by itself.
-type Reservation = {
-  owners: number
-  level?: SessionProtection["status"]
-  checks: Semaphore.Semaphore
-}
-
-const failure = (reason: SessionError["reason"], message: string) =>
-  Effect.fail(new SessionError({ reason, message }))
-
-const refused = failure("invalid", "Opération interdite sur le parent réservé.")
 const route = Symbol("provisionRoute")
 type Routed = Service & {
   readonly [route]?: (id: string) => Effect.Effect<"native" | "turn" | "guarded", SessionError>
@@ -43,59 +39,6 @@ export const provisionRoute = (service: Routed, id: string) => {
   })
 }
 
-const matchesLevel = (method: Check, status: SessionProtection["status"]) =>
-  method === "protection" ||
-  status === "blocked" ||
-  status === (method === "createProtected" ? "protected" : "guarded")
-
-// Keep only in-flight identities. An older success must not supersede a refusal or a failed check.
-const checks = (service: Service, reservations: Map<string, Reservation>) => {
-  const pending = new Map<string, symbol>()
-  const revoke = (id: string) => {
-    pending.delete(id)
-  }
-  const check =
-    (method: Check, strict = true): GuardOperation =>
-    (id, options) =>
-      Effect.suspend(() => {
-        if (!Schema.is(Id)(id)) return failure("invalid", "Invalid chat id")
-        const operation = service[method]
-        if (!operation) return refused
-        const reservation = reservations.get(id)
-        if (reservation && strict) reservation.level = "blocked"
-        const token = Symbol("protection")
-        pending.set(id, token)
-        return parseGuardOptions(options).pipe(
-          Effect.mapError(
-            () =>
-              new SessionError({ reason: "invalid", message: "Invalid guarded session options" }),
-          ),
-          Effect.flatMap((parsed) => operation(id, parsed)),
-          Effect.flatMap((result) => {
-            if (pending.get(id) !== token || reservations.get(id) !== reservation)
-              return failure("unavailable", "Stale protection check")
-            if (!Schema.is(Result)(result))
-              return failure("incompatible", "Invalid protection result")
-            if (!matchesLevel(method, result.status))
-              return failure("incompatible", "Unexpected protection level")
-            const created =
-              (method === "createProtected" || method === "createGuarded") &&
-              result.status !== "blocked"
-            if (created ? result.chatId === id : result.chatId !== id)
-              return failure("incompatible", "Unexpected protection target")
-            if (reservation && strict && !created) reservation.level = result.status
-            return Effect.succeed(result)
-          }),
-          Effect.ensuring(
-            Effect.sync(() => {
-              if (pending.get(id) === token) revoke(id)
-            }),
-          ),
-        )
-      })
-  return { check, revoke }
-}
-
 const reserve =
   (
     service: Service,
@@ -109,6 +52,7 @@ const reserve =
           const reservation = reservations.get(id) ?? {
             owners: 0,
             checks: Semaphore.makeUnsafe(1),
+            provisioning: 0,
           }
           reservation.owners++
           reservations.set(id, reservation)
@@ -166,12 +110,16 @@ const provisioning = (
   return { [route]: select, spawnChild: spawn }
 }
 
+interface Provisioners {
+  readonly provisionWithoutParentTurn?: Service["requestAgent"] | undefined
+  readonly guardedProvision?: Service["requestAgent"] | undefined
+}
+
 const reservedActions = (
   service: Service,
   reservations: Map<string, Reservation>,
   protection: Service["protection"],
-  provisionWithoutParentTurn?: Service["requestAgent"],
-  guardedProvision?: Service["requestAgent"],
+  { provisionWithoutParentTurn, guardedProvision }: Provisioners,
 ) => {
   const reserved = <A>(id: string, send: (status: SessionProtection["status"]) => Action<A>) => {
     const current = reservations.get(id)
@@ -189,14 +137,19 @@ const reservedActions = (
       ),
     )
   }
-  const provision = (id: string) =>
-    reserved(id, (status) => {
-      if (status === "guarded" && service.createGuarded && guardedProvision)
-        return guardedProvision(id)
-      return status === "protected" && provisionWithoutParentTurn && !service.spawnChild
-        ? provisionWithoutParentTurn(id)
-        : refused
-    })
+  const provision = (id: string, options?: AgentRequestOptions) =>
+    Effect.suspend(() =>
+      inFlight(
+        reservations.get(id),
+        reserved(id, (status) => {
+          if (status === "guarded" && service.createGuarded && guardedProvision)
+            return guardedProvision(id, options)
+          return status === "protected" && provisionWithoutParentTurn && !service.spawnChild
+            ? provisionWithoutParentTurn(id, options)
+            : refused
+        }),
+      ),
+    )
 
   const worktree =
     (start: WorktreeTurn, readOnly: boolean): WorktreeTurn =>
@@ -233,13 +186,8 @@ export const withSessionProtection = (
   const { check, revoke } = checks(service, reservations)
   const inspect = check("protection", false)
   const { startWorktreeTurn: write, startReadOnlyWorktreeTurn: read, createGuardedAt } = service
-  const { worktree, provision } = reservedActions(
-    service,
-    reservations,
-    inspect,
-    provisionWithoutParentTurn,
-    guardedProvision,
-  )
+  const provisioners = { provisionWithoutParentTurn, guardedProvision }
+  const { worktree, provision } = reservedActions(service, reservations, inspect, provisioners)
   const guard = reservationGuard(reservations)
   return {
     ...service,
@@ -251,6 +199,7 @@ export const withSessionProtection = (
       createGuardedAt: checkTarget(createGuardedAt, (id) => reservations.has(id)),
     }),
     ...(service.resumeGuarded && { resumeGuarded: check("resumeGuarded") }),
+    ...(service.recycleGuarded && { recycleGuarded: recycling(reservations, check) }),
     ...(write && { startWorktreeTurn: worktree(write, false) }),
     ...(read && { startReadOnlyWorktreeTurn: worktree(read, true) }),
     requireDelegation: reserve(service, reservations, revoke),
@@ -259,7 +208,12 @@ export const withSessionProtection = (
     }),
     startTurn: (id, text, options) => guard(id, () => service.startTurn(id, text, options)),
     steerTurn: (id, turnId, text) => guard(id, () => service.steerTurn(id, turnId, text)),
-    requestAgent: (id) => guard(id, () => service.requestAgent(id), provision(id)),
+    // Capture the reservation when the request is built, like the other sends.
+    requestAgent: (id, options) =>
+      Effect.andThen(
+        requestOptions(options),
+        guard(id, () => service.requestAgent(id, options), provision(id, options)),
+      ),
     resume: (id, options) =>
       Effect.andThen(
         Effect.sync(() => {

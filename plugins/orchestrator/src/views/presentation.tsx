@@ -1,6 +1,7 @@
 import { Button, cssVar, Icon, SegmentedControl } from "@chatgpt-mod/ui"
 import { type CSSProperties, useState } from "react"
 
+import { sessionCapacity } from "../batch/places.ts"
 import {
   canDelegate,
   type TicketProgress,
@@ -161,7 +162,7 @@ const Capacity = ({
 )
 
 const GuardActions = ({ board, view }: PanelProps) => {
-  const [capacity, setCapacity] = useState("Codex")
+  const [capacity, setCapacity] = useState(String(sessionCapacity))
   const local = board.localGuard
   if (!local)
     return (

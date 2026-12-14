@@ -1,4 +1,9 @@
-import type { AppServer, Worktrees } from "@chatgpt-mod/sdk"
+import {
+  type AppServer,
+  AppServerError,
+  type GuardedSessionOptions,
+  type Worktrees,
+} from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
 import { type LocalGuard, localGuards } from "../../src/sessions/guard-config.ts"
@@ -7,7 +12,8 @@ import { child, thread } from "./threads.ts"
 
 export const userModel = "gpt-6.3-astra"
 export const source = { ...thread, id: "origin", sessionId: "origin", model: userModel }
-export const parent = { ...thread, sessionId: thread.id, model: userModel }
+// The built-in provider without openai_base_url: the request starts with the tool output.
+export const parent = { ...thread, sessionId: thread.id, model: userModel, modelProvider: "openai" }
 export const v2 = { model: userModel, hidden: false, multiAgentVersion: "v2" }
 export const v1 = { id: "picker-id", model: "coordinator", hidden: false, multiAgentVersion: "v1" }
 export const turn = {
@@ -40,7 +46,18 @@ const hookFlags = Schema.decodeUnknownSync(
   }),
 )
 
-export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.windows) => {
+export const fixture = (
+  sourceCwd = source.cwd,
+  guard: LocalGuard = localGuards.windows,
+  receipts?: ReadonlyMap<
+    string,
+    {
+      readonly options?: GuardedSessionOptions
+      readonly coordination?: string
+      readonly channel?: "instructions"
+    }
+  >,
+) => {
   const sends: string[] = []
   const calls: [string, unknown][] = []
   const state = {
@@ -55,7 +72,17 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
     catalog: new Map<string, unknown>([["", { data: [v2, v1], nextCursor: null }]]),
     titleReply: {} as unknown,
     turnReply: { turn } as unknown,
+    /** Replies to the next turn/start calls, before turnReply. */
+    replies: [] as unknown[],
+    /** History of a started turn by id. A missing entry reads as completed. */
+    history: new Map<string, unknown>(),
+    lastTurn: "",
+    unsubscribeReply: { status: "unsubscribed" } as unknown,
     concurrentModel: undefined as string | undefined,
+    /** Effective configuration returned by config/read, or undefined for a failed request. */
+    config: { openai_base_url: null } as Record<string, unknown> | undefined,
+    /** Number of the next thread/turns/list requests that fail, like a history not saved yet. */
+    unsavedHistory: 0,
   }
   const sent = (method: string) => calls.filter(([name]) => name === method).map(([, p]) => p)
   const selectedThread = (params: unknown) => {
@@ -71,8 +98,20 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
     const { threadId } = selection(params)
     if (threadId === parent.id) state.parent.model = state.concurrentModel ?? settings(params).model
     sends.push(threadId)
-    return state.turnReply
+    const reply = state.replies.shift() ?? state.turnReply
+    const started = Schema.decodeUnknownOption(
+      Schema.Struct({ turn: Schema.Struct({ id: Schema.String }) }),
+    )(reply)
+    if (started._tag === "Some") state.lastTurn = started.value.turn.id
+    return reply
   }
+  const latest = () => ({
+    data: [
+      state.history.get(state.lastTurn) ?? { ...turn, id: state.lastTurn, status: "completed" },
+    ],
+    nextCursor: null,
+    backwardsCursor: null,
+  })
   const host: Worktrees["Service"] = {
     execute: () =>
       Effect.succeed(
@@ -108,40 +147,57 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
       sandbox: { type: "readOnly", networkAccess: false },
     }
   }
+  const replies: Record<string, (params: unknown) => unknown> = {
+    "model/list": (params) => state.catalog.get(page(params).cursor ?? ""),
+    "thread/name/set": () => state.titleReply,
+    "turn/start": start,
+    "thread/unsubscribe": () => state.unsubscribeReply,
+    "thread/turns/list": latest,
+    "thread/revert": () => ({}),
+    "config/read": () => ({ config: state.config, origins: {} }),
+  }
   const server: AppServer["Service"] = {
     request: (method, params) =>
-      Effect.sync(() => {
-        calls.push([method, params])
-        state.onRequest?.(method)
-        if (method === "model/list") return state.catalog.get(page(params).cursor ?? "")
-        if (method === "thread/name/set") return state.titleReply
-        if (method === "turn/start") return start(params)
-        if (method === "thread/settings/update") {
-          state.parent.model = settings(params).model
-          return {}
-        }
-        if (method === "thread/start" || method === "thread/resume") return open(params)
-        const selected = selectedThread(params)
-        if (method === "thread/read") return { thread: selected }
-        if (method === "hooks/list")
-          return {
-            data: [
-              {
-                cwd: selected.cwd,
-                errors: [],
-                warnings: [],
-                hooks: Array.from({ length: state.copies }, () => state.hook),
-              },
-            ],
-          }
-        sends.push(method)
-        throw new Error("Unexpected request " + method)
-      }),
+      Effect.suspend(() =>
+        (method === "config/read" && state.config === undefined) ||
+        (method === "thread/turns/list" && state.unsavedHistory-- > 0)
+          ? Effect.fail(new AppServerError({ method, message: "Unavailable" }))
+          : Effect.sync(() => {
+              calls.push([method, params])
+              state.onRequest?.(method)
+              const simple = replies[method]
+              if (simple) return simple(params)
+              if (method === "thread/settings/update") {
+                state.parent.model = settings(params).model
+                return {}
+              }
+              if (method === "thread/start" || method === "thread/resume") return open(params)
+              const selected = selectedThread(params)
+              if (method === "thread/read") return { thread: selected }
+              if (method === "hooks/list")
+                return {
+                  data: [
+                    {
+                      cwd: selected.cwd,
+                      errors: [],
+                      warnings: [],
+                      hooks: Array.from({ length: state.copies }, () => state.hook),
+                    },
+                  ],
+                }
+              sends.push(method)
+              throw new Error("Unexpected request " + method)
+            }),
+      ),
     notifications: () => Effect.void,
     interceptRequests: () => Effect.die("Unexpected interceptor"),
   }
   return {
-    service: makeSessions(server, undefined, { worktrees: host, guard }),
+    service: makeSessions(server, undefined, {
+      worktrees: host,
+      guard,
+      ...(receipts && { saved: (id: string) => Effect.succeed(receipts.get(id)) }),
+    }),
     state,
     sends,
     sent,

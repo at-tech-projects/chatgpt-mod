@@ -4,6 +4,7 @@ import {
   openAgentJobs,
   openStorage,
   type PluginContext,
+  type SavedChangesView,
   Sessions,
   type SessionWorkflow,
   type Storage,
@@ -13,19 +14,27 @@ import {
 import { Effect, Schema, type Scope, Semaphore } from "effect"
 
 import { matchesWork, type Target } from "../agent/target.ts"
-import { opaqueReference } from "../progress/proof.ts"
-import { progress } from "../progress/ticket.ts"
+import { progress, waitingOnOwner } from "../progress/ticket.ts"
 import { canDelegate, type TicketAction, type TicketProgress } from "../tracking/board.ts"
-import { type Context as BatchContext, checkedCommit, decide, reconcile } from "./decisions.ts"
-import { schedule } from "./schedule.ts"
-import { type Problem, type Work, explain, loadBatch, sourceKey, stale } from "./store.ts"
-import { SpecialistCount, currentTask, treeKey } from "./workflow.ts"
+import type { Context as BatchContext } from "./context.ts"
+import { decide, reconcile } from "./decisions.ts"
+import { checkedCommit, schedule } from "./schedule.ts"
+import {
+  type Override,
+  type Problem,
+  type Work,
+  explain,
+  loadBatch,
+  sourceKey,
+  stale,
+} from "./store.ts"
+import { type Run, SpecialistCount, currentTask, treeKey } from "./workflow.ts"
 
 type Services = Sessions | Storage | PluginContext | SessionWorkflow | Scope.Scope
 type Command = Effect.Effect<void, string>
 interface Batch {
   readonly read: Effect.Effect<readonly TicketProgress[], string>
-  readonly start: (tickets: readonly TrackerTicket[]) => Command
+  readonly start: (tickets: readonly TrackerTicket[], override?: Override) => Command
   readonly act: (
     ticket: TrackerTicket,
     action: TicketAction,
@@ -35,6 +44,8 @@ interface Batch {
     target?: Target,
   ) => Command
   readonly reconcile: Command
+  /** Read-only view of a save of a ticket of this chat. */
+  readonly inspect: (ticketId: string, revision: string) => Effect.Effect<SavedChangesView, string>
 }
 
 const scopeOf = (sessions: Sessions["Service"], chatId: string) =>
@@ -66,14 +77,32 @@ const describe = (trees: AgentWorktrees, item: Work) => {
         ? row
         : {
             ...row,
-            ...(opaqueReference.test(agent) && {
-              displayDetail: "En attente de la libération du worktree de l’agent précédent.",
-            }),
-            detail: "En attente de la libération du worktree de l’agent " + agent + ".",
+            ...waitingOnOwner(agent),
           },
     ),
   )
 }
+
+// Saves belong to the development key of the ticket.
+const inspectWith =
+  (snapshot: ReturnType<typeof loadBatch>, trees: AgentWorktrees): Batch["inspect"] =>
+  (ticketId, revision) =>
+    snapshot.pipe(
+      Effect.mapError(explain),
+      Effect.flatMap((journal) => {
+        const work = journal.current().find((item) => item.id === ticketId)
+        if (!work) return Effect.fail(stale)
+        return trees
+          .inspectSaved(treeKey(work.run, "dev"), revision)
+          .pipe(
+            Effect.mapError((error) =>
+              error === "Worktree · Unsupported" || error === "Worktree · InvalidRequest"
+                ? "Cette version de chatgpt-mod ne sait pas afficher une sauvegarde."
+                : error,
+            ),
+          )
+      }),
+    )
 
 const bind = (
   snapshot: ReturnType<typeof loadBatch>,
@@ -90,11 +119,11 @@ const bind = (
     ),
     Effect.mapError(explain),
   )
-  const start = (tickets: readonly TrackerTicket[]) =>
+  const start: Batch["start"] = (tickets, override) =>
     execute((context) =>
       Effect.gen(function* () {
         if (context.assertTickets) yield* context.assertTickets(tickets, "reserve")
-        yield* context.add(tickets)
+        yield* context.add(tickets, override)
       }),
     )
   const act: Batch["act"] = (ticket, action, note = "", expectedRevision, missionId, target) => {
@@ -107,7 +136,8 @@ const bind = (
             return yield* Effect.fail(stale)
           if (target && !matchesWork(target, context.scope, work, missionId))
             return yield* Effect.fail(stale)
-          if (action !== "stop" && action !== "pause") {
+          // Integration concerns reviewed code. A later edit or closure of the ticket does not block it.
+          if (!["stop", "pause", "integrate", "dropSaved"].includes(action)) {
             if (work.version !== ticket.version || ticket.state !== "open")
               return yield* Effect.fail(stale)
             if (context.assertTickets) yield* context.assertTickets([work])
@@ -117,7 +147,7 @@ const bind = (
       action === "resume" ? ticket.id : undefined,
     )
   }
-  return { read, start, act, reconcile: execute(reconcile) }
+  return { read, start, act, reconcile: execute(reconcile), inspect: inspectWith(snapshot, trees) }
 }
 
 const guardDeliveries = (current: BatchContext): BatchContext => {
@@ -133,13 +163,28 @@ const guardDeliveries = (current: BatchContext): BatchContext => {
   }
   return { ...guarded, commit: checkedCommit(guarded) }
 }
+const checkResources = (sessions: Sessions["Service"], scope: AgentScope, trees: AgentWorktrees) =>
+  protection(sessions, scope).pipe(
+    Effect.tap(() =>
+      trees.available.pipe(
+        Effect.filterOrFail(Boolean, () => "Accès aux worktrees du projet non confirmé."),
+      ),
+    ),
+  )
+
+type BatchResources = Pick<
+  BatchContext,
+  "trees" | "evidence" | "onAssigned" | "assertTickets" | "bases" | "coordination"
+>
+
 export const openBatch = (
   chatId: string,
   source: TrackerSource,
   concurrency: number,
-  resources: Pick<BatchContext, "trees" | "evidence" | "onAssigned" | "assertTickets">,
+  resources: BatchResources,
   projectId: string,
   specialists = 0,
+  approval: NonNullable<Run["approval"]> = "review",
 ): Effect.Effect<Batch, string, Services> =>
   Effect.gen(function* () {
     if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 12)
@@ -154,14 +199,14 @@ export const openBatch = (
     const storage = yield* openStorage(scope)
     const jobs = yield* openAgentJobs(scope)
     const { trees } = resources
-    const check = protection(sessions, scope).pipe(
-      Effect.tap(() =>
-        trees.available.pipe(
-          Effect.filterOrFail(Boolean, () => "Accès aux worktrees du projet non confirmé."),
-        ),
-      ),
+    const check = checkResources(sessions, scope, trees)
+    const snapshot = loadBatch(
+      storage,
+      sourceKey(source),
+      check.pipe(Effect.asVoid),
+      specialists,
+      approval,
     )
-    const snapshot = loadBatch(storage, sourceKey(source), check.pipe(Effect.asVoid), specialists)
     const mutex = yield* Semaphore.make(1)
     const execute = (operation: Operation, retryTicket?: string) =>
       Effect.gen(function* () {
@@ -174,6 +219,7 @@ export const openBatch = (
           jobs,
           usage: storage.usage,
           guarded: level === "guarded",
+          concurrency,
         }
         const context = guardDeliveries(current)
         yield* operation(context)

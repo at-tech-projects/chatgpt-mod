@@ -1,8 +1,14 @@
 import type { AgentJob, AgentScope, WorkflowTask } from "@chatgpt-mod/sdk"
 
 import { sourceKey, type Work } from "../batch/store.ts"
-import { jobId, labels, requiresReadOnly, type Run } from "../batch/workflow.ts"
-import { agentProgress, canDelegate, type TrackingView } from "../tracking/board.ts"
+import { isMission, jobId, labels, requiresReadOnly, type Run } from "../batch/workflow.ts"
+import {
+  agentProgress,
+  canDelegate,
+  type AgentQuestion,
+  type TicketProgress,
+  type TrackingView,
+} from "../tracking/board.ts"
 export type Target = {
   readonly jobId: string
   readonly projectId: string
@@ -16,10 +22,25 @@ export type Target = {
   readonly attempt: number
   readonly title: string
 }
-const activeTask = (view: TrackingView, ticketId: string, missionId?: string) => {
-  const progress = view.progress.find((p) => p.id === ticketId)
-  if (progress?.state !== "active" || progress.stopping === true) return
-  return agentProgress(progress, missionId)
+const waitingStep = (progress: TicketProgress, question: AgentQuestion) => {
+  const { taskId } = question
+  const label = labels[taskId] ?? taskId
+  const step = isMission(taskId)
+    ? progress.missions?.find((item) => item.id === taskId)
+    : progress.steps.find((item) => item.label === label)
+  if (step?.state !== "waiting" || step.label !== label) return
+  return step.attempt === question.attempt && assigned(step, question) ? step : undefined
+}
+
+const assignedStep = (progress: TicketProgress, missionId?: string) => {
+  if (progress.state === "waiting") {
+    const question = progress.questions?.find((item) => item.taskId === missionId)
+    if (question) return waitingStep(progress, question)
+  }
+  const task = agentProgress(progress, missionId)
+  if (task?.state !== "active") return
+  const step = task.steps.find((item) => item.label === task.phase && item.state === "active")
+  return step && assigned(step, task) ? step : undefined
 }
 
 const assigned = (
@@ -40,19 +61,19 @@ export const targetOf = (
 ): Target | undefined => {
   if (view.protectedSession?.chatId !== chatId || !canDelegate(view.protectedSession)) return
   const ticket = view.tickets.find((t) => t.id === ticketId)
-  const task = activeTask(view, ticketId, missionId)
-  if (!task || task.agentId === undefined || task.jobId === undefined || task.agentId === chatId)
+  const progress = view.progress.find((item) => item.id === ticketId)
+  if (!progress || progress.stopping === true || !eligibleTicket(ticket, progress.ticketVersion))
     return
-  const step = task.steps.find((s) => s.label === task.phase && s.state === "active")
-  if (!eligibleTicket(ticket, task.ticketVersion) || !step || !assigned(step, task)) return
+  const step = assignedStep(progress, missionId)
+  if (step?.agentId === undefined || step.jobId === undefined || step.agentId === chatId) return
   return {
     source: sourceKey(view.source),
     ticketVersion: ticket.version,
     chatId,
     projectId: view.projectId,
     ticketId,
-    agentId: task.agentId,
-    jobId: task.jobId,
+    agentId: step.agentId,
+    jobId: step.jobId,
     ...(missionId !== undefined && { missionId }),
     phase: step.label,
     attempt: step.attempt,
@@ -98,19 +119,42 @@ const inContext = (view: TrackingView, focus: Target) =>
   canDelegate(view.protectedSession) &&
   view.projectId === focus.projectId &&
   sourceKey(view.source) === focus.source
+// A regular task can start with an unqualified focus and then ask a question.
+const focusedQuestion = (view: TrackingView, focus: Target, source: TicketProgress) => {
+  if (source.state !== "waiting") return
+  const question = source.questions?.find(
+    (item) => assigned(item, focus) && item.attempt === focus.attempt,
+  )
+  if (!question) return
+  const missionId = focus.missionId ?? question.taskId
+  const target = targetOf(view, focus.chatId, focus.ticketId, missionId)
+  return target && question.taskId === missionId && sameAttempt(target, { ...focus, missionId })
+    ? { question, target }
+    : undefined
+}
+
+const acknowledgedAnswer = (source: TicketProgress, focus: Target) =>
+  source.answers?.find((item) => assigned(item, focus))
+const sameStep = (
+  step: { label: string; attempt: number; agentId?: string; jobId?: string },
+  focus: Target,
+) => step.label === focus.phase && step.attempt === focus.attempt && assigned(step, focus)
+const focusTicket = (view: TrackingView, focus: Target) =>
+  view.tickets.find((entry) => entry.id === focus.ticketId && entry.version === focus.ticketVersion)
 export const focusedAttempt = (view: TrackingView, focus: Target) => {
   if (!inContext(view, focus)) return {}
-  const ticket = view.tickets.find((entry) => entry.id === focus.ticketId)
-  if (!ticket || ticket.version !== focus.ticketVersion) return {}
+  const ticket = focusTicket(view, focus)
+  if (!ticket) return {}
   const source = view.progress.find((entry) => entry.id === focus.ticketId)
   if (source?.ticketVersion !== focus.ticketVersion) return {}
   if (source.stopping === true) return { stopping: true }
+  const acknowledged = acknowledgedAnswer(source, focus)
+  if (acknowledged) return { acknowledged }
+  const pending = focusedQuestion(view, focus, source)
+  if (pending) return { pending: { ...pending, ticket, progress: source } }
   const progress = agentProgress(source, focus.missionId)
   if (!progress) return {}
-  const step = progress.steps.find(
-    (entry) =>
-      entry.label === focus.phase && entry.attempt === focus.attempt && assigned(entry, focus),
-  )
+  const step = progress.steps.find((entry) => sameStep(entry, focus))
   if (!step) return {}
   if (step.state !== "active") return { proof: { progress, step } }
   if (sameAttempt(targetOf(view, focus.chatId, focus.ticketId, focus.missionId), focus))

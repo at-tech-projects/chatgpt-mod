@@ -128,6 +128,7 @@ export const fixture = (storage = fakeStorage()) => {
           branch: key,
           head: options.head,
           base: bases.get(agentId) ?? options.head,
+          origin: bases.get(agentId) ?? options.head,
         })
   const trees: AgentWorktrees = {
     available: Effect.sync(() => options.authorized),
@@ -143,6 +144,14 @@ export const fixture = (storage = fakeStorage()) => {
     commitReceipt: () => Effect.die("Unexpected receipt"),
     owner: () => Effect.succeed(options.owner || undefined),
     retained: Effect.succeed([]),
+    integrate: () => Effect.die("Unexpected integration"),
+    shelve: () => Effect.succeed(null),
+    features: Effect.succeed(new Set()),
+    checkpoint: () => Effect.die("Unexpected checkpoint"),
+    parkIgnored: () => Effect.succeed(null),
+    inspectSaved: () => Effect.die("Unexpected inspection"),
+    savedChanges: () => Effect.succeed([]),
+    dropSaved: () => Effect.die("Unexpected removal"),
   }
   const open = (concurrency = 3, source?: TrackerSource, assertTickets?: TicketCheck) =>
     openAgentEvidence({ chatId: "A", projectId: options.project }).pipe(

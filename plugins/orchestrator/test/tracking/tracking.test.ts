@@ -4,7 +4,7 @@ import type { WorktreeReply } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect, Schema } from "effect"
 
-import { child } from "../turns.ts"
+import { child, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { testCore, fakeStorage, fakeTrackers } = await import("@chatgpt-mod/sdk/testing")
@@ -182,7 +182,7 @@ test("a completion arriving before the dispatch receipt is observed without refr
         f.service.startTurn(id, text).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
-              f.finish("Cadrage immédiat")
+              f.finish(specification("Cadrage immédiat"))
               notify()
             }),
           ),
@@ -197,7 +197,7 @@ test("a completion arriving before the dispatch receipt is observed without refr
     }
     await create(ui, "Réponse immédiate")
     await click(ui.button("Lancer"))
-    expect(ui.inspect.textContent).toContain("Valider")
+    expect(ui.button("Relire la spécification")).toBeDefined()
     expect(f.calls).toHaveLength(1)
   } finally {
     await ui.close()
@@ -287,6 +287,8 @@ const protectedHost = (
         Effect.sync((): WorktreeReply => {
           if (!f.options.authorized) return { _tag: "Error", code: "PermissionDenied" }
           if (request._tag === "Available") return { _tag: "Available" }
+          if (request._tag === "Integrate" || !("agentId" in request))
+            return { _tag: "Error", code: "InvalidRequest" }
           if (request._tag === "Release") {
             cwds.delete(request.agentId)
             return { _tag: "Released" }
@@ -340,11 +342,16 @@ test("the mounted plugin waits for destruction and keeps the accepted spec when 
   try {
     await create(ui, "Produire le rapport")
     await click(ui.button("Lancer"))
-    f.finish("Rendre un fichier Markdown.")
+    f.finish(specification("Rendre un fichier Markdown."))
     const first = f.calls[0]
     if (!first) throw new Error(ui.inspect.textContent)
     await emit(ui.core, first.agent, first.turn)
-    await click(ui.button("Valider"))
+    await click(ui.button("Relire la spécification"))
+    const dialog = within(document.body).getByRole("dialog", {
+      name: /Spécification · .*Produire le rapport/u,
+    })
+    expect(dialog.textContent).toContain("Rendre un fichier Markdown.")
+    await click(within(dialog).getByRole("button", { name: "Valider" }))
     expect(ui.inspect.textContent).toContain("worktree de l’agent child-1")
     const notify = async (kind: "closed" | "deleted") => {
       await act(async () => {

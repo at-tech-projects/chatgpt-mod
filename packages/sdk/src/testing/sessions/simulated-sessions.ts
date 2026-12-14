@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { sessionAtRest } from "../../sessions/active-turn.ts"
 import {
   SessionError,
   type Sessions,
@@ -24,7 +25,7 @@ const startTurn =
   (id, text) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)
-      if (!item || item.status.type !== "idle" || (strict && state.protectedIds.has(id)))
+      if (!item || !sessionAtRest(item.status) || (strict && state.protectedIds.has(id)))
         return unavailable("Turn refused")
       const turn = state.begin("turn-" + String(state.calls.length + 1), text)
       if (readOnly) state.readOnly.add(id)
@@ -70,8 +71,30 @@ const turnHandlers = (state: State, strict: boolean): Partial<Sessions["Service"
     }),
 })
 
+const resumeChild =
+  (state: State): Sessions["Service"]["resume"] =>
+  (id, options) =>
+    Effect.suspend(() => {
+      const child = state.threads.get(id)
+      if (
+        !child ||
+        child.parentThreadId === null ||
+        child.status.type !== "notLoaded" ||
+        child.ephemeral
+      )
+        return unavailable("Expected an unloaded persistent child")
+      const thread: SessionThread = { ...child, status: { type: "idle" } }
+      state.threads.set(id, thread)
+      return Effect.succeed({
+        thread: options?.excludeTurns === true ? { ...thread, turns: [] } : thread,
+        collaborationMode: null,
+        turnsBackwardsCursor: null,
+        itemsBackwardsCursor: null,
+      })
+    })
 const simulate = (state: State, canProtect: boolean): Partial<Sessions["Service"]> => ({
   ...turnHandlers(state, canProtect),
+  resume: resumeChild(state),
   read: (id) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)
@@ -125,7 +148,8 @@ const finish = (state: State, id: string, result: Result) => {
   }
   state.threads.set(id, {
     ...current,
-    status: { type: "idle" },
+    // Like Codex: a turn that failed at the provider leaves the thread in systemError.
+    status: { type: turn.status === "failed" ? "systemError" : "idle" },
     turns: current.turns.with(current.turns.length - 1, turn),
   })
   return { kind: "turn-completed" as const, threadId: id, turn }
@@ -146,6 +170,12 @@ export const simulatedSessions = (
     },
     thread: state.get,
     threadCapacity: (id: string) => state.capacities.get(id)?.limit,
+    /** Places taken since creation or the last reload, undefined without a limit. */
+    usedPlaces: (id: string) => state.capacities.get(id)?.used,
+    /** Roots reloaded by recycleGuarded, in order. */
+    recycled: state.recycled as readonly string[],
+    /** Coordination catalog and providers. Edit models and failing before the first request. */
+    coordination: state.coordination,
     created: state.created as readonly string[],
     turns: state.calls as readonly Call[],
     steering: state.steers as readonly Call[],

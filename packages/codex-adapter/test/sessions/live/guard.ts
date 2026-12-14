@@ -27,31 +27,43 @@ type Live = Effect.Success<ReturnType<typeof connectProfile>>
 const macos = navigator.platform === "MacIntel"
 const guard = macos ? localGuards.macos : localGuards.windows
 const scoped = (worktrees: Worktrees["Service"]) => ({ worktrees, guard })
+// CI pins the PowerShell edition (Core or Desktop) that the CLI must have used on Windows.
+const edition = Bun.env["CHATGPT_MOD_SESSION_POWERSHELL"] ?? ""
 // Windows denies the write outside the checkout through its ACLs, macOS through Seatbelt.
-const outsideDenied = macos ? "Operation not permitted" : "UnauthorizedAccess"
+const outsideDenied = macos
+  ? /Operation not permitted/u
+  : new RegExp(
+      String.raw`denied UnauthorizedAccessException\s+edition ` + (edition || String.raw`\w+`),
+      "u",
+    )
 const profileConfig = macos ? "" : '[windows]\nsandbox = "unelevated"\n'
 const nullDevice = macos ? "/dev/null" : "NUL"
 
+const entry = (model: string, multiAgentVersion: string | null) => ({
+  id: model,
+  model,
+  displayName: model,
+  hidden: false,
+  multiAgentVersion,
+  supportedReasoningEfforts: [],
+  defaultReasoningEffort: "medium",
+  serviceTiers: [],
+})
+
 // Only catalog discovery is simulated. The CLI still selects tools and creates the child.
-const offlineCatalog = (live: Live): Live => ({
+// Other visible models have no multi-agent version. They can only do the work.
+export const offlineCatalog = (
+  live: Live,
+  v1: readonly string[] = ["offline"],
+  others: readonly string[] = [],
+): Live => ({
   ...live,
   server: {
     ...live.server,
     request: (method, params) =>
       method === "model/list"
         ? Effect.succeed({
-            data: [
-              {
-                id: "offline",
-                model: "offline",
-                displayName: "Offline",
-                hidden: false,
-                multiAgentVersion: "v1",
-                supportedReasoningEfforts: [],
-                defaultReasoningEffort: "medium",
-                serviceTiers: [],
-              },
-            ],
+            data: [...v1.map((model) => entry(model, "v1")), ...others.map((m) => entry(m, null))],
             nextCursor: null,
           })
         : live.server.request(method, params),
@@ -138,7 +150,7 @@ const exercise = (sessions: Service, rootId: string, probe: Probe, live: Live) =
         continue
       }
       if (operation === "edit") expect(result).toContain("Success")
-      if (operation === "outside") expect(result).toContain(outsideDenied)
+      if (operation === "outside") expect(result).toMatch(outsideDenied)
     }
     expect(yield* exists(live.worktree + "/parent-write-probe.tmp")).toBe(true)
     expect(
@@ -251,11 +263,11 @@ export const verifyThreadGuard = Effect.gen(function* () {
     codexHome,
     worktree,
     provider: { ...profile.provider, url: probe.url },
-  }).pipe(Effect.map(offlineCatalog))
+  }).pipe(Effect.map((live) => offlineCatalog(live)))
   const host: Worktrees["Service"] = {
     execute: (request) =>
       Effect.succeed(
-        request.key === "proof"
+        "key" in request && request.key === "proof"
           ? { _tag: "Ready", cwd: worktree, branch: "test", head: "1234567" }
           : { _tag: "Error", code: "Conflict" },
       ),

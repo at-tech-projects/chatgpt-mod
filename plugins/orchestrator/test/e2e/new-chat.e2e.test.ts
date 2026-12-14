@@ -3,6 +3,8 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
+import { specification } from "../turns.ts"
+
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
@@ -47,6 +49,8 @@ test("a project question reaches the root without spawning an agent", async () =
     const [root] = sim.server.created
     if (root === undefined) throw new Error("Missing session")
     expect(callAt(sim, 0).threadId).toBe(root)
+    // Finished agents keep counting toward the limit. Several tickets need more than the default.
+    expect(sim.server.threadCapacity(root)).toBe(48)
     expect(callAt(sim, 0).text).toContain(question)
     expect(sim.trees.accessRequests).toHaveLength(0)
     await ui.finish(root, "Aucun ticket.")
@@ -56,7 +60,7 @@ test("a project question reaches the root without spawning an agent", async () =
       "agent-message",
     ])
     expect(required(ui.core.tabs.tab("orchestrator/ticket")).textContent).toContain(
-      "Ajoutez un ticket",
+      "Le découpage proposé par la racine apparaît ici",
     )
     expect(await ui.core.composer.submit("Bonjour", "chat")).toBe("Bonjour")
   } finally {
@@ -183,8 +187,14 @@ test("launching the suggested ticket keeps it selected for approval in the root"
     if (!dispatch) throw new Error("Missing dispatch")
     await ui.emit({ kind: "turn-completed", threadId, turn: dispatch })
     expect(await ui.core.composer.submit("Sujet actif ?", threadId)).toContain("#2 (sélection)")
-    await ui.finish(callAt(sim, 1).threadId, "Ajouter le CSV.")
-    await click(await actions.findByRole("button", { name: "Valider" }))
+    await ui.finish(callAt(sim, 1).threadId, specification("Ajouter le CSV."))
+    expect(actions.queryByRole("button", { name: "Valider" })).toBeNull()
+    await click(await actions.findByRole("button", { name: "Relire la spécification" }))
+    const dialog = within(document.body).getByRole("dialog", { name: "Spécification · #2 Export" })
+    expect(dialog.textContent).toContain("Ajouter le CSV.")
+    expect(dialog.textContent).toContain("Passage 1")
+    expect(sim.server.turns).toHaveLength(2)
+    await click(within(dialog).getByRole("button", { name: "Valider" }))
     expect(callAt(sim, 2).text).toContain("Ajouter le CSV.")
     expect(callAt(sim, 2).text).toContain("Export")
   } finally {
@@ -234,7 +244,7 @@ test("a conversation during an existing cycle defers the next agent until the re
     await ui.create("Améliorer les exports")
     await ui.press("Lancer")
     const analyst = callAt(sim, 0)
-    await ui.finish(analyst.threadId, "Ajouter le CSV.")
+    await ui.finish(analyst.threadId, specification("Ajouter le CSV."))
     // Native user submission is independent of the plugin's delegation reservation.
     await Effect.runPromise(
       start(root, await ui.core.composer.submit("Quelles sont les étapes ?", root)),
@@ -300,3 +310,45 @@ test("without a local guard the switch stays off and Codex keeps its own send", 
     await ui.close()
   }
 })
+
+test.each([
+  [
+    "Je te propose un ticket **Recherche**. Pour vérifier le résultat :\n- Saisir cafe retrouve Café.\n- Effacer la saisie restitue tout.\n\nÇa te convient ?",
+    false,
+  ],
+  [
+    "## Recherche\n\n**Critères d’acceptation**\n- Saisir cafe retrouve Café.\n- Effacer la saisie restitue tout.",
+    true,
+  ],
+] as const)(
+  "a single proposal reaches both refinement entry points without splitting its checks · %s",
+  async (reply, ready) => {
+    const sim = createCodexSimulator({ allowGuardedSession: true })
+    const ui = await newChat(sim)
+    try {
+      await click(ui.toggle())
+      ui.core.composer.draft.set("Retrouver une note")
+      expect(await ui.core.composer.sendNewChat()).toBe(true)
+      await ui.finish(callAt(sim, 0).threadId, reply)
+      const actions = within(required(ui.core.anchor(Anchors.Composer.Above.id)))
+      await click(actions.getByRole("button", { name: "Déplier le pilotage" }))
+      expect(actions.queryByRole("button", { name: "Créer depuis la réponse" }) !== null).toBe(
+        ready,
+      )
+      const panel = within(required(ui.core.tabs.tab("orchestrator/ticket")))
+      const check = async (node: HTMLElement) => {
+        await click(node)
+        const dialog = within(within(document.body).getByRole("dialog"))
+        const idea = await dialog.findByLabelText("Besoin")
+        expect(idea).toHaveProperty("value", reply.split("\n\nÇa")[0])
+        expect(dialog.queryByText(/Découpage conseillé/u)).toBeNull()
+        await click(dialog.getByRole("button", { name: "Close" }))
+      }
+      await check(await panel.findByRole("button", { name: "Affiner un besoin" }))
+      await check(await actions.findByRole("button", { name: "Affiner un besoin" }))
+      expect(sim.server.created).toHaveLength(1)
+    } finally {
+      await ui.close()
+    }
+  },
+)

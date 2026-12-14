@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import { checks } from "../turns.ts"
+import { checks, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
@@ -139,7 +139,7 @@ test("three tickets and 24 guarded agents retain full evidence and exact commits
         expect(call.text).toContain(JSON.stringify(report(call.title, role.label)))
       }
       branches.set(call.title, call.branch)
-      await ui.finish(call.threadId, sized(report(call.title, "Synthèse")))
+      await ui.finish(call.threadId, sized(specification(report(call.title, "Synthèse"))))
     })
     expect(server.turns).toHaveLength(15)
     expect(trees.active()).toEqual([])

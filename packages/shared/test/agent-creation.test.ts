@@ -48,3 +48,16 @@ test.each([
 ] as const)("creation proof rejects %s", (_reason, items) => {
   expect(createdChild(items, "parent", isRequest)).toBeNull()
 })
+
+test("a request known to the caller lets the single creation call stand alone", () => {
+  expect(createdChild([{ kind: "reasoning" }, spawn], "parent", isRequest, true)).toBe("child")
+  expect(createdChild([request, spawn], "parent", isRequest, true)).toBe("child")
+  for (const items of [
+    [{ kind: "user-message" }, spawn],
+    [spawn, spawn],
+    [spawn, request],
+    [{ ...spawn, receiverThreadIds: ["parent"] }],
+    [],
+  ])
+    expect(createdChild(items, "parent", isRequest, true)).toBeNull()
+})

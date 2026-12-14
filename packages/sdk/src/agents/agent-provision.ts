@@ -3,8 +3,13 @@ import { Effect, Schedule, Schema } from "effect"
 
 import { defineStore, type StorageClient } from "../persistence/storage.ts"
 import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
+import type { AgentRequestOptions } from "../sessions/guard-options.ts"
+import {
+  AGENT_PROVISION_PROMPT,
+  PREVIOUS_AGENT_PROVISION_PROMPTS,
+} from "../sessions/provision-prompt.ts"
 import { provisionRoute } from "../sessions/session-protection.ts"
-import { AGENT_PROVISION_PROMPT, type Sessions, type SessionTurn } from "../sessions/sessions.ts"
+import type { Sessions, SessionTurn } from "../sessions/sessions.ts"
 import { rootAgentScope } from "./agent-queries.ts"
 import { type AgentScope, Id, issue, readyPair, verifyAgent } from "./agent-scope.ts"
 
@@ -14,25 +19,35 @@ const Receipt = Schema.Union([
   Schema.TaggedStruct("Native", { parentId: Id, childId: Schema.NullOr(Id) }),
 ])
 
-// Only history may contain the older prompt. Never send it to the guarded route.
-const legacyPrompt =
+// Only history may contain the older prompts. Never send them to the guarded route.
+const recognizedPrompts = new Set([
+  AGENT_PROVISION_PROMPT,
+  ...PREVIOUS_AGENT_PROVISION_PROMPTS,
   'Call spawn_agent exactly once to create exactly one child with agent_type "default". Omit fork_context. ' +
-  'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
-  "Use no other tools. End your turn immediately after creation. Do not wait for the child."
+    'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
+    "Use no other tools. End your turn immediately after creation. Do not wait for the child.",
+])
 
 const matchesDispatch = (input: SessionTurn["items"][number], guarded: boolean) =>
   (guarded && input.kind === "agent-dispatch") ||
-  (input.kind === "user-message" &&
-    (input.text === AGENT_PROVISION_PROMPT || input.text === legacyPrompt))
+  (input.kind === "user-message" && recognizedPrompts.has(input.text))
+
+// A guarded host can carry the request in the instructions of the turn alone, without any
+// input item. Only the turn returned by requestAgent is read here, and a user turn always
+// holds its message, so an ordinary turn never counts as a request.
+const implicitRequest = (turn: SessionTurn, guarded: boolean) =>
+  guarded && turn.items.every(({ kind }) => kind !== "user-message" && kind !== "agent-dispatch")
+const carried: SessionTurn["items"][number] = { kind: "agent-dispatch", id: "" }
 
 // A failed dispatch is definitive only when the full turn has no sign of a child.
 // Unlike a creation, any agent activity makes the refusal ambiguous.
-const refused = (parentId: string, turn: SessionTurn) => {
+const refused = (parentId: string, turn: SessionTurn, implicit: boolean) => {
   const actions = turn.items.filter(({ kind }) => kind !== "reasoning" && kind !== "agent-message")
-  const [input, call] = actions
+  const steps = implicit ? [carried, ...actions] : actions
+  const [input, call] = steps
   return (
     turn.error === null &&
-    actions.length === 2 &&
+    steps.length === 2 &&
     input?.kind === "agent-dispatch" &&
     call?.kind === "agent-call" &&
     call.tool === "spawnAgent" &&
@@ -43,12 +58,30 @@ const refused = (parentId: string, turn: SessionTurn) => {
   )
 }
 
+// Codex records a spawn_agent call as soon as it runs. A finished turn holding only the
+// request, reasoning or text created no child, whether the provider failed or the model declined.
+const failedWithoutTool = (turn: SessionTurn, guarded: boolean) =>
+  (turn.status === "failed" || turn.status === "completed") &&
+  turn.itemsView === "full" &&
+  (implicitRequest(turn, guarded) || turn.items.some((item) => matchesDispatch(item, guarded))) &&
+  turn.items.every(
+    (item) =>
+      matchesDispatch(item, guarded) || item.kind === "reasoning" || item.kind === "agent-message",
+  )
+
 const confirmedChild = (parentId: string, turn: SessionTurn, guarded: boolean) => {
+  if (failedWithoutTool(turn, guarded)) return Effect.fail(issue("DispatchFailed"))
   if (turn.status !== "completed" || turn.itemsView !== "full")
     return Effect.fail(issue("Unconfirmed"))
-  if (guarded && refused(parentId, turn)) return Effect.fail(issue("SpawnRefused"))
+  const implicit = implicitRequest(turn, guarded)
+  if (guarded && refused(parentId, turn, implicit)) return Effect.fail(issue("SpawnRefused"))
   // Neither a new list entry nor assistant text proves which child this request created.
-  const id = createdChild(turn.items, parentId, (input) => matchesDispatch(input, guarded))
+  const id = createdChild(
+    turn.items,
+    parentId,
+    (input) => matchesDispatch(input, guarded),
+    implicit,
+  )
   return id === null ? Effect.fail(issue("Unconfirmed")) : Effect.succeed(id)
 }
 
@@ -148,13 +181,22 @@ const replay = (
       return yield* nativeChild(server, storage, scope, receipt.childId)
     }
     if (mode === "native" || receipt.turnId === null) return yield* issue("Unconfirmed")
+    // Renewing is safe after a confirmed refusal or a turn that failed before any output.
     return yield* observe(server, storage, scope, receipt.turnId, mode === "guarded").pipe(
       Effect.catchIf(
-        (error) => retryRefused && error.reason === "SpawnRefused",
+        (error) =>
+          error.reason === "DispatchFailed" || (retryRefused && error.reason === "SpawnRefused"),
         () => Effect.succeed(null),
       ),
     )
   })
+
+export interface SpawnOptions {
+  /** Renew after a confirmed refusal. A failure before any output is always renewed. */
+  readonly retryRefused?: boolean
+  /** Coordination model of a guarded root. Without it, the host chooses. */
+  readonly coordinationModel?: AgentRequestOptions["coordinationModel"]
+}
 
 /** Reserve the selected operation before sending. Never switch protocols on an uncertain result. */
 export const spawnAgent = (
@@ -162,9 +204,10 @@ export const spawnAgent = (
   storage: StorageClient,
   scope: AgentScope,
   requestId: string,
-  retryRefused: boolean,
+  { retryRefused = false, coordinationModel }: SpawnOptions = {},
 ) => {
   const parentId = scope.chatId
+  const options = coordinationModel === undefined ? undefined : { coordinationModel }
   const route = provisionRoute(server, parentId)
   return Effect.gen(function* () {
     if (!Schema.is(Id)(requestId)) return yield* issue("InvalidInput")
@@ -189,8 +232,12 @@ export const spawnAgent = (
     }
     const revision = yield* storage.compareAndSet(store, previous, { parentId, turnId: null })
     const turn = yield* server
-      .requestAgent(parentId)
-      .pipe(Effect.mapError(() => issue("Unconfirmed")))
+      .requestAgent(parentId, options)
+      .pipe(
+        Effect.mapError((error) =>
+          issue(error.reason === "invalid" ? "InvalidInput" : "Unconfirmed"),
+        ),
+      )
     yield* storage.compareAndSet(store, revision, { parentId, turnId: turn.id })
     return yield* observe(server, storage, scope, turn.id, mode === "guarded")
   })

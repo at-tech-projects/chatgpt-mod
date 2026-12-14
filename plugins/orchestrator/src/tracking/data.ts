@@ -14,7 +14,7 @@ import type { Board, TrackingView, TicketProgress } from "./board.ts"
 import { saveTicket, archiveTicket } from "./edit-ticket.ts"
 import { defaultPreferences, explain, type projectPreferences } from "./preferences.ts"
 import { projectData, projectRows, type Loader } from "./project-data.ts"
-import { checkTickets } from "./ticket-check.ts"
+import { checkTickets, ticketBases } from "./ticket-check.ts"
 import type { Command, Launch, Location } from "./tracking.ts"
 
 const empty = ({ name, projectId }: Location): TrackingView => ({
@@ -69,14 +69,12 @@ export const stateFor = (location: Location, launch: Launch) => {
     view.set({ ...view.get(), ...change })
   }
   let queued: Command | undefined
+  // Requests made during another operation. Each runs in order and keeps the previous message.
+  const waiting: Command[] = []
   let inBackground = false
-  const run = (work: Command, background = false) => {
-    if (view.get().busy) {
-      if (background) queued = work
-      return
-    }
+  const begin = (work: Command, background: boolean, clear: boolean) => {
     inBackground = background
-    patch({ busy: true, ...(background ? {} : { error: "" }) })
+    patch({ busy: true, ...(clear ? { error: "" } : {}) })
     launch(
       Effect.gen(function* () {
         const result = yield* Effect.result(work)
@@ -84,11 +82,27 @@ export const stateFor = (location: Location, launch: Launch) => {
           busy: false,
           ...(result._tag === "Failure" ? { error: explain(result.failure) } : {}),
         })
+        const ahead = waiting.shift()
+        if (ahead) {
+          begin(ahead, false, false)
+          return
+        }
         const next = queued
         queued = undefined
         if (next) run(next, true)
       }),
     )
+  }
+  const run = (work: Command, background = false) => {
+    if (view.get().busy) {
+      if (background) queued = work
+      return
+    }
+    begin(work, background, !background)
+  }
+  const enqueue = (work: Command) => {
+    if (view.get().busy) waiting.push(work)
+    else begin(work, false, true)
   }
   const progress = (items: readonly TicketProgress[]) => {
     patch({
@@ -97,7 +111,7 @@ export const stateFor = (location: Location, launch: Launch) => {
       summary: describe(items),
     })
   }
-  return { view, patch, run, progress, isBackground: () => inBackground }
+  return { view, patch, run, enqueue, progress, isBackground: () => inBackground }
 }
 
 export type State = ReturnType<typeof stateFor>
@@ -176,6 +190,7 @@ export const dataSource = (state: State, location: Location, prefs: Prefs, reade
       checkTickets(client, prefs, revision, reader, view.get().source, location.chatId),
     ),
   )
+  const bases = check.pipe(Effect.map((client) => ticketBases(client, reader, view.get().source)))
   const load = Effect.gen(function* () {
     const { revision: next, ...settings } = yield* prefs.read
     keepPage = false
@@ -195,6 +210,7 @@ export const dataSource = (state: State, location: Location, prefs: Prefs, reade
     load,
     check,
     validation,
+    bases,
     page,
     reader,
     library,
@@ -214,10 +230,10 @@ export const edits = ({
   prefs: Prefs
   changed: () => void
 }): Pick<Board, "configure" | "create" | "update" | "archive"> => ({
-  configure: (source, limit, specialists = view.get().specialists) => {
+  configure: (source, limit, specialists = view.get().specialists, policies) => {
     run(
       prefs
-        .set(data.revision(), source, limit, specialists)
+        .set(data.revision(), source, limit, specialists, policies)
         .pipe(Effect.andThen(data.load), Effect.andThen(Effect.sync(changed))),
     )
   },

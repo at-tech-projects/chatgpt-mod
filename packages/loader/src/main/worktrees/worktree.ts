@@ -1,24 +1,25 @@
 import { randomBytes } from "node:crypto"
-import { homedir } from "node:os"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 import { type WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 
-import { digest } from "../persistence/digest.ts"
 import { localPath } from "../persistence/local-path.ts"
+import { integrate, ticketBase } from "./branches.ts"
 import { worktreeCommit } from "./commit.ts"
 import {
   absent,
   canonical,
   conflict,
   createDirectory,
+  ownerDigest,
   readReceipt,
   type Receipt,
   remainingDirectory,
   saveReceipt,
   stillOwned,
   storage,
+  ticketDigest,
   unavailable,
 } from "./files.ts"
 import {
@@ -28,10 +29,19 @@ import {
   type Git,
   registration,
   repository,
-  runGit,
   type Target,
   verify,
 } from "./git.ts"
+import {
+  features,
+  isSavedRequest,
+  mutating,
+  ownerOperation,
+  restoreInto,
+  restorePlan,
+  savedRequest,
+  withLineEndings,
+} from "./operations.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
 const invalid = () => "InvalidRequest" as const
@@ -151,17 +161,69 @@ const resume = (lease: Lease, request: WorktreeRequest) =>
     }
   })
 
-const execute = (home: string, run: Git, root: string, request: WorktreeRequest) =>
+type Repository = Effect.Success<ReturnType<typeof repository>>
+
+// Prerequisites only shape the first checkout. A later lease resumes the branch.
+const startAt = (
+  repo: Repository,
+  request: Extract<WorktreeRequest, { _tag: "Acquire" }>,
+  previous: Receipt | null,
+) => {
+  if (previous !== null) return Effect.succeed(previous.head)
+  return request.bases === undefined ? Effect.succeed(repo.head) : ticketBase(repo, request.bases)
+}
+
+// Integration is not bound to an agent. Only a branch created for this ticket qualifies.
+const integrateTicket = (repo: Repository, branch: string, previous: Receipt | null, to: string) =>
+  previous === null ? Effect.fail(conflict()) : integrate(repo, branch, to)
+
+type Operation = Exclude<WorktreeRequest, { _tag: "Available" | "Capabilities" }>
+type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
+interface Fresh {
+  readonly repo: Repository
+  readonly keyed: Repository & { readonly branch: string }
+  readonly file: string
+  readonly lease: (receipt: Receipt) => Lease
+  readonly previous: Receipt | null
+  readonly fresh: Pick<Receipt, "ticket" | "owner" | "repository" | "slot">
+}
+
+// A save that cannot apply is refused before any checkout exists.
+const acquireFresh = ({ repo, keyed, file, lease, previous, fresh }: Fresh, request: Acquire) =>
+  Effect.gen(function* () {
+    const { restore } = request
+    if (restore !== undefined) {
+      if (previous === null) return yield* Effect.fail(invalid())
+      yield* restorePlan(keyed, request, previous.head, restore)
+    }
+    const head = yield* startAt(repo, request, previous)
+    const receipt = { ...fresh, phase: "adding", proof: null, head } as const
+    const created = yield* acquire(lease(receipt), previous)
+    if (restore === undefined) return created
+    const current = yield* readReceipt(file)
+    if (current?.phase !== "active") return yield* Effect.fail(uncertain())
+    return yield* restoreInto(lease(current), request, restore)
+  })
+
+// The lease holder alone can save, restore, park or resume its checkout.
+const forOwner = (lease: Lease, request: Exclude<Operation, { turnId: string }>) =>
+  ownerOperation(lease, request) ?? resume(lease, request)
+
+const execute = (home: string, run: Git, root: string, request: Operation) =>
   Effect.gen(function* () {
     const repo = yield* repository(run, root)
     const { base, records } = yield* storage(home, request._tag === "Acquire")
-    const ticket = digest(root, request.plugin, request.projectId, request.chatId, request.key)
+    const ticket = ticketDigest(root, request)
     const branch = "codex-mod/" + ticket.slice(0, 32)
-    const owner = digest(ticket, request.agentId)
     const file = join(records, ticket + ".json")
     const previous = yield* readReceipt(file)
     if (previous !== null && (previous.ticket !== ticket || previous.repository !== repo.id))
       return yield* Effect.fail(conflict())
+    if (request._tag === "Integrate")
+      return yield* integrateTicket(repo, branch, previous, request.revision)
+    const keyed = { ...repo, branch }
+    if (isSavedRequest(request)) return yield* savedRequest(keyed, previous, request)
+    const owner = ownerDigest(ticket, request.agentId)
     const lease = (receipt: Receipt): Lease => ({
       ...repo,
       receipt,
@@ -170,54 +232,40 @@ const execute = (home: string, run: Git, root: string, request: WorktreeRequest)
       cwd: join(base, receipt.slot, basename(root)),
     })
     if (request._tag === "Acquire" && (previous === null || previous.phase === "released")) {
-      return yield* acquire(
-        lease({
-          ticket,
-          owner,
-          repository: repo.id,
-          slot: randomBytes(16).toString("hex"),
-          phase: "adding",
-          proof: null,
-          head: previous?.head ?? repo.head,
-        }),
-        previous,
-      )
+      const fresh = { ticket, owner, repository: repo.id, slot: randomBytes(16).toString("hex") }
+      return yield* acquireFresh({ repo, keyed, file, lease, previous, fresh }, request)
     }
     if (previous === null) return yield* Effect.fail(conflict())
     if ("turnId" in request) return yield* worktreeCommit(lease(previous), owner, request)
     if (previous.owner !== owner) return yield* Effect.fail(conflict())
-    return yield* resume(lease(previous), request)
+    return yield* forOwner(lease(previous), request)
   })
 
 export const makeWorktreeHandler =
-  (home: string, run: Git) =>
-  (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
-    Effect.gen(function* () {
-      const input = yield* decode(request).pipe(Effect.mapError(invalid))
-      if (input._tag === "Available") return yield* Effect.fail(invalid())
-      if (!localPath(root) || !localPath(home) || basename(resolve(root)) === "")
-        return yield* Effect.fail(invalid())
-      const base = join(home, ".codex", "worktrees")
-      const path = relative(root, base)
-      if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep))
-        return yield* Effect.fail(conflict())
-      return yield* execute(yield* canonical(home), run, yield* canonical(root), input)
-    }).pipe(
-      Effect.uninterruptible,
-      Semaphore.withPermit(lock),
-      Effect.catch((code) => Effect.succeed({ _tag: "Error", code } as const)),
-      Effect.catchDefect(() =>
-        Effect.succeed({
-          _tag: "Error",
-          code:
-            request._tag === "Acquire" || request._tag === "Release" || request._tag === "Commit"
-              ? uncertain()
-              : unavailable(),
-        } as const),
-      ),
-    )
-
-export const handleWorktree = (
-  root: string,
-  request: WorktreeRequest,
-): Effect.Effect<WorktreeReply> => makeWorktreeHandler(homedir(), runGit)(root, request)
+  // The installed host imports the person's line endings. Tests choose explicitly.
+  (home: string, run: Git, { lineEndings = false }: { readonly lineEndings?: boolean } = {}) =>
+    (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
+      Effect.gen(function* () {
+        const input = yield* decode(request).pipe(Effect.mapError(invalid))
+        if (input._tag === "Available") return yield* Effect.fail(invalid())
+        if (input._tag === "Capabilities") return { _tag: "Capabilities", features } as const
+        if (!localPath(root) || !localPath(home) || basename(resolve(root)) === "")
+          return yield* Effect.fail(invalid())
+        const base = join(home, ".codex", "worktrees")
+        const path = relative(root, base)
+        if (!isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep))
+          return yield* Effect.fail(conflict())
+        const repo = yield* canonical(root)
+        const lined = lineEndings ? yield* withLineEndings(run, repo) : run
+        return yield* execute(yield* canonical(home), lined, repo, input)
+      }).pipe(
+        Effect.uninterruptible,
+        Semaphore.withPermit(lock),
+        Effect.catch((code) => Effect.succeed({ _tag: "Error", code } as const)),
+        Effect.catchDefect(() =>
+          Effect.succeed({
+            _tag: "Error",
+            code: mutating.has(request._tag) ? uncertain() : unavailable(),
+          } as const),
+        ),
+      )

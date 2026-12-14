@@ -12,7 +12,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
 import { Layout } from "../../layout.ts"
-import { automationCommand, automationPid, automationRoot } from "./automation.ts"
+import { automationCommand, automationPid, automationRoot, seedFor } from "./automation.ts"
 import { devKeychain, removeFailedAutomationKeychain } from "./keychain.ts"
 import { bundleName, MacCopyError } from "./layout.ts"
 
@@ -218,8 +218,9 @@ interface MacLaunch {
   readonly port: number | undefined
   readonly automation: boolean
   readonly examples: boolean
+  readonly seed?: string
 }
-export const startMac = ({ bundle, official, dev, port, automation, examples }: MacLaunch) =>
+export const startMac = ({ bundle, official, dev, port, automation, examples, seed }: MacLaunch) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -229,6 +230,7 @@ export const startMac = ({ bundle, official, dev, port, automation, examples }: 
       return yield* new MacCopyError({ message: "Refusing a redirected executable" })
     if (automation && !dev) return yield* new MacCopyError({ message: "Automation requires --dev" })
     const { env, loaderLog, profileDir } = yield* prepareEnvironment(dev, official, automation)
+    const seeded = yield* seedFor(seed, automation, env.CODEX_HOME)
     const args = [exe, "--user-data-dir=" + profileDir]
     if (port !== undefined)
       args.push("--remote-debugging-address=127.0.0.1", "--remote-debugging-port=" + String(port))
@@ -257,6 +259,7 @@ export const startMac = ({ bundle, official, dev, port, automation, examples }: 
       mode: automation ? "automation" : env.CHATGPT_MOD_MODE,
       profileDir,
       codexHome: env.CODEX_HOME,
+      seeded,
       injected,
       log,
       port,

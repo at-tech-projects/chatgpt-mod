@@ -46,7 +46,14 @@ test("missing and legacy project settings default to simple without rewriting st
   const { store, prefs } = project()
   expect(Effect.runSync(prefs.read)).toMatchObject({ revision: 0, specialists: 0 })
   Effect.runSync(store.compareAndSet(tracking, 0, legacy))
-  expect(Effect.runSync(prefs.read)).toEqual({ ...legacy, revision: 1, specialists: 0 })
+  expect(Effect.runSync(prefs.read)).toEqual({
+    ...legacy,
+    revision: 1,
+    specialists: 0,
+    approval: "review",
+    compaction: "threshold",
+    coordination: null,
+  })
   expect(Effect.runSync(store.read(tracking))).toEqual({ revision: 1, value: legacy })
 })
 
@@ -57,7 +64,14 @@ test("invalid specialist counts fail on read and cannot overwrite a valid settin
     const error = Effect.runSync(Effect.flip(prefs.set(revision, legacy.source, 1, count)))
     expect(error).toMatchObject({ _tag: "StorageError", code: "InvalidData" })
   }
-  expect(Effect.runSync(prefs.read)).toEqual({ ...legacy, revision, specialists: 4 })
+  expect(Effect.runSync(prefs.read)).toEqual({
+    ...legacy,
+    revision,
+    specialists: 4,
+    approval: "review",
+    compaction: "threshold",
+    coordination: null,
+  })
   for (const specialists of [1, 2.5, 5, "2", null, false]) {
     revision = Effect.runSync(store.compareAndSet(tracking, revision, { ...legacy, specialists }))
     expect(Effect.runSync(Effect.flip(prefs.read)).code).toBe("InvalidData")
@@ -158,5 +172,61 @@ test("the selected ticket keeps its launch settings through synthesis, even with
     expect(callAt(sim, 3).text).toContain("Exporter le rapport")
   } finally {
     await ui.close()
+  }
+})
+
+test("project policies are opt-in, saved together and preserved by unrelated edits", async () => {
+  const { storage, prefs, store } = project()
+  const core = testCore({ storage })
+  core.workspace.projects.set({
+    status: "ready",
+    value: [{ id: "atlas", name: "Atlas", roots: ["/atlas"] }],
+  })
+  const { close } = await core.start(plugin)
+  try {
+    const ui = within(required(core.anchor(Anchors.Settings.Section.id)))
+    const choose = async (label: string, name: string) => {
+      await click(await ui.findByRole("combobox", { name: label }))
+      await click(within(document.body).getByRole("option", { name }))
+    }
+    const save = () => click(ui.getByRole("button", { name: "Enregistrer" }))
+    const approval = "Approbation des spécifications"
+    const compaction = "Compactage du contexte"
+    await choose(approval, "Automatique sous conditions")
+    await choose(compaction, "Après conversion")
+    await click(ui.getByRole("button", { name: "Annuler" }))
+    expect(ui.getByText("Fiche de relecture")).toBeDefined()
+    expect(ui.getByText("Au seuil de 75 %")).toBeDefined()
+    expect(Effect.runSync(prefs.read).revision).toBe(0)
+    await choose(approval, "Manuelle")
+    await choose(compaction, "Sur suggestion")
+    await save()
+    await click(ui.getByRole("button", { name: "Augmenter le nombre de tâches" }))
+    await save()
+    expect(Effect.runSync(prefs.read)).toMatchObject({
+      approval: "manual",
+      compaction: "suggest",
+      concurrency: 4,
+      revision: 2,
+    })
+    await choose(approval, "Automatique sous conditions")
+    await choose(compaction, "Après conversion")
+    await save()
+    expect(Effect.runSync(store.read(tracking)).value).toMatchObject({
+      approval: "automatic",
+      compaction: "after-refinement",
+      concurrency: 4,
+    })
+  } finally {
+    await close()
+  }
+})
+
+test("unknown policy values fail closed on read", () => {
+  const { prefs, store } = project()
+  let revision = 0
+  for (const invalid of [{ approval: "auto" }, { compaction: null }, { compaction: true }]) {
+    revision = Effect.runSync(store.compareAndSet(tracking, revision, { ...legacy, ...invalid }))
+    expect(Effect.runSync(Effect.flip(prefs.read)).code).toBe("InvalidData")
   }
 })

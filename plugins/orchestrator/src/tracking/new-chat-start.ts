@@ -11,13 +11,16 @@ import {
   Panels,
   Sessions,
   Tabs,
+  Workspace,
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
+import { sessionCapacity } from "../batch/places.ts"
 import { discuss, followUp } from "./discussion.ts"
 import type { Hub } from "./hub.ts"
 
 interface NewChatServices {
+  readonly refresh: Effect.Effect<void>
   readonly sessions: Sessions["Service"]
   readonly navigation: ChatNavigation["Service"]
   readonly notices: Notifications["Service"]
@@ -84,12 +87,16 @@ const newChatStart = (
       }
       const title = chatTitle(body)
       const target = { cwd: submission.cwd, model: submission.model, name: title }
-      const created = yield* Effect.result(create(target))
+      const created = yield* Effect.result(
+        create(target, { maxConcurrentThreads: sessionCapacity }),
+      )
       if (created._tag === "Failure") {
         yield* warn("Session encadrée non créée.", created.failure.message)
         return false
       }
       const { chatId } = created.success
+      // A project added from the sidebar may not have reached the debounced workspace yet.
+      yield* services.refresh
       // The board reserves delegation on attach. Only this first user submission precedes it.
       const sent = yield* Effect.result(send(chatId, body))
       if (sent._tag === "Failure") {
@@ -99,7 +106,8 @@ const newChatStart = (
         )
         return false
       }
-      hub.launch(arrive(chatId))
+      // Let the composer acknowledge and clear the accepted submission before routing away.
+      hub.launch(Effect.yieldNow.pipe(Effect.andThen(arrive(chatId))))
       return true
     })
 }
@@ -113,6 +121,7 @@ export const setupNewChat = (hub: Hub, inspector: string) =>
     return newChatStart(
       {
         sessions: yield* Sessions,
+        refresh: (yield* Workspace).refresh,
         navigation: yield* ChatNavigation,
         notices: yield* Notifications,
         tabs: yield* Tabs,

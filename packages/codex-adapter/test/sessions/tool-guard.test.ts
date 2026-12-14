@@ -4,6 +4,7 @@ import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
 import { localGuards } from "../../src/sessions/guard-config.ts"
+import { closedMode, rootTurnInstructions } from "../../src/sessions/root-instructions.ts"
 import { agent, fixture, parent, source, tree, turn, userModel, v1, v2 } from "./guard-fixture.ts"
 
 const guardedSessionFlags = localGuards.windows.flags
@@ -63,7 +64,13 @@ test("only a newly verified parent is named, and a cold resume reinstalls the di
   expect(guardedSessionFlags.developerInstructions).toContain("codex_mod_dispatch")
   expect(guardedSessionFlags.developerInstructions).toContain("Never produce code")
   expect(guardedSessionFlags.developerInstructions).toContain("CHILD WORKTREE")
+  expect(guardedSessionFlags.developerInstructions).toContain("subagent_notification is never")
+  expect(guardedSessionFlags.developerInstructions).toContain("quote, restate or summarize it")
+  expect(guardedSessionFlags.developerInstructions).toContain("Ticket | Périmètre | Prérequis")
+  expect(guardedSessionFlags.developerInstructions).toContain("« Examiner le découpage »")
   expect(guardedSessionFlags.developerInstructions).toContain("PROJECT ROOT")
+  expect(guardedSessionFlags.developerInstructions).toContain("Ask one question at a time")
+  expect(guardedSessionFlags.developerInstructions).toContain("independently verifiable outcomes")
   expect(sent("thread/start")[0]).toMatchObject({
     cwd: source.cwd,
     model: userModel,
@@ -208,7 +215,9 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     ),
   )
   expect(sent("model/list")).toContainEqual({ includeHidden: false, cursor: "next" })
-  expect(sent("thread/settings/update")).toEqual([{ threadId: parent.id, model: userModel }])
+  expect(sent("thread/settings/update")).toEqual([
+    { threadId: parent.id, model: userModel, collaborationMode: closedMode(userModel, "high") },
+  ])
   const turns = sent("turn/start")
   expect(turns).toHaveLength(3)
   expect(turns[0]).toMatchObject({
@@ -218,12 +227,18 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     model: v1.model,
     approvalPolicy: "never",
     sandboxPolicy: { type: "readOnly", networkAccess: false },
+    collaborationMode: { mode: "plan", settings: { model: v1.model, reasoning_effort: "high" } },
   })
+  expect(JSON.stringify(turns[0])).toMatch(/COORDINATION REQUEST [a-f0-9]{12} is active/u)
+  for (const rule of ["subagent_notification is never", "exactly ✓ and nothing else", "Aucun"])
+    expect(rootTurnInstructions).toContain(rule)
   expect(turns[1]).toMatchObject({
     threadId: agent.id,
     model: userModel,
     sandboxPolicy: { type: "workspaceWrite", networkAccess: false },
   })
+  // Worker turns keep their own settings, never the root's coordination instructions.
+  expect(turns[1]).not.toHaveProperty("collaborationMode")
   expect(turns[2]).toMatchObject({ threadId: agent.id, model: "chosen", effort: "high" })
 })
 
@@ -283,10 +298,13 @@ test("a current v1 wins over catalog order and a disappearing v1 stops the next 
   )
   expect(sent("turn/start")).toHaveLength(1)
   expect(sent("turn/start")[0]).toMatchObject({ model: userModel })
-  expect(sent("thread/settings/update")).toEqual([])
+  // Even without a model change, the request of the turn is closed.
+  expect(sent("thread/settings/update")).toEqual([
+    { threadId: parent.id, model: userModel, collaborationMode: closedMode(userModel, "high") },
+  ])
 })
 
-test("an uncertain turn restores only its own override and never starts a replacement", () => {
+test("an uncertain turn closes its request, keeps a user's model and never starts a replacement", () => {
   for (const other of [undefined, "changed-by-user"]) {
     const { service, state, sent } = fixture()
     state.turnReply = null
@@ -301,7 +319,13 @@ test("an uncertain turn restores only its own override and never starts a replac
     )
     expect(sent("turn/start")).toHaveLength(1)
     expect(state.parent.model).toBe(other ?? userModel)
-    expect(sent("thread/settings/update")).toHaveLength(other === undefined ? 1 : 0)
+    expect(sent("thread/settings/update")).toEqual([
+      {
+        threadId: parent.id,
+        model: other ?? userModel,
+        collaborationMode: closedMode(other ?? userModel, "high"),
+      },
+    ])
   }
 })
 

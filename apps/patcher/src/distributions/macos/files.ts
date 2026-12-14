@@ -50,6 +50,15 @@ export const removeInventory = ({
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    // Some runtimes extract read-only folders (r-x). Unlinking a file or removing a folder
+    // needs a writable parent, so every inventoried folder, still the same one, becomes
+    // writable by its owner before anything is removed.
+    const writable = ({ path, ino }: (typeof folders)[number]) =>
+      Effect.gen(function* () {
+        if ((yield* directory(path, device)) !== ino) return yield* changed(path)
+        const mode = (yield* fs.lstat(path)).mode
+        if ((mode & 0o700) !== 0o700) yield* fs.chmod(path, (mode & 0o7777) | 0o700)
+      })
     // Remove the root and its files (including ownership markers) last.
     const empty = ({ path, ino, files }: (typeof folders)[number]) =>
       Effect.gen(function* () {
@@ -63,6 +72,7 @@ export const removeInventory = ({
       })
     const [root, ...nested] = folders
     if (!root) return
+    yield* Effect.forEach(folders, writable, { discard: true })
     const ordered = nested.toReversed()
     for (let i = 0; i < ordered.length; i += 64) {
       const batch = ordered.slice(i, i + 64)

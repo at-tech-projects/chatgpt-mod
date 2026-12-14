@@ -11,7 +11,8 @@ import {
   type WorktreeRequest,
   Worktrees,
 } from "@chatgpt-mod/sdk"
-import { Effect, Schema } from "effect"
+import { Effect, Fiber, Schema } from "effect"
+import { TestClock } from "effect/testing"
 
 import { publishProjectServices } from "../../src/projects/project-services.ts"
 import { makeWorktrees } from "../../src/projects/worktrees.ts"
@@ -238,4 +239,103 @@ test.each([
   const results = await Promise.all(reads.map((_tag) => execute({ ...request, _tag })))
   expect(results).toEqual(reads.map(() => ({ _tag: "Error", code: "Unavailable" }) as const))
   expect(invoked).toHaveLength(5)
+})
+
+test("integration needs its own success and an Acquire forwards reviewed bases unchanged", async () => {
+  const revision = "c".repeat(40)
+  const integrated = { _tag: "Integrated", branch: "main", head: revision } as const
+  const replies = [integrated, ready, { _tag: "Error", code: "Dirty" }, ready]
+  const { execute, invoked } = setup(() => replies.shift())
+  const { agentId: _, ...scope } = request
+  const integrate = { ...scope, _tag: "Integrate", revision } as const
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute(integrate)).toEqual(integrated)
+  expect(await execute(integrate)).toEqual(uncertain)
+  expect(await execute(integrate)).toEqual({ _tag: "Error", code: "Dirty" })
+  const based = { ...request, bases: [revision] }
+  expect(await execute(based)).toEqual(ready)
+  expect(invoked.map(({ payload }) => payload)).toEqual([integrate, integrate, integrate, based])
+})
+
+test("shelving needs its own reply and an ambiguous answer stays unconfirmed", async () => {
+  const shelved = { _tag: "Shelved", saved: null } as const
+  const replies = [shelved, ready, { _tag: "Error", code: "Dirty" }]
+  const { execute } = setup(() => replies.shift())
+  const shelve = { ...request, _tag: "Shelve" } as const
+  expect(await execute(shelve)).toEqual(shelved)
+  expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Unconfirmed" })
+  expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Dirty" })
+})
+
+test("saving waits two minutes before an uncertain answer, short operations thirty seconds", async () => {
+  const { bridge } = fakeBridge({ work: () => new Promise<never>(() => {}) })
+  const service = makeWorktrees({ ...bridge, channels: { ...bridge.channels, worktree: "work" } })
+  const outcomes: Record<string, WorktreeReply> = {}
+  const track = (name: string, input: WorktreeRequest) =>
+    Effect.forkChild(
+      service.execute(input).pipe(
+        Effect.tap((reply) =>
+          Effect.sync(() => {
+            outcomes[name] = reply
+          }),
+        ),
+      ),
+    )
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const shelve = yield* track("shelve", { ...request, _tag: "Shelve" })
+      const check = yield* track("check", { ...request, _tag: "Check" })
+      yield* TestClock.adjust("31 seconds")
+      yield* Fiber.join(check)
+      expect(outcomes).toEqual({ check: { _tag: "Error", code: "Unavailable" } })
+      yield* TestClock.adjust("90 seconds")
+      yield* Fiber.join(shelve)
+      expect(outcomes["shelve"]).toEqual({ _tag: "Error", code: "Unconfirmed" })
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
+})
+
+test("a restore needs the exact save in its reply and waits two minutes", async () => {
+  const revision = "c".repeat(40)
+  const restored = {
+    saved: revision,
+    from: "d".repeat(40),
+    merged: false,
+    paths: ["a.txt"],
+    total: 1,
+    skipped: [],
+    skippedTotal: 0,
+  }
+  const replies = [
+    { ...ready, head: revision, restored },
+    { ...ready, head: revision },
+    { ...ready, head: revision, restored: { ...restored, saved: "e".repeat(40) } },
+    { ...ready, restored },
+  ]
+  const { execute } = setup(() => replies.shift())
+  const restore = { ...request, restore: revision }
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute(restore)).toEqual({ ...ready, head: revision, restored })
+  expect(await execute(restore)).toEqual(uncertain)
+  expect(await execute(restore)).toEqual(uncertain)
+  expect(await execute(request)).toEqual(uncertain)
+})
+
+test("new reads stay repeatable and new writes stay unconfirmed on an ambiguous reply", async () => {
+  const { execute } = setup(() => ({ _tag: "Released" }))
+  const { agentId: _, ...keyed } = request
+  const { key: __, ...scope } = keyed
+  const revision = "c".repeat(40)
+  const unavailable = { _tag: "Error", code: "Unavailable" } as const
+  const uncertain = { _tag: "Error", code: "Unconfirmed" } as const
+  expect(await execute({ ...scope, _tag: "Capabilities" })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "ListSaved" })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "InspectSaved", revision })).toEqual(unavailable)
+  expect(await execute({ ...keyed, _tag: "DropSaved", revision })).toEqual(uncertain)
+  expect(await execute({ ...request, _tag: "Checkpoint" })).toEqual(uncertain)
+  expect(await execute({ ...request, _tag: "ParkIgnored" })).toEqual(uncertain)
+  const answers = setup(() => ({ _tag: "Dropped" }))
+  expect(await answers.execute({ ...keyed, _tag: "DropSaved", revision })).toEqual({
+    _tag: "Dropped",
+  })
 })

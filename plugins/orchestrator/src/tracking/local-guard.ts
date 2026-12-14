@@ -1,6 +1,7 @@
 import { type ConversationState, defineStore, openStorage, type Sessions } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
+import { rememberCapacity, sessionCapacity } from "../batch/places.ts"
 import type { Board } from "./board.ts"
 import type { Command, Follow, Location } from "./tracking.ts"
 
@@ -26,6 +27,16 @@ const reopen = (sessions: Client, id: string, projectId: string) =>
     return proof
   })
 
+type Options = { readonly maxConcurrentThreads: number }
+
+// The scheduler reloads the new session before it runs out of places.
+const remember = (projectId: string, chatId: string, options?: Options) =>
+  options === undefined || options.maxConcurrentThreads === sessionCapacity
+    ? Effect.void
+    : openStorage({ projectId, chatId }).pipe(
+        Effect.flatMap((storage) => rememberCapacity(storage, options.maxConcurrentThreads)),
+      )
+
 export const localGuard = (
   { chatId, projectId }: Location,
   sessions: Client,
@@ -35,7 +46,7 @@ export const localGuard = (
 ): Board["localGuard"] => {
   const create = sessions.createGuarded
   if (!create || chatId === null) return undefined
-  const activate = (resume: boolean, options?: { readonly maxConcurrentThreads: number }) =>
+  const activate = (resume: boolean, options?: Options) =>
     Effect.gen(function* () {
       if (conversation.current.get().chatId !== chatId)
         return yield* Effect.fail("Revenez à la conversation d’origine.")
@@ -53,7 +64,10 @@ export const localGuard = (
         (resume && proof.chatId !== value)
       )
         return yield* Effect.fail("Le contrôle local n’a pas été confirmé. Aucun travail envoyé.")
-      if (!resume) yield* storage.compareAndSet(last, revision, proof.chatId)
+      if (!resume) {
+        yield* storage.compareAndSet(last, revision, proof.chatId)
+        yield* remember(projectId, proof.chatId, options)
+      }
       yield* follow(chatId, proof.chatId)
     }).pipe(
       Effect.mapError((e) =>

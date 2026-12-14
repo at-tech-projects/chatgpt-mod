@@ -3,9 +3,20 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { patchMainEntry } from "../../archive/patch-entry.ts"
 import { AsarFormatError } from "../../errors.ts"
+import { updaterSwitch } from "./layout.ts"
 
 // Bun reports MacIntel on both Apple Silicon and Intel Macs.
 export const isMacOS = navigator.platform === "MacIntel"
+
+const decoder = new TextDecoder()
+// Build 26.1209 minifies the gate to "false"!==a.CODEX_SPARKLE_ENABLED in its main entry.
+const switchGate = new RegExp(
+  String.raw`(["'])false\1\s*!==?\s*[\w$.?]*\b${updaterSwitch}\b|\b${updaterSwitch}\s*!==?\s*(["'])false\2`,
+  "u",
+)
+
+/** True when the main entry still compares the updater switch with "false". */
+export const readsUpdaterSwitch = (entry: string) => switchGate.test(entry)
 
 class MacBundleError extends Schema.TaggedError<
   MacBundleError,
@@ -69,9 +80,13 @@ export const inspectMacArchive = (
   transform: (entry: Uint8Array) => Uint8Array,
 ) =>
   Effect.gen(function* () {
-    const patched = yield* patchMainEntry(bytes, transform)
+    let entry: Uint8Array = new Uint8Array()
+    const patched = yield* patchMainEntry(bytes, (source) => {
+      entry = source
+      return transform(source)
+    })
     if (patched.originalHeaderHash !== headerHash) {
       return yield* new AsarFormatError({ message: "app.asar header does not match Info.plist" })
     }
-    return patched
+    return { ...patched, updaterDisabled: readsUpdaterSwitch(decoder.decode(entry)) }
   })

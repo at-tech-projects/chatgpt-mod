@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
 import type { StorageClient } from "../persistence/storage.ts"
+import { sessionAtRest } from "../sessions/active-turn.ts"
 import type { Sessions, SessionThread } from "../sessions/sessions.ts"
 import { leaseOf } from "../worktrees/agent-workspace.ts"
 
@@ -20,6 +21,7 @@ export class AgentJobError extends Schema.TaggedError<
     "Unavailable",
     "Unconfirmed",
     "SpawnRefused",
+    "DispatchFailed",
     "NotRunning",
     "InvalidInput",
   ]),
@@ -70,6 +72,6 @@ export const verifyAgent = (
   })
 
 export const readyPair = (parent: SessionThread, agent: SessionThread) =>
-  parent.status.type === "idle" &&
+  sessionAtRest(parent.status) &&
   agent.status.type === "idle" &&
   agent.canAcceptDirectInput === true

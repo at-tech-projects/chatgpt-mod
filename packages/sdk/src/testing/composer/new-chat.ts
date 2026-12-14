@@ -24,11 +24,14 @@ export const fakeNewChat = (draft: Writable<string>) => {
    * its own chat), otherwise whether this send was accepted. Concurrent sends are ignored.
    */
   const sendNewChat = (target?: Omit<NewChatSubmission, "text">) =>
-    state.send(() => ({
-      submission: { cwd: SIMULATED_FOLDER, model: null, ...target, text: draft.get() },
-      clear: () => {
-        draft.set("")
-      },
-    })) ?? Promise.resolve("codex" as const)
+    state.send(() => {
+      const text = draft.get()
+      return {
+        submission: { cwd: SIMULATED_FOLDER, model: null, ...target, text },
+        clear: () => {
+          if (draft.get() === text) draft.set("")
+        },
+      }
+    }) ?? Promise.resolve("codex" as const)
   return { claimNewChat, sendNewChat }
 }

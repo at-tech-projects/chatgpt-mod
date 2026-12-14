@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test"
 
-import { SessionError, type SessionEvent, Sessions, watchAutoCompaction } from "@chatgpt-mod/sdk"
+import {
+  SessionError,
+  type SessionEvent,
+  Sessions,
+  watchAutoCompaction,
+  watchCompaction,
+} from "@chatgpt-mod/sdk"
 import { makeTestSessions } from "@chatgpt-mod/sdk/testing"
 import { Deferred, Effect, type Scope } from "effect"
 
@@ -316,4 +322,86 @@ test("invalid settings fail before subscribing", async () => {
     }),
   )
   expect(calls).toEqual([])
+})
+
+test("explicit requests wait for idle without usage, share pending sends and stop with the scope", async () => {
+  const { calls, emit, options, run } = fixture()
+  let closed: ((id: string) => boolean) | undefined
+  await run(
+    Effect.gen(function* () {
+      const first = yield* watchCompaction({
+        ...options,
+        guard: (_, __, explicit) => Effect.succeed(explicit),
+      })
+      const second = yield* watchCompaction(options)
+      closed = first.request
+      emit(busy)
+      expect(first.request(" ")).toBe(false)
+      expect(first.request("operation")).toBe(true)
+      expect(first.request("again")).toBe(false)
+      expect(first.status.get()).toBe("queued")
+      yield* Effect.yieldNow
+      expect(calls).toEqual([])
+      emit(idle)
+      yield* Effect.yieldNow
+      expect(first.status.get()).toBe("pending")
+      expect(second.request("other")).toBe(false)
+      emit(usage(90))
+      emit(done("native", "other"))
+      yield* Effect.yieldNow
+      expect(calls).toEqual(["save operation", "compact A"])
+      emit(done("native"))
+      emit(done("native"))
+      yield* Effect.yieldNow
+      expect(first.status.get()).toBe("idle")
+      expect(calls).toEqual(["save operation", "compact A", "resume native", "resume native"])
+    }),
+  )
+  expect(closed?.("late")).toBe(false)
+})
+
+test("a busy read defers an explicit request and a lost acknowledgement keeps it pending", async () => {
+  let active = true
+  const { calls, emit, options, run } = fixture({
+    read: (id) => Effect.succeed({ ...thread(id), turns: active ? [turn] : [] }),
+    compact: () => Effect.fail(new SessionError({ reason: "unavailable", message: "lost" })),
+  })
+  await run(
+    Effect.gen(function* () {
+      const controller = yield* watchCompaction(options)
+      expect(controller.request("explicit")).toBe(true)
+      yield* Effect.yieldNow
+      expect(controller.status.get()).toBe("queued")
+      expect(calls).toEqual([])
+      active = false
+      emit(idle)
+      yield* Effect.yieldNow
+      expect(calls).toEqual(["save explicit", "unavailable"])
+      expect(controller.status.get()).toBe("pending")
+      expect(controller.request("repeat")).toBe(false)
+      emit(done("engine"))
+      yield* Effect.yieldNow
+      expect(calls).toEqual(["save explicit", "unavailable", "resume engine"])
+    }),
+  )
+})
+
+test("explicit work rechecks the guard and never retries a refused send on idle", async () => {
+  const { calls, emit, options, run } = fixture()
+  await run(
+    Effect.gen(function* () {
+      const controller = yield* watchCompaction({
+        ...options,
+        guard: (_, stage, explicit) => Effect.succeed(explicit && stage === "save"),
+      })
+      emit(usage(90))
+      yield* Effect.yieldNow
+      expect(controller.request("ticket")).toBe(true)
+      yield* Effect.yieldNow
+      emit(idle)
+      yield* Effect.yieldNow
+      expect(calls).toEqual(["save ticket"])
+      expect(controller.status.get()).toBe("idle")
+    }),
+  )
 })

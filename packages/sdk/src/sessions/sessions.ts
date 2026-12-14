@@ -2,7 +2,7 @@ import { Context, type Effect, Schema, type Scope } from "effect"
 
 import type { AppServerResults } from "../chat/app-server.ts"
 import type { ChatItem } from "../chat/conversation.ts"
-import type { SessionGuardOperations } from "./guard-options.ts"
+import type { AgentRequestOptions, SessionGuardOperations } from "./guard-options.ts"
 
 export type SessionStatus =
   | { readonly type: "idle" | "notLoaded" | "systemError" }
@@ -203,11 +203,6 @@ type Action<A> = Effect.Effect<A, SessionError>
 type ThreadRead = { readonly includeTurns?: boolean }
 type ThreadLoad = SessionOptions & { readonly excludeTurns?: boolean }
 
-export const AGENT_PROVISION_PROMPT =
-  'Call spawn_agent exactly once to create exactly one child. Pass only the "message" field. Omit fork_context and all optional arguments. ' +
-  'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
-  "Use no other tools. End your turn immediately after creation. Do not wait for the child."
-
 /** Explicit thread and turn ids, independent of the visible chat. */
 export class Sessions extends Context.Service<
   Sessions,
@@ -257,7 +252,7 @@ export class Sessions extends Context.Service<
     /** Block work on this chat in this host until the last requesting scope closes. */
     readonly requireDelegation: (threadId: string) => Effect.Effect<void, SessionError, Scope.Scope>
     /** Start the fixed provisioning turn. Its receipt alone does not prove child creation. */
-    readonly requestAgent: (threadId: string) => Action<SessionTurn>
+    readonly requestAgent: (threadId: string, options?: AgentRequestOptions) => Action<SessionTurn>
     /** Create a direct native child of a strictly reserved parent without starting a parent turn. */
     readonly spawnChild?: (threadId: string) => Action<string>
     readonly startTurn: (

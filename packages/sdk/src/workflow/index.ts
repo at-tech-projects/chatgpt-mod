@@ -77,7 +77,7 @@ export const createWorkflow = (definition: WorkflowDefinition): WorkflowResult =
   return Result.succeed({ runId, revision: 0, status: "running", tasks, events: [] })
 }
 
-const apply = (state: WorkflowState, event: WorkflowEvent): Tasks | Rejection => {
+const apply = (state: WorkflowState, event: typeof WorkflowEvent.Type): Tasks | Rejection => {
   const { tasks, status } = state
   if (status === "cancelled" || (status === "cancelling" && event.type !== "stopped"))
     return "InvalidTransition"
@@ -105,7 +105,7 @@ const statusAfter = (
   if (event.type === "pause" || (state.status === "paused" && event.type !== "resume"))
     return "paused"
   if (tasks.every((task) => task.status === "succeeded")) return "completed"
-  if (tasks.some((task) => ["running", "stopping", "waiting"].includes(task.status)))
+  if (tasks.some((task) => ["running", "stopping", "input", "waiting"].includes(task.status)))
     return "running"
   return available(tasks).length === 0 ? "blocked" : "running"
 }

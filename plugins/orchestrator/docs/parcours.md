@@ -1,5 +1,7 @@
 # Du premier ticket à la revue en cinq schémas
 
+Les schémas illustrent le mode de relecture initial. En mode automatique, une première proposition complète peut passer au développement sans clic. Les [questions des agents](questions.md) demandent toujours votre intervention.
+
 Suivons deux tickets d’exemple, **#142 Retrouver mon brouillon** et **#143 Rechercher un projet**. Chaque schéma répond à une question que vous pouvez vous poser dans le suivi. Sur le portail, **Agrandir** ouvre le schéma et **Échap** le referme.
 
 ## 1. Où sont mon ticket et mon chat ?
@@ -22,7 +24,7 @@ sequenceDiagram
     S-->>U: Afficher le ticket à sélectionner
 ```
 
-Vous pouvez aussi partir de [Détails du projet](tickets.md) sans ouvrir de chat. Dans la fiche, **Ouvrir une session de pilotage** rejoint une conversation du projet ou en crée une. Depuis [Nouveau chat](index.md), discutez d’abord du besoin, puis choisissez ou créez le ticket. Dans les deux cas, le travail commence avec **Lancer**.
+Vous pouvez aussi partir de [Détails du projet](tickets.md) sans ouvrir de chat. Dans la fiche, **Ouvrir une session de pilotage** rejoint une conversation du projet ou en crée une. Depuis [Nouveau chat](index.md), discutez d’abord du besoin, puis choisissez ou créez le ticket. Dans les deux cas, le cycle du ticket commence avec **Lancer**. Une [exploration en lecture seule](refinement.md) peut disposer de sa propre copie avant ce lancement.
 
 ## 2. Quand apparaît le premier worktree ?
 
@@ -124,7 +126,7 @@ sequenceDiagram
     end
 ```
 
-Une revue défavorable confirmée peut aussi renvoyer le ticket au développement. Chaque tâche admet trois corrections au maximum. Un envoi dont la réception reste incertaine ne déclenche pas de deuxième envoi automatique. Le suivi s’arrête à la revue locale. Vous gardez la main sur la publication, la fusion et la mise en production.
+Une revue défavorable confirmée peut aussi renvoyer le ticket au développement. Chaque tâche admet trois corrections au maximum. Un envoi dont la réception reste incertaine ne déclenche pas de deuxième envoi automatique. Le suivi s’arrête à la revue locale. La fusion dans votre branche de départ attend votre commande **Intégrer**. Vous gardez la main sur la publication et la mise en production.
 
 Dans un long échange, le suivi peut enregistrer un point de reprise quand le chat encadré est au repos et que l’usage connu atteint 75 % de son contexte. Il vérifie la sauvegarde avant de demander à Codex de raccourcir la conversation. Les preuves restent consultables dans le suivi.
 

@@ -19,11 +19,13 @@ import { type Context, Effect, Scope } from "effect"
 import { agentNavigation } from "../agent/focus.ts"
 import { canDelegate, hasAssignment } from "./board.ts"
 import { watch } from "./checkpoint.ts"
+import { watchNativeRequests } from "./native-requests.ts"
 import { createBoard, type Follow, type Launch, type Location } from "./tracking.ts"
 
 type Services =
   | Composer
   | ConversationState
+  | Notifications
   | PluginContext
   | Sessions
   | SessionWorkflow
@@ -37,8 +39,14 @@ export type Hub = Effect.Success<typeof createHub>
 const locate = (id: string) =>
   Effect.gen(function* () {
     const workspace = yield* Workspace
+    const sessions = yield* Sessions
+    let thread = yield* sessions.read(id)
+    if (thread.projectId === null || thread.projectId === undefined) {
+      // Resolve the new chat after navigation before allocating a project-scoped board.
+      yield* workspace.refresh
+      thread = yield* sessions.read(id)
+    }
     const projects = workspace.projects.get()
-    const thread = yield* (yield* Sessions).read(id)
     const projectId = thread.projectId ?? thread.cwd
     if (thread.id !== id || !projectId.trim()) return yield* Effect.fail("Projet introuvable.")
     const match =
@@ -113,7 +121,12 @@ const register =
           if (other.location.projectId !== location.projectId || other.location.chatId === null)
             continue
           const view = other.board.view.get()
-          if (view.busy || view.progress.some((row) => hasAssignment(row))) return true
+          if (
+            view.busy ||
+            view.investigation?.result === null ||
+            view.progress.some((row) => hasAssignment(row))
+          )
+            return true
         }
         return false
       }
@@ -182,9 +195,9 @@ export const createHub = Effect.gen(function* () {
         const openAgent = (ticketId: string, missionId?: string) => {
           launch(agents.show(current.board, chatId, ticketId, missionId))
         }
-        boards.set(
-          new Map(boards.get()).set(chatId, { ...current, board: { ...current.board, openAgent } }),
-        )
+        const nativeRequests = yield* watchNativeRequests(current.board.view, chatId)
+        const board = { ...current.board, openAgent, nativeRequests }
+        boards.set(new Map(boards.get()).set(chatId, { ...current, board }))
         yield* attach(current, chatId).pipe(Effect.ignore)
         current.board.refresh()
       }

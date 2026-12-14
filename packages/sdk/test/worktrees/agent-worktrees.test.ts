@@ -39,6 +39,9 @@ const setup = (storage = fakeStorage()) => {
       if (req._tag === "Release")
         return flags.dirty ? { _tag: "Error", code: "Dirty" } : { _tag: "Released" }
       if (req._tag === "Preflight" && flags.dirty) return { _tag: "Error", code: "Dirty" }
+      if (req._tag === "Integrate")
+        return { _tag: "Integrated", branch: "main", head: req.revision }
+      if (!("agentId" in req)) return { _tag: "Error", code: "InvalidRequest" }
       return {
         _tag: "Ready",
         cwd: "/trees/" + req.agentId,
@@ -345,4 +348,30 @@ test("reject the parent, mismatched key and stale or ignored bindings", async ()
       }),
     ),
   )
+})
+
+test("bases reach only a first acquisition and integration keeps the scope without an agent", async () => {
+  const f = setup()
+  const bases = ["a".repeat(40), "b".repeat(40)]
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const trees = yield* f.start
+        yield* trees.acquire("one", "142", bases)
+        yield* trees.check("one", "142")
+        yield* trees.acquire("two", "143", [])
+        expect(yield* trees.integrate("142", "c".repeat(40))).toEqual({
+          branch: "main",
+          head: "c".repeat(40),
+        })
+      }),
+    ),
+  )
+  const target = { ...scope, plugin: "pilot" }
+  expect(f.calls).toEqual([
+    { ...target, _tag: "Acquire", agentId: "one", key: "142", bases },
+    { ...target, _tag: "Check", agentId: "one", key: "142" },
+    { ...target, _tag: "Acquire", agentId: "two", key: "143" },
+    { ...target, _tag: "Integrate", key: "142", revision: "c".repeat(40) },
+  ])
 })

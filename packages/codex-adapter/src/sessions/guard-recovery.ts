@@ -1,9 +1,9 @@
 import {
-  defineStore,
   GuardedSessionOptions,
   type AppServer,
   openStorage,
   SessionError,
+  sessionAtRest,
   type SessionProtection,
   type Sessions,
   type SessionThread,
@@ -16,24 +16,14 @@ import { Deferred, Effect, Equal, Schedule, Schema } from "effect"
 
 import { makeStorage } from "../projects/storage.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
-import { DispatchReceipt, SaveDispatch } from "./coordination-models.ts"
+import { RememberCoordination, SaveDispatch } from "./coordination-models.ts"
 import { type LocalGuard, sessionFlags } from "./guard-config.ts"
+import { matches, type Parent, receiptOf, record, update } from "./guard-receipt.ts"
 import { makeSessions } from "./host.ts"
-import { guardableRoot } from "./protection.ts"
 
 type Service = Sessions["Service"]
-const Parent = Schema.Struct({
-  id: Schema.NonEmptyString.check(Schema.isTrimmed()),
-  cwd: Schema.NonEmptyString,
-  options: Schema.optionalKey(GuardedSessionOptions),
-  dispatch: Schema.optionalKey(DispatchReceipt),
-})
-const record = defineStore("guarded-parent", 1, Parent)
-
-const matches = (thread: SessionThread, saved: typeof Parent.Type) =>
-  guardableRoot(thread) && thread.id === saved.id && thread.cwd === saved.cwd
-
-// Only the fixed system request may have chosen the coordination model, never a prompt.
+// Only the fixed system request may have chosen the coordination model, never a prompt. The
+// receipt names this exact turn, so a request carried by its instructions alone counts too.
 const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: string) => {
   const [last] = data
   return (
@@ -42,7 +32,7 @@ const lastDispatch = (data: ReadonlyArray<SessionTurn>, id: string, turnId: stri
     last.status === "completed" &&
     last.error === null &&
     last.itemsView === "full" &&
-    createdChild(last.items, id, ({ kind }) => kind === "agent-dispatch") !== null
+    createdChild(last.items, id, ({ kind }) => kind === "agent-dispatch", true) !== null
   )
 }
 
@@ -58,7 +48,7 @@ const confirm = (sessions: Service, id: string, saved?: typeof Parent.Type) =>
     if (proof.chatId !== id || proof.status !== "guarded") return
     // The catalog lookup can outlive the user's model selection.
     const parent = yield* sessions.read(id)
-    if (parent.status.type !== "idle" || !matches(parent, saved ?? { id, cwd: parent.cwd })) return
+    if (!sessionAtRest(parent.status) || !matches(parent, saved ?? { id, cwd: parent.cwd })) return
     return { parent, proof }
   })
 
@@ -150,7 +140,7 @@ const remember =
     })
 
 export const withGuardRecovery = (sessions: Service, storage: StorageClient): Service => {
-  const { createGuarded, createGuardedAt, resumeGuarded } = sessions
+  const { createGuarded, createGuardedAt, resumeGuarded, recycleGuarded } = sessions
   if (!createGuarded) return sessions
   return {
     ...sessions,
@@ -168,14 +158,29 @@ export const withGuardRecovery = (sessions: Service, storage: StorageClient): Se
         ),
     }),
     ...(resumeGuarded && { resumeGuarded: remember(sessions, storage, resumeGuarded, true) }),
-    requestAgent: (id) =>
-      sessions.requestAgent(id).pipe(
+    // Like a cold resume, Codex can reload the model of the last coordination turn.
+    ...(recycleGuarded && {
+      recycleGuarded: (id) =>
+        Effect.gen(function* () {
+          const proof = yield* recycleGuarded(id)
+          if (proof.status !== "guarded") return proof
+          const snapshot = yield* storage.read(record).pipe(Effect.catch(storageWarning))
+          if (snapshot?.value?.id !== id) return blocked(id)
+          return (yield* restoreWorkModel(sessions, snapshot.value)) ?? blocked(id)
+        }),
+    }),
+    requestAgent: (id, options) =>
+      sessions.requestAgent(id, options).pipe(
         Effect.provideService(SaveDispatch, (parent, dispatch) =>
-          Effect.gen(function* () {
-            const { value, revision } = yield* storage.read(record)
-            if (value && matches(parent, value))
-              yield* storage.compareAndSet(record, revision, { ...value, dispatch })
-          }).pipe(Effect.catch(() => Effect.logWarning("Could not save dispatch for recovery."))),
+          update(storage, parent, { dispatch }, "Could not save dispatch for recovery."),
+        ),
+        Effect.provideService(RememberCoordination, (parent, { model, channel }) =>
+          update(
+            storage,
+            parent,
+            { ...(model !== undefined && { coordination: model }), ...(channel && { channel }) },
+            "Could not remember the coordination model.",
+          ),
         ),
       ),
   }
@@ -228,21 +233,24 @@ export const restoreBeforeNavigation = (
     }),
   )
 
+export { receiptOf }
+
 export const recoverGuards = (
   bridge: CoreBridge | undefined,
   ...args: Parameters<typeof makeSessions>
 ) =>
   Effect.gen(function* () {
-    const sessions = makeSessions(...args)
-    const guard = args[2]?.guard
-    if (!sessions.createGuarded || !guard || bridge?.channels.storage === undefined) return sessions
+    const [server, policy, scope] = args
+    if (!scope || bridge?.channels.storage === undefined) return makeSessions(...args)
+    const { guard } = scope
     const storage = yield* openStorage({ projectId: "codex-adapter", chatId: null }).pipe(
       Effect.provideService(Storage, makeStorage(bridge)),
     )
+    const sessions = makeSessions(server, policy, { ...scope, saved: receiptOf(storage) })
     yield* storage.read(record).pipe(
       Effect.flatMap(({ value }) =>
         value
-          ? restoreBeforeNavigation(args[0], value.id, restoreGuard(sessions, value), guard)
+          ? restoreBeforeNavigation(server, value.id, restoreGuard(sessions, value), guard)
           : Effect.void,
       ),
       Effect.catch(() =>

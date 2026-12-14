@@ -2,13 +2,30 @@ import { Console, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { addCommand } from "../../registry/index.ts"
-import { installMac, macStatus, prepareMac, verifyInstalledMac } from "./copy.ts"
+import {
+  installMac,
+  macStatus,
+  prepareMac,
+  requireDisabledUpdater,
+  verifyInstalledMac,
+} from "./copy.ts"
+import { stopHelpers } from "./helpers.ts"
 import { MacCopyError } from "./layout.ts"
 import { requireStopped, runningMac, setupDevKeychain, startMac, stopMac } from "./processes.ts"
 import { pruneMacAutomation, pruneMacBundles, pruneMacReport } from "./prune.ts"
 import { detectMac } from "./source.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
+
+const checkFlags = (dev: boolean, automation: boolean, port?: number, seed?: string) =>
+  Effect.gen(function* () {
+    if (port !== undefined && (port < 1024 || port > 65535))
+      return yield* new MacCopyError({ message: "Invalid debug port" })
+    if ((port !== undefined || automation) && !dev)
+      return yield* new MacCopyError({ message: "Use --dev with --automation or --debug-port" })
+    if (seed !== undefined && !automation)
+      return yield* new MacCopyError({ message: "--seed requires --automation" })
+  })
 
 const launch = Command.make(
   "launch",
@@ -29,14 +46,18 @@ const launch = Command.make(
       Flag.withDescription("Loopback CDP port for development only"),
       Flag.optional,
     ),
+    seed: Flag.Directory("seed", { mustExist: true }).pipe(
+      Flag.withDescription(
+        "Copy the regular files of this folder into the fresh Codex home (with --automation)",
+      ),
+      Flag.optional,
+    ),
   },
-  ({ dev, examples, automation, debugPort }) =>
+  ({ dev, examples, automation, debugPort, seed }) =>
     Effect.gen(function* () {
       const port = Option.getOrUndefined(debugPort)
-      if (port !== undefined && (port < 1024 || port > 65535))
-        return yield* new MacCopyError({ message: "Invalid debug port" })
-      if ((port !== undefined || automation) && !dev)
-        return yield* new MacCopyError({ message: "Use --dev with --automation or --debug-port" })
+      const seedDir = Option.getOrUndefined(seed)
+      yield* checkFlags(dev, automation, port, seedDir)
       // The local ad-hoc bundle still asks for "Codex Storage Key". Never present
       // the session keychain to it, including after an unknown upstream update.
       if (!dev)
@@ -45,7 +66,10 @@ const launch = Command.make(
             "This experimental macOS copy still uses the Codex Storage Key identity. Use launch --dev --automation or launch --dev with a private keychain.",
         })
       yield* requireStopped
+      // A helper left by an earlier copy could still hold the debug port.
+      yield* stopHelpers
       const plan = yield* prepareMac
+      yield* requireDisabledUpdater(plan)
       yield* verifyInstalledMac(plan)
       if (automation) yield* pruneMacAutomation(true)
       const started = yield* startMac({
@@ -55,6 +79,7 @@ const launch = Command.make(
         dev,
         port,
         automation,
+        ...(seedDir !== undefined && { seed: seedDir }),
       })
       const retired =
         started.injected > 0
@@ -87,7 +112,8 @@ export const macCli = Command.make("codex-mod").pipe(
     Command.make("stop", {}, () =>
       Effect.gen(function* () {
         const result = yield* stopMac
-        yield* print({ ...result, automation: yield* pruneMacAutomation(true) })
+        const helpers = yield* stopHelpers
+        yield* print({ ...result, helpers, automation: yield* pruneMacAutomation(true) })
       }),
     ),
     Command.make("prune", { yes: Flag.Boolean("yes").pipe(Flag.withDefault(false)) }, ({ yes }) =>

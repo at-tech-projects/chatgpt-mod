@@ -1,159 +1,36 @@
-import {
-  type AgentJob,
-  type StorageClient,
-  type AgentWorktrees,
-  assignedTasks,
-  type WorkflowTask,
-} from "@chatgpt-mod/sdk"
-import { Effect, Equal } from "effect"
+import { Effect } from "effect"
 
-import { type Resources, savedRevision, steer, stop, sync } from "../agent/jobs.ts"
-import { matchesAssignment, matchesJob, type Target } from "../agent/target.ts"
-import { feedback, missingReport, outcome } from "../progress/reports.ts"
-import type { TicketProgress, TicketAction } from "../tracking/board.ts"
-import type { TicketCheck } from "../tracking/ticket-check.ts"
-import { type BatchJournal, explain, type Problem, type Work } from "./store.ts"
+import { steer, stop, sync } from "../agent/jobs.ts"
+import { matchesAssignment, type Target } from "../agent/target.ts"
+import { missingReport } from "../progress/reports.ts"
+import { approve } from "./approval.ts"
+import { clarify, interruptDiscussion, syncExchanges } from "./clarification.ts"
+import type { Context, Decision, Work } from "./context.ts"
+import { branchDecision, isBranchDecision, requireChoice } from "./saved-actions.ts"
+import { correction, isolated, verify } from "./verdict.ts"
 import {
-  type Action,
   active,
-  correctionTarget,
   currentTask,
+  overBudget,
   isMission,
   steeringTarget,
-  requiresReadOnly,
   treeKey,
-  jobId,
   type Run,
-  development,
 } from "./workflow.ts"
-
-export type Context = Resources &
-  BatchJournal & {
-    readonly usage: StorageClient["usage"]
-    readonly assertTickets?: TicketCheck
-    readonly onAssigned?: (items: readonly TicketProgress[]) => void
-    readonly trees: AgentWorktrees
-    readonly evidence: NonNullable<Resources["evidence"]>
-  }
-
-const invalid = "Preuve absente ou périmée. Vérifiez le tour de l’enfant."
-
-const matchesProofs = (task: WorkflowTask, job: AgentJob) =>
-  (!requiresReadOnly(task) || job.readOnly === true) &&
-  task.proofs.every((proof) =>
-    proof.gate === "approval"
-      ? proof.by === "user" && proof.evidence === job.id
-      : proof.by === job.agentId && proof.evidence === job.turnId,
-  )
-
-export const verify = (context: Context, run: Run) =>
-  Effect.gen(function* () {
-    const { jobs, scope, evidence } = context
-    for (const task of run.flow.tasks) {
-      if (task.status !== "succeeded" && task.status !== "waiting") continue
-      const job = yield* jobs.reconcile(jobId(run, task))
-      if (!matchesJob(task, run, job, scope) || job.agentId === scope.chatId)
-        return yield* Effect.fail(invalid)
-      const turn = yield* evidence.result(job).pipe(Effect.mapError(() => invalid))
-      const saved = yield* savedRevision(context, run, task, job.agentId, turn)
-      const [report] = outcome(run, task, job.agentId, turn, saved)
-      if (
-        report?.type !== "succeed" ||
-        report.version !== task.version ||
-        !Equal.equals(report.result, task.result) ||
-        !matchesProofs(task, job)
-      )
-        return yield* Effect.fail(invalid)
-    }
-  })
-
-const correction = (run: Run, task: WorkflowTask, reason: string): Action | undefined => {
-  const target = correctionTarget(run, task)
-  if (!target || target.attempt > target.maxCorrections || task.attempt > task.maxCorrections)
-    return undefined
-  return { type: "correct", taskId: target.id, attempt: target.attempt, reason }
-}
-
-const verifiedVerdict = (
-  context: Context,
-  run: Run,
-  event: Extract<Action, { type: "succeed" | "fail" }>,
-) =>
-  Effect.gen(function* () {
-    yield* verify(context, run)
-    yield* context.beforeSend(run)
-    const { head, base } = yield* context.trees.preflight(
-      event.assignee,
-      treeKey(run, event.taskId),
-    )
-    if (event.taskId === "dev") {
-      if (event.type !== "succeed" || head === base || head !== event.version)
-        return yield* Effect.fail(invalid)
-      return
-    }
-    const analysis = event.taskId === "spec" || isMission(event.taskId)
-    const expected = analysis ? (run.base ?? base) : development(run)?.version
-    if (head !== base || head !== expected) return yield* Effect.fail(invalid)
-  })
-
-// Verify the prerequisites before the verdict can complete the run or invalidate its evidence.
-export const checkedCommit =
-  (context: Context): Resources["commit"] =>
-  (run, ...actions) =>
-    Effect.gen(function* () {
-      const [event] = actions
-      if (!(event?.type === "succeed" || (event?.type === "fail" && feedback(event))))
-        return yield* context.commit(run, ...actions)
-      const task = assignedTasks(run.flow).find((item) => item.id === event.taskId)
-      if (!task) return yield* Effect.fail(invalid)
-      const check = yield* Effect.result(verifiedVerdict(context, run, event))
-      if (check._tag === "Failure") {
-        if (check.failure !== invalid) return yield* Effect.fail(explain(check.failure))
-        const { assignee, attempt, taskId } = event
-        return yield* context.commit(run, {
-          type: "fail",
-          assignee,
-          attempt,
-          taskId,
-          result: { error: invalid },
-        })
-      }
-      if (event.type === "fail") {
-        const next = correction(run, task, "Corriger le constat puis refaire les contrôles.")
-        if (next) return yield* context.commit(run, event, next)
-      }
-      return yield* context.commit(run, ...actions)
-    })
-
-const approve = (context: Context, run: Run) =>
-  Effect.gen(function* () {
-    const task = currentTask(run)
-    if (
-      run.flow.status !== "running" ||
-      task?.id !== "spec" ||
-      task.status !== "waiting" ||
-      task.version === null
-    )
-      return yield* Effect.fail("Aucune spécification à approuver.")
-    yield* verify(context, run)
-    yield* context.commit(run, {
-      type: "prove",
-      taskId: task.id,
-      attempt: task.attempt,
-      version: task.version,
-      gate: "approval",
-      by: "user",
-      evidence: jobId(run, task),
-    })
-  })
 
 const resume = (context: Context, { run, problem }: Work) =>
   Effect.gen(function* () {
     if (run.flow.status !== "paused" && problem === "") {
       const task = currentTask(run)
+      // A rejected development report starts a new attempt from the saved changes.
+      if (task?.id === "dev" && task.status === "failed")
+        return yield* correct(
+          context,
+          run,
+          "Reprendre le développement et rendre un rapport conforme.",
+        )
       if (!task || !missingReport(task)) return yield* Effect.fail("Ce ticket n’est pas en pause.")
-      if (task.attempt > task.maxCorrections)
-        return yield* Effect.fail("Limite de corrections atteinte.")
+      if (overBudget(task)) return yield* Effect.fail("Limite de corrections atteinte.")
       yield* verify(context, run)
       yield* context.commit(run, {
         type: "correct",
@@ -180,7 +57,7 @@ const correctable = (run: Run, missionId?: string) => {
   const spec = run.flow.tasks.find((task) => task.id === "spec")
   if (!isMission(missionId) || !spec || !["pending", "waiting", "failed"].includes(spec.status))
     return
-  if (spec.attempt > spec.maxCorrections || run.flow.status === "paused") return
+  if (overBudget(spec) || run.flow.status === "paused") return
   return run.flow.tasks.find(
     (task) => task.id === missionId && ["failed", "succeeded"].includes(task.status),
   )
@@ -196,60 +73,62 @@ const guide = (context: Context, run: Run, note: string, missionId?: string, tar
     return yield* steer(context, run, note, task)
   })
 
+const correct = (context: Context, run: Run, note: string, missionId?: string) =>
+  Effect.gen(function* () {
+    yield* requireChoice(run)
+    const task = correctable(run, missionId)
+    if (!task || (missionId !== undefined && !note.trim()))
+      return yield* Effect.fail("Aucune correction en attente.")
+    const next = correction(run, task, note.trim() || "Reprendre la tentative précédente.")
+    if (!next) return yield* Effect.fail("Limite de corrections atteinte.")
+    yield* context.commit(run, next)
+  })
+// Recheck every proof first. The review verdict must still describe this revision.
 export const decide = (
   context: Context,
   work: Work,
-  action: Exclude<TicketAction, "start">,
+  action: Decision,
   note: string,
   missionId?: string,
   target?: Target,
 ) =>
   Effect.gen(function* () {
     const { run } = work
+    if (isBranchDecision(action))
+      return yield* branchDecision(context, work, action, note, (latest) =>
+        note.trim() === "" ? resume(context, latest) : correct(context, latest.run, note),
+      )
     switch (action) {
       case "approve":
-        return yield* approve(context, run)
+      case "reviewed":
+        return yield* approve(context, run, action, verify)
+      case "answer":
+      case "discuss":
+        yield* verify(context, run)
+        return yield* clarify(context, run, action, note, target)
       case "pause":
         yield* context.commit(run, { type: "pause" })
         return
       case "stop":
+        yield* interruptDiscussion(context, run)
         yield* stop(context)(run)
         return
       case "resume":
         return yield* resume(context, work)
       case "steer":
         return yield* guide(context, run, note, missionId, target)
-      case "correct": {
-        const task = correctable(run, missionId)
-        if (!task || (missionId !== undefined && !note.trim()))
-          return yield* Effect.fail("Aucune correction en attente.")
-        const next = correction(run, task, note.trim() || "Reprendre la tentative précédente.")
-        if (!next) return yield* Effect.fail("Limite de corrections atteinte.")
-        yield* context.commit(run, next)
-      }
+      case "correct":
+        yield* correct(context, run, note, missionId)
     }
   })
 
 const reconcileOne = (context: Context, work: Work) =>
   Effect.gen(function* () {
-    const { run } = work
+    const run = yield* syncExchanges(context, work.run)
     const latest =
       run.flow.status === "cancelling" ? yield* stop(context)(run) : yield* sync(context)(run)
     if (latest === run) yield* verify(context, latest)
     if (work.problem !== "") yield* context.mark(latest, "")
-  })
-
-export const isolated = <A, E extends Problem>(
-  context: Context,
-  id: string,
-  operation: Effect.Effect<A, E>,
-) =>
-  Effect.gen(function* () {
-    const result = yield* Effect.result(operation)
-    if (result._tag === "Success") return
-    const work = context.current().find((item) => item.id === id)
-    if (!work) return yield* Effect.fail(explain(result.failure))
-    yield* context.mark(work.run, explain(result.failure))
   })
 
 export const reconcile = (context: Context) =>
@@ -258,7 +137,7 @@ export const reconcile = (context: Context) =>
       if (
         active(work.run) ||
         work.run.flow.status === "completed" ||
-        currentTask(work.run)?.status === "waiting"
+        work.run.flow.tasks.some((task) => task.status === "input" || task.status === "waiting")
       )
         yield* isolated(context, work.id, reconcileOne(context, work))
     }

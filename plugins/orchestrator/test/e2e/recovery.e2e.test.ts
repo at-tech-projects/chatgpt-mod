@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
-import { checks, development, review } from "../turns.ts"
+import { checks, development, review, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
@@ -34,7 +34,7 @@ const developmentStage = async (guarded = false) => {
     } else await ui.protect()
     await ui.press("Lancer")
     const spec = callAt(sim, 0).threadId
-    await ui.finish(spec, "Vérifier la somme.")
+    await ui.finish(spec, specification("Vérifier la somme."))
     await ui.press("Valider")
     if (!guarded) await ui.destroy(spec)
     return { sim, ui, dev: callAt(sim, 1).threadId }
@@ -179,13 +179,13 @@ test("a partial command needs a fresh test on the same commit before review", as
     await ui.finish(retry.threadId, { items })
     await ui.destroy(retry.threadId)
     const reviewer = callAt(sim, 4)
-    expect(reviewer.text).toContain("Relis le diff")
+    expect(reviewer.text).toContain("toutes les modifications du ticket")
     await ui.finish(reviewer.threadId, "Rapport incomplet")
     await ui.destroy(reviewer.threadId)
     expect(ui.panel().textContent).toContain("Rapport de revue incomplet")
     await ui.press("Reprendre")
     const finalReview = callAt(sim, 5)
-    expect(finalReview.text).toContain("Relis le diff")
+    expect(finalReview.text).toContain("toutes les modifications du ticket")
     expect(sim.trees.head(finalReview.threadId)).toBe(revision)
     await ui.finish(finalReview.threadId, review(revision, true))
     await ui.destroy(finalReview.threadId)

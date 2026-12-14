@@ -125,7 +125,8 @@ const settle = (resources: Resources, run: Run, job: AgentJob, turn?: SessionTur
     const assignment = { taskId: task.id, attempt: task.attempt, assignee: job.agentId }
     if (task.status === "stopping") return yield* commit(run, { ...assignment, type: "stopped" })
     if (job.status !== "completed") {
-      const result = { turnId: job.turnId, error: turn?.error ?? job.status }
+      // The status lets the card explain the end of the turn. The provider's error stays raw.
+      const result = { turnId: job.turnId, error: turn?.error ?? job.status, status: job.status }
       return yield* commit(run, { ...assignment, type: "fail", result })
     }
     const full = yield* resolveResult(sessions, evidence, job, turn)

@@ -20,7 +20,16 @@ export const open = async (sim: Simulator, chatId = "chat") => {
     await click(within(header).getByRole("button", { name: "Orchestrator" }))
     const panel = () => required(core.tabs.tab("orchestrator/ticket"))
     const find = (name: string | RegExp) => within(panel()).getByRole("button", { name })
-    const press = (name: string | RegExp) => click(find(name))
+    const press = async (name: string | RegExp) => {
+      if (name !== "Valider") return click(find(name))
+      const trigger = find("Relire la spécification")
+      expect(trigger.getAttribute("aria-haspopup")).toBe("dialog")
+      await click(trigger)
+      const dialog = within(document.body).getByRole("dialog", { name: /^Spécification · /u })
+      expect(dialog.textContent).toContain("Critères d’acceptation")
+      expect(dialog.textContent).toContain("Tâches")
+      await click(within(dialog).getByRole("button", { name: "Valider" }))
+    }
     const add = async (name: string) => {
       await press("Ajouter")
       await click(within(document.body).getByRole("menuitem", { name }))

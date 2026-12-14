@@ -1,11 +1,21 @@
 import { Effect } from "effect"
 
-import { SessionError, type SessionPage, Sessions, type SessionTurn } from "./sessions.ts"
+import {
+  SessionError,
+  type SessionPage,
+  Sessions,
+  type SessionStatus,
+  type SessionTurn,
+} from "./sessions.ts"
 
 export interface TurnRoot {
   readonly chatId: string
   readonly rootTurnId: string
 }
+
+/** No turn runs. A root whose last turn failed reports systemError and still accepts work. */
+export const sessionAtRest = (status: SessionStatus) =>
+  status.type === "idle" || status.type === "systemError"
 
 // The persisted history can lag a newly accepted turn, even with itemsView=full.
 export const provisional = (turn: SessionTurn, active: boolean) =>

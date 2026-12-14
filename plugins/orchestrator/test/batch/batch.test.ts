@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect } from "effect"
 
-import { checks, development, review } from "../turns.ts"
+import { checks, development, review, specification } from "../turns.ts"
 import { fixture, ticket } from "./fixture.ts"
 
 const one = ticket("1")
@@ -14,10 +14,10 @@ test("never provision the next native child while the ticket branch belongs to t
   const batch = await Effect.runPromise(f.open())
   await Effect.runPromise(batch.start([one]))
   f.options.owner = "child-1"
-  f.finish("spec")
+  f.finish(specification("spec"))
   await Effect.runPromise(batch.reconcile)
   await Effect.runPromise(batch.read)
-  await Effect.runPromise(batch.act(one, "approve"))
+  await Effect.runPromise(batch.act(one, "reviewed"))
   await Effect.runPromise(batch.reconcile)
   expect(f.provisions).toHaveLength(1)
   expect((await Effect.runPromise(batch.read))[0]?.detail).toContain("worktree de l’agent child-1")
@@ -34,10 +34,10 @@ test.each(["0000000", "bbbbbbb"])(
     const f = fixture()
     const batch = await Effect.runPromise(f.open())
     await Effect.runPromise(batch.start([one]))
-    f.finish("spec")
+    f.finish(specification("spec"))
     await Effect.runPromise(batch.reconcile)
     await Effect.runPromise(batch.read)
-    await Effect.runPromise(batch.act(one, "approve"))
+    await Effect.runPromise(batch.act(one, "reviewed"))
     f.options.head = head
     f.finish(development("aaaaaaa"))
     await Effect.runPromise(batch.reconcile)
@@ -71,7 +71,7 @@ test("opening and reading never reserve or require protection, all writes fail c
   await Effect.runPromise(batch.start([one]))
   const before = await Effect.runPromise(batch.read)
   f.options.protected = false
-  const actions = ["resume", "correct", "approve", "steer", "stop", "pause"] as const
+  const actions = ["resume", "correct", "approve", "reviewed", "steer", "stop", "pause"] as const
   await Effect.runPromise(
     Effect.forEach(actions, (action) => Effect.flip(batch.act(one, action, "note"))),
   )
@@ -175,7 +175,7 @@ test("ten tickets share three slots under strict delegation, including a paused 
         const paused = yield* batch.read
         expect(paused[0]).toMatchObject({ state: "paused", agentId: "child-1" })
         expect(paused[1]?.agentId).toBe("child-2")
-        f.finish("First", {}, 0)
+        f.finish(specification("First"), {}, 0)
         f.finish("", { status: "interrupted" }, 1)
         yield* batch.reconcile
         expect(f.calls).toHaveLength(5)
@@ -183,7 +183,7 @@ test("ten tickets share three slots under strict delegation, including a paused 
         yield* batch.act(one, "resume")
         expect((yield* batch.read)[0]?.state).toBe("waiting")
         for (let i = 2; i < 10; i++) {
-          f.finish("Spec " + String(i), {}, i)
+          f.finish(specification("Spec " + String(i)), {}, i)
           yield* batch.reconcile
           expect((yield* batch.read).filter((p) => p.agentId !== undefined)).toHaveLength(
             Math.min(3, 9 - i),
@@ -205,22 +205,23 @@ test("only the shown attempt can be approved across windows, independently of ot
   const a = await Effect.runPromise(f.open())
   const b = await Effect.runPromise(f.open())
   await Effect.runPromise(a.start([one, two]))
-  f.finish("proposal", {}, 0)
-  f.finish("unrelated", {}, 1)
+  f.finish(specification("proposal"), {}, 0)
+  f.finish(specification("unrelated"), {}, 1)
   await Effect.runPromise(a.reconcile)
   const before = await Effect.runPromise(a.read)
   await Effect.runPromise(b.read)
   await Effect.runPromise(a.act(one, "correct", "keyboard"))
   expect(f.calls.at(-1)?.text).toContain("keyboard")
   expect(f.calls.at(-1)?.text).not.toContain("unrelated")
-  f.finish("better")
+  f.finish(specification("better"))
   await Effect.runPromise(a.reconcile)
-  await Effect.runPromise(Effect.flip(b.act(one, "approve")))
+  await Effect.runPromise(Effect.flip(b.act(one, "reviewed")))
   await Effect.runPromise(b.read)
-  await Effect.runPromise(Effect.flip(b.act(one, "approve", undefined, before[0]?.revision)))
-  await Effect.runPromise(Effect.flip(b.act({ ...one, version: "new" }, "approve")))
+  await Effect.runPromise(Effect.flip(b.act(one, "reviewed", undefined, before[0]?.revision)))
+  await Effect.runPromise(Effect.flip(b.act({ ...one, version: "new" }, "reviewed")))
+  expect(await Effect.runPromise(Effect.flip(a.act(two, "approve")))).toContain("Relisez")
   expect(f.calls).toHaveLength(3)
-  await Effect.runPromise(a.act(two, "approve"))
+  await Effect.runPromise(a.act(two, "reviewed"))
   expect(f.calls.at(-1)?.text).toContain("unrelated")
   expect(f.calls.at(-1)?.text).not.toContain("better")
   expect((await Effect.runPromise(b.read))[0]?.steps[0]?.attempt).toBe(2)
@@ -234,7 +235,7 @@ test("the source includes the repo, storage includes the project, long ticket id
   await Effect.runPromise(a.start([longId]))
   expect(await Effect.runPromise(b.read)).toEqual([])
   await Effect.runPromise(b.start([longId]))
-  f.finish("first", {}, 0)
+  f.finish(specification("first"), {}, 0)
   await Effect.runPromise(a.reconcile)
   expect((await Effect.runPromise(b.read))[0]).toMatchObject({
     state: "active",
@@ -289,7 +290,7 @@ test("the journal leaves headroom for incoming evidence before adding a second a
   expect(f.provisions).toHaveLength(1)
   const [, waiting] = await Effect.runPromise(batch.read)
   expect(waiting?.detail).toContain("Espace du journal insuffisant")
-  f.finish("Première spécification")
+  f.finish(specification("Première spécification"))
   await Effect.runPromise(batch.reconcile)
   const [, updated] = await Effect.runPromise(batch.read)
   expect(f.provisions).toHaveLength(1)
@@ -313,14 +314,14 @@ test.each([true, false])(
     const f = fixture()
     const a = await Effect.runPromise(f.open())
     await Effect.runPromise(a.start([one]))
-    f.finish("original")
+    f.finish(specification("original"))
     await Effect.runPromise(a.reconcile)
     await Effect.runPromise(a.read)
-    f.finish("replaced")
-    await Effect.runPromise(Effect.flip(a.act(one, "approve")))
+    f.finish(specification("replaced"))
+    await Effect.runPromise(Effect.flip(a.act(one, "reviewed")))
     expect(f.calls).toHaveLength(1)
-    f.finish("original")
-    await Effect.runPromise(a.act(one, "approve"))
+    f.finish(specification("original"))
+    await Effect.runPromise(a.act(one, "reviewed"))
     f.options.head = "abc1234"
     f.finish(development("abc1234"))
     await Effect.runPromise(a.reconcile)
@@ -354,9 +355,9 @@ test("verified failures invalidate the code and rerun checks, stale answers neve
     await Effect.runPromise(batch.reconcile)
   }
   await Effect.runPromise(batch.start([one]))
-  await finish("spec")
+  await finish(specification("spec"))
   await Effect.runPromise(batch.read)
-  await Effect.runPromise(batch.act(one, "approve"))
+  await Effect.runPromise(batch.act(one, "reviewed"))
   f.options.head = "aaaaaaa"
   await finish(development("aaaaaaa"))
   await finish("", checks("aaaaaaa", 1))
@@ -393,10 +394,10 @@ test("three corrections are the limit, no fifth revision after a fourth negative
   const f = fixture()
   const batch = await Effect.runPromise(f.open())
   await Effect.runPromise(batch.start([one]))
-  f.finish("spec")
+  f.finish(specification("spec"))
   await Effect.runPromise(batch.reconcile)
   await Effect.runPromise(batch.read)
-  await Effect.runPromise(batch.act(one, "approve"))
+  await Effect.runPromise(batch.act(one, "reviewed"))
   await Effect.runPromise(
     Effect.gen(function* () {
       for (const revision of ["aaaaaaa", "bbbbbbb", "ccccccc", "ddddddd"]) {

@@ -34,6 +34,15 @@ export const turn = (id: string): SessionTurn => ({
 })
 
 export const page = <A>(data: readonly A[]) => ({ data, nextCursor: null, backwardsCursor: null })
+export const specification = (objective: string) =>
+  JSON.stringify({
+    objective,
+    scope: "Le ticket courant uniquement.",
+    criteria: ["Le scénario décrit est couvert par un test."],
+    tasks: ["Réaliser le changement et vérifier le scénario."],
+    risks: [],
+    openQuestions: [],
+  })
 export const development = (revision: string) => JSON.stringify({ revision, evidence: "diff a.ts" })
 export const checks = (revision: string, exitCode: number): Partial<SessionTurn> => ({
   items: [

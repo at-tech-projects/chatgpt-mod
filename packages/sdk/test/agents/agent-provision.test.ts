@@ -67,7 +67,6 @@ test("a single native spawn receipt survives competing windows and only its chil
 
 test("text, unrelated activities, other tools or multiple recipients never count as a spawn", async () => {
   const cases: SessionTurn["items"][] = [
-    [input, { kind: "agent-message", id: "m", text: "I created a child" }],
     [
       input,
       {

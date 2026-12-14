@@ -1,7 +1,6 @@
 import {
-  openAgentEvidence,
-  openAgentWorktrees,
   requestWorktreeAccess,
+  sessionAtRest,
   worktreesAvailable,
   type Sessions,
   type TrackerTicket,
@@ -9,10 +8,12 @@ import {
 import { Effect } from "effect"
 
 import { sameAttempt, type Target, targetOf } from "../agent/target.ts"
-import { openBatch } from "../batch/batch.ts"
+import type { openBatch } from "../batch/batch.ts"
 import { stale } from "../batch/store.ts"
-import { canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
+import { explorationControl, investigate } from "../refinement/investigation.ts"
+import { approvalKey, canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
 import type { dataSource, State } from "./data.ts"
+import { openBatchFor, openResources } from "./resources.ts"
 import type { Location } from "./tracking.ts"
 
 type Batch = Effect.Success<ReturnType<typeof openBatch>>
@@ -90,7 +91,7 @@ const idleRoot = (sessions: Sessions["Service"], chatId: string | null, view: St
     const thread = yield* sessions.read(chatId).pipe(Effect.mapError(() => unprotected))
     if (thread.id !== chatId || thread.parentThreadId !== null)
       return yield* Effect.fail(unprotected)
-    if (thread.status.type !== "idle")
+    if (!sessionAtRest(thread.status))
       return yield* Effect.fail(
         "Attendez la fin de la réponse dans la session principale, puis relancez le ticket.",
       )
@@ -157,14 +158,16 @@ const perform = (
   [ids, kind, note, missionId, target]: Command,
 ) => {
   const snapshot = view.get()
-  const tickets = snapshot.tickets.filter((item) => ids.includes(item.id))
+  // Keep the requested order. The journal starts the tickets in this order.
+  const tickets = ids.flatMap((id) => snapshot.tickets.filter((item) => item.id === id))
   const [first] = tickets
   const previous = snapshot.progress.find((item) => item.id === first?.id)
   const parent = snapshot.protectedSession?.chatId
   const currentTarget =
     first && parent !== undefined ? targetOf(snapshot, parent, first.id, missionId) : undefined
   const wrongAssignment =
-    kind === "steer" && (target === undefined || !sameAttempt(currentTarget, target))
+    (kind === "steer" || kind === "answer" || kind === "discuss") &&
+    (target === undefined || !sameAttempt(currentTarget, target))
   const invalidTarget = kind !== "start" && (previous?.revision === undefined || wrongAssignment)
   return Effect.gen(function* () {
     if (!batch) return yield* Effect.fail("Actualisez le suivi avant de continuer.")
@@ -175,7 +178,9 @@ const perform = (
       kind === "start"
         ? previous
           ? batch.reconcile
-          : batch.start(tickets)
+          : batch.start(tickets, (ticket) =>
+              snapshot.approvals?.get(approvalKey(snapshot.source, ticket)),
+            )
         : batch.act(first, kind, note, previous?.revision, missionId, target)
     const result = yield* Effect.result(command)
     progress(yield* batch.read)
@@ -183,22 +188,12 @@ const perform = (
   })
 }
 
-const openResources = (
-  state: State,
-  scope: { chatId: string; projectId: string },
-  released: () => void,
-) =>
-  Effect.gen(function* () {
-    const evidence = yield* openAgentEvidence(scope)
-    const trees = yield* openAgentWorktrees(
-      scope,
-      (error) => {
-        state.patch({ error: "Worktree conservé. Vérifiez les fichiers de l’agent. " + error })
-      },
-      released,
-    )
-    return { evidence, trees, onAssigned: state.progress }
-  })
+const inspector = (current: () => Batch | undefined) => (ticketId: string, revision: string) => {
+  const batch = current()
+  return batch
+    ? batch.inspect(ticketId, revision)
+    : Effect.fail("Actualisez le suivi avant de continuer.")
+}
 
 export const monitor = (
   state: State,
@@ -206,41 +201,46 @@ export const monitor = (
   sessions: Sessions["Service"],
   data: ReturnType<typeof dataSource>,
 ) => {
-  let resources: Parameters<typeof openBatch>[3] | undefined
+  let resources: Effect.Success<ReturnType<typeof openResources>> | undefined
   let batch: Batch | undefined
   let key = ""
   const { protection, authorize, isAuthorized } = guard(state, location, sessions)
   const access = actionAccess(state, location, data, protection, sessions)
   const { chatId } = location
   const { view, progress } = state
+  const current = () => (isAuthorized() ? resources : undefined)
+  const exploration = investigate(state, location, sessions, current)
   const connect = Effect.gen(function* () {
     if (chatId === null) return
     yield* protection
-    const { source, concurrency, specialists } = view.get()
-    const next = JSON.stringify([source, concurrency, specialists, data.revision()])
+    const { source, concurrency, specialists, approval, coordination: model = null } = view.get()
+    const next = JSON.stringify([
+      source,
+      concurrency,
+      specialists,
+      approval,
+      model,
+      data.revision(),
+    ])
     if (batch === undefined || key !== next) {
       batch = undefined
       const scope = { chatId, projectId: location.projectId }
       resources ??= yield* openResources(state, scope, () => {
         state.run(data.check.pipe(Effect.andThen(reconcile)), true)
       })
-      batch = yield* openBatch(
-        chatId,
-        source,
-        concurrency,
-        { ...resources, assertTickets: yield* data.validation },
-        location.projectId,
-        specialists,
-      )
+      batch = yield* openBatchFor(location, chatId, view.get(), resources, data)
       key = next
     }
     progress(yield* batch.read)
+    if (isAuthorized()) yield* exploration()
   })
   const reconcile = Effect.gen(function* () {
     if (!batch || !isAuthorized() || !(yield* protection)) return
+    if (view.get().investigation?.result === null) yield* exploration()
     yield* batch.reconcile
     progress(yield* batch.read)
   })
   const action = (...args: Command) => perform(state, batch, access, args)
-  return { connect, reconcile, action, authorize }
+  const explore = explorationControl(state, data.check, exploration)
+  return { connect, reconcile, action, authorize, explore, inspect: inspector(() => batch) }
 }

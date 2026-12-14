@@ -1,68 +1,13 @@
-import { execFile } from "node:child_process"
 import { dirname, join, resolve } from "node:path"
 
-import { Config, Effect } from "effect"
+import { Effect } from "effect"
 
 import { digest } from "../persistence/digest.ts"
 import { localPath } from "../persistence/local-path.ts"
-import { absent, conflict, gitfile, identity, oid, samePath, unavailable } from "./files.ts"
+import { absent, conflict, gitfile, identity, oid, samePath } from "./files.ts"
+import type { Git } from "./git-process.ts"
 
-type GitFailure = "Unavailable" | "Unconfirmed"
-export type Git = (
-  args: readonly string[],
-  options?: { readonly input?: Uint8Array; readonly index?: string },
-) => Effect.Effect<string, GitFailure>
-
-/** No inherited GIT_DIR, alternate index, injected config or interactive/network fallback. */
-export const runGit: Git = (args, options) =>
-  Effect.gen(function* () {
-    const env = {
-      // Effect's environment provider preserves the casing of Windows' Path key.
-      PATH: yield* Config.NonEmptyString("PATH").pipe(
-        Config.orElse(() => Config.NonEmptyString("Path")),
-      ),
-      SystemRoot: yield* Config.String("SystemRoot").pipe(
-        Config.orElse(() => Config.String("SYSTEMROOT")),
-        Config.withDefault(""),
-      ),
-      TEMP: yield* Config.String("TEMP").pipe(Config.withDefault("")),
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
-      GIT_ATTR_NOSYSTEM: "1",
-      GIT_TERMINAL_PROMPT: "0",
-      GIT_NO_LAZY_FETCH: "1",
-      GIT_NO_REPLACE_OBJECTS: "1",
-      GIT_LITERAL_PATHSPECS: "1",
-      GIT_ALLOW_PROTOCOL: "",
-      GIT_INDEX_FILE: options?.index,
-    }
-    return yield* Effect.callback<string, GitFailure>((resume) => {
-      const [verb, operation] = args.slice(args.indexOf("-C") + 2)
-      const action = verb === "worktree" ? operation : undefined
-      const child = execFile(
-        "git",
-        args,
-        { env, shell: false, windowsHide: true, timeout: 20_000, maxBuffer: 16 * 1024 * 1024 },
-        (error, stdout, stderr) => {
-          if (
-            error !== null &&
-            action === "remove" &&
-            (error.killed === true || typeof error.code !== "number")
-          ) {
-            resume(Effect.fail("Unconfirmed"))
-            return
-          }
-          // An unreadable directory can produce only a warning and an empty status.
-          const warning = action !== "add" && action !== "remove" && stderr !== ""
-          resume(error === null && !warning ? Effect.succeed(stdout) : Effect.fail(unavailable()))
-        },
-      )
-      child.stdin?.on("error", () => {
-        resume(Effect.fail("Unconfirmed"))
-      })
-      child.stdin?.end(options?.input)
-    })
-  }).pipe(Effect.mapError((cause) => (cause === "Unconfirmed" ? cause : unavailable())))
+export { type Git, runGit } from "./git-process.ts"
 
 const config = [
   "core.hooksPath=/dev/null",
@@ -125,7 +70,7 @@ export const repository = (run: Git, root: string) =>
     const registry = join(common, "worktrees")
     if (!(yield* absent(registry))) yield* identity(registry)
     const id = digest(directory, shared, admin === common ? shared : yield* identity(admin))
-    return { run, root, common, head, id }
+    return { run, root, common, admin, head, id }
   })
 
 export interface Target {

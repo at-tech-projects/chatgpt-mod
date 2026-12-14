@@ -89,7 +89,7 @@ test("decisions lead the rollup while a manual selection owns commands across up
     ],
   })
   expect(button(expand).textContent).toContain("4 tickets")
-  expect(button(expand).textContent).toContain("1 décision · 1 bloqué · 1 en cours · 1 terminé")
+  expect(button(expand).textContent).toContain("1 à valider · 1 bloqué · 1 en cours · 1 terminé")
   expect(screen.queryByText("#4 Sujet 4")).toBeNull()
   press(expand)
   expect(screen.getByText("#4 Sujet 4")).toBeDefined()

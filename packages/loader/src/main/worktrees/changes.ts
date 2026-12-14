@@ -37,7 +37,7 @@ const safePath = (path: string) =>
     )
 
 // A file and a directory cannot share a Windows name, even via different casing.
-const unambiguous = (paths: Iterable<string>) => {
+export const unambiguous = (paths: Iterable<string>) => {
   const names = new Map<string, string>()
   for (const path of paths) {
     let prefix = ""
@@ -57,7 +57,10 @@ const unambiguous = (paths: Iterable<string>) => {
 export const safePaths = (paths: readonly string[], allowed?: readonly string[] | null) =>
   paths.every((path) => safePath(path) && allowed?.includes(path) !== false) && unambiguous(paths)
 
-const authorized = (common: string, request: WorktreeRequest) =>
+export const authorized = (
+  common: string,
+  request: Pick<WorktreeRequest, "plugin" | "projectId">,
+) =>
   Effect.gen(function* () {
     const raw = yield* readStorageFile(join(common, "codex-mod-commits.json"))
     if (raw === undefined) return null
@@ -71,20 +74,14 @@ const authorized = (common: string, request: WorktreeRequest) =>
     return rule.paths
   }).pipe(Effect.mapError(denied))
 
-// Configured hooks may have arbitrary names. core.hooksPath only covers filesystem hooks.
+/** Configured hooks may have arbitrary names. core.hooksPath only covers filesystem hooks. */
+export const unsafeConfig =
+  /^(?:hook\..*\.(?:command|event)$|filter\.|include(?:if)?\.|extensions\.partialclone$|remote\..*\.promisor$|core\.(?:sparsecheckout|splitindex)$)/iu
+
 const safeConfig = ({ run, cwd }: Target) =>
   Effect.gen(function* () {
     const keys = yield* git(run, cwd, "config", "--list", "--name-only", "-z")
-    if (
-      keys
-        .split("\0")
-        .some((key) =>
-          /^(?:hook\..*\.(?:command|event)$|filter\.|include(?:if)?\.|extensions\.partialclone$|remote\..*\.promisor$|core\.(?:sparsecheckout|splitindex)$)/iu.test(
-            key,
-          ),
-        )
-    )
-      return yield* Effect.fail(denied())
+    if (keys.split("\0").some((key) => unsafeConfig.test(key))) return yield* Effect.fail(denied())
   })
 
 const trackedFiles = ({ run, cwd }: Target) =>

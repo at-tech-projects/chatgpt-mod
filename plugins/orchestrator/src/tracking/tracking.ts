@@ -14,11 +14,11 @@ import {
 import { Effect, type Scope } from "effect"
 
 import { projectReader } from "../project/catalog.ts"
-import { type Board, hasAssignment } from "./board.ts"
-import { edits, stateFor, dataSource, type State, type Prefs } from "./data.ts"
+import { hasAssignment } from "./board.ts"
+import { controls } from "./controls.ts"
+import { stateFor, dataSource, type State } from "./data.ts"
 import { localGuard } from "./local-guard.ts"
 import { monitor } from "./monitor.ts"
-import { recoverLinks } from "./pending.ts"
 import { projectPreferences } from "./preferences.ts"
 
 type Services =
@@ -84,6 +84,17 @@ const syncBoard =
     )
   }
 
+const completion = (state: State, location: Location, sync: () => void) => (threadId: string) => {
+  const { progress, protectedSession, busy } = state.view.get()
+  const root = location.chatId === threadId && protectedSession?.status === "guarded"
+  const pending = root && (busy || progress.some((row) => row.state === "ready"))
+  if (
+    pending ||
+    state.view.get().investigation?.agent === threadId ||
+    progress.some((row) => hasAssignment(row, threadId))
+  )
+    sync()
+}
 export const createBoard = (
   location: Location,
   launch: Launch,
@@ -112,21 +123,19 @@ export const createBoard = (
       insert: (text) => insertSummary(location, text, composer, conversation),
     })
     const sync = syncBoard(state, data, monitorState)
+    const models = sessions.listCoordinationModels
+    const inspected = { ...board, inspectSaved: monitorState.inspect }
+    const listed = models ? { ...inspected, coordinationModels: models } : inspected
     return {
       board: guard
-        ? { ...board, localGuard: guard }
-        : { ...board, projectOnly: location.chatId === null },
+        ? { ...listed, localGuard: guard }
+        : { ...listed, projectOnly: location.chatId === null },
       location,
       authorize: monitorState.authorize,
       reload: () => {
         state.run(load, true)
       },
-      onCompletion: (threadId: string) => {
-        const { progress, protectedSession, busy } = state.view.get()
-        const root = location.chatId === threadId && protectedSession?.status === "guarded"
-        const pending = root && (busy || progress.some((row) => row.state === "ready"))
-        if (pending || progress.some((row) => hasAssignment(row, threadId))) sync()
-      },
+      onCompletion: completion(state, location, sync),
       sync,
     }
   })
@@ -168,80 +177,3 @@ const insertSummary = (
     if (!(yield* composer.insert((composer.draft.get() ? "\n" : "") + text)))
       return yield* Effect.fail("Brouillon indisponible.")
   })
-interface Controls {
-  state: State
-  data: ReturnType<typeof dataSource>
-  prefs: Prefs
-  monitorState: ReturnType<typeof monitor>
-  load: Command
-  changed: () => void
-  protect: Command
-  insert: (text: string) => Command
-}
-
-const recover =
-  (
-    state: State,
-    data: Controls["data"],
-    load: Command,
-    changed: () => void,
-  ): NonNullable<Board["resolveSave"]> =>
-  (ticket) => {
-    state.run(
-      data.check.pipe(
-        Effect.andThen(recoverLinks(data.reader.db, state.view.get(), ticket)),
-        Effect.andThen(load),
-        Effect.tap(() => Effect.sync(changed)),
-      ),
-    )
-  }
-const controls = ({
-  state,
-  data,
-  prefs,
-  monitorState,
-  load,
-  changed,
-  protect,
-  insert,
-}: Controls): Board => {
-  const { view, patch, run } = state
-  const execute = (...args: Parameters<typeof monitorState.action>) => {
-    run(
-      data.check.pipe(
-        Effect.andThen(monitorState.action(...args)),
-        Effect.andThen(data.library()),
-        Effect.asVoid,
-      ),
-    )
-  }
-  return {
-    view,
-    storage: data.reader.db,
-    resolveSave: recover(state, data, load, changed),
-    select: (selected) => {
-      patch({ selected })
-    },
-    refresh: () => {
-      run(load)
-    },
-    loadMore: () => {
-      run(data.page(true))
-    },
-    ...edits({ state, data, prefs, changed }),
-    protect: () => {
-      run(protect)
-    },
-    startBatch: (ids) => {
-      execute(ids, "start")
-    },
-    act: (id, ...args) => {
-      // Keep the user-confirmed target when the next coordination turn replaces the reply.
-      if (args[0] === "start" && !view.get().busy) patch({ selected: id })
-      execute([id], ...args)
-    },
-    insertSummary: () => {
-      run(insert(view.get().summary))
-    },
-  }
-}

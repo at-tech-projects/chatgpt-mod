@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
-import { checks, development, review } from "../turns.ts"
+import { checks, development, review, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
@@ -49,7 +49,7 @@ test("a ticket survives a host restart, a failed check and a full correction loo
     const spec = callAt(sim, 0)
     expect(sim.server.thread(spec.threadId).parentThreadId).toBe(parent)
     expect(spec.cwd).not.toBe(sim.server.thread(parent).cwd)
-    const event = await first.finish(spec.threadId, "Conserver le texte par chat.")
+    const event = await first.finish(spec.threadId, specification("Conserver le texte par chat."))
     await first.emit(event)
     await first.press("Valider")
     await first.emit({ kind: "closed", threadId: spec.threadId })
@@ -123,7 +123,7 @@ test("two tickets stay isolated when completed out of order and while a third wa
     const b = callAt(sim, 1)
     expect(a.cwd).not.toBe(b.cwd)
     expect(new Set(sim.trees.active().map((tree) => tree.branch)).size).toBe(2)
-    const event = await ui.finish(b.threadId, "Spec B")
+    const event = await ui.finish(b.threadId, specification("Spec B"))
     expect(sim.server.turns).toHaveLength(3)
     await ui.emit(event)
     await ui.emit({ ...event, threadId: a.threadId })
@@ -154,7 +154,7 @@ test("revoking protection while a card is open prevents any new dispatch", async
   const ui = await begin(sim)
   try {
     const { threadId } = callAt(sim, 0)
-    await ui.finish(threadId, "Proposition")
+    await ui.finish(threadId, specification("Proposition"))
     sim.server.revoke(ui.parent)
     await ui.press("Valider")
     expect(ui.panel().textContent).toContain("Exécution bloquée")
@@ -226,7 +226,7 @@ test("a dirty worktree survives destruction, then a clean restart releases it ex
   const ui = await begin(sim)
   const { threadId } = callAt(sim, 0)
   try {
-    await ui.finish(threadId, "Proposition")
+    await ui.finish(threadId, specification("Proposition"))
     await ui.press("Valider")
     sim.trees.dirty(threadId)
     await ui.destroy(threadId)
@@ -384,7 +384,7 @@ test("an explicit local guard keeps the original chat separate and assigns the t
     expect(JSON.stringify(sim.server.thread(root).turns)).not.toContain("Guarded ticket")
     expect(sim.server.thread("chat").turns).toHaveLength(0)
     sim.server.revoke(root)
-    await ui.finish(child.threadId, "Terminé")
+    await ui.finish(child.threadId, specification("Terminé"))
     expect(sim.server.turns).toHaveLength(1)
     expect(sim.trees.accessRequests).toHaveLength(1)
   } finally {

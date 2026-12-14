@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react"
 
 import type { Hub } from "../../tracking/hub.ts"
 import { between, heading, line, pane, secondary, stack } from "../presentation.tsx"
+import { SavedInventory } from "./saved-inventory.tsx"
 const labels = {
   active: "En activité",
   inspect: "À vérifier",
@@ -152,6 +153,7 @@ export const Inventory = (props: InventoryProps) => {
       {rows?.length === 0 && !busy && <div>Aucune copie de travail à examiner.</div>}
       <Copies {...ops} />
       <Remove {...ops} />
+      <SavedInventory hub={props.hub} ids={props.ids} />
     </div>
   )
 }

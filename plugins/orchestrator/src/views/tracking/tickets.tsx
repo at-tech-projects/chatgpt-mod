@@ -11,16 +11,15 @@ import {
 } from "@chatgpt-mod/ui"
 import { useState } from "react"
 
+import { acceptsLaunch } from "../../tracking/board.ts"
 import {
   blockReason,
-  canStart,
   countLabel,
-  executionBlock,
   type Item,
   itemsFor,
   matches,
   type PanelProps,
-  stateLabel,
+  progressLabel,
   ticketLabel,
 } from "../model.ts"
 import {
@@ -33,6 +32,7 @@ import {
   truncate,
 } from "../presentation.tsx"
 import { Editor, destination, useTicketDialog } from "./editor.tsx"
+import { launchBlock, startable } from "./launch-ready.tsx"
 
 export const TicketRow = ({ ticket, progress, reason }: Item & { reason?: string }) => {
   const { state, phase } = progress
@@ -43,7 +43,7 @@ export const TicketRow = ({ ticket, progress, reason }: Item & { reason?: string
         ? "Fermé"
         : state === "active" && phase !== ""
           ? phase + " en cours"
-          : stateLabel[state]
+          : progressLabel(progress)
   return (
     <span
       style={{ ...stack, gridTemplateColumns: "18px minmax(0,1fr)", gap: 8, alignItems: "center" }}
@@ -72,7 +72,7 @@ export const Choose = (props: ChooseProps) => {
   const { board, view, batch, onInspect, close } = props
   const [query, search] = useState("")
   const [chosen, setChosen] = useState<readonly TrackerTicket[]>([])
-  const items = itemsFor(view).filter((item) => !batch || canStart(item))
+  const items = batch ? startable(view) : itemsFor(view)
   const visible = items.filter((item) => matches(item, query))
   const clear = () => {
     setChosen([])
@@ -132,10 +132,7 @@ const Launch = ({ board, view, chosen, items, clear, close }: LaunchProps) => {
       !items.some(({ ticket }) => ticket.id === t.id && ticket.version === t.version),
   )
   const blocked = items.filter((item) => blockReason(view, item.ticket.id) !== "").length
-  const reason =
-    view.protectedSession?.coordinationAvailable === false
-      ? "Actualisez la liste des modèles."
-      : executionBlock(view)
+  const reason = launchBlock(view)
   const launch = () => {
     if (board.view.get() !== view) return
     board.startBatch(chosen.map((t) => t.id))
@@ -162,7 +159,7 @@ const Launch = ({ board, view, chosen, items, clear, close }: LaunchProps) => {
         <Button
           color="primary"
           variant="solid"
-          disabled={reason !== "" || stale || view.busy || chosen.length === 0}
+          disabled={reason !== "" || stale || !acceptsLaunch(view) || chosen.length === 0}
           onClick={launch}
         >
           {chosen.length === 0

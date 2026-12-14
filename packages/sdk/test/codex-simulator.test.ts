@@ -104,6 +104,68 @@ test("a guarded session refuses excess threads until a cold resume, scoped to th
   }
 })
 
+test("archiving frees no place, a reload at rest frees them all without stopping a child", async () => {
+  const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
+  const host = await sim.spawn()
+  try {
+    const sessions = host.core.sessions.service
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          if (!sessions.createGuarded || !sessions.recycleGuarded) throw new Error("Missing reload")
+          const { chatId } = yield* sessions.createGuarded("chat", { maxConcurrentThreads: 2 })
+          yield* sessions.requireDelegation(chatId)
+          yield* sessions.protection(chatId)
+          yield* sessions.requestAgent(chatId)
+          yield* sessions.requestAgent(chatId)
+          const [first, second] = sim.server.created.slice(1)
+          if (first === undefined || second === undefined) throw new Error("Missing children")
+          yield* sessions.startTurn(first, "long task")
+          yield* sessions.archive(second)
+          yield* sessions.requestAgent(chatId)
+          expect(sim.server.created).toHaveLength(3)
+          expect(sim.server.usedPlaces(chatId)).toBe(2)
+          expect((yield* sessions.recycleGuarded(chatId)).status).toBe("guarded")
+          expect(sim.server.recycled).toEqual([chatId])
+          expect(sim.server.usedPlaces(chatId)).toBe(0)
+          expect(sim.server.thread(first).status.type).toBe("active")
+          yield* sessions.requestAgent(chatId)
+          expect(sim.server.created).toHaveLength(4)
+          expect(sim.server.threadCapacity(chatId)).toBe(2)
+        }),
+      ),
+    )
+  } finally {
+    await host.close()
+  }
+})
+
+test("a root in a discussion turn cannot be reloaded", async () => {
+  const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
+  const host = await sim.spawn()
+  try {
+    const sessions = host.core.sessions.service
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { createGuarded, recycleGuarded, startGuardedDiscussion } = sessions
+          if (!createGuarded || !recycleGuarded || !startGuardedDiscussion)
+            throw new Error("Missing reload")
+          const { chatId } = yield* createGuarded("chat", { maxConcurrentThreads: 2 })
+          yield* startGuardedDiscussion(chatId, "Où en est le projet ?")
+          yield* sessions.requireDelegation(chatId)
+          yield* sessions.protection(chatId)
+          const error = yield* Effect.flip(recycleGuarded(chatId))
+          expect(error.reason).toBe("unavailable")
+          expect(sim.server.recycled).toEqual([])
+        }),
+      ),
+    )
+  } finally {
+    await host.close()
+  }
+})
+
 for (const mode of ["guarded", "protected"] as const) {
   test(`a ${mode} parent can assign a read-only checkout and later start a writable turn`, async () => {
     const sim = createCodexSimulator({
@@ -156,6 +218,13 @@ for (const mode of ["guarded", "protected"] as const) {
           const { turn } = sim.server.finish(id, "done")
           yield* jobs.observe("read-1", id, turn)
           expect((yield* jobs.read("read-1"))?.readOnly).toBe(true)
+          sim.server.unload(id)
+          const resumed = yield* sessions.resume(id, { excludeTurns: true })
+          expect(resumed.thread.turns).toEqual([])
+          expect(resumed.thread.id).toBe(id)
+          expect((yield* sessions.listTurns(id)).data[0]?.id).toBe(turn.id)
+          expect(sim.server.turns).toHaveLength(1)
+          yield* Effect.flip(sessions.resume(id))
           const writeOptions = mode === "guarded" ? { worktree: true } : undefined
           yield* jobs.dispatch("write-2", id, "write", writeOptions)
           expect(sim.server.turns[1]).toMatchObject({

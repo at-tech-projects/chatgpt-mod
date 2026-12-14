@@ -2,6 +2,8 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
+import { specification } from "../turns.ts"
+
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { fireEvent, within } = await import("@testing-library/react")
@@ -107,13 +109,13 @@ test("revocation requires an explicit launch on the tracked ticket and never imp
     await ui.create("Conserver la proposition")
     await ui.press("Lancer")
     sim.trees.authorize(false)
-    await ui.finish(callAt(sim, 0).threadId, "Proposition à relire")
+    await ui.finish(callAt(sim, 0).threadId, specification("Proposition à relire"))
     await ui.press("Actualiser")
     expect(sim.trees.accessRequests).toEqual([])
     expect(sim.server.turns).toHaveLength(1)
     await ui.press("Rétablir l’accès")
     expect(sim.trees.accessRequests).toHaveLength(1)
-    expect(ui.find("Valider").hasAttribute("disabled")).toBe(false)
+    expect(ui.find("Relire la spécification").hasAttribute("disabled")).toBe(false)
     expect(sim.server.turns).toHaveLength(1)
     await ui.press("Valider")
     expect(sim.server.turns).toHaveLength(2)

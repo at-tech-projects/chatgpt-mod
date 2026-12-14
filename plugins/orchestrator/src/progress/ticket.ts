@@ -1,8 +1,10 @@
 import type { WorkflowEvent, WorkflowTask } from "@chatgpt-mod/sdk"
 
+import { questionsOf } from "../batch/clarification.ts"
 import type { Work } from "../batch/store.ts"
 import {
   isMission,
+  overBudget,
   active,
   correctionTarget,
   currentTask,
@@ -11,12 +13,29 @@ import {
   type Run,
 } from "../batch/workflow.ts"
 import { contributionCount, type TicketProgress, type TicketState } from "../tracking/board.ts"
-import { joinParts, proofBody, rawProof, reference, reportFields } from "./proof.ts"
+import {
+  opaqueReference,
+  joinParts,
+  plainText,
+  proofBody,
+  rawProof,
+  reference,
+  reportFields,
+} from "./proof.ts"
+import { savesRow } from "./saves.ts"
+
+export const waitingOnOwner = (agent: string) => ({
+  ...(opaqueReference.test(agent) && {
+    displayDetail: "En attente de la libération du worktree de l’agent précédent.",
+  }),
+  detail: "En attente de la libération du worktree de l’agent " + agent + ".",
+})
 
 const states: Record<WorkflowTask["status"], TicketState> = {
   pending: "ready",
   running: "active",
   stopping: "active",
+  input: "waiting",
   waiting: "waiting",
   succeeded: "done",
   failed: "blocked",
@@ -29,8 +48,32 @@ const historyPrefix = (event: WorkflowEvent) => {
   return "attempt" in event ? phase + " · essai " + String(event.attempt) : phase
 }
 
+const inputLine = (event: Extract<WorkflowEvent, { type: "ask" | "answer" }>, prefix: string) => {
+  switch (event.type) {
+    case "ask":
+      return joinParts(
+        prefix,
+        "question",
+        typeof event.result === "object" &&
+          event.result !== null &&
+          "question" in event.result &&
+          typeof event.result.question === "string"
+          ? event.result.question
+          : "",
+      )
+    case "answer":
+      return joinParts(prefix, "décision", event.answer)
+  }
+}
+const proofLabel = (gate: string, by: string) =>
+  gate === "approval" ? (by === "policy" ? "approbation automatique" : "approuvée") : "preuve"
+const isQuestionEvent = (
+  event: WorkflowEvent,
+): event is Extract<WorkflowEvent, { type: "ask" | "answer" }> =>
+  event.type === "ask" || event.type === "answer"
 const historyLine = (event: WorkflowEvent, raw: boolean) => {
   const prefix = historyPrefix(event)
+  if (isQuestionEvent(event)) return inputLine(event, prefix)
   switch (event.type) {
     case "pause":
       return "Pause"
@@ -53,7 +96,7 @@ const historyLine = (event: WorkflowEvent, raw: boolean) => {
     case "prove":
       return [
         prefix,
-        event.gate === "approval" ? "approuvée" : "preuve",
+        proofLabel(event.gate, event.by),
         reference(event.version, raw),
         reference(event.by, raw),
       ]
@@ -80,10 +123,9 @@ const detail = (run: Run, task: WorkflowTask | undefined) => {
   if (task === undefined) return "Terminé"
   if (task.status === "pending") return "En attente d’une place."
   if (task.status === "running") return "Tentative " + String(task.attempt)
+  if (task.status === "input") return "Réponse attendue"
   const target = correctionTarget(run, task)
-  const limit =
-    task.attempt > task.maxCorrections ||
-    (target !== undefined && target.attempt > target.maxCorrections)
+  const limit = overBudget(task) || (target !== undefined && overBudget(target))
   return [limit ? "Limite de corrections atteinte." : "", proofBody(reportFields(task.result))]
     .join(" ")
     .trim()
@@ -137,6 +179,15 @@ const preparingCount = (
     ? contributionCount(missions)
     : undefined
 
+// The raw problem stays in the technical details. The card shows a sentence.
+const details = (problem: string, run: Run, task: WorkflowTask | undefined) => {
+  const shown = plainText(problem)
+  return {
+    detail: problem || detail(run, task),
+    ...(shown !== problem && { displayDetail: shown }),
+  }
+}
+
 export const progress = (work: Work): TicketProgress => {
   const { id, run, problem } = work
   const task = currentTask(run)
@@ -149,6 +200,10 @@ export const progress = (work: Work): TicketProgress => {
     ...(contributions && { contributions }),
     revision: run.revision,
     ticketVersion: work.version,
+    ...questionsOf(run),
+    ...(run.approval && { approval: run.approval }),
+    ...(run.integrated && { integrated: run.integrated }),
+    ...savesRow(run),
     originalTitle: run.objective.split("\n", 1)[0] ?? "",
     ...(run.flow.status === "cancelling" && { stopping: true }),
     state,
@@ -156,7 +211,7 @@ export const progress = (work: Work): TicketProgress => {
     agent: preparing ? null : (task?.assignee ?? null),
     ...(missions.length > 0 && { missions }),
     ...assignmentOf(run),
-    detail: problem || detail(run, task),
+    ...details(problem, run, task),
     history: run.flow.events.map((event) => historyLine(event, true)),
     visibleHistory: run.flow.events.map((event) => historyLine(event, false)),
     steps: run.flow.tasks

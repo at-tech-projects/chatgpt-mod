@@ -31,17 +31,34 @@ const environment = (home: string, codexHome: string) => ({
   NO_PROXY: "127.0.0.1",
 })
 
-const startCli = (executable: string, home: string, cwd: string, url: string, codexHome: string) =>
+/**
+ * How the CLI reaches the local provider. `custom` declares a provider of its own. `openai` keeps
+ * the built-in provider and redirects it with openai_base_url, like opencodex.
+ */
+export type Route = "custom" | "openai"
+const routeConfig = (route: Route, url: string) =>
+  route === "custom"
+    ? [
+        'model_provider="offline"',
+        `model_providers.offline={ name="offline", base_url="${url}", wire_api="responses" }`,
+      ]
+    : [`openai_base_url="${url}"`]
+
+const startCli = (
+  executable: string,
+  home: string,
+  cwd: string,
+  url: string,
+  codexHome: string,
+  route: Route,
+) =>
   Bun.spawn({
     cmd: [
       executable,
       "app-server",
       "--listen",
       "stdio://",
-      "-c",
-      'model_provider="offline"',
-      "-c",
-      `model_providers.offline={ name="offline", base_url="${url}", wire_api="responses" }`,
+      ...routeConfig(route, url).flatMap((entry) => ["-c", entry]),
       "-c",
       'model="offline"',
       "-c",
@@ -86,6 +103,31 @@ const decode = Schema.decodeUnknownOption(
 )
 
 const error = (method: string, message: string) => new AppServerError({ method, message })
+
+// A failed hook blocks the call with a generic message. Its output explains the failure. With
+// onFailure "block", the run may report "blocked" and carry the cause as an error entry.
+const failedHook = Schema.decodeUnknownOption(
+  Schema.Struct({
+    run: Schema.Struct({
+      status: Schema.String,
+      durationMs: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+      statusMessage: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      entries: Schema.Array(Schema.Struct({ kind: Schema.String, text: Schema.String })),
+    }),
+  }),
+)
+const reportFailedHook = (params: unknown) => {
+  const failed = failedHook(params)
+  if (Option.isNone(failed)) return
+  const { status, durationMs, statusMessage, entries } = failed.value.run
+  if (status !== "failed" && entries.every((entry) => entry.kind !== "error")) return
+  const output = entries.map((entry) => entry.kind + ": " + entry.text).join(" | ")
+  Effect.runSync(
+    Effect.logWarning(
+      `Hook ${status} after ${durationMs ?? "?"} ms: ${statusMessage ?? ""} ${output}`,
+    ),
+  )
+}
 const send = (cli: Cli, message: unknown) =>
   Effect.tryPromise({
     try: async () => {
@@ -185,10 +227,16 @@ export const connectProfile = ({
   worktree,
   provider,
   codexHome = home,
-}: Effect.Success<typeof liveProfile> & { codexHome?: string }) =>
+  route = "custom",
+}: Effect.Success<typeof liveProfile> & { codexHome?: string; route?: Route }) =>
   Effect.gen(function* () {
+    // The built-in provider needs credentials. This key only ever reaches the local provider.
+    if (route === "openai")
+      yield* Effect.promise(() =>
+        Bun.write(`${codexHome}/auth.json`, JSON.stringify({ OPENAI_API_KEY: "sk-local-test" })),
+      )
     const cli = yield* Effect.acquireRelease(
-      Effect.sync(() => startCli(executable, home, cwd, provider.url, codexHome)),
+      Effect.sync(() => startCli(executable, home, cwd, provider.url, codexHome, route)),
       stopCli,
     )
     const { server, receive } = transport(cli)
@@ -197,6 +245,7 @@ export const connectProfile = ({
       onError: () => error("stdio", "Cannot read the test CLI"),
     }).pipe(Stream.decodeText, Stream.splitLines, Stream.runForEach(receive))
     yield* Effect.forkScoped(reader)
+    yield* server.notifications("hook/completed", reportFailedHook)
     const response = yield* server.request("initialize", {
       clientInfo: { name: "codex_mod_compat", title: "Session verification", version: "0.1.0" },
       capabilities: { experimentalApi: true },
