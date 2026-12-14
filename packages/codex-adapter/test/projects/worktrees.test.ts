@@ -11,7 +11,8 @@ import {
   type WorktreeRequest,
   Worktrees,
 } from "@chatgpt-mod/sdk"
-import { Effect, Schema } from "effect"
+import { Effect, Fiber, Schema } from "effect"
+import { TestClock } from "effect/testing"
 
 import { publishProjectServices } from "../../src/projects/project-services.ts"
 import { makeWorktrees } from "../../src/projects/worktrees.ts"
@@ -264,4 +265,32 @@ test("shelving needs its own reply and an ambiguous answer stays unconfirmed", a
   expect(await execute(shelve)).toEqual(shelved)
   expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Unconfirmed" })
   expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Dirty" })
+})
+
+test("saving waits two minutes before an uncertain answer, short operations thirty seconds", async () => {
+  const { bridge } = fakeBridge({ work: () => new Promise<never>(() => {}) })
+  const service = makeWorktrees({ ...bridge, channels: { ...bridge.channels, worktree: "work" } })
+  const outcomes: Record<string, WorktreeReply> = {}
+  const track = (name: string, input: WorktreeRequest) =>
+    Effect.forkChild(
+      service.execute(input).pipe(
+        Effect.tap((reply) =>
+          Effect.sync(() => {
+            outcomes[name] = reply
+          }),
+        ),
+      ),
+    )
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const shelve = yield* track("shelve", { ...request, _tag: "Shelve" })
+      const check = yield* track("check", { ...request, _tag: "Check" })
+      yield* TestClock.adjust("31 seconds")
+      yield* Fiber.join(check)
+      expect(outcomes).toEqual({ check: { _tag: "Error", code: "Unavailable" } })
+      yield* TestClock.adjust("90 seconds")
+      yield* Fiber.join(shelve)
+      expect(outcomes["shelve"]).toEqual({ _tag: "Error", code: "Unconfirmed" })
+    }).pipe(Effect.provide(TestClock.layer())),
+  )
 })

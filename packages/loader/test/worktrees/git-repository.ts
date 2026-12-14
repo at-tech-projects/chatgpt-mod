@@ -6,7 +6,7 @@ import { join } from "node:path"
 import type { WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
-import { git, runGit } from "../../src/main/worktrees/git.ts"
+import { git, type Git, runGit } from "../../src/main/worktrees/git.ts"
 import { makeWorktreeHandler } from "../../src/main/worktrees/worktree.ts"
 import { cleanup } from "./fixture.ts"
 
@@ -20,7 +20,8 @@ export const ready = (reply: WorktreeReply) => {
   return reply
 }
 
-export const repository = async () => {
+/** `wrap` can observe or fail the host's Git commands to inject faults. */
+export const repository = async (wrap: (git: Git) => Git = (same) => same) => {
   const temp = await realpath(await mkdtemp(join(tmpdir(), "codex-worktree-bases-")))
   const home = join(temp, "home")
   const root = join(temp, "main repo")
@@ -34,7 +35,7 @@ export const repository = async () => {
   }
   await run(root, "init", "--quiet", "--template=", "--initial-branch=main")
   const first = await commit(root, "readme.txt", "start\n")
-  const handler = makeWorktreeHandler(home, runGit)
+  const handler = makeWorktreeHandler(home, wrap(runGit))
   const send = (request: WorktreeRequest) => Effect.runPromise(handler(root, request))
   const acquire = (key: string, bases?: string[]) =>
     send({ _tag: "Acquire", ...scope, agentId: "agent-" + key, key, ...(bases && { bases }) })
@@ -56,6 +57,7 @@ export const repository = async () => {
     send({ _tag: "Integrate", ...scope, key, revision })
   return {
     root,
+    home,
     first,
     run,
     commit,

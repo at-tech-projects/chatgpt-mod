@@ -29,6 +29,11 @@ const success = {
   Shelve: "Shelved",
 } as const
 
+// Saving and cleaning runs about ten Git commands, each limited to 20 seconds by the host.
+const longRunning = (request: WorktreeRequest) => request._tag === "Shelve"
+const timeoutFor = (request: WorktreeRequest) =>
+  longRunning(request) ? "120 seconds" : "30 seconds"
+
 const matchesCommit = (
   request: WorktreeRequest,
   reply: Extract<WorktreeReply, { _tag: "Ready" }>,
@@ -88,7 +93,7 @@ export const makeWorktrees = (bridge: CoreBridge | undefined): Worktrees["Servic
           ? unconfirmed
           : unavailable
       return Effect.tryPromise(() => bridge.invoke(channel, request.value)).pipe(
-        Effect.timeout("30 seconds"),
+        Effect.timeout(timeoutFor(request.value)),
         Effect.flatMap(decodeReply),
         Effect.map((reply) => (matches(request.value, reply) ? reply : failure)),
         Effect.orElseSucceed(() => failure),
