@@ -1,10 +1,13 @@
-import { afterAll, afterEach, test, expect } from "bun:test"
+import { afterAll, afterEach, test, expect, setDefaultTimeout } from "bun:test"
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 
 import { checks, development, review } from "../turns.ts"
 
 GlobalRegistrator.register()
+// Each scenario drives the whole UI. Under the load of bun run check, the first one
+// can exceed 5 s, and a timed-out body keeps running into the next scenario.
+setDefaultTimeout(20_000)
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
 const { within, fireEvent } = await import("@testing-library/react")
