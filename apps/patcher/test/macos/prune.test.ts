@@ -60,6 +60,26 @@ test.skipIf(!isMacOS)(
   },
 )
 
+test.skipIf(!isMacOS)("read-only folders extracted by a runtime are still removed", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const base = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "mac-prune-test-" }),
+      )
+      const dir = base + "/automation"
+      const docs = dir + "/home/runtime/docs"
+      yield* fs.makeDirectory(docs, { recursive: true })
+      yield* fs.writeFileString(docs + "/guide.md", "read only")
+      yield* fs.chmod(docs + "/guide.md", 0o400)
+      yield* fs.chmod(docs, 0o500)
+      yield* fs.chmod(dir + "/home/runtime", 0o500)
+      yield* removeInventory(yield* macInventory(dir))
+      expect(yield* fs.exists(dir)).toBe(false)
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+  )
+})
+
 test("prune --yes keeps retired bundles and reports kept and removed bytes apart", () => {
   const bundle = { kind: "bundle", path: "/r/old", bytes: 100, removed: false }
   const failed = { kind: "bundle", path: "/r/busy", bytes: 0, removed: false, keptBecause: "busy" }

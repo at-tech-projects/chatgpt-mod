@@ -10,6 +10,16 @@ import { detectMac } from "./source.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
 
+const checkFlags = (dev: boolean, automation: boolean, port?: number, seed?: string) =>
+  Effect.gen(function* () {
+    if (port !== undefined && (port < 1024 || port > 65535))
+      return yield* new MacCopyError({ message: "Invalid debug port" })
+    if ((port !== undefined || automation) && !dev)
+      return yield* new MacCopyError({ message: "Use --dev with --automation or --debug-port" })
+    if (seed !== undefined && !automation)
+      return yield* new MacCopyError({ message: "--seed requires --automation" })
+  })
+
 const launch = Command.make(
   "launch",
   {
@@ -29,14 +39,18 @@ const launch = Command.make(
       Flag.withDescription("Loopback CDP port for development only"),
       Flag.optional,
     ),
+    seed: Flag.Directory("seed", { mustExist: true }).pipe(
+      Flag.withDescription(
+        "Copy the regular files of this folder into the fresh Codex home (with --automation)",
+      ),
+      Flag.optional,
+    ),
   },
-  ({ dev, examples, automation, debugPort }) =>
+  ({ dev, examples, automation, debugPort, seed }) =>
     Effect.gen(function* () {
       const port = Option.getOrUndefined(debugPort)
-      if (port !== undefined && (port < 1024 || port > 65535))
-        return yield* new MacCopyError({ message: "Invalid debug port" })
-      if ((port !== undefined || automation) && !dev)
-        return yield* new MacCopyError({ message: "Use --dev with --automation or --debug-port" })
+      const seedDir = Option.getOrUndefined(seed)
+      yield* checkFlags(dev, automation, port, seedDir)
       // The local ad-hoc bundle still asks for "Codex Storage Key". Never present
       // the session keychain to it, including after an unknown upstream update.
       if (!dev)
@@ -55,6 +69,7 @@ const launch = Command.make(
         dev,
         port,
         automation,
+        ...(seedDir !== undefined && { seed: seedDir }),
       })
       const retired =
         started.injected > 0

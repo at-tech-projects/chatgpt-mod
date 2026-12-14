@@ -26,6 +26,17 @@ Depuis la racine, `bun run test:e2e` réunit les scénarios du simulateur et du 
 
 La [livraison distante simulée](../../../plugins/orchestrator/test/batch/delivery.test.ts) est un test de domaine issu du pilote. Elle ne crée aucune PR réelle et ne qualifie aucune fusion ni aucun déploiement.
 
+## Préparer une recette réelle
+
+Chaque recette avec un vrai modèle part d’un profil neuf, supprimé à la fin. Aucun projet, chat, ticket ni copie de travail d’un essai précédent ne doit apparaître. Le profil persistant de `launch --dev` ne sert pas aux recettes.
+
+1. Préparer une fois un dossier de départ hors du dépôt, par exemple `~/Library/Application Support/chatgpt-mod/seeds/anthropic-sonnet/`. Il contient un `config.toml` réduit au modèle, à l’effort, au catalogue (`model_catalog_json`) et à l’adresse du proxy (`openai_base_url`), le catalogue lui-même et un `auth.json` en mode clé d’API. Le proxy local opencodex accepte une clé de test et fournit ses propres accès aux modèles. Ne jamais y copier le `auth.json` d’un profil réel.
+2. Lancer `bun run codex-mod launch --dev --automation --debug-port 19571 --seed <dossier>`. La sortie doit lister les trois fichiers dans `seeded`. L’app s’ouvre sans connexion, avec « Aucun projet » et « Aucun chat ». Un questionnaire d’accueil peut apparaître au premier affichage, comme sur toute installation neuve.
+3. Créer le dépôt de test dans le dossier temporaire du profil (`TMPDIR` de la copie, sous `chatgpt-mod-automation-*/tmp/`), pour qu’il disparaisse avec lui.
+4. Terminer par `bun run codex-mod stop`. La sortie doit indiquer `"removed": true` pour le profil jetable. Copier avant l’arrêt les journaux et captures utiles hors du profil.
+
+Le [contrat du patcher](../../specs/patcher.md) décrit l’option `--seed` et ses refus. Les recettes du 14 décembre 2026 ci-dessous ont été faites avant cette règle, dans le profil persistant.
+
 ## Essai de routage du 13 décembre 2026 sur macOS
 
 Dans la copie de développement persistante du build 26.1209.22210, un premier envoi avec Astra a ouvert une discussion mais la délégation suivante a échoué. Le [premier tour compatible](../../specs/coordination-models.md) a permis de démarrer la discussion avec Luna, puis de retrouver Astra pour les échanges et le travail. La garde a refusé les commandes locales tentées par la racine. La racine a refusé en texte de fournir un patch, de modifier les fichiers et de lancer les tests elle-même. Cette observation ne garantit pas la conformité de toutes les réponses du modèle.

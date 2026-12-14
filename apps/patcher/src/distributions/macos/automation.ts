@@ -1,6 +1,8 @@
-import { Effect, FileSystem } from "effect"
+import { Effect, FileSystem, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { checkDirectory, fileType } from "../../filesystem/paths.ts"
+import { Layout } from "../../layout.ts"
 import { MacCopyError } from "./layout.ts"
 
 export const automationMarker = "/.chatgpt-mod-automation"
@@ -59,3 +61,50 @@ export const automationPid = (parent: number, exe: string) =>
     }
     return yield* new MacCopyError({ message: "Automation child exited at startup" })
   })
+
+const refuse = (message: string) => new MacCopyError({ message })
+
+/**
+ * Copies the regular files at the top of `seed` into the fresh Codex home of a disposable
+ * profile, for instance a config.toml, a model catalog and an auth.json made for tests. The
+ * official Codex home is never read (docs/adr/0024). Hidden entries such as .DS_Store are
+ * skipped. A link, a folder or a non-empty target refuses the whole seed before any copy.
+ */
+export const seedCodexHome = (folder: string, codexHome: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const { codexConfigFile } = yield* Layout
+    const seed = path.resolve(folder)
+    yield* checkDirectory(seed).pipe(Effect.mapError(() => refuse("Unsafe seed folder")))
+    if ((yield* fileType(seed)) !== "Directory") return yield* refuse("Seed folder not found")
+    const source = yield* fs.realPath(seed)
+    const shared = path.dirname(codexConfigFile)
+    const official = yield* fs.realPath(shared).pipe(Effect.orElseSucceed(() => shared))
+    if (source === official)
+      return yield* refuse("Refusing to seed from the Codex home shared with the official app")
+    if ((yield* fs.readDirectory(codexHome)).length > 0)
+      return yield* refuse("The disposable Codex home is not empty")
+    const entries = yield* fs.readDirectory(source)
+    const names = entries.filter((name) => !name.startsWith(".")).toSorted()
+    for (const name of names)
+      if ((yield* fileType(path.join(source, name))) !== "File")
+        return yield* refuse("Seed folder may only contain regular files: " + name)
+    for (const name of names) {
+      const bytes = yield* fs.readFile(path.join(source, name))
+      yield* fs.writeFile(path.join(codexHome, name), bytes, { flag: "wx", mode: 0o600 })
+    }
+    return names
+  }).pipe(
+    Effect.catchTag("PlatformError", (error) =>
+      Effect.fail(refuse("Seed failed: " + error.message)),
+    ),
+  )
+
+/** Seeds only a fresh disposable home. A persistent profile keeps its own configuration. */
+export const seedFor = (seed: string | undefined, automation: boolean, codexHome: string) =>
+  seed === undefined
+    ? Effect.void
+    : automation
+      ? seedCodexHome(seed, codexHome)
+      : Effect.fail(refuse("--seed requires --automation"))
