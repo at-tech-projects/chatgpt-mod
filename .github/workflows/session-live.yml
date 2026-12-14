@@ -63,6 +63,19 @@ jobs:
         run: |
           mv "/c/Program Files/PowerShell/7" "/c/Program Files/PowerShell/7-hidden"
           if command -v pwsh; then exit 1; fi
+      # Temporary diagnostic of PreToolUse start-up on Windows.
+      - name: Diagnose PreToolUse start-up
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: |
+          bun -e 'console.log("Bun sees PSModulePath: " + Bun.env["PSModulePath"])'
+          bun test packages/codex-adapter/test/sessions/live/hook-diagnostic.test.ts
+        env:
+          CHATGPT_MOD_SESSION_LIVE: "1"
+          npm_lifecycle_event: test:session-live
+          CHATGPT_MOD_HOOK_DIAGNOSTIC: "1"
+          CODEX_HOME: ${{ runner.temp }}/codex-home
       - run: bun run test:session-live
         shell: bash
         env:
