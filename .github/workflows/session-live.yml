@@ -85,15 +85,16 @@ jobs:
           }
           h=$(cygpath -w "$(mktemp -d)")
           base=(env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" PSModulePath="$PSModulePath" USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h")
-          candidates="WINDIR PROGRAMFILES PROGRAMDATA ALLUSERSPROFILE PATHEXT PROCESSOR_ARCHITECTURE COMPUTERNAME USERNAME USERDOMAIN SYSTEMDRIVE HOMEDRIVE HOMEPATH PROGRAMW6432 COMMONPROGRAMFILES PUBLIC OS NUMBER_OF_PROCESSORS"
-          all=()
+          env | grep -i -E '^ps|analysis' | cut -c1-160
+          imported='Import-Module Microsoft.PowerShell.Utility; '"$script"
+          cache="$(env | grep -i '^PSModuleAnalysisCachePath=' | cut -d= -f2-)"
           run "minimal" "${base[@]}" "$ps" -NoProfile -Command "$script"
-          for name in $candidates; do
-            all+=("$name=${!name}")
-            run "minimal + $name" "${base[@]}" "$name=${!name}" "$ps" -NoProfile -Command "$script"
-          done
-          run "minimal + all candidates" "${base[@]}" "${all[@]}" "$ps" -NoProfile -Command "$script"
-          run "full env, fresh profile" env USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h" "$ps" -NoProfile -Command "$script"
+          run "minimal, same profile again" "${base[@]}" "$ps" -NoProfile -Command "$script"
+          run "minimal + analysis cache variable" "${base[@]}" "PSModuleAnalysisCachePath=$cache" "$ps" -NoProfile -Command "$script"
+          run "minimal, explicit Import-Module" "${base[@]}" "$ps" -NoProfile -Command "$imported"
+          h2=$(cygpath -w "$(mktemp -d)")
+          run "minimal, new profile, explicit Import-Module" env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" PSModulePath="$PSModulePath" USERPROFILE="$h2" HOME="$h2" APPDATA="$h2" LOCALAPPDATA="$h2" TEMP="$h2" TMP="$h2" "$ps" -NoProfile -Command "$imported"
+          run "full env without the analysis cache variable" env -u PSModuleAnalysisCachePath USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h" "$ps" -NoProfile -Command "$script"
       - name: Diagnose PreToolUse start-up
         if: runner.os == 'Windows'
         continue-on-error: true
