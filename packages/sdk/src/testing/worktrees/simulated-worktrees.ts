@@ -7,6 +7,7 @@ import type {
   WorktreeRequest,
   Worktrees,
 } from "../../worktrees/worktrees.ts"
+import { history, invalid } from "./simulated-history.ts"
 
 interface Checkout {
   readonly id: string
@@ -16,6 +17,18 @@ interface Checkout {
   readonly base: string
   readonly change: number
 }
+
+/** A request received by the simulated host, kept for assertions on ticket bases. */
+interface SimulatedAcquisition {
+  readonly agentId: string
+  readonly key: string
+  readonly bases: readonly string[]
+  /** Head chosen for a first checkout, `null` when the key already had a branch or was refused. */
+  readonly head: string | null
+}
+
+type Integrate = Extract<WorktreeRequest, { _tag: "Integrate" }>
+type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
 
 const needsClean = (request: WorktreeRequest) =>
   request._tag === "Release" || request._tag === "Preflight"
@@ -50,8 +63,11 @@ const state = () => {
   const owners = new Map<string, Checkout>()
   const heads = new Map<string, string>()
   const released: string[] = []
+  const acquisitions: SimulatedAcquisition[] = []
+  const integrations: Integrate[] = []
   const receipts = new Map<string, WorktreeReply>()
-  const currentHead = (branch: string) => heads.get(branch) ?? "0".repeat(40)
+  const graph = history()
+  const currentHead = (branch: string) => heads.get(branch) ?? graph.main.head
   const record = (
     request: Extract<WorktreeRequest, { turnId: string }>,
     branch: string,
@@ -67,30 +83,52 @@ const state = () => {
     const result = simulatedCommit(request, tree, head)
     if (result._tag === "Ready" && request._tag === "Commit") {
       receipts.set(id, result)
+      graph.record(result.head, head)
       heads.set(branch, result.head)
       owners.set(agentId, { ...tree, dirty: false })
     }
     return result
   }
-  return { owners, heads, released, currentHead, record }
+  return { owners, heads, released, acquisitions, integrations, graph, currentHead, record }
+}
+type State = ReturnType<typeof state>
+const branchOf = ({ plugin, projectId, chatId, key }: WorktreeRequest) =>
+  JSON.stringify([plugin, projectId, chatId, key])
+
+const chooseHead = ({ owners, heads, graph }: State, bases: readonly string[], branch: string) => {
+  if ([...owners.values()].some((item) => item.branch === branch)) return conflict
+  const existing = heads.get(branch)
+  if (existing !== undefined) return existing
+  if (graph.flags.legacy && bases.length > 0) return invalid
+  return graph.baseFor(bases)
+}
+
+// The first acquisition of a key chooses its base. Later leases resume the branch.
+const firstCheckout = (store: State, request: Acquire, branch: string) => {
+  const bases = request.bases ?? []
+  const fresh = !store.heads.has(branch)
+  const head = chooseHead(store, bases, branch)
+  const chosen = typeof head === "string" && fresh ? head : null
+  store.acquisitions.push({ agentId: request.agentId, key: request.key, bases, head: chosen })
+  if (chosen !== null) store.heads.set(branch, chosen)
+  return head
 }
 
 const serviceFor = (
-  store: ReturnType<typeof state>,
+  store: State,
   authorized: (projectId: string) => boolean,
 ): Worktrees["Service"] => {
   const { owners, released, currentHead, record } = store
-  const execute = (request: WorktreeRequest): WorktreeReply => {
-    const { plugin, projectId, chatId, agentId, key } = request
-    if (!authorized(projectId)) return { _tag: "Error", code: "PermissionDenied" }
-    if (request._tag === "Available") return { _tag: "Available" }
-    const branch = JSON.stringify([plugin, projectId, chatId, key])
-    if ("turnId" in request) return record(request, branch)
+  const lease = (
+    request: Exclude<WorktreeRequest, Integrate | { turnId: string }>,
+  ): WorktreeReply => {
+    const branch = branchOf(request)
+    const { agentId } = request
     const cwd = "/virtual/trees/" + agentId
-    const head = currentHead(branch)
     let tree = owners.get(agentId)
     if (!tree && request._tag === "Acquire") {
-      if ([...owners.values()].some((entry) => entry.branch === branch)) return conflict
+      const head = firstCheckout(store, request, branch)
+      if (typeof head !== "string") return head
       tree = { id: agentId, branch, cwd, dirty: false, base: head, change: 0 }
       owners.set(agentId, tree)
     }
@@ -101,10 +139,35 @@ const serviceFor = (
       released.push(agentId)
       return { _tag: "Released" }
     }
-    return { _tag: "Ready", branch, cwd, head }
+    return { _tag: "Ready", branch, cwd, head: currentHead(branch) }
+  }
+  const execute = (request: WorktreeRequest): WorktreeReply => {
+    if (!authorized(request.projectId)) return { _tag: "Error", code: "PermissionDenied" }
+    if (request._tag === "Available") return { _tag: "Available" }
+    if (request._tag === "Integrate") {
+      store.integrations.push(request)
+      return store.graph.integrate(store.heads.get(branchOf(request)), request)
+    }
+    return "turnId" in request ? record(request, branchOf(request)) : lease(request)
   }
   return { execute: (request) => Effect.sync(() => execute(request)) }
 }
+
+const accessFor = (
+  authorized: Set<string>,
+  accessRequests: WorktreeAccessRequest[],
+  reply?: WorktreeAccessReply,
+) =>
+  reply === undefined
+    ? {}
+    : {
+        requestAccess: (request: WorktreeAccessRequest) =>
+          Effect.sync(() => {
+            accessRequests.push(request)
+            if (reply === "Available") authorized.add(request.projectId)
+            return reply
+          }),
+      }
 
 export const simulatedWorktrees = (
   project: string,
@@ -117,26 +180,20 @@ export const simulatedWorktrees = (
   let change = 0
   const store = state()
   const service = serviceFor(store, (id) => authorized.has(id))
-  const access =
-    reply === undefined
-      ? {}
-      : {
-          requestAccess: (request: WorktreeAccessRequest) =>
-            Effect.sync(() => {
-              accessRequests.push(request)
-              if (reply === "Available") authorized.add(request.projectId)
-              return reply
-            }),
-        }
-  const { owners, heads, released, currentHead } = store
+  const { owners, heads, released, currentHead, graph } = store
   const writable = (id: string) => {
     if (readOnly.has(id)) throw new Error("Read-only worktree turn")
     return checkout(owners, id)
   }
   return {
-    service: { ...service, ...access },
+    service: { ...service, ...accessFor(authorized, accessRequests, reply) },
     accessRequests: accessRequests as readonly WorktreeAccessRequest[],
     released: released as readonly string[],
+    /** Every Acquire request with the bases it carried and the head chosen for a first checkout. */
+    acquisitions: store.acquisitions as readonly SimulatedAcquisition[],
+    /** Every Integrate request, accepted or not. */
+    integrations: store.integrations as readonly Integrate[],
+    ...graph.controls,
     active: () => [...owners.values()],
     authorize: (value: boolean) => {
       if (value) authorized.add(project)
@@ -150,6 +207,7 @@ export const simulatedWorktrees = (
     },
     commit: (id: string, revision: string) => {
       const tree = writable(id)
+      graph.record(revision, currentHead(tree.branch))
       heads.set(tree.branch, revision)
       owners.set(id, { ...tree, dirty: false })
     },
