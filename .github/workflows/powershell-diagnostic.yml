@@ -1,0 +1,43 @@
+name: PowerShell diagnostic
+on:
+  push:
+    branches: [codex/windows-live]
+permissions:
+  contents: read
+
+# Temporary: times a PreToolUse-like script under Windows PowerShell 5.1 in several environments.
+jobs:
+  time:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Time Windows PowerShell 5.1
+        shell: bash
+        run: |
+          ps='C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+          payload='{"hook_event_name":"PreToolUse","session_id":"0b0c7d10-3c4f-4a43-9a5c-3e8b3c1f6a10","tool_name":"exec_command","tool_input":{"cmd":"x"}}'
+          script='$call = [Console]::In.ReadToEnd() | ConvertFrom-Json
+          if (!$call.agent_id -and $call.tool_name -ne "spawn_agent") { @{a=$call.tool_name} | ConvertTo-Json -Compress } else { Write-Output "{}" }'
+          bare='[Console]::In.ReadToEnd().Length'
+          fresh() { d=$(mktemp -d); cygpath -w "$d"; }
+          run() {
+            label=$1; shift
+            start=$(date +%s%N)
+            out=$(printf '%s' "$payload" | timeout 30 "$@" 2>&1); code=$?
+            echo "$label: exit $code in $(( ($(date +%s%N) - start) / 1000000 )) ms: $(echo "$out" | tr -d '\r' | head -c 300)"
+          }
+          minimal() {
+            h=$(fresh)
+            env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h" "$@"
+          }
+          for round in 1 2; do
+            run "full env, -Command script" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+            run "full env, bare read" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$bare"
+            h=$(fresh)
+            run "fresh profile dirs" env USERPROFILE="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+            run "minimal env (test harness)" minimal "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+            run "minimal env, bare read" minimal "$ps" -NoLogo -NoProfile -NonInteractive -Command "$bare"
+            run "minimal env + windir" minimal env windir="$WINDIR" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+            run "minimal env + PSModulePath" minimal env PSModulePath="$PSMODULEPATH" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+            run "minimal env + ProgramFiles, SystemDrive" minimal env ProgramFiles="$PROGRAMFILES" SystemDrive="$SYSTEMDRIVE" "$ps" -NoLogo -NoProfile -NonInteractive -Command "$script"
+          done
