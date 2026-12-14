@@ -1,0 +1,41 @@
+name: Session live
+on:
+  push:
+    branches: [codex/windows-live]
+permissions:
+  contents: read
+
+# Runs the real Codex CLI server against a loopback model provider. No model, account or secret.
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      # The CLI embedded in Desktop 26.1209 on Windows.
+      CODEX_CLI_VERSION: 0.177.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Install the official Codex CLI
+        shell: bash
+        run: |
+          prefix="$RUNNER_TEMP/codex-cli"
+          npm install --prefix "$prefix" --no-save --no-audit --no-fund "@openai/codex@$CODEX_CLI_VERSION"
+          binary=$(node .github/scripts/codex-binary.mjs "$prefix")
+          "$binary" --version
+          echo "CHATGPT_MOD_SESSION_BINARY=$binary" >> "$GITHUB_ENV"
+      - run: bun run test:session-live
+        env:
+          CODEX_HOME: ${{ runner.temp }}/codex-home
