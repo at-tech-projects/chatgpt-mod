@@ -116,6 +116,29 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 
 **Limites.** La première demande de chaque parent sur un fournisseur qui rejette la sortie d’outil coûte un tour refusé, retiré ensuite. La mémoire du canal suit le parent et repart de zéro avec une nouvelle session. Sans `thread/revert`, une racine dont la sortie a été rejetée reste inutilisable avec ce fournisseur. Le mode `plan` apparaît brièvement dans les notifications `thread/settings/updated` pendant le tour. Le passage par les consignes du tour suppose que le modèle les suive. Seuls les modèles programmés des tests le démontrent. La recette avec Sonnet reste à refaire sur la copie de développement. Elle consomme du quota.
 
+## C7 · Reprise après une tentative échouée
+
+**Constat.** Lors de la recette Sonnet du 14 décembre, un développeur a créé deux fichiers non suivis puis rendu un rapport précédé d’une phrase. Le plugin l’a rejeté avec « Diff ou révision manquante ». La lecture de ce rapport est corrigée depuis. La tâche est passée en échec avec les fichiers toujours présents. **Reprendre** échouait avec `Worktree · Dirty`, car la libération exige une copie propre. **Demander une correction** ne pouvait pas démarrer de nouvelle tentative, puisque l’ancien agent gardait la copie. Il a fallu déplacer les fichiers à la main.
+
+**Garantie.** Après l’échec d’une tentative avec des modifications sans commit, la tentative suivante du même ticket repart sans intervention et sans perte de travail. Rapport rejeté, question, blocage, arrêt et tour échoué sont couverts.
+
+**Choix.** Deux options ont été évaluées.
+
+- Transmettre la copie sale au nouvel agent. Le nouvel agent retrouverait les fichiers sans commande. Mais l’adaptateur exige une copie propre avant chaque tour en copie, garantie documentée dans [les copies en lecture seule](../../specs/readonly-worktrees.md) et dont dépend le commit de secours. Il faudrait aussi changer le titulaire du bail chez l’hôte. Une réponse à une question, envoyée au même agent, resterait bloquée.
+- Faire enregistrer les changements par l’hôte, puis repartir d’une copie propre. Les garanties existantes restent intactes et la même opération sert à la libération comme à la réponse à une question. Le prochain agent doit réappliquer les fichiers lui-même.
+
+La seconde option est retenue. Les fichiers ignorés par Git ne sont jamais supprimés. Leur présence bloque l’opération et le message dit quoi faire.
+
+- L’hôte reçoit la requête `Shelve`, réservée au titulaire du bail. Il enregistre les changements suivis et les fichiers non suivis dans un commit de sauvegarde construit par un index privé, publié sous `refs/codex-mod/saved/<ticket>/<début du commit>`. Il remet ensuite la copie à la tête de sa branche. Le contrat est décrit dans [la mise de côté](../../specs/worktree-shelve.md).
+- Le SDK expose `trees.shelve(agentId, key)` pour un agent au repos.
+- Avant de libérer la copie d’une tâche terminée, le plugin met de côté ses changements et les note dans le journal du ticket. Il fait de même avant d’envoyer une réponse à un développeur qui a posé une question.
+- La consigne du développement suivant donne le commit, la référence, les fichiers et la commande `git diff --binary <base> <commit> | git apply`. La note disparaît dès qu’un développement aboutit à un commit.
+- **Reprendre** sur un développement en échec démarre une nouvelle tentative, comme **Demander une correction** sans note. Auparavant, ce bouton répondait « Ce ticket n’est pas en pause ».
+
+**Tests.** [Tests de l’hôte](../../../packages/loader/test/worktrees/shelve.test.ts) sur un dépôt Git temporaire. [Tests du SDK et du double](../../../packages/sdk/test/worktrees/shelve.test.ts). [Scénarios du plugin](../../../plugins/orchestrator/test/e2e/failed-attempt.e2e.test.ts) couvrant un rapport rejeté avec fichiers non suivis puis **Demander une correction**, la même situation puis **Reprendre**, des fichiers ignorés qui bloquent puis la reprise une fois déplacés, et une question suivie d’une réponse au même agent. Chaque parcours aboutit à un commit et à la suite du cycle.
+
+**Limites.** Le prochain agent doit exécuter la commande pour retrouver les fichiers. Les fichiers ignorés et les dépôts imbriqués restent à déplacer à la main. Si la réponse de l’hôte se perd après le nettoyage, la sauvegarde reste sous `refs/codex-mod/saved/`, mais la consigne suivante ne la mentionne pas. Un hôte antérieur répond `InvalidRequest` et le message demande un déplacement manuel. Les références de sauvegarde ne sont jamais supprimées automatiquement.
+
 ## Ordre de livraison
 
 1. C1 et C2, qui touchent l’adaptateur des sessions et le SDK.

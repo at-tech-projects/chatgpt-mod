@@ -16,7 +16,7 @@ import {
   type ControlsProps,
 } from "./action-options.ts"
 import { ReviewApproval } from "./approval.tsx"
-import { IntegratedStatus, IntegrationPrompt } from "./integration.tsx"
+import { IntegratedStatus, IntegrationPrompt, ShelfNote } from "./integration.tsx"
 
 export { ApprovalSelection } from "./approval.tsx"
 export { ticketWarning } from "./action-options.ts"
@@ -239,7 +239,10 @@ const TicketControls = (props: ControlsProps) => {
 
 export const Controls = (props: ControlsProps) =>
   props.progress.integrated === undefined ? (
-    <TicketControls {...props} />
+    <>
+      {props.progress.shelved && <ShelfNote shelf={props.progress.shelved} />}
+      <TicketControls {...props} />
+    </>
   ) : (
     <IntegratedStatus integration={props.progress.integrated} />
   )

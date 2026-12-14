@@ -117,6 +117,13 @@ const resume = (context: Context, { run, problem }: Work) =>
   Effect.gen(function* () {
     if (run.flow.status !== "paused" && problem === "") {
       const task = currentTask(run)
+      // A rejected development report starts a new attempt from the saved changes.
+      if (task?.id === "dev" && task.status === "failed")
+        return yield* correct(
+          context,
+          run,
+          "Reprendre le développement et rendre un rapport conforme.",
+        )
       if (!task || !missingReport(task)) return yield* Effect.fail("Ce ticket n’est pas en pause.")
       if (overBudget(task)) return yield* Effect.fail("Limite de corrections atteinte.")
       yield* verify(context, run)
@@ -180,7 +187,7 @@ const integrate = (context: Context, work: Work) =>
     const result = yield* context.trees
       .integrate(treeKey(work.run, "review"), revision)
       .pipe(Effect.mapError(integrationFailure(revision)))
-    yield* context.integrated(work, result)
+    yield* context.note(work, { integrated: result })
   })
 
 export const decide = (

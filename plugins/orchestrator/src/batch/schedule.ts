@@ -6,6 +6,7 @@ import { progress } from "../progress/ticket.ts"
 import { approve, canAutoApprove } from "./approval.ts"
 import type { Context } from "./context.ts"
 import { isolated, verify } from "./decisions.ts"
+import { keepChanges } from "./shelve.ts"
 import { baseFailure, type Work } from "./store.ts"
 import { isMission, jobId, treeKey, type Run } from "./workflow.ts"
 
@@ -39,32 +40,37 @@ const terminalJob = (run: Run, agentId: string, key: string) => {
   const last = event.type === "ask" ? run.exchanges?.findLast((e) => e.jobId === id) : undefined
   if (event.type === "ask" && run.flow.status !== "cancelled" && run.flow.status !== "cancelling")
     return
-  return last?.id ?? id
+  return { id: last?.id ?? id, taskId: event.taskId, attempt: event.attempt }
 }
 
-// Only guarded sessions own the entire lifecycle of the worker.
+// Only guarded sessions own the entire lifecycle of the worker. Uncommitted changes are saved
+// on a dedicated ref first, so that a failed attempt never blocks the next one.
 const release = (context: Context, run: Run, key: string) =>
   Effect.gen(function* () {
     const agentId = yield* context.trees.owner(key)
-    if (agentId === undefined) return
-    const releaseId = terminalJob(run, agentId, key)
-    if (releaseId === undefined) return
-    const job = yield* context.jobs.reconcile(releaseId)
+    if (agentId === undefined) return run
+    const terminal = terminalJob(run, agentId, key)
+    if (terminal === undefined) return run
+    const job = yield* context.jobs.reconcile(terminal.id)
     if (
       job.agentId !== agentId ||
       !["completed", "failed", "interrupted"].includes(job.status) ||
       job.turnId === null
     )
-      return
+      return run
     yield* context.beforeSend(run)
+    const latest = yield* keepChanges(context, run, agentId, key, terminal)
     yield* context.trees.finish(job, key, context.evidence)
+    return latest
   })
 
 const handoff = (context: Context, run: Run) =>
   Effect.gen(function* () {
-    if (context.guarded !== true) return
+    if (context.guarded !== true) return run
     const keys = new Set(run.flow.tasks.map((item) => treeKey(run, item.id)))
-    for (const key of keys) yield* release(context, run, key)
+    let latest = run
+    for (const key of keys) latest = yield* release(context, latest, key)
+    return latest
   })
 
 const pinBase = (run: Run, task: WorkflowTask) =>
@@ -185,6 +191,11 @@ const continueMission = (
     const thread = yield* context.sessions.read(id)
     if (thread.status.type === "notLoaded") yield* context.jobs.resumeAgent(id)
     const key = treeKey(run, task.id)
+    // A question can leave files behind. The answer turn needs a clean copy and the saved changes.
+    const kept = yield* keepChanges(context, run, id, key, {
+      taskId: task.id,
+      attempt: task.attempt,
+    })
     yield* context.trees.preflight(id, key)
     const beforeSend = (started: Run) =>
       Effect.gen(function* () {
@@ -193,17 +204,17 @@ const continueMission = (
         yield* context.beforeSend(started)
         yield* context.trees.check(id, key)
       })
-    yield* assign({ ...context, beforeSend }, run, task, id)
+    yield* assign({ ...context, beforeSend }, kept, task, id)
   })
 
-const prepare = (context: Context, { id, run }: Pick<Work, "id" | "run">) =>
+const prepare = (context: Context, work: Pick<Work, "id" | "run">) =>
   Effect.gen(function* () {
-    yield* handoff(context, run)
+    const run = yield* handoff(context, work.run)
     const spec = run.flow.tasks.find((task) => task.id === "spec")
     if (run.flow.status !== "running" || spec?.status !== "waiting" || !canAutoApprove(run, spec))
       return
-    const work = context.current().find((item) => item.id === id)
-    if (!work || work.run !== run) return
-    if (context.assertTickets) yield* context.assertTickets([work])
+    const latest = context.current().find((item) => item.id === work.id)
+    if (!latest || latest.run !== run) return
+    if (context.assertTickets) yield* context.assertTickets([latest])
     yield* approve(context, run, "policy", verify)
   })

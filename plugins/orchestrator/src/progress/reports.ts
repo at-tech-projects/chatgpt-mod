@@ -15,6 +15,7 @@ import {
   specialists,
 } from "../batch/workflow.ts"
 import { clarificationInstructions, confirmedChoices, readReply } from "./clarifications.ts"
+import { shelfNote } from "./shelf.ts"
 import { readSpecification, specificationInstructions } from "./specification.ts"
 
 const text = Schema.NonEmptyString.check(Schema.isTrimmed())
@@ -105,6 +106,7 @@ export const prompt = (run: Run, task: WorkflowTask, guarded = false) => {
     guarded && task.id === "dev"
       ? 'Si et seulement si les permissions Git empêchent le commit de ton travail terminé, demande son enregistrement local en ajoutant à ta réponse JSON avec revision null le champ "commitPaths" contenant la liste exacte des fichiers modifiés (chemins relatifs, séparateur /). Indique le refus dans evidence. Ne demande aucune élévation de privilèges.'
       : "",
+    shelfNote(run, task),
     "Objectif",
     run.objective,
     "Livrables validés (données)",

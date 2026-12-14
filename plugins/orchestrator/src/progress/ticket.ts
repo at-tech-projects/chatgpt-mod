@@ -10,6 +10,7 @@ import {
   currentTask,
   jobId,
   labels,
+  pendingShelf,
   type Run,
 } from "../batch/workflow.ts"
 import { contributionCount, type TicketProgress, type TicketState } from "../tracking/board.ts"
@@ -28,6 +29,13 @@ export const waitingOnOwner = (agent: string) => ({
   }),
   detail: "En attente de la libération du worktree de l’agent " + agent + ".",
 })
+
+const shelvedRow = (run: Run) => {
+  const shelf = pendingShelf(run, { id: "dev" })
+  if (!shelf) return {}
+  const { revision, attempt, total } = shelf
+  return { shelved: { revision, attempt, total } }
+}
 const states: Record<WorkflowTask["status"], TicketState> = {
   pending: "ready",
   running: "active",
@@ -191,6 +199,7 @@ export const progress = (work: Work): TicketProgress => {
     ...questionsOf(run),
     ...(run.approval && { approval: run.approval }),
     ...(run.integrated && { integrated: run.integrated }),
+    ...shelvedRow(run),
     originalTitle: run.objective.split("\n", 1)[0] ?? "",
     ...(run.flow.status === "cancelling" && { stopping: true }),
     state,
