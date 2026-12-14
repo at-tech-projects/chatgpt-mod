@@ -197,3 +197,13 @@ export const mergeSaved = (ticket: Ticket, parent: string, head: string, saved: 
     if (paths.some((path) => path !== "")) return yield* Effect.fail(diverged())
     return tree
   })
+
+/** A Git runner whose commits carry the newest date of two revisions, so they repeat exactly. */
+export const dated = (ticket: Ticket, head: string, saved: string) =>
+  Effect.gen(function* () {
+    const dates = yield* git(ticket.run, ticket.root, "show", "-s", "--format=%ct", head, saved)
+    const seconds = Math.max(...dates.trim().split(/\r?\n/u).map(Number))
+    if (!Number.isSafeInteger(seconds) || seconds < 0) return yield* Effect.fail(unavailable())
+    const run: Git = (args) => ticket.run(args, { date: "@" + String(seconds) + " +0000" })
+    return run
+  })

@@ -33,6 +33,7 @@ import {
   verify,
 } from "./git.ts"
 import {
+  checkpoint,
   features,
   isSavedRequest,
   mutating,
@@ -207,6 +208,7 @@ const acquireFresh = ({ repo, keyed, file, lease, previous, fresh }: Fresh, requ
 // The lease holder alone can save, restore or resume its checkout.
 const forOwner = (lease: Lease, request: Exclude<Operation, { turnId: string }>) => {
   if (request._tag === "Shelve") return shelve(lease)
+  if (request._tag === "Checkpoint") return checkpoint(lease, request)
   if (request._tag === "Acquire" && request.restore !== undefined) {
     if (lease.receipt.phase !== "active") return Effect.fail(uncertain())
     return restoreInto(lease, request, request.restore)

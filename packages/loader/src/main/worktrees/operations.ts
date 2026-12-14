@@ -6,13 +6,14 @@ import { branchHead } from "./git.ts"
 import type { Ticket } from "./restore.ts"
 import { dropSaved, inspectSaved, listSaved } from "./saved.ts"
 
+export { checkpoint } from "./checkpoint.ts"
 export { restoreInto, restorePlan } from "./restore-checkout.ts"
 export { shelve } from "./shelve.ts"
 
 type SavedRequest = Extract<WorktreeRequest, { _tag: "ListSaved" | "InspectSaved" | "DropSaved" }>
 
 /** Operations this host performs beyond the original lease, commit and shelve contract. */
-export const features: readonly WorktreeFeature[] = ["restore", "saved-changes"]
+export const features: readonly WorktreeFeature[] = ["restore", "checkpoint", "saved-changes"]
 
 /** A lost reply to these requests may hide a change to the repository. */
 export const mutating = new Set<WorktreeRequest["_tag"]>([

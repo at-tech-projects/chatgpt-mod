@@ -27,7 +27,7 @@ export const listed = (paths: readonly string[]) => ({
   total: paths.length,
 })
 
-const refuseUnsafeConfig = ({ run, cwd }: Pick<Target, "run" | "cwd">) =>
+export const refuseUnsafeConfig = ({ run, cwd }: Pick<Target, "run" | "cwd">) =>
   Effect.gen(function* () {
     const keys = yield* git(run, cwd, "config", "--list", "--name-only", "-z")
     if (keys.split("\0").some((key) => unsafeConfig.test(key)))
@@ -105,7 +105,7 @@ export const describeSaved = (
   )
 
 // The committer date of the base keeps a repeated request on the same files idempotent.
-const recordSave = (lease: Lease, head: string, tree: string) =>
+export const recordSave = (lease: Lease, head: string, tree: string) =>
   Effect.gen(function* () {
     const { run, cwd, branch } = lease
     const seconds = trimmed(yield* git(run, cwd, "show", "-s", "--format=%ct", head))
@@ -175,8 +175,10 @@ const decodeEntry = Schema.decodeUnknownEffect(Schema.fromJsonString(Entry), {
   onExcessProperty: "error",
 })
 
-export const registryFile = (lease: Pick<Lease, "file" | "receipt">, kind: "saved" | "restore") =>
-  join(dirname(lease.file), kind + "-" + lease.receipt.owner + ".json")
+export const registryFile = (
+  lease: Pick<Lease, "file" | "receipt">,
+  kind: "saved" | "restore" | "checkpoint",
+) => join(dirname(lease.file), kind + "-" + lease.receipt.owner + ".json")
 
 export const readRegistry = (file: string) =>
   readStorageFile(file).pipe(

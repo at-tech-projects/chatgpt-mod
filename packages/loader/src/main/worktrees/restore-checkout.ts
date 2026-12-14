@@ -2,11 +2,12 @@ import type { WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
 import { conflict, oid, saveReceipt, unavailable } from "./files.ts"
-import { clean, git, type Git, verify } from "./git.ts"
+import { clean, git, verify } from "./git.ts"
 import {
   author,
   classify,
   contains,
+  dated,
   diverged,
   invalid,
   mergeSaved,
@@ -31,15 +32,6 @@ import {
 const uncertain = () => "Unconfirmed" as const
 type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
 type Scope = Pick<WorktreeRequest, "plugin" | "projectId">
-
-const dated = (ticket: Ticket, head: string, saved: string) =>
-  Effect.gen(function* () {
-    const dates = yield* git(ticket.run, ticket.root, "show", "-s", "--format=%ct", head, saved)
-    const seconds = Math.max(...dates.trim().split(/\r?\n/u).map(Number))
-    if (!Number.isSafeInteger(seconds) || seconds < 0) return yield* Effect.fail(unavailable())
-    const run: Git = (args) => ticket.run(args, { date: "@" + String(seconds) + " +0000" })
-    return run
-  })
 
 /**
  * Compute the head a checkout reaches when it takes a save of its key. The same inputs give
