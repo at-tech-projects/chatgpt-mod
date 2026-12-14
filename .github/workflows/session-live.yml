@@ -26,7 +26,7 @@ jobs:
       # The Windows image adds large module trees (Azure, SQL Server) to the module path. Windows
       # PowerShell 5.1 then needs about 17 s to autoload ConvertFrom-Json in every hook, beyond the
       # 5 s hook timeout. Keep the two system folders of a standard Windows installation.
-      PSModulePath: ${{ runner.os == 'Windows' && 'C:\Program Files\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules' || '' }}
+      PSModulePath: ${{ startsWith(matrix.os, 'windows') && 'C:\Program Files\WindowsPowerShell\Modules;C:\Windows\system32\WindowsPowerShell\v1.0\Modules' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
