@@ -26,8 +26,8 @@ const noWorktree: Worktrees["Service"] = {
 }
 const context = { id: "coordination-test", name: "Coordination test", publish: () => Effect.void }
 
-// Every coordination request of the first v1 model fails before any output. The rejected tool
-// output is removed, the same model is asked again without it, then the next model once.
+// Every coordination request of the first v1 model fails before any output. The custom provider
+// gets no tool output, so the next model is asked once, through the turn instructions as well.
 const verifyFallback = Effect.gen(function* () {
   const profile = yield* liveProfile
   const live = offlineCatalog(
@@ -57,25 +57,27 @@ const verifyFallback = Effect.gen(function* () {
         const jobs = yield* openAgentJobs(target)
         yield* sessions.requireDelegation(target.chatId)
         expect((yield* sessions.protection(target.chatId)).status).toBe("guarded")
-        // An explicit strict model changes channel only: no child, no other model, guard kept.
+        // An explicit strict model is asked once: no child, no other model, guard kept.
         const explicit = yield* Effect.flip(
           jobs.spawnAgent("explicit", { coordinationModel: strictModel }),
         )
         expect(explicit).toMatchObject({ reason: "DispatchFailed" })
-        expect(live.provider.requestsFor(strictModel)).toBe(2)
+        expect(live.provider.requestsFor(strictModel)).toBe(1)
         expect(live.provider.requestsFor(proxiedModel)).toBe(0)
         expect((yield* sessions.protection(target.chatId)).status).toBe("guarded")
         expect((yield* sessions.children(target.chatId)).data).toHaveLength(0)
-        // Automatic choice: the next model once, then remembered with its channel.
+        // Automatic choice: the next model once, then remembered.
         const first = yield* jobs.spawnAgent("explicit")
         expect(first.parentThreadId).toBe(target.chatId)
-        expect(live.provider.requestsFor(strictModel)).toBe(4)
+        expect(live.provider.requestsFor(strictModel)).toBe(2)
         const receipt = yield* receiptOf(storage)(target.chatId)
-        expect(receipt).toMatchObject({ coordination: proxiedModel, channel: "instructions" })
+        expect(receipt).toMatchObject({ coordination: proxiedModel })
+        expect(receipt?.channel).toBeUndefined()
         const proof = yield* sessions.protection(target.chatId)
         expect(proof.reason).toContain("La coordination utilise " + proxiedModel)
         yield* jobs.spawnAgent("second")
-        expect(live.provider.requestsFor(strictModel)).toBe(4)
+        expect(live.provider.requestsFor(strictModel)).toBe(2)
+        expect(live.provider.orphanOutputs()).toBe(0)
         expect((yield* sessions.read(target.chatId)).model).toBe(editModel)
       }),
     ),

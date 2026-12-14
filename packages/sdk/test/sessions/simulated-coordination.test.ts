@@ -86,3 +86,42 @@ test("a model that rejects the tool output keeps its place and creates through t
     await host.close()
   }
 })
+
+test("behind a proxy or another provider, the first request already goes through the turn instructions", async () => {
+  const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
+  sim.server.coordination.models.splice(0, Infinity, "sonnet")
+  sim.server.coordination.rejectsOutput.add("sonnet")
+  // opencodex keeps the built-in provider's name behind openai_base_url.
+  sim.server.coordination.openaiBaseUrl = "http://127.0.0.1:10100/v1"
+  const host = await sim.spawn()
+  try {
+    const sessions = host.core.sessions.service
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          if (!sessions.createGuarded) throw new Error("Missing coordination")
+          const { chatId } = yield* sessions.createGuarded("chat")
+          yield* sessions.requireDelegation(chatId)
+          expect((yield* sessions.protection(chatId)).reason).toContain("consignes du tour")
+          yield* sessions.requestAgent(chatId)
+          sim.server.coordination.openaiBaseUrl = null
+          sim.server.coordination.provider = "anthropic"
+          yield* sessions.requestAgent(chatId)
+          expect(
+            sim.server.coordination.attempts.map(({ model, channel, failed }) => [
+              model,
+              channel,
+              failed,
+            ]),
+          ).toEqual([
+            ["sonnet", "instructions", false],
+            ["sonnet", "instructions", false],
+          ])
+          expect(sim.server.created).toHaveLength(3)
+        }),
+      ),
+    )
+  } finally {
+    await host.close()
+  }
+})

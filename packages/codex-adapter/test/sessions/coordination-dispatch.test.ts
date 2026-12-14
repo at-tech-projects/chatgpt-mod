@@ -114,6 +114,97 @@ test("a remembered channel sends no tool output, then falls back once to the nex
   expect(current.sent("thread/revert")).toEqual([])
 })
 
+// opencodex sits behind openai_base_url and keeps the built-in provider's name.
+const providers = {
+  custom: (state: Setup["state"]) => Object.assign(state.parent, { modelProvider: "opencodex" }),
+  "openai behind openai_base_url": (state: Setup["state"]) => {
+    state.config = { openai_base_url: "http://127.0.0.1:10100/v1" }
+  },
+  "a null provider": (state: Setup["state"]) =>
+    Object.assign(state.parent, { modelProvider: null }),
+  "no provider": (state: Setup["state"]) => Reflect.deleteProperty(state.parent, "modelProvider"),
+  "an unreadable configuration": (state: Setup["state"]) => {
+    state.config = undefined
+  },
+}
+
+for (const [name, apply] of Object.entries(providers))
+  test(`with ${name}, the first request goes through the turn instructions without a rejected turn`, async () => {
+    const current = setup()
+    apply(current.state)
+    replies(current, "T1")
+    const { run, remembered } = request(current)
+    expect((await Effect.runPromise(run)).id).toBe("T1")
+    expect(withOutput(current)).toEqual([false])
+    expect(current.sent("turn/start")[0]).toMatchObject({
+      input: [],
+      collaborationMode: { mode: "plan" },
+    })
+    expect(current.sent("thread/revert")).toEqual([])
+    // Nothing changed after a renewal, so nothing is remembered.
+    expect(remembered).toEqual([])
+    const proof = await Effect.runPromise(current.service.protection(parent.id))
+    expect(proof.reason).toContain("La demande passe par les consignes du tour")
+  })
+
+test("the built-in provider reads the configuration of the parent's folder and keeps the tool output", async () => {
+  const current = setup()
+  await Effect.runPromise(request(current).run)
+  expect(withOutput(current)).toEqual([true])
+  expect(current.sent("config/read")).toContainEqual({ cwd: parent.cwd, includeLayers: false })
+  const proof = await Effect.runPromise(current.service.protection(parent.id))
+  expect(proof.reason).not.toContain("consignes du tour")
+})
+
+test("behind a proxy, a failed request falls back to the next model, never reverts and keeps an explicit model", async () => {
+  const automatic = setup()
+  automatic.state.config = { openai_base_url: "http://127.0.0.1:10100/v1" }
+  replies(automatic, "T1", "T2")
+  automatic.state.history.set("T1", failedEarly("T1", false))
+  const first = request(automatic)
+  expect((await Effect.runPromise(first.run)).id).toBe("T2")
+  expect(models(automatic)).toEqual([v1.model, fallback.model])
+  expect(withOutput(automatic)).toEqual([false, false])
+  expect(first.remembered).toEqual([{ model: fallback.model }])
+  expect(automatic.sent("thread/revert")).toEqual([])
+
+  // An explicit model has nothing left to try: the same turn without output already failed.
+  const chosen = setup()
+  Object.assign(chosen.state.parent, { modelProvider: "anthropic" })
+  replies(chosen, "T1")
+  chosen.state.history.set("T1", failedEarly("T1", false))
+  const explicit = request(chosen, { coordinationModel: fallback.model })
+  expect((await Effect.runPromise(explicit.run)).id).toBe("T1")
+  expect(models(chosen)).toEqual([fallback.model])
+  expect(withOutput(chosen)).toEqual([false])
+  expect(chosen.sent("thread/revert")).toEqual([])
+})
+
+test("a remembered channel wins over the provider, and each request reads the provider again", async () => {
+  const remembered = setup({ channel: "instructions" })
+  await Effect.runPromise(request(remembered).run)
+  expect(withOutput(remembered)).toEqual([false])
+  expect(remembered.sent("config/read")).toEqual([])
+
+  // The provider can change on resume. Without memory, the next request follows it.
+  const current = setup()
+  const { service, state } = current
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        if (!service.createGuarded) throw new Error("Missing guard")
+        yield* service.createGuarded(source.id)
+        yield* service.requireDelegation(parent.id)
+        yield* service.protection(parent.id)
+        yield* service.requestAgent(parent.id)
+        Object.assign(state.parent, { modelProvider: "opencodex" })
+        yield* service.requestAgent(parent.id)
+      }),
+    ),
+  )
+  expect(withOutput(current)).toEqual([true, false])
+})
+
 const tokenOf = (params: unknown) =>
   /COORDINATION REQUEST ([a-f0-9]{12}) is active/u.exec(JSON.stringify(params))?.[1]
 
@@ -251,4 +342,33 @@ test("the model that worked is kept in the private receipt of this parent only",
   expect(receipt?.channel).toBe("instructions")
   expect(receipt?.dispatch).toBeDefined()
   expect(await Effect.runPromise(receiptOf(storage)("other"))).toBeUndefined()
+})
+// The first turn of a new root: its history can fail to load for a moment after turn/start.
+test("a history that cannot be read yet delays the renewal and never skips it", async () => {
+  const current = setup()
+  replies(current, "T1", "T2")
+  current.state.history.set("T1", failedEarly("T1"))
+  current.state.unsavedHistory = 2
+  const { run, remembered } = request(current)
+  expect((await Effect.runPromise(run)).id).toBe("T2")
+  expect(withOutput(current)).toEqual([true, false])
+  expect(current.sent("thread/revert")).toEqual([{ threadId: parent.id, beforeTurnId: "T1" }])
+  expect(remembered).toEqual([{ channel: "instructions" }])
+})
+// Before Codex saves it, the first turn of a root can read as interrupted with no end.
+test("a turn not saved yet is followed until it fails, then renewed", async () => {
+  const current = setup()
+  replies(current, "T1", "T2")
+  const unsaved = { ...turn, id: "T1", status: "interrupted", completedAt: null, items: [] }
+  current.state.history.set("T1", unsaved)
+  let reads = 0
+  current.state.onRequest = (method) => {
+    if (method === "thread/turns/list" && ++reads === 2)
+      current.state.history.set("T1", failedEarly("T1"))
+  }
+  const { run, remembered } = request(current)
+  expect((await Effect.runPromise(run)).id).toBe("T2")
+  expect(withOutput(current)).toEqual([true, false])
+  expect(current.sent("thread/revert")).toEqual([{ threadId: parent.id, beforeTurnId: "T1" }])
+  expect(remembered).toEqual([{ channel: "instructions" }])
 })
