@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
-import { AGENT_PROVISION_PROMPT, SessionError, type Sessions } from "./sessions.ts"
+import { AGENT_PROVISION_PROMPT } from "./provision-prompt.ts"
+import { SessionError, type Sessions } from "./sessions.ts"
 
 type Turns = Pick<Sessions["Service"], "startTurn" | "steerTurn">
 type Delegation = Pick<Sessions["Service"], "requireDelegation" | "requestAgent">

@@ -8,6 +8,7 @@ import {
 import { Context, Effect, Schema } from "effect"
 
 import { dispatchInput } from "./dispatch.ts"
+import { rootTurnInstructions } from "./guard-config.ts"
 import { Empty, Id, type ModelsQuery } from "./protocol.ts"
 
 type Server = AppServer["Service"]
@@ -122,6 +123,16 @@ export const guardedDiscussion =
       )
     })
 
+// Pending subagent notifications reach the model in this turn. Per-turn instructions also update
+// roots created before the current rules, and Codex keeps them for the following turns.
+// The effort stays the parent's own. restoreModel then covers the persisted model.
+const coordinationMode = (model: string, effort: string | null) => ({
+  collaborationMode: {
+    mode: "default",
+    settings: { model, reasoning_effort: effort, developer_instructions: rootTurnInstructions },
+  },
+})
+
 export const provisionAgent =
   (
     server: Server,
@@ -144,6 +155,7 @@ export const provisionAgent =
           ...dispatchInput,
           approvalPolicy: "never",
           sandboxPolicy: { type: "readOnly", networkAccess: false },
+          ...coordinationMode(model, parent.reasoningEffort ?? null),
         },
       ).pipe(Effect.onExit(() => restoreModel(server, read, id, model, original)))
       if (model !== original) {

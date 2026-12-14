@@ -1,4 +1,4 @@
-import type { AppServer, Worktrees } from "@chatgpt-mod/sdk"
+import type { AppServer, GuardedSessionOptions, Worktrees } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
 import { type LocalGuard, localGuards } from "../../src/sessions/guard-config.ts"
@@ -40,7 +40,11 @@ const hookFlags = Schema.decodeUnknownSync(
   }),
 )
 
-export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.windows) => {
+export const fixture = (
+  sourceCwd = source.cwd,
+  guard: LocalGuard = localGuards.windows,
+  receipts?: ReadonlyMap<string, { readonly options?: GuardedSessionOptions }>,
+) => {
   const sends: string[] = []
   const calls: [string, unknown][] = []
   const state = {
@@ -55,6 +59,7 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
     catalog: new Map<string, unknown>([["", { data: [v2, v1], nextCursor: null }]]),
     titleReply: {} as unknown,
     turnReply: { turn } as unknown,
+    unsubscribeReply: { status: "unsubscribed" } as unknown,
     concurrentModel: undefined as string | undefined,
   }
   const sent = (method: string) => calls.filter(([name]) => name === method).map(([, p]) => p)
@@ -121,6 +126,7 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
           return {}
         }
         if (method === "thread/start" || method === "thread/resume") return open(params)
+        if (method === "thread/unsubscribe") return state.unsubscribeReply
         const selected = selectedThread(params)
         if (method === "thread/read") return { thread: selected }
         if (method === "hooks/list")
@@ -141,7 +147,11 @@ export const fixture = (sourceCwd = source.cwd, guard: LocalGuard = localGuards.
     interceptRequests: () => Effect.die("Unexpected interceptor"),
   }
   return {
-    service: makeSessions(server, undefined, { worktrees: host, guard }),
+    service: makeSessions(server, undefined, {
+      worktrees: host,
+      guard,
+      ...(receipts && { saved: (id: string) => Effect.succeed(receipts.get(id)) }),
+    }),
     state,
     sends,
     sent,

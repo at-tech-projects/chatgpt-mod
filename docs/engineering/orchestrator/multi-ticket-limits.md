@@ -29,6 +29,15 @@ Côté plugin, la recette a aussi montré qu’un ticket dépendant part de la b
 
 **Tests.** Test de session opt-in avec le CLI réel et un modèle simulé, couvrant la limite, l’archivage, le recyclage pendant un tour d’enfant et la reprise après redémarrage. Tests du SDK pour les préconditions. Scénario du plugin avec trois tickets et une capacité réduite, sans refus visible.
 
+**Livraison.** Le recyclage est livré avec les précisions suivantes.
+
+- Après `thread/unsubscribe`, la racine reste chargée et au repos. Seule une reprise qui repasse toutes les options de session remet le compteur à zéro. Sans désabonnement, la même reprise ne change rien. Avec une configuration partielle, le hook disparaît. L’adaptateur suit donc un [chemin dédié](../../../packages/codex-adapter/src/sessions/recycle.ts), avec les mêmes options, le même reçu et les mêmes contrôles que la reprise à froid. Il rétablit ensuite le modèle de travail comme après un redémarrage.
+- Le SDK exige la réservation confirmée `guarded` et aucune demande d’agent en cours dans la fenêtre. Pendant l’opération, la réservation bloque les envois. Seul le dernier parent encadré de la fenêtre a un reçu. Une autre racine n’est jamais rechargée.
+- Le plugin compte les agents créés par son planificateur dans le document `agent-places` du chat. La capacité vient du choix fait à la création depuis le chat d’origine, ou vaut 48. Un refus la corrige avec le compte observé. Le seuil préventif vaut la capacité moins les **Tâches simultanées**, au moins un. Les agents d’investigation du cadrage ne sont pas comptés. Un refus éventuel passe alors par le recyclage après refus.
+- Si le recyclage échoue, le ticket affiche un message dédié. Si la nouvelle demande est encore refusée, le message de `SpawnRefused` indique que la session a déjà été rechargée.
+
+Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sessions/live/places-live.test.ts), [tests de l’adaptateur](../../../packages/codex-adapter/test/sessions/recycle.test.ts), [tests du SDK](../../../packages/sdk/test/sessions/session-recycle.test.ts), [simulateur](../../../packages/sdk/test/codex-simulator.test.ts), [compteur du plugin](../../../plugins/orchestrator/test/batch/places.test.ts) et [scénario à trois tickets](../../../plugins/orchestrator/test/e2e/places.e2e.test.ts).
+
 ## C2 · Notifications et consignes à jour
 
 **Garantie.** La conversation d’orchestration ne reçoit pas d’accusé de réception des agents. Les sessions déjà ouvertes reçoivent les nouvelles consignes.
@@ -39,6 +48,8 @@ Côté plugin, la recette a aussi montré qu’un ticket dépendant part de la b
 - Le plugin n’efface aucun message. Si le modèle écrit malgré tout, rien ne bloque le cycle.
 
 **Tests.** Fixture de l’adaptateur vérifiant les paramètres du tour de délégation. Test de session vérifiant que les consignes par tour sont reçues par le modèle après une reprise. Mesure en réel du nombre de messages visibles de la racine pendant un cycle à quatre tickets.
+
+**Livraison.** Les consignes par tour sont livrées avec le mode `default`, le modèle de coordination et l’effort courant du parent. La sonde montre que l’enfant créé pendant ce tour ne les reçoit pas. Le rétablissement du modèle reste celui de la règle actuelle et suffit, car le modèle du mode suit la mise à jour. Le serveur ne permet pas de lire le mode avant le tour. Un parent en mode `plan` passe donc en mode `default` après une délégation. Le [test du garde](../../../packages/codex-adapter/test/sessions/tool-guard.test.ts) et le [test de session réel](../../../packages/codex-adapter/test/sessions/live/places-live.test.ts) couvrent ces points. La mesure en réel du nombre de messages visibles reste à faire, car elle consomme du quota de modèle.
 
 ## C3 · Base des tickets dépendants et intégration
 

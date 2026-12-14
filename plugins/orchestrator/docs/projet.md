@@ -63,7 +63,9 @@ Lors du premier lancement, la fenêtre **Autoriser les agents à travailler dans
 
 Depuis **Nouveau chat** ou **Détails du projet › Sessions › Nouvelle session**, la session encadrée accepte **48** agents. Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **48** est présélectionné. Les autres choix sont **Codex**, qui conserve la valeur par défaut du moteur, **12** et **24**. La valeur par défaut de Codex peut bloquer le deuxième ticket, car un ticket simple mobilise déjà environ quatre agents.
 
-Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Deux tickets semblables mobilisent seize agents au total. Une capacité de **24** laisse alors une marge pour les reprises, même si vous ne souhaitez que deux **Tâches simultanées**. La capacité ne change pas le nombre de **Tâches simultanées**, qui reste réglé par projet.
+Codex compte tous les agents créés depuis le dernier chargement de la session, y compris ceux déjà terminés et archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Pour qu’un cycle de plusieurs tickets ne s’arrête pas faute de place, le suivi recharge la session encadrée lorsqu’elle est au repos. Il le fait avant que ce compte atteigne la capacité moins le nombre de **Tâches simultanées**. Les agents en cours continuent leur travail et aucun message n’apparaît dans la conversation. Si Codex refuse malgré tout un agent, le suivi recharge la session puis renouvelle la demande une fois.
+
+Avec **Codex**, le suivi ne connaît la capacité qu’après un premier refus, qu’il traite de la même façon. Avec une capacité proche du nombre de **Tâches simultanées**, les rechargements deviennent fréquents. Gardez une capacité nettement supérieure, par exemple **24** pour deux tâches simultanées. La capacité ne change pas le nombre de **Tâches simultanées**, qui reste réglé par projet.
 
 ## Retrouver la conversation après un redémarrage
 

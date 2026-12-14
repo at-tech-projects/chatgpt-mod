@@ -13,4 +13,6 @@ export type Context = Resources &
     readonly onAssigned?: (items: readonly TicketProgress[]) => void
     readonly trees: AgentWorktrees
     readonly evidence: NonNullable<Resources["evidence"]>
+    /** Tasks the project may run at once. */
+    readonly concurrency: number
   }

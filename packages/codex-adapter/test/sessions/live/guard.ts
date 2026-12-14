@@ -33,7 +33,7 @@ const profileConfig = macos ? "" : '[windows]\nsandbox = "unelevated"\n'
 const nullDevice = macos ? "/dev/null" : "NUL"
 
 // Only catalog discovery is simulated. The CLI still selects tools and creates the child.
-const offlineCatalog = (live: Live): Live => ({
+export const offlineCatalog = (live: Live): Live => ({
   ...live,
   server: {
     ...live.server,

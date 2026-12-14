@@ -4,6 +4,7 @@ import {
   AGENT_PROVISION_PROMPT,
   openAgentJobs,
   PluginContext,
+  PREVIOUS_AGENT_PROVISION_PROMPTS,
   Sessions,
   type SessionTurn,
   Storage,
@@ -81,6 +82,10 @@ test("a guarded creation needs a known request and one distinct child, whatever 
     ],
     [{ kind: "user-message", id: "u", text: AGENT_PROVISION_PROMPT }, created],
     [{ kind: "user-message", id: "u", text: historicalPrompt }, created],
+    ...PREVIOUS_AGENT_PROVISION_PROMPTS.map((text): SessionTurn["items"] => [
+      { kind: "user-message", id: "u", text },
+      created,
+    ]),
   ]
   await Effect.runPromise(
     Effect.scoped(

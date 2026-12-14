@@ -75,6 +75,12 @@ export interface SessionGuardOperations {
   readonly startGuardedDiscussion?: (id: string, text: string) => Action<SessionTurn>
   /** Reapply the same guard at cold load, never silently change a loaded conversation. */
   readonly resumeGuarded?: GuardOperation
+  /**
+   * Reload a reserved guarded root at rest so that Codex forgets the agents it already created.
+   * Children keep running. The host reuses the options it saved for this root and rechecks the
+   * guard. A blocked result stops all work on the root until a new check succeeds.
+   */
+  readonly recycleGuarded?: (chatId: string) => Action<SessionProtection>
   /** Only for a reserved guarded parent and a checkout confirmed by the host. */
   readonly startWorktreeTurn?: WorktreeTurn
   /** Separate capability so an older writable host cannot silently ignore the restriction. */

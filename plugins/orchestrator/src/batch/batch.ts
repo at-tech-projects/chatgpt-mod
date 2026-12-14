@@ -190,6 +190,7 @@ export const openBatch = (
           jobs,
           usage: storage.usage,
           guarded: level === "guarded",
+          concurrency,
         }
         const context = guardDeliveries(current)
         yield* operation(context)

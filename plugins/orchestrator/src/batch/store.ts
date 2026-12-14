@@ -10,6 +10,7 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
+import { agentPlaces } from "./places.ts"
 import {
   type Action,
   type Exchange,
@@ -60,7 +61,7 @@ export const explain = (error: Problem) => {
         : "Transition refusée · " + error.code
     case "AgentJobError":
       if (error.reason === "SpawnRefused")
-        return "Codex a refusé la création de l’agent. Les agents terminés comptent encore dans la capacité de cette session. Laissez finir les missions en cours, puis choisissez Reprendre. Si le refus persiste, redémarrez Codex et reprenez la dernière session."
+        return "Codex a refusé la création de l’agent, même après le rechargement automatique de la session. Laissez finir les missions en cours, puis choisissez Reprendre. Si le refus persiste, redémarrez Codex et reprenez la dernière session."
       return error.reason === "Unconfirmed"
         ? "Tour non confirmé. Aucun renvoi automatique."
         : "Délégation impossible · " + error.reason
@@ -258,6 +259,7 @@ export const loadBatch = (
       integrated: ({ run, problem }: Work, integration: Integration) =>
         update(run, problem, [], run.base, run.exchanges, integration),
       beforeSend: checkBeforeSend(storage, source, check),
+      places: agentPlaces(storage),
     }
   })
 

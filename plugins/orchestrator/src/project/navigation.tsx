@@ -15,10 +15,10 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
+import { sessionCapacity } from "../batch/places.ts"
 import type { Board } from "../tracking/board.ts"
 import { discuss } from "../tracking/discussion.ts"
 import type { Hub } from "../tracking/hub.ts"
-import { sessionCapacity } from "../tracking/local-guard.ts"
 import { ProjectView } from "../views/project/project-view.tsx"
 
 const projectTab = "project"

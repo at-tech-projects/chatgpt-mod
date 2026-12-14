@@ -1,4 +1,4 @@
-import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
+import { AGENT_PROVISION_PROMPT, PREVIOUS_AGENT_PROVISION_PROMPTS } from "@chatgpt-mod/sdk"
 import { Effect, Option, Schema } from "effect"
 
 // Use a built-in tool catalog including apply_patch. The provider remains local and scripted.
@@ -11,6 +11,8 @@ export const prompts = {
   child: "session-fixture-child",
   job: "session-fixture-job",
   finish: "session-fixture-finish",
+  // Answered after a delay, so the root can be reloaded while the child is in its turn.
+  slow: "session-fixture-slow",
 }
 
 const Tool = Schema.Struct({
@@ -68,11 +70,16 @@ const hold = () =>
 
 const startProvider = () => {
   const seen = new Set<string>()
+  const bodies: string[] = []
   let requests = 0
   const spawnSchemas: unknown[] = []
   let spawned = false
   let provisioned = 0
-  const provision = JSON.stringify(AGENT_PROVISION_PROMPT).slice(1, -1)
+  // Older receipts may hold the previous fixed request. Both still ask for one child.
+  const provisions = [AGENT_PROVISION_PROMPT, ...PREVIOUS_AGENT_PROVISION_PROMPTS].map((text) =>
+    JSON.stringify(text).slice(1, -1),
+  )
+  const asks = (text: string) => provisions.some((provision) => text.includes(provision))
   const spawn = (requested: boolean, tools: readonly (typeof Namespace.Type)[] = []) => {
     const namespace = tools.find((tool) => tool.name === "multi_agent_v1")
     const tool = namespace?.tools?.find((entry) => entry.name === "spawn_agent")
@@ -88,12 +95,15 @@ const startProvider = () => {
     spawned = true
     return spawnAgent("initial", prompts.child)
   }
-  const reply = (input: string) => {
+  const reply = async (input: string) => {
+    const slow = input.includes(prompts.slow)
     if (
-      input.includes(provision) ||
+      asks(input) ||
       input.includes("Reply READY only.") ||
-      input.includes(prompts.finish)
+      input.includes(prompts.finish) ||
+      slow
     ) {
+      if (slow) await Bun.sleep(2500)
       const answer = crypto.randomUUID()
       return complete("resp_" + answer, {
         type: "message",
@@ -102,7 +112,7 @@ const startProvider = () => {
         content: [
           {
             type: "output_text",
-            text: input.includes(prompts.finish) ? "verified result" : "READY",
+            text: input.includes(prompts.finish) || slow ? "verified result" : "READY",
           },
         ],
       })
@@ -118,7 +128,9 @@ const startProvider = () => {
         return new Response(null, { status: 404 })
       }
       requests++
-      const body = decode(await request.json())
+      const raw: unknown = await request.json()
+      bodies.push(JSON.stringify(raw))
+      const body = decode(raw)
       if (
         Option.isNone(body) ||
         (body.value.model !== "offline" && body.value.model !== editModel)
@@ -129,7 +141,7 @@ const startProvider = () => {
       for (const prompt of Object.values(prompts)) {
         if (input.includes(prompt)) seen.add(prompt)
       }
-      const requested = JSON.stringify(body.value.input.at(-1) ?? null).includes(provision)
+      const requested = asks(JSON.stringify(body.value.input.at(-1) ?? null))
       if (requested || (!spawned && input.includes(prompts.delegate)))
         return spawn(requested, body.value.tools)
       return reply(input)
@@ -138,7 +150,11 @@ const startProvider = () => {
   return {
     url: `http://127.0.0.1:${server.port}/v1`,
     received: (prompt: string) => seen.has(prompt),
+    /** Number of model requests so far, to read only the later ones with sentSince. */
     requests: () => requests,
+    /** Whether a request after the given count carried this text, instructions included. */
+    sentSince: (count: number, text: string) =>
+      bodies.slice(count).some((body) => body.includes(JSON.stringify(text).slice(1, -1))),
     spawnSchemas,
     close: () => server.stop(true),
   }

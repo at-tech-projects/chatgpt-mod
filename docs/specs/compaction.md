@@ -50,7 +50,7 @@ Les contrôles d’identité, de repos et de sauvegarde ci-dessous s’appliquen
 
 Les abonnements du même chat partagent leur réservation, les demandes en attente, les confirmations déjà vues et le minimum observé depuis la confirmation, dans la même instance de `Sessions`. Une seule préparation peut mener à l’envoi à la fois. Les sauvegardes de plusieurs abonnés ne constituent donc pas une barrière collective. Fermer un scope interrompt son travail et libère une préparation non envoyée. Une nouvelle souscription au même service conserve l’attente et le réarmement sans rejouer les confirmations passées.
 
-Une nouvelle instance du service ne récupère pas cette mémoire. Les fenêtres indépendantes n’ont aucun verrou commun ici. Pour reprendre après redémarrage, relire les données dont dépend la reprise dans leur [portée de stockage](storage.md). Le SDK ne peut garantir ni la livraison d’une notification manquée ni une opération atomique entre la dernière vérification et la demande.
+Un rechargement par `recycleGuarded` n’émet ni `closed` ni `started` et ne réinitialise pas l’observateur. Le moteur peut renvoyer une mesure du dernier tour, traitée comme toute autre mesure. Une nouvelle instance du service ne récupère pas cette mémoire. Les fenêtres indépendantes n’ont aucun verrou commun ici. Pour reprendre après redémarrage, relire les données dont dépend la reprise dans leur [portée de stockage](storage.md). Le SDK ne peut garantir ni la livraison d’une notification manquée ni une opération atomique entre la dernière vérification et la demande.
 
 ## Windows, macOS et vérification locale
 
