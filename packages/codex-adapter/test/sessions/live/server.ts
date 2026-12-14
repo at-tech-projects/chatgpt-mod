@@ -31,17 +31,34 @@ const environment = (home: string, codexHome: string) => ({
   NO_PROXY: "127.0.0.1",
 })
 
-const startCli = (executable: string, home: string, cwd: string, url: string, codexHome: string) =>
+/**
+ * How the CLI reaches the local provider. `custom` declares a provider of its own. `openai` keeps
+ * the built-in provider and redirects it with openai_base_url, like opencodex.
+ */
+export type Route = "custom" | "openai"
+const routeConfig = (route: Route, url: string) =>
+  route === "custom"
+    ? [
+        'model_provider="offline"',
+        `model_providers.offline={ name="offline", base_url="${url}", wire_api="responses" }`,
+      ]
+    : [`openai_base_url="${url}"`]
+
+const startCli = (
+  executable: string,
+  home: string,
+  cwd: string,
+  url: string,
+  codexHome: string,
+  route: Route,
+) =>
   Bun.spawn({
     cmd: [
       executable,
       "app-server",
       "--listen",
       "stdio://",
-      "-c",
-      'model_provider="offline"',
-      "-c",
-      `model_providers.offline={ name="offline", base_url="${url}", wire_api="responses" }`,
+      ...routeConfig(route, url).flatMap((entry) => ["-c", entry]),
       "-c",
       'model="offline"',
       "-c",
@@ -185,10 +202,16 @@ export const connectProfile = ({
   worktree,
   provider,
   codexHome = home,
-}: Effect.Success<typeof liveProfile> & { codexHome?: string }) =>
+  route = "custom",
+}: Effect.Success<typeof liveProfile> & { codexHome?: string; route?: Route }) =>
   Effect.gen(function* () {
+    // The built-in provider needs credentials. This key only ever reaches the local provider.
+    if (route === "openai")
+      yield* Effect.promise(() =>
+        Bun.write(`${codexHome}/auth.json`, JSON.stringify({ OPENAI_API_KEY: "sk-local-test" })),
+      )
     const cli = yield* Effect.acquireRelease(
-      Effect.sync(() => startCli(executable, home, cwd, provider.url, codexHome)),
+      Effect.sync(() => startCli(executable, home, cwd, provider.url, codexHome, route)),
       stopCli,
     )
     const { server, receive } = transport(cli)

@@ -17,11 +17,15 @@ interface Attempt {
 /**
  * Visible coordination models. `failing` models reject every dispatch before any output.
  * `rejectsOutput` models only reject the request sent as a tool output without call_id.
+ * `provider` and `openaiBaseUrl` stand for the parent's provider and the openai_base_url of its
+ * configuration. Only "openai" without a base URL starts with the tool output.
  */
 export const coordinationState = () => ({
   models: ["coordinator"] as string[],
   failing: new Set<string>(),
   rejectsOutput: new Set<string>(),
+  provider: "openai" as string | null,
+  openaiBaseUrl: null as string | null,
   remembered: new Map<string, string>(),
   channels: new Map<string, "instructions">(),
   attempts: [] as {
@@ -100,11 +104,18 @@ const coordinationFor = (state: State, id: string) => {
   return saved !== undefined && models.includes(saved) ? saved : models[0]
 }
 
+// Like the host: the remembered channel, otherwise the provider decides before any attempt.
+const channelFor = (state: State, id: string): Channel => {
+  const { channels, provider, openaiBaseUrl } = state.coordination
+  if (channels.has(id)) return "instructions"
+  return provider === "openai" && openaiBaseUrl === null ? "output" : "instructions"
+}
+
 export const coordinationReason = (state: State, id: string) =>
   "Simulator. La coordination utilise " +
   (coordinationFor(state, id) ?? "aucun modèle") +
   "." +
-  (state.coordination.channels.has(id) ? " La demande passe par les consignes du tour." : "")
+  (channelFor(state, id) === "instructions" ? " La demande passe par les consignes du tour." : "")
 
 const works = (state: State, { model, channel }: Attempt) =>
   !state.coordination.failing.has(model) &&
@@ -125,7 +136,7 @@ const withdraw = (state: State, id: string, turnId: string) => {
 const attemptsFor = (state: State, id: string, explicit: string | undefined): Attempt[] => {
   const model = explicit ?? coordinationFor(state, id)
   if (model === undefined) return []
-  const first: Attempt = { model, channel: state.coordination.channels.get(id) ?? "output" }
+  const first: Attempt = { model, channel: channelFor(state, id) }
   const next =
     explicit === undefined ? state.coordination.models.find((m) => m !== model) : undefined
   return [

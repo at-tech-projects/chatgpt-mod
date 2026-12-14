@@ -16,7 +16,7 @@ import { receiptOf, withGuardRecovery } from "../../../src/sessions/guard-recove
 import { makeSessions } from "../../../src/sessions/host.ts"
 import { offlineCatalog } from "./guard.ts"
 import { editModel } from "./provider.ts"
-import { connectProfile, liveProfile } from "./server.ts"
+import { connectProfile, liveProfile, type Route } from "./server.ts"
 
 export const macos = navigator.platform === "MacIntel"
 const guard = macos ? localGuards.macos : localGuards.windows
@@ -25,9 +25,10 @@ const noWorktree = {
 }
 const context = { id: "proxy-test", name: "Proxy test", publish: () => Effect.void }
 // A guarded root on the real CLI, with the adapter's private receipt.
-export const guardedRoot = (v1: readonly string[], work: string) =>
+export const guardedRoot = (v1: readonly string[], work: string, route: Route = "custom") =>
   Effect.gen(function* () {
-    const live = offlineCatalog(yield* connectProfile(yield* liveProfile), v1, [editModel])
+    const profile = yield* liveProfile
+    const live = offlineCatalog(yield* connectProfile({ ...profile, route }), v1, [editModel])
     const storage = yield* openStorage({ projectId: "codex-adapter", chatId: null }).pipe(
       Effect.provideService(Storage, fakeStorage()),
       Effect.provideService(PluginContext, context),

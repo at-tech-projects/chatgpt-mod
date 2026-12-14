@@ -70,6 +70,10 @@ const rejected = () =>
     { status: 400, headers: { "Content-Type": "application/json" } },
   )
 
+// strict refuses every active request, the rejecting models any tool output without call_id.
+const refuses = (model: string, active: boolean, orphan: boolean) =>
+  (model === strictModel && active) || (rejecting.has(model) && orphan)
+
 export const prompts = {
   start: "session-fixture-initial",
   review: "session-fixture-review",
@@ -145,7 +149,9 @@ const say = (text: string) => {
   })
 }
 
-const startProxy = () => {
+// A child's notification can reach the parent while the request is still active. The scripted
+// models carry out each request once, like the root's rules require.
+const startProxy = (served: Set<string>) => {
   const tokens: string[] = []
   let declined = 0
   const answer = (input: readonly unknown[]) => {
@@ -156,6 +162,8 @@ const startProxy = () => {
       declined++
       return say("Aucun agent créé.")
     }
+    if (served.has(token)) return say("✓")
+    served.add(token)
     tokens.push(token)
     return spawnAgent("request" + tokens.length, ready)
   }
@@ -163,12 +171,14 @@ const startProxy = () => {
 }
 
 const startProvider = () => {
-  const proxy = startProxy()
+  const served = new Set<string>()
+  const proxy = startProxy(served)
   const seen = new Set<string>()
   const bodies: string[] = []
   const models = new Map<string, number>()
   let requests = 0
   let rejections = 0
+  let orphanOutputs = 0
   const spawnSchemas: unknown[] = []
   let spawned = false
   let provisioned = 0
@@ -207,17 +217,26 @@ const startProvider = () => {
       if (input.includes(prompt)) seen.add(prompt)
     }
   }
+  // The request arrives as the tool output, or only in the turn instructions. Each one once.
+  const fresh = (input: readonly unknown[], token: string) => {
+    const active = token.length === 12
+    const requested = asks(JSON.stringify(input.at(-1) ?? null)) || (active && !served.has(token))
+    if (requested && active) served.add(token)
+    return requested
+  }
   const answer = (body: typeof Body.Type) => {
     models.set(body.model, (models.get(body.model) ?? 0) + 1)
-    const request = body.model === strictModel && requestToken(body.input).length === 12
-    if (request || (rejecting.has(body.model) && emptyCallId(body.input))) {
+    const orphan = emptyCallId(body.input)
+    if (orphan) orphanOutputs++
+    const token = requestToken(body.input)
+    if (refuses(body.model, token.length === 12, orphan)) {
       rejections++
       return rejected()
     }
     if (proxied.includes(body.model)) return proxy.answer(body.input)
     const input = JSON.stringify(body.input)
     record(input)
-    const requested = asks(JSON.stringify(body.input.at(-1) ?? null))
+    const requested = fresh(body.input, token)
     if (requested || (!spawned && input.includes(prompts.delegate)))
       return spawn(requested, body.tools)
     return reply(input)
@@ -227,6 +246,8 @@ const startProvider = () => {
     port: 0,
     idleTimeout: 0,
     async fetch(request) {
+      // The built-in provider tries WebSockets first. 426 makes it use HTTP at once.
+      if (request.headers.get("upgrade") === "websocket") return new Response(null, { status: 426 })
       if (request.method !== "POST" || new URL(request.url).pathname !== "/v1/responses") {
         return new Response(null, { status: 404 })
       }
@@ -251,6 +272,8 @@ const startProvider = () => {
     requestsFor: (model: string) => models.get(model) ?? 0,
     /** Requests refused for a tool output without call_id. */
     rejections: () => rejections,
+    /** Requests that carried a tool output without call_id, rejected or not. */
+    orphanOutputs: () => orphanOutputs,
     /** Request tokens on which the proxied models created a child. */
     coordinationTokens: proxy.tokens,
     /** Proxied model turns that found no active request and created nothing. */

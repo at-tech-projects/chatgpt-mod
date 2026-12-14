@@ -101,30 +101,30 @@ test("an explicit model is used alone, its failure is explained and a resumption
   }
 })
 
-// Like Sonnet through opencodex: the only model rejects the tool output without call_id.
-test("automatic coordination with a model that rejects the tool output delegates through the turn instructions", async () => {
+// Like Sonnet through opencodex: the only model rejects the tool output without call_id, and
+// opencodex sits behind openai_base_url. The first request already avoids the tool output.
+test("automatic coordination behind a proxy delegates through the turn instructions without a rejected turn", async () => {
   const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
   sim.server.coordination.models.splice(0, Infinity, "anthropic/claude-sonnet-5-5")
   sim.server.coordination.rejectsOutput.add("anthropic/claude-sonnet-5-5")
+  sim.server.coordination.openaiBaseUrl = "http://127.0.0.1:10100/v1"
   const ui = await open(sim)
   try {
     await guardedTicket(ui)
     await ui.press("Lancer")
     const channels = () =>
       sim.server.coordination.attempts.map(({ channel, failed }) => [channel, failed])
-    expect(channels()).toEqual([
-      ["output", true],
-      ["instructions", false],
-    ])
+    expect(channels()).toEqual([["instructions", false]])
     expect(sim.server.recycled).toEqual([])
     expect(blocked(ui.panel().textContent)).toEqual([])
     const spec = callAt(sim, 0)
     await ui.finish(spec.threadId, specification("Titre retrouvé"))
     await ui.press("Valider")
     expect(sim.server.turns).toHaveLength(2)
-    // The parent keeps the channel: the next request sends no tool output.
-    expect(channels().at(-1)).toEqual(["instructions", false])
-    expect(channels()).toHaveLength(3)
+    expect(channels()).toEqual([
+      ["instructions", false],
+      ["instructions", false],
+    ])
     expect(blocked(ui.panel().textContent)).toEqual([])
     await click(within(ui.panel()).getByRole("button", { name: "Détails techniques" }))
     expect(within(document.body).getByRole("dialog").textContent).toContain(

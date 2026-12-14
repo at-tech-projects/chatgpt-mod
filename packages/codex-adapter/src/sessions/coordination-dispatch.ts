@@ -18,6 +18,7 @@ import {
   type Send,
   unavailable,
 } from "./coordination-models.ts"
+import { ChooseChannel, type DispatchChannel } from "./dispatch-channel.ts"
 import { dispatchInput } from "./dispatch.ts"
 import { Empty, toTurn, TurnPage } from "./protocol.ts"
 import { closedMode, newRequestToken, requestMode } from "./root-instructions.ts"
@@ -68,6 +69,9 @@ const decodeTurns = Schema.decodeUnknownEffect(TurnPage)
 // The request may not be listed yet. An empty turn has produced nothing either.
 const onlyRequest = (turn: SessionTurn) =>
   turn.items.every((item) => item.kind === "agent-dispatch")
+// Until Codex saves a new turn, its history can show it interrupted with no end, like the SDK's
+// provisional turns. The first turn of a new root makes this visible.
+const unsaved = (turn: SessionTurn) => turn.status === "interrupted" && turn.completedAt === null
 
 // Some providers reject the dispatch tool output before producing anything. The CLI then fails
 // the turn with only that output, or with no item at all without it. Any other item, or the end of the turn, proves it went further.
@@ -81,14 +85,16 @@ const outcome = (server: Server, threadId: string, turnId: string) =>
         if (raw === undefined || raw.id !== turnId) return "pending" as const
         const turn = toTurn(raw)
         if (turn.status === "failed" && onlyRequest(turn)) return "failed" as const
-        return turn.status === "inProgress" && onlyRequest(turn) ? "pending" : "proceeding"
+        const waiting = turn.status === "inProgress" || unsaved(turn)
+        return waiting && onlyRequest(turn) ? "pending" : "proceeding"
       }),
+      // Right after turn/start, the history of a new root can fail to load until Codex saves it.
+      Effect.orElseSucceed(() => "pending" as const),
       Effect.repeat({
         schedule: Schedule.spaced("150 millis"),
         until: (state) => state !== "pending",
       }),
       Effect.timeoutOrElse({ duration: "20 seconds", orElse: () => Effect.succeed("unknown") }),
-      Effect.orElseSucceed(() => "unknown" as const),
     )
 
 const memoryOf = (saved: Saved | undefined, id: string) =>
@@ -99,19 +105,19 @@ const memoryOf = (saved: Saved | undefined, id: string) =>
         Effect.orElseSucceed(() => null),
       )
 
-type Channel = NonNullable<Memory["channel"]> | "output"
 interface Attempt {
   readonly model: string
-  readonly channel: Channel
+  readonly channel: DispatchChannel
 }
 type Dispatch = (attempt: Attempt) => Effect.Effect<SessionTurn, SessionError>
 
 // Without the tool output, the request travels only in the developer instructions of the turn,
 // for providers that reject an output without call_id. The empty input adds no user message.
-const inputFor = (channel: Channel) => (channel === "output" ? dispatchInput : { input: [] })
+const inputFor = (channel: DispatchChannel) =>
+  channel === "output" ? dispatchInput : { input: [] }
 
-// After a failure before any output: the same model without the tool output, then, for the
-// automatic choice only, the next visible v1 model.
+// After a failure before any output: the same model without the tool output when the first
+// attempt carried it, then, for the automatic choice only, the next visible v1 model.
 const renewals = (first: Attempt, next: string | undefined): Attempt[] => [
   ...(first.channel === "output" ? [{ model: first.model, channel: "instructions" as const }] : []),
   ...(next === undefined ? [] : [{ model: next, channel: "instructions" as const }]),
@@ -158,8 +164,10 @@ const remember = (parent: SessionThread, first: Attempt, used: Attempt) =>
   )
 
 // An explicit model must still be visible. Otherwise the remembered model, then the current one.
+// The remembered channel wins. Otherwise the parent's provider decides before any attempt.
 const choose = (
   server: Server,
+  parent: SessionThread,
   original: string,
   explicit: string | undefined,
   memory: Effect.Success<ReturnType<typeof memoryOf>>,
@@ -171,15 +179,17 @@ const choose = (
       return yield* unavailable(
         "Le modèle de coordination choisi n’est plus disponible. Aucune demande d’agent envoyée.",
       )
-    const first: Attempt = { model, channel: memory?.channel ?? "output" }
+    const channel =
+      memory?.channel ?? (yield* Effect.flatMap(ChooseChannel, (rule) => rule(server, parent)))
+    const first: Attempt = { model, channel }
     const next = explicit === undefined ? alternatives.find((m) => m !== model) : undefined
     return { first, next }
   })
 
 /**
- * A turn that fails before any output is renewed without the tool output, then with the next
- * visible v1 model in automatic mode. The parent keeps what worked. An explicit model is never
- * replaced.
+ * The first attempt carries the tool output only for the built-in OpenAI provider. A turn that
+ * fails before any output is renewed without the tool output, then with the next visible v1
+ * model in automatic mode. The parent keeps what worked. An explicit model is never replaced.
  */
 export const provisionAgent =
   (
@@ -195,7 +205,13 @@ export const provisionAgent =
       const original = parent.model
       if (!Schema.is(name)(original)) return yield* unavailable("Modèle du parent non confirmé.")
       const memory = yield* memoryOf(saved, id)
-      const { first, next } = yield* choose(server, original, options?.coordinationModel, memory)
+      const { first, next } = yield* choose(
+        server,
+        parent,
+        original,
+        options?.coordinationModel,
+        memory,
+      )
       if (!(yield* verify(parent))) return yield* unavailable("Contrôle local non confirmé.")
       const effort = parent.reasoningEffort ?? null
       const dispatch: Dispatch = ({ model: selected, channel }) =>

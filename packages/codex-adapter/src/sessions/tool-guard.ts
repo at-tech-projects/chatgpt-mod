@@ -12,6 +12,7 @@ import { Effect, Option, Schema } from "effect"
 
 import { provisionAgent } from "./coordination-dispatch.ts"
 import * as coordination from "./coordination-models.ts"
+import { ChooseChannel } from "./dispatch-channel.ts"
 import {
   blocked,
   canOpen,
@@ -172,8 +173,11 @@ export const toolGuard = (
       const choice = yield* Effect.result(
         coordination.coordinationModels(server, t.model, memory?.coordination),
       )
+      // Same channel as the next request: the remembered one, otherwise the provider's.
+      const channel =
+        memory?.channel ?? (yield* Effect.flatMap(ChooseChannel, (rule) => rule(server, t)))
       return (yield* recheck(server, guard, read, t))
-        ? guarded(id, choice, memory?.channel)
+        ? guarded(id, choice, channel === "instructions" ? channel : undefined)
         : blocked(id)
     }).pipe(Effect.orElseSucceed(() => blocked(id)))
 
