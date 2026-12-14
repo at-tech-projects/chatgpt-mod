@@ -18,6 +18,7 @@ const part = Schema.Struct({
   body: Schema.String,
   selected: Schema.Boolean,
   depends: Schema.Array(Schema.Natural),
+  unresolved: Schema.optionalKey(Schema.String),
   confirmedLinks: Schema.NullOr(Links),
   createdId: Schema.NullOr(Schema.NonEmptyString),
   pending: Schema.Boolean,

@@ -63,6 +63,7 @@ test("only a newly verified parent is named, and a cold resume reinstalls the di
   expect(guardedSessionFlags.developerInstructions).toContain("codex_mod_dispatch")
   expect(guardedSessionFlags.developerInstructions).toContain("Never produce code")
   expect(guardedSessionFlags.developerInstructions).toContain("CHILD WORKTREE")
+  expect(guardedSessionFlags.developerInstructions).toContain("summarize a subagent_notification")
   expect(guardedSessionFlags.developerInstructions).toContain("PROJECT ROOT")
   expect(guardedSessionFlags.developerInstructions).toContain("Ask one question at a time")
   expect(guardedSessionFlags.developerInstructions).toContain("independently verifiable outcomes")

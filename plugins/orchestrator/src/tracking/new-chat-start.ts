@@ -17,6 +17,7 @@ import { Effect } from "effect"
 
 import { discuss, followUp } from "./discussion.ts"
 import type { Hub } from "./hub.ts"
+import { sessionCapacity } from "./local-guard.ts"
 
 interface NewChatServices {
   readonly refresh: Effect.Effect<void>
@@ -86,7 +87,9 @@ const newChatStart = (
       }
       const title = chatTitle(body)
       const target = { cwd: submission.cwd, model: submission.model, name: title }
-      const created = yield* Effect.result(create(target))
+      const created = yield* Effect.result(
+        create(target, { maxConcurrentThreads: sessionCapacity }),
+      )
       if (created._tag === "Failure") {
         yield* warn("Session encadrée non créée.", created.failure.message)
         return false

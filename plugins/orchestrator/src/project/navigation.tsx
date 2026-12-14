@@ -18,6 +18,7 @@ import { Effect } from "effect"
 import type { Board } from "../tracking/board.ts"
 import { discuss } from "../tracking/discussion.ts"
 import type { Hub } from "../tracking/hub.ts"
+import { sessionCapacity } from "../tracking/local-guard.ts"
 import { ProjectView } from "../views/project/project-view.tsx"
 
 const projectTab = "project"
@@ -35,11 +36,10 @@ const createSession =
         return yield* Effect.fail(
           "Choisissez la racine du projet dans Nouveau chat et activez Orchestrator.",
         )
-      const { chatId } = yield* sessions.createGuardedAt({
-        cwd,
-        model: null,
-        name: "Pilotage du projet",
-      })
+      const { chatId } = yield* sessions.createGuardedAt(
+        { cwd, model: null, name: "Pilotage du projet" },
+        { maxConcurrentThreads: sessionCapacity },
+      )
       const root = yield* sessions.read(chatId)
       if ((root.projectId ?? root.cwd) !== projectId)
         return yield* Effect.fail("La session créée ne correspond pas au projet.")

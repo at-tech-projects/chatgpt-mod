@@ -26,6 +26,10 @@ const reopen = (sessions: Client, id: string, projectId: string) =>
     return proof
   })
 
+// Finished agents still count toward the engine limit until the session is reloaded.
+// A ticket uses about four agents, so the engine default blocks the second ticket.
+export const sessionCapacity = 48
+
 export const localGuard = (
   { chatId, projectId }: Location,
   sessions: Client,

@@ -5,6 +5,7 @@ import { ErrorMessage, line, secondary, stack } from "../views/presentation.tsx"
 import { outcomes, proposal, split } from "./guidance.ts"
 import { linksFor, matchesPart, planError, remaining } from "./plan.ts"
 import { type Part, replacePart, started } from "./state.ts"
+import { ticketTable } from "./ticket-table.ts"
 import type { Fields } from "./use-sheet.ts"
 
 const Recovery = ({ state, view, save, index, busy }: Fields & { index: number }) => {
@@ -48,17 +49,14 @@ const Recovery = ({ state, view, save, index, busy }: Fields & { index: number }
   )
 }
 
-const PartFields = ({
-  part,
-  number,
-  busy,
-  patch,
-}: {
+interface PartProps {
   part: Part
   number: string
   busy: boolean
   patch: (value: Partial<Part>) => void
-}) => (
+}
+
+const PartFields = ({ part, number, busy, patch }: PartProps) => (
   <>
     <TextField
       label={"Titre " + number}
@@ -81,6 +79,35 @@ const PartFields = ({
     />
   </>
 )
+// A prerequisite the model named but no earlier row matches must be checked by a person.
+const Prerequisites = ({ part, number, busy, patch, priors }: PartProps & { priors: Part[] }) => (
+  <>
+    {part.unresolved !== undefined && part.unresolved !== "" && (
+      <Checkbox
+        disabled={busy}
+        checked={false}
+        onCheckedChange={() => {
+          patch({ unresolved: "" })
+        }}
+      >
+        J’ai vérifié les prérequis non reconnus · {part.unresolved}
+      </Checkbox>
+    )}
+    {priors.map((prior, i) => (
+      <Checkbox
+        key={i}
+        disabled={busy}
+        checked={part.depends.includes(i)}
+        onCheckedChange={(checked) => {
+          patch({ depends: checked ? [...part.depends, i] : part.depends.filter((n) => n !== i) })
+        }}
+      >
+        Prérequis de {number} · {String(i + 1)} {prior.title}
+      </Checkbox>
+    ))}
+  </>
+)
+
 const Row = (props: Fields & { part: Part; index: number }) => {
   const { state, change, part, index, busy } = props
   const patch = (value: Partial<Part>) => {
@@ -112,43 +139,55 @@ const Row = (props: Fields & { part: Part; index: number }) => {
         Retenir le résultat {number}
       </Checkbox>
       <PartFields {...{ part, number, busy, patch }} />
-      {state.parts.slice(0, index).map((prior, i) => (
-        <Checkbox
-          key={i}
-          disabled={busy}
-          checked={part.depends.includes(i)}
-          onCheckedChange={(checked) => {
-            patch({ depends: checked ? [...part.depends, i] : part.depends.filter((n) => n !== i) })
-          }}
-        >
-          Prérequis de {number} · {String(i + 1)} {prior.title}
-        </Checkbox>
-      ))}
+      <Prerequisites {...{ part, number, busy, patch }} priors={state.parts.slice(0, index)} />
     </div>
   )
 }
 
 const suggested = (state: Fields["state"]) => {
+  const plan = ticketTable(state.outcome) ?? ticketTable(state.idea)
+  if (plan) {
+    const base = split(
+      state,
+      plan.rows.map((row) => row.title),
+    )
+    return base.map((part, i) => {
+      const row = plan.rows[i]
+      if (!row) return part
+      const context = plan.context
+        ? "## Contexte commun (seul le périmètre ci-dessus est à réaliser)\n" + plan.context
+        : ""
+      const body = [row.body, context, proposal({ ...state, idea: "", outcome: "" })]
+        .filter(Boolean)
+        .join("\n\n")
+      return Object.assign({}, part, {
+        body,
+        depends: [...row.depends],
+        ...(row.unresolved === "" ? {} : { unresolved: row.unresolved }),
+      })
+    })
+  }
   const results = outcomes(state.outcome)
-  return results.length > 1 ? results : outcomes(state.idea)
+  const titles = results.length > 1 ? results : outcomes(state.idea)
+  return split(state, titles)
 }
 
 const Offer = ({ state, busy, change }: Fields) => {
-  const titles = suggested(state)
+  const suggestions = suggested(state)
   return (
     <div style={stack}>
-      {titles.length > 1 && (
+      {suggestions.length > 1 && (
         <strong>
-          Découpage conseillé · Ces résultats peuvent être vérifiés et livrés séparément.
+          Découpage conseillé · Vérifiez les résultats et les prérequis proposés avant de les créer.
         </strong>
       )}
       <Button
         disabled={busy}
         onClick={() => {
-          change({ ...state, parts: split(state, titles.length > 1 ? titles : ["", ""]) })
+          change({ ...state, parts: suggestions.length > 1 ? suggestions : split(state, ["", ""]) })
         }}
       >
-        {titles.length > 1 ? "Examiner le découpage" : "Découper en tickets"}
+        {suggestions.length > 1 ? "Examiner le découpage" : "Découper en tickets"}
       </Button>
     </div>
   )

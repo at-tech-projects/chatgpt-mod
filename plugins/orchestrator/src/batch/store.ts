@@ -59,7 +59,7 @@ export const explain = (error: Problem) => {
         : "Transition refusée · " + error.code
     case "AgentJobError":
       if (error.reason === "SpawnRefused")
-        return "Codex a refusé la création de l’agent. Vérifiez les places disponibles, puis choisissez Reprendre."
+        return "Codex a refusé la création de l’agent. Les agents terminés comptent encore dans la capacité de cette session. Laissez finir les missions en cours, puis choisissez Reprendre. Si le refus persiste, redémarrez Codex et reprenez la dernière session."
       return error.reason === "Unconfirmed"
         ? "Tour non confirmé. Aucun renvoi automatique."
         : "Délégation impossible · " + error.reason

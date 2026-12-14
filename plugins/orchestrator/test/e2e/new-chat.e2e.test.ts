@@ -49,6 +49,8 @@ test("a project question reaches the root without spawning an agent", async () =
     const [root] = sim.server.created
     if (root === undefined) throw new Error("Missing session")
     expect(callAt(sim, 0).threadId).toBe(root)
+    // Finished agents keep counting toward the limit. Several tickets need more than the default.
+    expect(sim.server.threadCapacity(root)).toBe(48)
     expect(callAt(sim, 0).text).toContain(question)
     expect(sim.trees.accessRequests).toHaveLength(0)
     await ui.finish(root, "Aucun ticket.")

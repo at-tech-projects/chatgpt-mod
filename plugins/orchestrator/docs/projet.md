@@ -61,9 +61,9 @@ Lors du premier lancement, la fenêtre **Autoriser les agents à travailler dans
 
 ## Choisir la capacité d’une nouvelle session
 
-Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **Codex** conserve la valeur par défaut. Les autres choix sont **12**, **24** et **48**. Depuis **Nouveau chat** ou **Détails du projet › Sessions › Nouvelle session**, la capacité reste celle de Codex.
+Depuis **Nouveau chat** ou **Détails du projet › Sessions › Nouvelle session**, la session encadrée accepte **48** agents. Depuis le chat d’origine au repos, ouvrez **Session distincte avec contrôle local**. Sous **Capacité de la nouvelle session**, **48** est présélectionné. Les autres choix sont **Codex**, qui conserve la valeur par défaut du moteur, **12** et **24**. La valeur par défaut de Codex peut bloquer le deuxième ticket, car un ticket simple mobilise déjà environ quatre agents.
 
-Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Deux tickets semblables mobilisent seize agents au total. Une capacité de **24** laisse alors une marge pour les reprises, même si vous ne souhaitez que deux **Tâches simultanées**.
+Cette capacité peut compter des agents déjà archivés. Par exemple, un ticket avec quatre spécialistes mobilise huit agents jusqu’à la revue sans correction. Deux tickets semblables mobilisent seize agents au total. Une capacité de **24** laisse alors une marge pour les reprises, même si vous ne souhaitez que deux **Tâches simultanées**. La capacité ne change pas le nombre de **Tâches simultanées**, qui reste réglé par projet.
 
 ## Retrouver la conversation après un redémarrage
 

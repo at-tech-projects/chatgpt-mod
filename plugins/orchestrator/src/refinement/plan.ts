@@ -26,6 +26,8 @@ export const planError = (state: RefinementState) => {
     return "Vérifiez l’écriture en attente avant de continuer."
   for (const [i, p] of state.parts.entries()) {
     if (!remaining(p)) continue
+    if (p.unresolved !== undefined && p.unresolved !== "")
+      return "Vérifiez les prérequis non reconnus avant de créer la sélection."
     if (!p.title.trim() || !p.body.trim() || p.body.length > 65536)
       return "Vérifiez le titre et la description de chaque résultat retenu."
     if (p.depends.some((n) => n >= i || state.parts[n]?.selected !== true))

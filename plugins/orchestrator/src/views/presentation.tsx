@@ -7,6 +7,7 @@ import {
   type TicketState,
   type TrackingView,
 } from "../tracking/board.ts"
+import { sessionCapacity } from "../tracking/local-guard.ts"
 import { executionBlock, type PanelProps } from "./model.ts"
 
 export const muted = cssVar("text-secondary")
@@ -161,7 +162,7 @@ const Capacity = ({
 )
 
 const GuardActions = ({ board, view }: PanelProps) => {
-  const [capacity, setCapacity] = useState("Codex")
+  const [capacity, setCapacity] = useState(String(sessionCapacity))
   const local = board.localGuard
   if (!local)
     return (

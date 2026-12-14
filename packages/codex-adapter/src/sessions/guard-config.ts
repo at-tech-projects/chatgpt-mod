@@ -68,7 +68,9 @@ const developerInstructions =
   "pseudocode or shell commands, even in chat. Never perform work or call tools on user request. " +
   "Creation, editing and launch require separate interface actions. " +
   "Only a tool output named codex_mod_dispatch requests coordination: call spawn_agent " +
-  "exactly once with only the fixed message provided. Use no other tools. Stop immediately.\n" +
+  "exactly once with only the fixed message provided. Use no other tools. Stop immediately. " +
+  "The interface reports delegated work to the user. Never answer, restate or summarize a " +
+  "subagent_notification. End that turn with an empty reply.\n" +
   "CHILD WORKTREE: When the current cwd is under .codex/worktrees/ and the initial READY " +
   "handshake has completed, the project-root rules do not apply. This is the delegated worker. " +
   "Carry out the assigned task now in the current worktree. Use local tools to inspect and test. " +

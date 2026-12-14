@@ -1,4 +1,5 @@
 import type { Part, RefinementState } from "./state.ts"
+import { ticketTable } from "./ticket-table.ts"
 
 const bullet = /^\s*(?:[-*•+] |\d+[.)] )\s*/u
 const interrogative =
@@ -32,6 +33,8 @@ export const proposedNeed = (text: string) => {
 }
 
 const candidates = (text: string) => {
+  const plan = ticketTable(text)
+  if (plan) return plan.rows.map((row) => row.title)
   // Examples and acceptance checks do not represent independently usable features.
   const criteria = text.search(criteriaSection)
   if (criteria >= 0) return []

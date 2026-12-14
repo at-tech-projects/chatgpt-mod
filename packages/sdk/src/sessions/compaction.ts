@@ -1,15 +1,14 @@
-import { Effect, Queue, Schema } from "effect"
+import { Effect, Queue } from "effect"
 
 import { writable } from "../reactivity/readable.ts"
+import {
+  aboveThreshold,
+  type Limits,
+  nativeStart,
+  validId,
+  validLimits,
+} from "./compaction-signals.ts"
 import { SessionError, type SessionEvent, Sessions, type SessionThread } from "./sessions.ts"
-
-interface Limits {
-  readonly chatId: string
-  /** Fraction of the known context window, in (0, 1]. */
-  readonly threshold: number
-  /** After confirmation, wait for a reading below this fraction. Defaults to threshold. */
-  readonly rearmBelow?: number
-}
 
 interface Options<E, R, E2, R2, R3> extends Limits {
   /** Recheck plugin policy after each idle read. False defers this attempt. */
@@ -55,19 +54,6 @@ class State {
   check: Check | null = null
 }
 
-const validId = Schema.is(Schema.NonEmptyString.check(Schema.isTrimmed()))
-
-type Usage = Extract<SessionEvent, { kind: "token-usage" }>
-const contextRatio = ({ modelContextWindow, last, turnId }: Usage) =>
-  validId(turnId) &&
-  modelContextWindow !== null &&
-  Number.isSafeInteger(modelContextWindow) &&
-  modelContextWindow > 0 &&
-  Number.isSafeInteger(last.totalTokens) &&
-  last.totalTokens >= 0
-    ? last.totalTokens / modelContextWindow
-    : null
-
 const activity = (state: State, event: SessionEvent) => {
   if (event.kind === "status") {
     state.busy = event.status.type !== "idle"
@@ -105,24 +91,6 @@ const update = (state: State, event: SessionEvent, limits: Limits, cycle: Cycle)
   return true
 }
 
-const aboveThreshold = (
-  cycle: Cycle,
-  event: Usage,
-  { threshold, rearmBelow = threshold }: Limits,
-) => {
-  const ratio = contextRatio(event)
-  if (ratio === null) return false
-  cycle.minimum = Math.min(cycle.minimum, ratio)
-  return cycle.minimum < rearmBelow && ratio >= threshold
-}
-
-const nativeStart = (event: SessionEvent) =>
-  event.kind === "item-started" &&
-  event.item.kind === "other" &&
-  event.item.type === "contextCompaction"
-    ? event.turnId
-    : null
-
 const schedule = (state: State, queue: Queue.Queue<Work>) => {
   const turnId = state.requested ?? state.turnId
   const explicit = state.requested !== null
@@ -141,22 +109,33 @@ const observe = (limits: Limits, sessions: Sessions["Service"], queue: Queue.Que
   const confirmed = new Set(cycle.confirmed)
   const status = writable<"idle" | "queued" | "pending">(pending.size > 0 ? "pending" : "idle")
   const state = new State()
-  const listen = (event: SessionEvent) => {
-    if (event.threadId !== limits.chatId) return
-    if (event.kind === "compacted") {
-      if (!validId(event.turnId) || confirmed.has(event.turnId)) return
-      confirmed.add(event.turnId)
-      cycle.confirmed.add(event.turnId)
-      pending.delete(null)
-      pending.delete(event.turnId)
-      cycle.minimum = Infinity
-      state.requested = null
-      state.turnId = null
-      state.check = null
-      Queue.offerUnsafe(queue, { kind: "resume", turnId: event.turnId })
-      status.set(pending.size > 0 ? "pending" : "idle")
-      return
+  const refresh = () => {
+    status.set(pending.size > 0 ? "pending" : "idle")
+  }
+  const confirm = (turnId: string) => {
+    if (!validId(turnId) || confirmed.has(turnId)) return
+    confirmed.add(turnId)
+    cycle.confirmed.add(turnId)
+    pending.delete(null)
+    pending.delete(turnId)
+    cycle.minimum = Infinity
+    state.requested = null
+    state.turnId = null
+    state.check = null
+    Queue.offerUnsafe(queue, { kind: "resume", turnId })
+    refresh()
+  }
+  // Some builds only report the compaction item start and the end of its turn.
+  const settle = (event: SessionEvent) => {
+    if (event.kind === "compacted") confirm(event.turnId)
+    else if (event.kind === "turn-completed" && pending.has(event.turn.id)) {
+      if (event.turn.status === "completed") confirm(event.turn.id)
+      else if (pending.delete(event.turn.id)) refresh()
     }
+    return event.kind === "compacted"
+  }
+  const listen = (event: SessionEvent) => {
+    if (event.threadId !== limits.chatId || settle(event)) return
     const started = nativeStart(event)
     if (started !== null && validId(started) && !confirmed.has(started)) {
       pending.delete(null)
@@ -220,14 +199,6 @@ const checkIdle =
       if (guard && !(yield* guard(thread, stage, check.explicit))) return null
       return current() ? thread.sessionId : null
     })
-
-const validLimits = ({ chatId, threshold, rearmBelow = threshold }: Limits) =>
-  validId(chatId) &&
-  Number.isFinite(threshold) &&
-  Number.isFinite(rearmBelow) &&
-  0 < rearmBelow &&
-  rearmBelow <= threshold &&
-  threshold <= 1
 
 /** Observe one chat until scope close. Only a completion can release an uncertain request. */
 export const watchCompaction = <E, R, E2, R2, R3 = never>(options: Options<E, R, E2, R2, R3>) =>
