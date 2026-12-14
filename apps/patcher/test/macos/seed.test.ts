@@ -26,6 +26,8 @@ test.skipIf(!isMacOS)(
         yield* fs.writeFileString(path.join(seed, "config.toml"), 'model = "test"')
         yield* fs.writeFileString(path.join(seed, "catalog.json"), "{}")
         yield* fs.writeFileString(path.join(seed, ".DS_Store"), "")
+        yield* fs.writeFileString(path.join(seed, "._config.toml"), "")
+        yield* fs.writeFileString(path.join(seed, ".codex-global-state.sqlite"), "state")
         const layer = MacLayoutLive.pipe(
           Layer.provide(
             ConfigProvider.layer(ConfigProvider.fromUnknown({ HOME: base, CODEX_HOME: shared })),
@@ -45,10 +47,15 @@ test.skipIf(!isMacOS)(
         expect(yield* fs.readDirectory(home)).toEqual([])
         yield* fs.remove(path.join(seed, "linked.toml"))
 
-        expect(yield* run(seed, home)).toEqual(["catalog.json", "config.toml"])
+        expect(yield* run(seed, home)).toEqual([
+          ".codex-global-state.sqlite",
+          "catalog.json",
+          "config.toml",
+        ])
         expect(yield* fs.readFileString(path.join(home, "config.toml"))).toBe('model = "test"')
         expect((yield* fs.stat(path.join(home, "config.toml"))).mode & 0o777).toBe(0o600)
         expect(yield* fs.exists(path.join(home, ".DS_Store"))).toBe(false)
+        expect(yield* fs.exists(path.join(home, "._config.toml"))).toBe(false)
         expect(yield* fs.readFileString(path.join(shared, "config.toml"))).toBe(
           'model = "official"',
         )

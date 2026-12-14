@@ -67,8 +67,9 @@ const refuse = (message: string) => new MacCopyError({ message })
 /**
  * Copies the regular files at the top of `seed` into the fresh Codex home of a disposable
  * profile, for instance a config.toml, a model catalog and an auth.json made for tests. The
- * official Codex home is never read (docs/adr/0024). Hidden entries such as .DS_Store are
- * skipped. A link, a folder or a non-empty target refuses the whole seed before any copy.
+ * official Codex home is never read (docs/adr/0024). Hidden files are copied too, for instance
+ * the app's .codex-global-state.sqlite, except the Finder's .DS_Store and ._ files. A link, a
+ * folder or a non-empty target refuses the whole seed before any copy.
  */
 export const seedCodexHome = (folder: string, codexHome: string) =>
   Effect.gen(function* () {
@@ -86,7 +87,9 @@ export const seedCodexHome = (folder: string, codexHome: string) =>
     if ((yield* fs.readDirectory(codexHome)).length > 0)
       return yield* refuse("The disposable Codex home is not empty")
     const entries = yield* fs.readDirectory(source)
-    const names = entries.filter((name) => !name.startsWith(".")).toSorted()
+    const names = entries
+      .filter((name) => name !== ".DS_Store" && !name.startsWith("._"))
+      .toSorted()
     for (const name of names)
       if ((yield* fileType(path.join(source, name))) !== "File")
         return yield* refuse("Seed folder may only contain regular files: " + name)
