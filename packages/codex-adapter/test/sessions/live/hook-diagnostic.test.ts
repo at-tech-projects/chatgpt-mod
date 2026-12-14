@@ -10,12 +10,12 @@ import { connectProfile, enabled, liveProfile } from "./server.ts"
 // Temporary: records how the Windows CLI starts a PreToolUse hook and where its time goes.
 const command = String.raw`$start = [Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().ToString('o')
 $entered = [DateTime]::UtcNow.ToString('o')
+[IO.File]::WriteAllLines((Join-Path $env:USERPROFILE 'hook-entered.txt'), @('start ' + $start, 'entered ' + $entered, 'edition ' + $PSVersionTable.PSEdition, 'line ' + [Environment]::CommandLine, 'modules ' + $env:PSModulePath))
 $raw = [Console]::In.ReadToEnd()
 $read = [DateTime]::UtcNow.ToString('o')
 $call = $raw | ConvertFrom-Json
 $parsed = [DateTime]::UtcNow.ToString('o')
-$lines = @('start ' + $start, 'entered ' + $entered, 'read ' + $read, 'parsed ' + $parsed, 'edition ' + $PSVersionTable.PSEdition, 'tool ' + $call.tool_name, 'line ' + [Environment]::CommandLine, 'modules ' + $env:PSModulePath)
-[IO.File]::WriteAllLines((Join-Path $env:USERPROFILE 'hook-diagnostic.txt'), $lines)
+[IO.File]::WriteAllLines((Join-Path $env:USERPROFILE 'hook-parsed.txt'), @('read ' + $read, 'parsed ' + $parsed, 'tool ' + $call.tool_name))
 Write-Output '{}'`
 
 const Hooks = Schema.Struct({
@@ -60,23 +60,25 @@ const diagnose = Effect.gen(function* () {
   const sessions = makeSessions(live.server)
   const parent = yield* sessions.create({ cwd: live.cwd })
   for (const round of [1, 2]) {
-    const reportFile = Bun.file(profile.home + "/hook-diagnostic.txt")
-    if (yield* Effect.promise(() => reportFile.exists()))
-      yield* Effect.promise(() => reportFile.delete())
+    const entered = Bun.file(profile.home + "/hook-entered.txt")
+    const parsed = Bun.file(profile.home + "/hook-parsed.txt")
+    for (const file of [entered, parsed])
+      yield* Effect.promise(() => file.delete().catch(() => null))
     const key = "read_" + crypto.randomUUID()
     probe.pending.add(key)
     const sent = Date.now()
     yield* sessions.startTurn(parent.id, key + " " + prompts.finish)
-    const report = yield* Effect.promise(async () =>
-      (await reportFile.exists()) ? reportFile.text() : undefined,
-    ).pipe(
-      Effect.repeat({ schedule: Schedule.spaced("250 millis"), until: (v) => v !== undefined }),
-      Effect.timeout("70 seconds"),
-    )
+    const text = (file: typeof parsed) =>
+      Effect.promise(async () => ((await file.exists()) ? file.text() : "")).pipe(
+        Effect.repeat({ schedule: Schedule.spaced("250 millis"), until: (v) => v.includes("\n") }),
+        Effect.timeoutOrElse({ duration: "70 seconds", orElse: () => Effect.succeed("(none)") }),
+      )
+    const last = yield* text(parsed)
+    const first = yield* text(entered)
     yield* Effect.logInfo(
-      `Hook round ${round}, sent ${new Date(sent).toISOString()}, report after ${Date.now() - sent} ms\n${report ?? ""}`,
+      `Hook round ${round}, sent ${new Date(sent).toISOString()}, done after ${Date.now() - sent} ms\n${first}\n${last}`,
     )
-    yield* Effect.sleep("2 seconds")
+    yield* Effect.sleep("3 seconds")
   }
 })
 
