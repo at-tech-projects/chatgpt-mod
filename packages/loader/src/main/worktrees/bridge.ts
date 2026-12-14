@@ -1,11 +1,16 @@
+import { homedir } from "node:os"
+
 import { BridgeChannels, WorktreeReply, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect, Schema, Semaphore } from "effect"
 import type { WebContents } from "electron"
 
 import { type BridgeRunner, handleBridge } from "../electron/bridge.ts"
 import { authorizeWorktreeRoot } from "../projects/authorization.ts"
-import { handleWorktree } from "./worktree.ts"
+import { runGit } from "./git.ts"
+import { makeWorktreeHandler } from "./worktree.ts"
 
+const handleWorktree = (root: string, request: WorktreeRequest): Effect.Effect<WorktreeReply> =>
+  makeWorktreeHandler(homedir(), runGit)(root, request)
 export type WorktreeBackend = typeof handleWorktree
 const strict = { onExcessProperty: "error" } as const
 const unavailable = { _tag: "Error", code: "Unavailable" } as const
@@ -29,7 +34,12 @@ const worktreeHandler =
         request.projectId,
       )
       if (request._tag === "Available") return { _tag: "Available" } as const
-      const expected = request._tag === "Release" ? "Released" : "Ready"
+      const expected =
+        request._tag === "Release"
+          ? "Released"
+          : request._tag === "Integrate"
+            ? "Integrated"
+            : "Ready"
       const failure =
         request._tag === "Check" || request._tag === "Preflight" ? unavailable : unconfirmed
       return yield* Effect.suspend(() => backend(root, request)).pipe(
