@@ -55,6 +55,8 @@ Chaque événement porte un `id` unique dans l’exécution, `runId`, la `revisi
 | `type`             | Champs supplémentaires                                   | Effet                                                                                                                                                                      |
 | ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `start`            | `taskId`, `assignee`                                     | L’exécution doit être `running`. Seule une tâche `pending` dont toutes les dépendances sont `succeeded` peut démarrer. Passage à `running` et incrément de `attempt`.      |
+| `ask`              | `taskId`, `attempt`, `assignee`, `result: unknown`       | Passe de `running` à `input`. Conserve la tentative, son attribution et la demande JSON dans `result`. Libère la place d’exécution.                                        |
+| `answer`           | `taskId`, `attempt`, `assignee`, `answer: string`        | Répond à cette attente précise. Remet la tâche en `pending` et incrémente `clarifications`.                                                                                |
 | `succeed`          | `taskId`, `attempt`, `assignee`, `version`, `result`     | Résultat JSON de la tentative active. Passage à `waiting` si une preuve est requise, sinon à `succeeded`.                                                                  |
 | `fail`             | `taskId`, `attempt`, `assignee`, `result`                | Conserve le diagnostic JSON, passe à `failed` et bloque les dépendants.                                                                                                    |
 | `prove`            | `taskId`, `attempt`, `version`, `gate`, `by`, `evidence` | Atteste une condition déclarée sur cette version. `by` identifie le validateur et `evidence` référence la preuve. La dernière condition satisfaite donne `succeeded`.      |
@@ -66,15 +68,28 @@ Chaque événement porte un `id` unique dans l’exécution, `runId`, la `revisi
 
 La révision du journal ordonne les événements. La `version` désigne le résultat précis d’une tentative. Après retrait, la même référence de preuve est refusée pour la même condition de cette tentative, même avec un nouvel identifiant d’événement.
 
+## Demander une clarification
+
+Émettre `ask` quand la tentative a cessé de travailler et attend une précision. Le type d’entrée `WorkflowEvent` accepte un `result` inconnu pour cette demande. Le schéma vérifie que la valeur est JSON avant de l’inscrire dans `state.events` et `task.result`. Le moteur refuse une valeur incompatible, une réponse vide ou une réponse composée uniquement de blancs avec `InvalidEvent`. La réponse est conservée telle quelle dans le journal.
+
+Tant que la tâche est en `input`, elle reste indisponible et ses dépendants attendent. Hors pause, le workflow reste `running` même si aucun départ n’est possible tant qu’une réponse est attendue. Une pause autorise `ask` et `answer`, mais le départ suivant exige une reprise.
+
+Pour répondre, reprendre les trois champs `taskId`, `attempt` et `assignee` de la demande avec un nouvel identifiant et la révision courante. Le moteur signale `StaleAttempt` si la tentative diffère et `WrongAssignee` si l’attribution diffère. Pendant l’attente, le moteur refuse une deuxième question ou un résultat final avec `InvalidTransition`. Après acceptation, `assignee` et `result` reviennent à `null`. L’appelant retrouve la demande et la réponse dans `state.events` pour préparer le prochain `start`, éventuellement avec un autre exécutant.
+
+`WorkflowTask.clarifications?: number` cumule les réponses acceptées depuis le premier départ, même après correction ou invalidation. Son absence vaut zéro. Avec `maxCorrections: 0`, une première réponse autorise la tentative 2, une deuxième la tentative 3, et ainsi de suite sans limite de clarifications.
+
 ## Corrections et interruptions
 
-- `maxCorrections` est un entier positif ou nul, par défaut **1** en plus du premier départ. Chaque réattribution compte, y compris si une dépendance a changé. La tentative démarre à 0 avant attribution et son numéro ne redescend jamais.
+- `maxCorrections` est un entier positif ou nul, par défaut **1** en plus du premier départ. Chaque `start` incrémente `attempt` à partir de zéro, sans remise à zéro. Pour vérifier le budget avant une correction ou après une invalidation, comparer `task.attempt - (task.clarifications ?? 0)` à `task.maxCorrections`. Si le premier nombre dépasse le second, aucun nouveau départ pour correction n’est permis.
 - `correct` et `invalidate` réinitialisent tous les dépendants directs et indirects, y compris leurs preuves. Les autres branches restent intactes. L’historique des tentatives reste consultable dans `state.events`. Une demande de correction hors budget échoue avec `CorrectionLimit`. Une révocation reste possible et un dépendant sans budget devient `exhausted`.
+- Une invalidation en amont efface la demande en `input` sans attendre `stopped`. Une question restée sans réponse ne donne aucun départ gratuit. Une réponse tardive est refusée. De même, `cancel` passe directement la tâche en `cancelled`.
 - Une tâche en cours affectée par une invalidation passe à `stopping`. Son résultat est désormais refusé. Elle attend `stopped` avant tout nouveau départ. Le code appelant doit demander et vérifier l’arrêt effectif.
-- L’exécution est `blocked` si le graphe reste incomplet sans départ possible, travail en cours ni preuve attendue. Une correction autorisée peut la débloquer. En pause, `paused` reste visible jusqu’à reprise ou annulation. Une fois toutes les tâches réussies, l’exécution passe à `completed`, à la reprise si la dernière tâche a réussi pendant la pause. Seuls `correct` et `invalidate` peuvent rouvrir cette exécution.
+- L’exécution est `blocked` si le graphe reste incomplet sans départ possible, travail en cours, preuve ou réponse attendue. Une correction autorisée peut la débloquer. En pause, `paused` reste visible jusqu’à reprise ou annulation. Une fois toutes les tâches réussies, l’exécution passe à `completed`, à la reprise si la dernière tâche a réussi pendant la pause. Seuls `correct` et `invalidate` peuvent rouvrir cette exécution.
 - Après `cancel`, seuls les `stopped` attendus sont acceptés pendant `cancelling`. Le dernier arrêt confirmé donne `cancelled`, état définitif. Sans tentative active, l’annulation est immédiate.
 
 ## Rejeu et intégration
+
+Les anciens journaux se rejouent sans migration et les tâches sans réponse acceptée gardent leur forme initiale. Avant de produire ces événements, prévoir le cas `input` dans les traitements exhaustifs de `WorkflowTask.status` et les cas `ask` et `answer` dans ceux de `WorkflowEvent.type`. Un ancien lecteur ne les reconnaît pas.
 
 Conserver la définition initiale avec les événements acceptés. `WorkflowDefinition` et `WorkflowEvent` sont également des schémas Effect. À la lecture de données externes, décoder la définition et le tableau d’événements avec `Schema.Array(WorkflowEvent)` en refusant les champs inconnus. Reconstruire l’état par `replayWorkflow` avant utilisation. Traiter les instantanés comme des valeurs en lecture seule.
 
@@ -84,7 +99,7 @@ Pour distinguer un événement déjà appliqué d’une décision encore à enre
 
 ## Partager une limite entre plusieurs workflows
 
-`assignedTasks(state)` retourne les tâches en cours d’exécution ou d’arrêt. Une pause conserve les affectations en cours. Les validations en attente ne consomment aucune place.
+`assignedTasks(state)` retourne les tâches en cours d’exécution ou d’arrêt. Une pause conserve les affectations en cours. Les tâches en `waiting` ou `input` ne consomment aucune place, même si `assignee` reste renseigné.
 
 `nextWorkflowTask(states, limit, eligible?)` choisit une paire `{ state, task }` parmi les tâches prêtes. Dans chaque état, la première tâche prête et éligible dans l’ordre déclaré est candidate. Le choix entre états privilégie les workflows qui ont le moins de tâches affectées, puis le moins de tentatives lancées, puis l’ordre des entrées. Le prédicat facultatif `(state, task) => boolean` filtre les candidats. Les tâches actives de tous les états fournis comptent dans la limite, même sans candidat éligible. La fonction renvoie `undefined` en l’absence de place, de candidat ou de limite entière positive sûre.
 
@@ -104,4 +119,4 @@ Pour tester le parcours, utilisez `createCodexSimulator({ allowGuardedSession: t
 
 ## Preuves locales
 
-Les [tests du moteur](../../packages/sdk/test/workflow/workflow.test.ts) vérifient le rejeu JSON, les erreurs de révision, la révocation avec arrêt en cours, les budgets épuisés et la capacité partagée en pause. L’[implémentation du moteur](../../packages/sdk/src/workflow/index.ts) n’inspecte aucun résultat externe. Les droits Git, la disponibilité de la session et la réalité d’un arrêt ou d’une preuve restent à vérifier par l’appelant sur chaque hôte.
+Les [tests du moteur](../../packages/sdk/test/workflow/workflow.test.ts) vérifient le rejeu JSON, les erreurs de révision, la révocation avec arrêt en cours, les budgets épuisés et la capacité partagée en pause. Les [tests de clarification](../../packages/sdk/test/workflow/clarifications.test.ts) couvrent les réponses concurrentes ou périmées, la capacité libérée, les reprises successives, la pause, l’annulation, les invalidations et le rejeu. L’[implémentation du moteur](../../packages/sdk/src/workflow/index.ts) n’inspecte aucun résultat externe. Les droits Git, la disponibilité de la session et la réalité d’un arrêt ou d’une preuve restent à vérifier par l’appelant sur chaque hôte.

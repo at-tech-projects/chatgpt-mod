@@ -14,7 +14,14 @@ export const reference = (value: string | undefined, raw: boolean) =>
   value !== undefined && (raw || !opaqueReference.test(value)) ? value : undefined
 export const reportFields = (result: Schema.Json): Proof => {
   if (result === null || typeof result !== "object") return { text: "" }
-  const text = "error" in result ? result["error"] : "evidence" in result ? result["evidence"] : ""
+  const text =
+    "question" in result
+      ? result["question"]
+      : "error" in result
+        ? result["error"]
+        : "evidence" in result
+          ? result["evidence"]
+          : ""
   return {
     text: typeof text === "string" ? text : "",
     ...("command" in result &&

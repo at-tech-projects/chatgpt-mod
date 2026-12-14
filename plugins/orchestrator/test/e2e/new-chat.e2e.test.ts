@@ -3,6 +3,8 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
+import { specification } from "../turns.ts"
+
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { Anchors } = await import("@chatgpt-mod/sdk")
@@ -183,8 +185,14 @@ test("launching the suggested ticket keeps it selected for approval in the root"
     if (!dispatch) throw new Error("Missing dispatch")
     await ui.emit({ kind: "turn-completed", threadId, turn: dispatch })
     expect(await ui.core.composer.submit("Sujet actif ?", threadId)).toContain("#2 (sélection)")
-    await ui.finish(callAt(sim, 1).threadId, "Ajouter le CSV.")
-    await click(await actions.findByRole("button", { name: "Valider" }))
+    await ui.finish(callAt(sim, 1).threadId, specification("Ajouter le CSV."))
+    expect(actions.queryByRole("button", { name: "Valider" })).toBeNull()
+    await click(await actions.findByRole("button", { name: "Relire la spécification" }))
+    const dialog = within(document.body).getByRole("dialog", { name: "Spécification · #2 Export" })
+    expect(dialog.textContent).toContain("Ajouter le CSV.")
+    expect(dialog.textContent).toContain("Passage 1")
+    expect(sim.server.turns).toHaveLength(2)
+    await click(within(dialog).getByRole("button", { name: "Valider" }))
     expect(callAt(sim, 2).text).toContain("Ajouter le CSV.")
     expect(callAt(sim, 2).text).toContain("Export")
   } finally {
@@ -234,7 +242,7 @@ test("a conversation during an existing cycle defers the next agent until the re
     await ui.create("Améliorer les exports")
     await ui.press("Lancer")
     const analyst = callAt(sim, 0)
-    await ui.finish(analyst.threadId, "Ajouter le CSV.")
+    await ui.finish(analyst.threadId, specification("Ajouter le CSV."))
     // Native user submission is independent of the plugin's delegation reservation.
     await Effect.runPromise(
       start(root, await ui.core.composer.submit("Quelles sont les étapes ?", root)),

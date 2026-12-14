@@ -1,23 +1,19 @@
-import {
-  type AgentJob,
-  type StorageClient,
-  type AgentWorktrees,
-  assignedTasks,
-  type WorkflowTask,
-} from "@chatgpt-mod/sdk"
+import { type AgentJob, assignedTasks, type WorkflowTask } from "@chatgpt-mod/sdk"
 import { Effect, Equal } from "effect"
 
 import { type Resources, savedRevision, steer, stop, sync } from "../agent/jobs.ts"
 import { matchesAssignment, matchesJob, type Target } from "../agent/target.ts"
 import { feedback, missingReport, outcome } from "../progress/reports.ts"
-import type { TicketProgress, TicketAction } from "../tracking/board.ts"
-import type { TicketCheck } from "../tracking/ticket-check.ts"
-import { type BatchJournal, explain, type Problem, type Work } from "./store.ts"
+import { approve, canAutoApprove } from "./approval.ts"
+import { clarify, interruptDiscussion, syncExchanges } from "./clarification.ts"
+import type { Context, Decision } from "./context.ts"
+import { explain, type Problem, type Work } from "./store.ts"
 import {
   type Action,
   active,
   correctionTarget,
   currentTask,
+  overBudget,
   isMission,
   steeringTarget,
   requiresReadOnly,
@@ -27,22 +23,14 @@ import {
   development,
 } from "./workflow.ts"
 
-export type Context = Resources &
-  BatchJournal & {
-    readonly usage: StorageClient["usage"]
-    readonly assertTickets?: TicketCheck
-    readonly onAssigned?: (items: readonly TicketProgress[]) => void
-    readonly trees: AgentWorktrees
-    readonly evidence: NonNullable<Resources["evidence"]>
-  }
-
 const invalid = "Preuve absente ou périmée. Vérifiez le tour de l’enfant."
 
-const matchesProofs = (task: WorkflowTask, job: AgentJob) =>
+const matchesProofs = (run: Run, task: WorkflowTask, job: AgentJob) =>
   (!requiresReadOnly(task) || job.readOnly === true) &&
   task.proofs.every((proof) =>
     proof.gate === "approval"
-      ? proof.by === "user" && proof.evidence === job.id
+      ? (proof.by === "user" || (proof.by === "policy" && canAutoApprove(run, task))) &&
+        proof.evidence === job.id
       : proof.by === job.agentId && proof.evidence === job.turnId,
   )
 
@@ -61,7 +49,7 @@ export const verify = (context: Context, run: Run) =>
         report?.type !== "succeed" ||
         report.version !== task.version ||
         !Equal.equals(report.result, task.result) ||
-        !matchesProofs(task, job)
+        !matchesProofs(run, task, job)
       )
         return yield* Effect.fail(invalid)
     }
@@ -69,8 +57,7 @@ export const verify = (context: Context, run: Run) =>
 
 const correction = (run: Run, task: WorkflowTask, reason: string): Action | undefined => {
   const target = correctionTarget(run, task)
-  if (!target || target.attempt > target.maxCorrections || task.attempt > task.maxCorrections)
-    return undefined
+  if (!target || overBudget(target) || overBudget(task)) return undefined
   return { type: "correct", taskId: target.id, attempt: target.attempt, reason }
 }
 
@@ -125,35 +112,12 @@ export const checkedCommit =
       return yield* context.commit(run, ...actions)
     })
 
-const approve = (context: Context, run: Run) =>
-  Effect.gen(function* () {
-    const task = currentTask(run)
-    if (
-      run.flow.status !== "running" ||
-      task?.id !== "spec" ||
-      task.status !== "waiting" ||
-      task.version === null
-    )
-      return yield* Effect.fail("Aucune spécification à approuver.")
-    yield* verify(context, run)
-    yield* context.commit(run, {
-      type: "prove",
-      taskId: task.id,
-      attempt: task.attempt,
-      version: task.version,
-      gate: "approval",
-      by: "user",
-      evidence: jobId(run, task),
-    })
-  })
-
 const resume = (context: Context, { run, problem }: Work) =>
   Effect.gen(function* () {
     if (run.flow.status !== "paused" && problem === "") {
       const task = currentTask(run)
       if (!task || !missingReport(task)) return yield* Effect.fail("Ce ticket n’est pas en pause.")
-      if (task.attempt > task.maxCorrections)
-        return yield* Effect.fail("Limite de corrections atteinte.")
+      if (overBudget(task)) return yield* Effect.fail("Limite de corrections atteinte.")
       yield* verify(context, run)
       yield* context.commit(run, {
         type: "correct",
@@ -180,7 +144,7 @@ const correctable = (run: Run, missionId?: string) => {
   const spec = run.flow.tasks.find((task) => task.id === "spec")
   if (!isMission(missionId) || !spec || !["pending", "waiting", "failed"].includes(spec.status))
     return
-  if (spec.attempt > spec.maxCorrections || run.flow.status === "paused") return
+  if (overBudget(spec) || run.flow.status === "paused") return
   return run.flow.tasks.find(
     (task) => task.id === missionId && ["failed", "succeeded"].includes(task.status),
   )
@@ -196,10 +160,19 @@ const guide = (context: Context, run: Run, note: string, missionId?: string, tar
     return yield* steer(context, run, note, task)
   })
 
+const correct = (context: Context, run: Run, note: string, missionId?: string) =>
+  Effect.gen(function* () {
+    const task = correctable(run, missionId)
+    if (!task || (missionId !== undefined && !note.trim()))
+      return yield* Effect.fail("Aucune correction en attente.")
+    const next = correction(run, task, note.trim() || "Reprendre la tentative précédente.")
+    if (!next) return yield* Effect.fail("Limite de corrections atteinte.")
+    yield* context.commit(run, next)
+  })
 export const decide = (
   context: Context,
   work: Work,
-  action: Exclude<TicketAction, "start">,
+  action: Decision,
   note: string,
   missionId?: string,
   target?: Target,
@@ -208,11 +181,17 @@ export const decide = (
     const { run } = work
     switch (action) {
       case "approve":
-        return yield* approve(context, run)
+      case "reviewed":
+        return yield* approve(context, run, action, verify)
+      case "answer":
+      case "discuss":
+        yield* verify(context, run)
+        return yield* clarify(context, run, action, note, target)
       case "pause":
         yield* context.commit(run, { type: "pause" })
         return
       case "stop":
+        yield* interruptDiscussion(context, run)
         yield* stop(context)(run)
         return
       case "resume":
@@ -220,19 +199,14 @@ export const decide = (
       case "steer":
         return yield* guide(context, run, note, missionId, target)
       case "correct": {
-        const task = correctable(run, missionId)
-        if (!task || (missionId !== undefined && !note.trim()))
-          return yield* Effect.fail("Aucune correction en attente.")
-        const next = correction(run, task, note.trim() || "Reprendre la tentative précédente.")
-        if (!next) return yield* Effect.fail("Limite de corrections atteinte.")
-        yield* context.commit(run, next)
+        yield* correct(context, run, note, missionId)
       }
     }
   })
 
 const reconcileOne = (context: Context, work: Work) =>
   Effect.gen(function* () {
-    const { run } = work
+    const run = yield* syncExchanges(context, work.run)
     const latest =
       run.flow.status === "cancelling" ? yield* stop(context)(run) : yield* sync(context)(run)
     if (latest === run) yield* verify(context, latest)
@@ -258,7 +232,7 @@ export const reconcile = (context: Context) =>
       if (
         active(work.run) ||
         work.run.flow.status === "completed" ||
-        currentTask(work.run)?.status === "waiting"
+        work.run.flow.tasks.some((task) => task.status === "input" || task.status === "waiting")
       )
         yield* isolated(context, work.id, reconcileOne(context, work))
     }

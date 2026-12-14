@@ -25,6 +25,30 @@ Dans **Agents**, choisissez **Spécialistes du cadrage**. Le choix est enregistr
 
 Avec des spécialistes, un autre agent rassemble toutes les contributions en une spécification que vous validez. **Tâches simultanées** fixe le nombre de missions qui peuvent avancer ensemble dans le suivi, de 1 à 12, avec 3 par défaut. Avec deux places et quatre spécialistes, deux missions au maximum travaillent en même temps. Les autres attendent. Cliquez sur **Enregistrer** après votre choix.
 
+## Choisir qui approuve la spécification
+
+Dans **Paramètres › Mods › Orchestrator**, sélectionnez le projet, puis ouvrez **Décisions et contexte**. Choisissez **Approbation des spécifications** et cliquez sur **Enregistrer**. Avant de lancer un ticket, vous pouvez choisir un autre mode dans **Suivi › Approbation de ce ticket**. L’option **Projet** suit le réglage du projet. Chaque ticket conserve le mode en vigueur à son lancement, même au sein d’un lot.
+
+- **Fiche de relecture** est le choix initial. Dans **Suivi**, cliquez sur **Relire la spécification**. Vérifiez le périmètre, les critères et les tâches de la version affichée. **Valider** autorise le développement. **Fermer** laisse la décision en attente. Après une correction, ouvrez la nouvelle version.
+- **Manuelle** permet de cliquer directement sur **Valider** dans le suivi.
+- **Automatique sous conditions** autorise le passage au développement dès la première proposition si la spécification est complète, les preuves sont cohérentes et aucune question, correction ou erreur ne remet le parcours en cause. En cas de doute, relisez la proposition. Si elle est incomplète ou périmée, demandez une correction ou actualisez le suivi avant de décider.
+
+## Choisir quand compacter le contexte
+
+Dans **Décisions et contexte**, choisissez **Compactage du contexte**, puis **Enregistrer**. Ce réglage concerne la conversation principale protégée du projet.
+
+| Choix                             | Quand la demande part-elle ?                                                                                                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Au seuil de 75 %** (par défaut) | Dès que le contexte utilisé atteint 75 % de la fenêtre connue. Après confirmation, il doit redescendre strictement sous 55 % avant un nouveau franchissement.                                                                      |
+| **Après conversion**              | Après la création ou la mise à jour confirmée depuis la fiche du besoin. Pour un découpage, tous les tickets sélectionnés et leurs liens doivent être enregistrés. Préparer une proposition ou rouvrir le suivi ne déclenche rien. |
+| **Sur suggestion**                | Dans **Suivi**, cliquez sur **Compacter le contexte** quand vous le souhaitez. Le seuil et la conversion ne déclenchent aucun envoi automatique dans ce mode.                                                                      |
+
+Le compactage attend le repos de la conversation. Orchestrator sauvegarde localement le suivi, les références des tickets chargés, y compris ceux sans agent, les liens et la fiche enregistrée avec les décisions et les questions. Enregistrez vos modifications avant de continuer. La vérification des tickets peut nécessiter un accès à GitHub. Les données de la fiche ne sont pas ajoutées au prochain message.
+
+La dernière sauvegarde de compactage reste dans le profil du projet et de la conversation. Effacer la fiche de travail ne supprime pas sa copie dans cette sauvegarde. La prochaine sauvegarde de compactage la remplacera.
+
+Si **Compactage non envoyé** apparaît, vérifiez les écritures en attente, les liens et l’accès à la source, puis actualisez le suivi. Pour demander un nouvel essai, choisissez **Sur suggestion**. Tant que la confirmation du moteur manque, évitez de répéter la demande. **Compactage confirmé par le moteur** indique que Codex a terminé. Le suivi vérifie alors l’état des missions. Une confirmation ne recrée aucun ticket et ne renvoie pas votre brouillon.
+
 ## Autoriser une conversation et un dépôt
 
 Le contrôle local s’applique à une conversation dédiée. Le chat de départ garde ses permissions. Dans **Suivi**, le badge **Contrôle local actif** confirme que les outils locaux de la conversation principale sont limités à la délégation. Elle peut aussi répondre en texte libre. Si **Aucun modèle de coordination disponible** apparaît, choisissez **Actualiser** avant de lancer un agent. Les agents reçoivent chacun une mission et une copie de travail du dépôt. Certains outils hébergés et les actions depuis d’autres clients Codex échappent à ce contrôle. Fermer le panneau ne change pas les permissions.

@@ -69,12 +69,13 @@ const write = (client: Effect.Success<Data["check"]>, input: Input, old?: Tracke
   return Equal.equals(input, old) ? Effect.succeed(input) : client.update(input)
 }
 
-export const saveTicket = (
+export const persistTicket = (
   data: Data,
   view: TrackingView,
   input: TrackerTicket | { title: string; body: string },
   links: Links | undefined,
   changed: () => void,
+  pending?: (uncertain: boolean) => void,
 ) =>
   Effect.gen(function* () {
     const client = yield* data.check
@@ -87,8 +88,10 @@ export const saveTicket = (
     const token = same
       ? null
       : yield* stageLinks(data.reader.db, view, library, id, input.title, next)
+    pending?.(true)
     const result = yield* Effect.result(write(client, input, old))
     if (result._tag === "Failure") {
+      if (result.failure.code !== "Unconfirmed") pending?.(false)
       if (token !== null && result.failure.code !== "Unconfirmed")
         yield* finishLinks(data.reader.db, view, token, null)
       yield* data.library()
@@ -105,4 +108,8 @@ export const saveTicket = (
       )
     yield* data.library()
     changed()
+    return ticket
   })
+
+export const saveTicket = (...args: Parameters<typeof persistTicket>) =>
+  persistTicket(...args).pipe(Effect.asVoid)

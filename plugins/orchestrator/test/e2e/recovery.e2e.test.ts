@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
-import { checks, development, review } from "../turns.ts"
+import { checks, development, review, specification } from "../turns.ts"
 
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
@@ -34,7 +34,7 @@ const developmentStage = async (guarded = false) => {
     } else await ui.protect()
     await ui.press("Lancer")
     const spec = callAt(sim, 0).threadId
-    await ui.finish(spec, "Vérifier la somme.")
+    await ui.finish(spec, specification("Vérifier la somme."))
     await ui.press("Valider")
     if (!guarded) await ui.destroy(spec)
     return { sim, ui, dev: callAt(sim, 1).threadId }

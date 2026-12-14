@@ -13,7 +13,9 @@ import {
 } from "../model.ts"
 import { ErrorMessage, line, stack } from "../presentation.tsx"
 import { available, ticketWarning, type ControlsProps } from "./action-options.ts"
+import { ReviewApproval } from "./approval.tsx"
 
+export { ApprovalSelection } from "./approval.tsx"
 export { ticketWarning } from "./action-options.ts"
 
 const labels = {
@@ -22,6 +24,9 @@ const labels = {
   pause: "Pause",
   resume: "Reprendre",
   approve: "Valider",
+  reviewed: "Confirmer la validation",
+  discuss: "Je veux en discuter",
+  answer: "Répondre",
   correct: "Demander une correction",
   stop: "Arrêter",
 }
@@ -206,7 +211,15 @@ export const Controls = (props: ControlsProps) => {
       style={{ ...line, gap: 4, paddingBlock: 6 }}
     >
       {buttons.map((action) => {
-        const primary = action === "start" || action === "approve" || action === "resume"
+        if (action === "approve" && (props.progress.approval ?? "manual") !== "manual")
+          return (
+            <ReviewApproval
+              key={JSON.stringify([ticket.id, ticket.version, props.progress.revision])}
+              {...props}
+              disabled={disabled(action)}
+            />
+          )
+        const primary = ["start", "approve", "resume"].includes(action)
         const halt = action === "stop" || action === "pause"
         return (
           <Button

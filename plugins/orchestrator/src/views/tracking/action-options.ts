@@ -41,6 +41,7 @@ const blockedActions = ({ missions, steps, phase }: TicketProgress): readonly Ti
 export const available = ({ progress, view }: ControlsProps): readonly TicketAction[] => {
   const { state, steps, phase } = progress
   if (progress.stopping === true) return []
+  if (state === "waiting" && progress.questions !== undefined) return ["pause", "stop"]
   if (state === "ready" && steps.length > 0) return ["pause", "stop"]
   if (state === "blocked") return blockedActions(progress)
   if (state === "active" && !hasActiveAgent(progress, view)) return ["pause", "stop"]

@@ -1,4 +1,4 @@
-# Compactage automatique d’une conversation
+# Compactage automatique ou explicite d’une conversation
 
 `watchAutoCompaction` observe la dernière mesure de contexte d’un chat. Quand elle atteint le seuil choisi et que le chat est au repos, le SDK appelle la sauvegarde fournie, revérifie le chat, puis demande le compactage. Une confirmation peut aussi arriver spontanément, sans demande ni sauvegarde locale.
 
@@ -14,6 +14,29 @@ Importer `watchAutoCompaction` depuis `@chatgpt-mod/sdk`. Dans le scope qui suit
 | `save(turnId)`             | Effect de résultat `void` pour le **tour mesuré**. Terminer après la sauvegarde. Faire échouer l’Effect si elle reste incertaine. Le SDK ne vérifie ni son support ni son contenu.                                |
 | `resume(turnId)`           | Effect de résultat `void` pour le **tour de compactage confirmé**. Cet identifiant peut différer du tour mesuré. Prévoir le cas où aucune sauvegarde correspondante n’existe.                                     |
 | `onError?(error)`          | Effect sans erreur qui reçoit les erreurs typées de session ou des callbacks. Par défaut, le SDK écrit un avertissement générique. Un doublon de confirmation ne relance pas une reprise en échec.                |
+
+## Demander un compactage sans mesure
+
+`watchCompaction` s’importe aussi depuis `@chatgpt-mod/sdk`. Avec les mêmes options, services et durée de vie, il renvoie un contrôleur. `watchAutoCompaction` conserve son résultat `void` et les abonnements existants restent compatibles.
+
+```ts
+const install = Effect.gen(function* () {
+  const controller = yield* watchCompaction({
+    chatId,
+    threshold: 0.8,
+    guard: (_thread, _stage, explicit) => Effect.succeed(explicit),
+    save: (id) => saveSnapshot(id),
+    resume: (turnId) => reloadHistory(turnId),
+  })
+  return controller.request("snapshot-42")
+})
+```
+
+- `request(id: string): boolean` programme une tentative sans exiger de mesure ni de réarmement. L’identifiant local, non vide et sans espaces en bordure, est transmis à `save` à la place du tour mesuré. Il ne désigne pas le tour de confirmation. Une fermeture, un identifiant invalide, une demande explicite déjà en file ou un envoi en attente donnent `false`. Une réponse `true` indique seulement la mise en file. Une fois la tentative terminée, le demandeur reste responsable de reconnaître une commande métier déjà traitée.
+- `guard(thread, stage, explicit)` reçoit `true` au troisième argument pour une commande explicite et `false` pour une mesure. L’exemple réserve les départs aux commandes explicites. Sans ce filtre, les deux modes utilisent le même observateur et la même réservation.
+- `status: Readable<"idle" | "queued" | "pending">` indique l’état local de l’observateur. Une commande explicite attend en `queued` pendant l’activité ou la préparation. Une lecture occupée nécessite un nouvel événement pour réévaluer le repos. Un refus de la garde ou un échec de sauvegarde abandonne la tentative. `pending` indique une demande envoyée au service ou un début natif observé. Seul `resume` signale une confirmation du moteur. Une annulation ou un refus peuvent aussi ramener l’état à `idle`.
+
+Les contrôles d’identité, de repos et de sauvegarde ci-dessous s’appliquent aux deux modes. Sur Windows et macOS, une demande explicite peut fonctionner sans mesure de fenêtre. La lecture des tours, la commande et la notification finale restent nécessaires. Les [tests du contrôleur](../../packages/sdk/test/sessions/compaction.test.ts) simulent le repos différé, le refus après sauvegarde, une réponse perdue et une confirmation dupliquée.
 
 ## De la mesure à la confirmation
 

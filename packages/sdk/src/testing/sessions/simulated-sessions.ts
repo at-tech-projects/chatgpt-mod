@@ -70,8 +70,30 @@ const turnHandlers = (state: State, strict: boolean): Partial<Sessions["Service"
     }),
 })
 
+const resumeChild =
+  (state: State): Sessions["Service"]["resume"] =>
+  (id, options) =>
+    Effect.suspend(() => {
+      const child = state.threads.get(id)
+      if (
+        !child ||
+        child.parentThreadId === null ||
+        child.status.type !== "notLoaded" ||
+        child.ephemeral
+      )
+        return unavailable("Expected an unloaded persistent child")
+      const thread: SessionThread = { ...child, status: { type: "idle" } }
+      state.threads.set(id, thread)
+      return Effect.succeed({
+        thread: options?.excludeTurns === true ? { ...thread, turns: [] } : thread,
+        collaborationMode: null,
+        turnsBackwardsCursor: null,
+        itemsBackwardsCursor: null,
+      })
+    })
 const simulate = (state: State, canProtect: boolean): Partial<Sessions["Service"]> => ({
   ...turnHandlers(state, canProtect),
+  resume: resumeChild(state),
   read: (id) =>
     Effect.suspend(() => {
       const item = state.threads.get(id)

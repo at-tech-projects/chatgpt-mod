@@ -7,7 +7,7 @@ import type {
 } from "./model.ts"
 
 type Tasks = readonly WorkflowTask[]
-type TaskEvent = Extract<WorkflowEvent, { taskId: string }>
+type TaskEvent = Extract<typeof WorkflowEvent.Type, { taskId: string }>
 type Rejection = WorkflowError["code"]
 
 const pending = {
@@ -45,16 +45,19 @@ export const readyTasks = (state: WorkflowState): Tasks =>
 
 export const stop = (task: WorkflowTask): WorkflowTask => {
   if (task.status === "running") return { ...task, status: "stopping" }
-  if (task.status === "pending" || task.status === "waiting")
+  if (task.status === "pending" || task.status === "input" || task.status === "waiting")
     return { ...task, status: "cancelled" }
   return task
 }
+
+const canRestart = (task: WorkflowTask) =>
+  task.attempt - (task.clarifications ?? 0) <= task.maxCorrections
 
 // Revocation must always clear stale work, even if a fresh assignment would exceed the budget.
 const reset = (task: WorkflowTask): WorkflowTask => ({
   ...task,
   ...pending,
-  status: task.attempt > task.maxCorrections ? "exhausted" : "pending",
+  status: canRestart(task) ? "pending" : "exhausted",
 })
 
 // Walk the whole dependency closure, including branches declared before their prerequisites.
@@ -100,11 +103,16 @@ const finish = (
   event: Extract<TaskEvent, { attempt: number; assignee: string }>,
 ): WorkflowTask | Rejection => {
   if (task.assignee !== event.assignee) return "WrongAssignee"
+  if (event.type === "answer") {
+    if (task.status !== "input") return "InvalidTransition"
+    return { ...task, ...pending, clarifications: (task.clarifications ?? 0) + 1 }
+  }
   if (event.type === "stopped") {
     if (task.status !== "stopping") return "InvalidTransition"
     return state.status === "cancelling" ? { ...task, status: "cancelled" } : reset(task)
   }
   if (task.status !== "running") return "InvalidTransition"
+  if (event.type === "ask") return { ...task, status: "input", result: event.result }
   if (event.type === "fail") return { ...task, status: "failed", result: event.result }
   return {
     ...task,
@@ -119,14 +127,11 @@ const updateTask = (
   task: WorkflowTask,
   event: TaskEvent,
 ): WorkflowTask | Rejection => {
+  if ("assignee" in event && "attempt" in event) return finish(state, task, event)
   switch (event.type) {
     case "start":
       if (!readyTasks(state).includes(task)) return "InvalidTransition"
       return { ...task, status: "running", attempt: task.attempt + 1, assignee: event.assignee }
-    case "succeed":
-    case "fail":
-    case "stopped":
-      return finish(state, task, event)
     case "prove":
       return prove(state, task, event)
     case "invalidate": {
@@ -136,7 +141,7 @@ const updateTask = (
     }
     case "correct":
       if (!["failed", "waiting", "succeeded"].includes(task.status)) return "InvalidTransition"
-      if (task.attempt > task.maxCorrections) return "CorrectionLimit"
+      if (!canRestart(task)) return "CorrectionLimit"
       return reset(task)
   }
 }

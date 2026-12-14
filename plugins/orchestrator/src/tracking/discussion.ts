@@ -19,7 +19,9 @@ const stage = (item: TicketProgress) => {
     case "done":
       return "terminé, tests réussis et revue validée, sans fusion"
     case "waiting":
-      return "spécification à valider ou à corriger"
+      return item.questions
+        ? "réponse attendue dans Suivi, ouvrir la question de l’agent"
+        : "spécification à valider ou à corriger"
     case "active":
       return item.phase + " en cours"
     case "ready":
@@ -95,7 +97,16 @@ const snapshot = (
     .join("\n")
 }
 
-const prompt = (text: string, context: string) => `${text}\n\nSuivi du projet\n${context}`
+const guidance = [
+  "Pour une question de suivi, réponds simplement sans proposer de ticket.",
+  "Pour une idée floue, pose une seule question concrète à la fois avec des options et leurs conséquences.",
+  "Si le besoin est clair, propose un titre, un périmètre et un exemple vérifiable. Indique comment relire la fiche dans Suivi › Affiner un besoin.",
+  "Sépare les décisions, questions ouvertes et idées différées. Si plusieurs résultats sont vérifiables séparément, propose spontanément un découpage motivé, un titre par puce, et explique les prérequis. La personne peut garder un seul ticket.",
+  "La personne relit et confirme dans l’interface. Ne crée, ne modifie et ne lance rien.",
+].join(" ")
+
+const prompt = (text: string, context: string) =>
+  `${text}\n\n${guidance}\n\nSuivi du projet\n${context}`
 
 const firstPage = (projectId: string, selected: string | null) =>
   Effect.gen(function* () {

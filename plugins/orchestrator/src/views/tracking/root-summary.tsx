@@ -1,11 +1,12 @@
 import { useActiveChat, useReadable } from "@chatgpt-mod/sdk"
-import { Button, cssVar, Icon } from "@chatgpt-mod/ui"
+import { Badge, Button, cssVar, Icon } from "@chatgpt-mod/ui"
 import { useId, useState } from "react"
 
 import { canDelegate, type Board } from "../../tracking/board.ts"
 import type { Hub } from "../../tracking/hub.ts"
-import { sourceKey } from "../model.ts"
+import { countLabel, sourceKey } from "../model.ts"
 import { secondary, StepIcon, surface, truncate } from "../presentation.tsx"
+import { Questions } from "./questions.tsx"
 import { RootActions, useReply } from "./root-actions.tsx"
 import { rootTickets } from "./root-tickets.ts"
 
@@ -36,9 +37,21 @@ const toggleStyle = {
   textAlign: "left",
 } as const
 
+const Indicator = ({ id, summary }: { id: string; summary: ToggleProps["summary"] }) => {
+  const { questions, state } = summary
+  if (questions === 0) return state ? <StepIcon state={state} /> : <Icon name="sidebar" size={14} />
+  return (
+    <span id={id + "-questions"}>
+      <Badge color="caution" pill>
+        {countLabel(questions, "question", "questions")}
+      </Badge>
+    </span>
+  )
+}
+
 const Toggle = ({ summary, expanded, setExpanded }: ToggleProps) => {
   const id = useId()
-  const { state, title, status, multiple } = summary
+  const { title, status, multiple, questions } = summary
   return (
     <Button
       block
@@ -46,13 +59,13 @@ const Toggle = ({ summary, expanded, setExpanded }: ToggleProps) => {
       variant="ghost"
       aria-expanded={expanded}
       aria-label={expanded ? "Replier le pilotage" : "Déplier le pilotage"}
-      aria-describedby={id + " " + id + "-status"}
+      aria-describedby={(questions > 0 ? id + "-questions " : "") + id + " " + id + "-status"}
       onClick={() => {
         setExpanded(!expanded)
       }}
       style={toggleStyle}
     >
-      {state ? <StepIcon state={state} /> : <Icon name="sidebar" size={14} />}
+      <Indicator id={id} summary={summary} />
       <span
         id={id}
         style={{
@@ -94,15 +107,26 @@ export const Digest = ({ board, chatId, open, reply = "" }: Props & { reply?: st
       <section aria-label="Pilotage des tickets" style={style}>
         <Toggle summary={summary} expanded={expanded} setExpanded={setExpanded} />
         {expanded && (
-          <RootActions
-            key={sourceKey(view)}
-            board={board}
-            view={view}
-            current={current}
-            multiple={multiple || (state !== undefined && !current)}
-            reply={reply}
-            open={open}
-          />
+          <>
+            <div
+              style={{
+                maxHeight: "min(32vh, 280px)",
+                overflowY: "auto",
+                overscrollBehavior: "contain",
+              }}
+            >
+              <Questions board={board} view={view} />
+            </div>
+            <RootActions
+              key={sourceKey(view)}
+              board={board}
+              view={view}
+              current={current}
+              multiple={multiple || (state !== undefined && !current)}
+              reply={reply}
+              open={open}
+            />
+          </>
         )}
       </section>
     </div>

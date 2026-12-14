@@ -2,13 +2,14 @@
 
 Orchestrator relie un ticket à des tentatives de travail dans des conversations enfants. Pour comprendre pourquoi un ticket avance ou reste bloqué, partir du [contrat V1](v1/index.md), puis suivre la tentative dans les [sept diagrammes de séquence](sequences.md).
 
-| Question                                                               | Où chercher                                               |
-| ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| Qui possède le ticket, le journal et les décisions après redémarrage ? | [Suivi de plusieurs tickets](multi-ticket.md)             |
-| Deux agents peuvent-ils travailler sur le même ticket ?                | [Cadrage parallèle et synthèse](parallel-stages.md)       |
-| Qui attribue, archive et restitue une copie de travail ?               | [Séquences d’affectation et de restitution](sequences.md) |
-| Que démontrent le simulateur et les tests de plateforme ?              | [Qualification](testing.md)                               |
-| Quels parcours ont déjà été observés dans Desktop ?                    | [Recettes Windows et macOS](corrections.md)               |
+| Question                                                                      | Où chercher                                                                             |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Comment passer d’une idée à la validation, y compris si un agent a un doute ? | [Spécification du refinement](refinement.md) et [rapports des agents](agent-reports.md) |
+| Qui possède le ticket, le journal et les décisions après redémarrage ?        | [Suivi de plusieurs tickets](multi-ticket.md)                                           |
+| Deux agents peuvent-ils travailler sur le même ticket ?                       | [Cadrage parallèle et synthèse](parallel-stages.md)                                     |
+| Qui attribue, archive et restitue une copie de travail ?                      | [Séquences d’affectation et de restitution](sequences.md)                               |
+| Que démontrent le simulateur et les tests de plateforme ?                     | [Qualification](testing.md)                                                             |
+| Quels parcours ont déjà été observés dans Desktop ?                           | [Recettes Windows et macOS](corrections.md)                                             |
 
 ## Historique du pilote séquentiel
 

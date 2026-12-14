@@ -5,7 +5,7 @@ import type { Board } from "../tracking/board.ts"
 import type { Hub } from "../tracking/hub.ts"
 import { AgentView } from "../views/tracking/agent.tsx"
 import { useAgentFeed } from "./focus.ts"
-import { type Target, targetOf, sameAttempt } from "./target.ts"
+import { type Target, focusedAttempt } from "./target.ts"
 
 const Live = ({
   board,
@@ -19,8 +19,7 @@ const Live = ({
   back: () => void
 }) => {
   const view = useReadable(board.view)
-  const target = targetOf(view, focus.chatId, focus.ticketId, focus.missionId)
-  const active = visible && sameAttempt(target, focus)
+  const active = visible && focusedAttempt(view, focus).active !== undefined
   const live = useAgentFeed(focus, active)
   return <AgentView board={board} focus={focus} live={live} onReturn={back} />
 }
@@ -54,6 +53,8 @@ export function AgentScreen({
         focus.source,
         focus.ticketVersion,
         focus.chatId,
+        focus.ticketId,
+        focus.missionId,
         focus.jobId,
         focus.agentId,
         focus.attempt,

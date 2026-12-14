@@ -14,8 +14,10 @@ import { Schema } from "effect"
 import { useState } from "react"
 
 import { SpecialistCount } from "../../batch/workflow.ts"
+import { defaultPreferences } from "../../tracking/preferences.ts"
 import { type BoardProps, type PanelProps, sourceKey } from "../model.ts"
 import { ErrorMessage, line, muted, stack, surface } from "../presentation.tsx"
+import { Policies } from "./policies.tsx"
 
 type Kind = TrackerSource["kind"]
 
@@ -196,15 +198,22 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
   const [repo, setRepo] = useState(initialRepo)
   const [value, change] = useState(concurrency)
   const [count, setCount] = useState(specialists)
+  const initialApproval = view.approval ?? defaultPreferences.approval
+  const initialCompaction = view.compaction ?? defaultPreferences.compaction
+  const [approval, setApproval] = useState(initialApproval)
+  const [compaction, setCompaction] = useState(initialCompaction)
+  const policiesChanged = approval !== initialApproval || compaction !== initialCompaction
   const next: TrackerSource = kind === "github" ? { kind, repo: repo.trim() } : { kind }
   const valid = validSource(next)
   const changed =
+    policiesChanged ||
     count !== specialists ||
     value !== concurrency ||
     kind !== source.kind ||
     (kind === "github" && repo.trim() !== initialRepo)
   const save = () => {
-    if (count === 0 && specialists === 0) board.configure(next, value)
+    if (policiesChanged) board.configure(next, value, count, { approval, compaction })
+    else if (count === 0 && specialists === 0) board.configure(next, value)
     else board.configure(next, value, count)
   }
   return (
@@ -214,6 +223,7 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
         count={{ value: count, change: setCount, disabled: busy }}
         budget={{ value, change, disabled: busy }}
       />
+      <Policies {...{ approval, setApproval, compaction, setCompaction }} disabled={busy} />
       <ErrorMessage error={view.error} />
       <Actions busy={busy} changed={changed} valid={valid} reset={reset} save={save} />
     </div>
@@ -225,7 +235,14 @@ export const TrackerSettings = ({ board }: BoardProps) => {
   const [reset, setReset] = useState(0)
   return (
     <Settings
-      key={[sourceKey(view), view.concurrency, view.specialists ?? 0, reset].join("/")}
+      key={[
+        sourceKey(view),
+        view.concurrency,
+        view.specialists ?? 0,
+        view.approval,
+        view.compaction,
+        reset,
+      ].join("/")}
       board={board}
       view={view}
       reset={() => {

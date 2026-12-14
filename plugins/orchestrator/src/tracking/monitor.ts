@@ -11,7 +11,8 @@ import { Effect } from "effect"
 import { sameAttempt, type Target, targetOf } from "../agent/target.ts"
 import { openBatch } from "../batch/batch.ts"
 import { stale } from "../batch/store.ts"
-import { canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
+import { explorationControl, investigate } from "../refinement/investigation.ts"
+import { approvalKey, canDelegate, type TicketAction, type TicketProgress } from "./board.ts"
 import type { dataSource, State } from "./data.ts"
 import type { Location } from "./tracking.ts"
 
@@ -164,7 +165,8 @@ const perform = (
   const currentTarget =
     first && parent !== undefined ? targetOf(snapshot, parent, first.id, missionId) : undefined
   const wrongAssignment =
-    kind === "steer" && (target === undefined || !sameAttempt(currentTarget, target))
+    (kind === "steer" || kind === "answer" || kind === "discuss") &&
+    (target === undefined || !sameAttempt(currentTarget, target))
   const invalidTarget = kind !== "start" && (previous?.revision === undefined || wrongAssignment)
   return Effect.gen(function* () {
     if (!batch) return yield* Effect.fail("Actualisez le suivi avant de continuer.")
@@ -175,7 +177,9 @@ const perform = (
       kind === "start"
         ? previous
           ? batch.reconcile
-          : batch.start(tickets)
+          : batch.start(tickets, (ticket) =>
+              snapshot.approvals?.get(approvalKey(snapshot.source, ticket)),
+            )
         : batch.act(first, kind, note, previous?.revision, missionId, target)
     const result = yield* Effect.result(command)
     progress(yield* batch.read)
@@ -213,11 +217,13 @@ export const monitor = (
   const access = actionAccess(state, location, data, protection, sessions)
   const { chatId } = location
   const { view, progress } = state
+  const current = () => (isAuthorized() ? resources : undefined)
+  const exploration = investigate(state, location, sessions, current)
   const connect = Effect.gen(function* () {
     if (chatId === null) return
     yield* protection
-    const { source, concurrency, specialists } = view.get()
-    const next = JSON.stringify([source, concurrency, specialists, data.revision()])
+    const { source, concurrency, specialists, approval } = view.get()
+    const next = JSON.stringify([source, concurrency, specialists, approval, data.revision()])
     if (batch === undefined || key !== next) {
       batch = undefined
       const scope = { chatId, projectId: location.projectId }
@@ -231,16 +237,20 @@ export const monitor = (
         { ...resources, assertTickets: yield* data.validation },
         location.projectId,
         specialists,
+        approval,
       )
       key = next
     }
     progress(yield* batch.read)
+    if (isAuthorized()) yield* exploration()
   })
   const reconcile = Effect.gen(function* () {
     if (!batch || !isAuthorized() || !(yield* protection)) return
+    if (view.get().investigation?.result === null) yield* exploration()
     yield* batch.reconcile
     progress(yield* batch.read)
   })
   const action = (...args: Command) => perform(state, batch, access, args)
-  return { connect, reconcile, action, authorize }
+  const explore = explorationControl(state, data.check, exploration)
+  return { connect, reconcile, action, authorize, explore }
 }

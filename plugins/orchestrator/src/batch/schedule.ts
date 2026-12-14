@@ -3,7 +3,9 @@ import { Effect } from "effect"
 
 import { assign } from "../agent/jobs.ts"
 import { progress } from "../progress/ticket.ts"
-import { isolated, verify, type Context } from "./decisions.ts"
+import { approve, canAutoApprove } from "./approval.ts"
+import type { Context } from "./context.ts"
+import { isolated, verify } from "./decisions.ts"
 import type { Work } from "./store.ts"
 import { isMission, jobId, treeKey, type Run } from "./workflow.ts"
 
@@ -25,21 +27,29 @@ const checkSpace = ({ usage, all }: Context) =>
       )
   })
 
+const terminalJob = (run: Run, agentId: string, key: string) => {
+  const event = run.flow.events.findLast(
+    (e) =>
+      (e.type === "succeed" || e.type === "fail" || e.type === "stopped" || e.type === "ask") &&
+      e.assignee === agentId &&
+      treeKey(run, e.taskId) === key,
+  )
+  if (!event || !("attempt" in event)) return
+  const id = [run.flow.runId, event.taskId, event.attempt].join("/")
+  const last = event.type === "ask" ? run.exchanges?.findLast((e) => e.jobId === id) : undefined
+  if (event.type === "ask" && run.flow.status !== "cancelled" && run.flow.status !== "cancelling")
+    return
+  return last?.id ?? id
+}
+
 // Only guarded sessions own the entire lifecycle of the worker.
 const release = (context: Context, run: Run, key: string) =>
   Effect.gen(function* () {
     const agentId = yield* context.trees.owner(key)
     if (agentId === undefined) return
-    const event = run.flow.events.findLast(
-      (e) =>
-        (e.type === "succeed" || e.type === "fail" || e.type === "stopped") &&
-        e.assignee === agentId &&
-        treeKey(run, e.taskId) === key,
-    )
-    if (event?.type !== "succeed" && event?.type !== "fail" && event?.type !== "stopped") return
-    const job = yield* context.jobs.reconcile(
-      [run.flow.runId, event.taskId, event.attempt].join("/"),
-    )
+    const releaseId = terminalJob(run, agentId, key)
+    if (releaseId === undefined) return
+    const job = yield* context.jobs.reconcile(releaseId)
     if (
       job.agentId !== agentId ||
       !["completed", "failed", "interrupted"].includes(job.status) ||
@@ -57,12 +67,19 @@ const handoff = (context: Context, run: Run) =>
     for (const key of keys) yield* release(context, run, key)
   })
 
+const pinBase = (run: Run, task: WorkflowTask) =>
+  run.specialists !== undefined &&
+  (isMission(task.id) || task.id === "spec" || (task.id === "dev" && task.attempt === 0))
 const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: boolean) =>
   Effect.gen(function* () {
     const { run } = work
     yield* verify(context, run)
     const key = treeKey(run, task.id)
     const owner = yield* context.trees.owner(key)
+    const previous = run.flow.events.findLast((e) => "taskId" in e && e.taskId === task.id)
+    if (previous?.type === "answer") {
+      return yield* continueMission(context, work, task, previous.assignee, owner)
+    }
     if (
       owner !== undefined &&
       run.flow.events.some((event) => event.type === "start" && event.assignee === owner)
@@ -84,9 +101,7 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
     if (context.assertTickets) yield* context.assertTickets([work])
     yield* context.beforeSend(run)
     const tree = yield* context.trees.acquire(agent.id, key)
-    const checkBase =
-      run.specialists !== undefined &&
-      (isMission(task.id) || task.id === "spec" || (task.id === "dev" && task.attempt === 0))
+    const checkBase = pinBase(run, task)
     const pinned = checkBase ? yield* context.pin(run, tree.head) : run
     const beforeSend = (started: Run) =>
       Effect.gen(function* () {
@@ -104,7 +119,8 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
 export const schedule = (context: Context, concurrency: number, retryTicket?: string) =>
   Effect.gen(function* () {
     for (const { id, run, problem } of context.current()) {
-      if (!problem) yield* isolated(context, id, handoff(context, run))
+      if (problem) continue
+      yield* isolated(context, id, prepare(context, { id, run }))
     }
     // A user discussion occupies the same root turn needed for provisioning. Keep the
     // approved task ready until the root completes, without reserving a spawn receipt.
@@ -132,4 +148,44 @@ export const schedule = (context: Context, concurrency: number, retryTicket?: st
       tried.add(next.state.runId + "/" + next.task.id)
       yield* isolated(context, work.id, launch(context, work, next.task, work.id === retryTicket))
     }
+  })
+
+// An answer starts a new receipted turn on the same child. Keep its lease across questions.
+const continueMission = (
+  context: Context,
+  work: Work,
+  task: WorkflowTask,
+  id: string,
+  owner?: string,
+) =>
+  Effect.gen(function* () {
+    const { run } = work
+    if (owner !== id) return yield* Effect.fail("La copie de l’agent n’est plus disponible.")
+    yield* checkSpace(context)
+    if (context.assertTickets) yield* context.assertTickets([work])
+    yield* context.beforeSend(run)
+    const thread = yield* context.sessions.read(id)
+    if (thread.status.type === "notLoaded") yield* context.jobs.resumeAgent(id)
+    const key = treeKey(run, task.id)
+    yield* context.trees.preflight(id, key)
+    const beforeSend = (started: Run) =>
+      Effect.gen(function* () {
+        context.onAssigned?.(context.current().map(progress))
+        if (context.assertTickets) yield* context.assertTickets([work])
+        yield* context.beforeSend(started)
+        yield* context.trees.check(id, key)
+      })
+    yield* assign({ ...context, beforeSend }, run, task, id)
+  })
+
+const prepare = (context: Context, { id, run }: Pick<Work, "id" | "run">) =>
+  Effect.gen(function* () {
+    yield* handoff(context, run)
+    const spec = run.flow.tasks.find((task) => task.id === "spec")
+    if (run.flow.status !== "running" || spec?.status !== "waiting" || !canAutoApprove(run, spec))
+      return
+    const work = context.current().find((item) => item.id === id)
+    if (!work || work.run !== run) return
+    if (context.assertTickets) yield* context.assertTickets([work])
+    yield* approve(context, run, "policy", verify)
   })

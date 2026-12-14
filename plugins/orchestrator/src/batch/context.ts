@@ -1,0 +1,15 @@
+import type { StorageClient, AgentWorktrees } from "@chatgpt-mod/sdk"
+
+import type { Resources } from "../agent/jobs.ts"
+import type { TicketAction, TicketProgress } from "../tracking/board.ts"
+import type { TicketCheck } from "../tracking/ticket-check.ts"
+import type { BatchJournal } from "./store.ts"
+export type Decision = Exclude<TicketAction, "start">
+export type Context = Resources &
+  BatchJournal & {
+    readonly usage: StorageClient["usage"]
+    readonly assertTickets?: TicketCheck
+    readonly onAssigned?: (items: readonly TicketProgress[]) => void
+    readonly trees: AgentWorktrees
+    readonly evidence: NonNullable<Resources["evidence"]>
+  }

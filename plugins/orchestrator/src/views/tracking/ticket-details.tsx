@@ -21,7 +21,7 @@ import {
   StepIcon,
 } from "../presentation.tsx"
 import { Archive, LinkedTickets } from "../project/relations.tsx"
-import { Controls, ticketWarning } from "./actions.tsx"
+import { Controls, ticketWarning, ApprovalSelection } from "./actions.tsx"
 import { AgentButton, TicketTimeline } from "./contributions.tsx"
 import { Edit } from "./editor.tsx"
 
@@ -124,6 +124,7 @@ export const TicketDetails = (props: PanelProps & Item & { visit?: (id: string) 
         {!hidden && <Edit board={board} view={view} ticket={ticket} />}
       </div>
       <TicketStatus {...props} />
+      <ApprovalSelection {...props} />
       <LinkedTickets {...props} />
       <ErrorMessage error={ticketWarning(props)} />
       {ticket.body !== "" && (

@@ -1,56 +1,15 @@
-import {
-  lastPublicTurnMessage,
-  Sessions,
-  type TrackerTicket,
-  useService,
-  useSessionEvent,
-} from "@chatgpt-mod/sdk"
+import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { Button, cssVar, Dialog } from "@chatgpt-mod/ui"
-import { Effect } from "effect"
-import { useEffect, useState } from "react"
 
+import { Refinement, ScopeChanges } from "../../refinement/dialog.tsx"
+import { outcomes } from "../../refinement/guidance.ts"
 import { type Item, type PanelProps, ticketLabel } from "../model.ts"
 import { between, line } from "../presentation.tsx"
 import { destination, Editor, useTicketDialog } from "./editor.tsx"
 import { TicketFocus } from "./root-details.tsx"
 import { Choose } from "./tickets.tsx"
 
-// Re-read the latest full turn on entry and completion. Notifications can omit the items.
-export const useReply = (chatId: string) => {
-  const sessions = useService(Sessions)
-  const [revision, refresh] = useState(0)
-  const [reply, setReply] = useState("")
-  useSessionEvent(chatId, (event) => {
-    if (event.kind === "turn-started" || event.kind === "turn-completed") {
-      setReply("")
-      refresh((n) => n + 1)
-    }
-  })
-  useEffect(() => {
-    const controller = new AbortController()
-    const load = sessions
-      .listTurns(chatId, { limit: 1, itemsView: "full", sortDirection: "desc" })
-      .pipe(
-        Effect.map(({ data: [turn] }) => {
-          if (
-            turn?.status !== "completed" ||
-            turn.error !== null ||
-            !turn.items.some((item) => item.kind === "user-message") ||
-            turn.items.some((item) => item.kind === "agent-dispatch")
-          )
-            return ""
-          return lastPublicTurnMessage(turn)?.text.trim() ?? ""
-        }),
-        Effect.orElseSucceed(() => ""),
-        Effect.map(setReply),
-      )
-    Effect.runFork(load, { signal: controller.signal })
-    return () => {
-      controller.abort()
-    }
-  }, [sessions, chatId, revision])
-  return reply
-}
+export { useReply } from "../../refinement/reply.ts"
 
 type Draft =
   | { mode: "choose" }
@@ -103,6 +62,7 @@ const DraftDialog = ({ board, view, draft, close }: DialogProps) => {
 const divider = "1px solid " + cssVar("border")
 
 const DraftActions = ({
+  board,
   view,
   current,
   reply,
@@ -124,6 +84,13 @@ const DraftActions = ({
       >
         {reply ? "Créer depuis la réponse" : "Nouveau ticket"}
       </Button>
+      <Refinement
+        board={board}
+        view={view}
+        seed={reply}
+        origin={reply ? "Réponse de la racine" : "Saisie personnelle"}
+        label={outcomes(reply).length > 1 ? "Découpage conseillé" : "Affiner un besoin"}
+      />
       {reply && ticket?.state === "open" && ticket.version !== "" && (
         <Button
           size="sm"
@@ -159,6 +126,7 @@ export const RootActions = (props: ActionsProps) => {
           }}
         />
       )}
+      <ScopeChanges board={board} view={view} />
       <div style={{ ...between, borderTop: divider, padding: "6px 8px", gap: 4 }}>
         <DraftActions {...props} show={show} />
         <Button

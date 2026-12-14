@@ -41,8 +41,17 @@ const stateOf = (view: TrackingView, { ticket, progress }: Item) => {
   return progress.state
 }
 
+export const questionsOf = ({ progress }: Item) =>
+  progress.state === "waiting" && progress.stopping !== true ? (progress.questions ?? []) : []
+
+const leadingState = (questions: number, counts: Map<TicketState, number>, closed: number) => {
+  if (questions > 0) return "waiting"
+  return priority.find((state) => counts.has(state)) ?? (closed > 0 ? "done" : undefined)
+}
+
 const aggregate = (view: TrackingView, items: Item[]) => {
   let closed = 0
+  let questions = 0
   const counts = new Map<TicketState, number>()
   const first = new Map<TicketState, Item>()
   for (const item of items) {
@@ -51,7 +60,9 @@ const aggregate = (view: TrackingView, items: Item[]) => {
       continue
     }
     const state = stateOf(view, item)
-    counts.set(state, (counts.get(state) ?? 0) + 1)
+    const pending = questionsOf(item).length
+    questions += pending
+    if (pending === 0) counts.set(state, (counts.get(state) ?? 0) + 1)
     if (!first.has(state) && (item.progress.steps.length > 0 || state === "blocked"))
       first.set(state, item)
   }
@@ -62,7 +73,8 @@ const aggregate = (view: TrackingView, items: Item[]) => {
   })
   if (closed > 0) breakdown.push(countLabel(closed, "fermé", "fermés"))
   return {
-    state: priority.find((state) => counts.has(state)) ?? (closed > 0 ? "done" : undefined),
+    questions,
+    state: leadingState(questions, counts, closed),
     fallback: tracked && first.get(tracked),
     breakdown: breakdown.join(" · "),
   }
@@ -77,7 +89,7 @@ const headline = (view: TrackingView, count: number) => {
 export const rootTickets = (view: TrackingView, reply: string) => {
   const items = itemsFor(view)
   const multiple = items.length > 1 || view.more
-  const { state, fallback, breakdown } = aggregate(view, items)
+  const { state, fallback, breakdown, questions } = aggregate(view, items)
   // A suggestion is scoped to the reply. Never turn it into a persistent selection on render.
   const current =
     items.find(({ ticket }) => ticket.id === view.selected) ??
@@ -86,6 +98,10 @@ export const rootTickets = (view: TrackingView, reply: string) => {
   const single = multiple ? undefined : items[0]
   const title = single ? ticketLabel(single.ticket) : headline(view, items.length)
   const status =
-    single && state !== "blocked" ? phaseLabel(single) : single ? stateLabel.blocked : breakdown
-  return { current, multiple, title, status, state }
+    single && questions === 0
+      ? state === "blocked"
+        ? stateLabel.blocked
+        : phaseLabel(single)
+      : breakdown
+  return { current, multiple, title, status, state, questions }
 }

@@ -4,68 +4,29 @@ import {
   assignedTasks,
   createWorkflow,
   nextWorkflowTask,
-  readyTasks,
   replayWorkflow,
   transitionWorkflow,
   type WorkflowDefinition,
-  WorkflowError,
   WorkflowEvent,
-  type WorkflowResult,
-  type WorkflowState,
 } from "@chatgpt-mod/sdk"
 import { Effect, Result, Schema } from "effect"
 
-type Body<T> = T extends WorkflowEvent ? Omit<T, "id" | "runId" | "revision"> : never
-type Action = Body<WorkflowEvent>
-
-const runId = "run-1"
-const definition: WorkflowDefinition = {
+import {
+  cancel,
+  correct,
+  denied,
+  event,
+  failure,
+  initial,
+  proof,
+  ready,
+  reject,
   runId,
-  tasks: [{ id: "c", dependsOn: ["a", "b"] }, { id: "a", gates: ["x", "y"] }, { id: "b" }],
-}
-
-const initial = (tasks: WorkflowDefinition["tasks"] = definition.tasks) =>
-  Result.getOrThrow(createWorkflow({ runId, tasks }))
-
-const event = ({ revision }: WorkflowState, action: Action): WorkflowEvent => ({
-  id: String(revision),
-  runId,
-  revision,
-  ...action,
-})
-const step = (state: WorkflowState, ...actions: readonly Action[]) =>
-  actions.reduce(
-    (current, action) => Result.getOrThrow(transitionWorkflow(current, event(current, action))),
-    state,
-  )
-
-const reject = (result: WorkflowResult, code: WorkflowError["code"]) => {
-  const error = Result.getOrThrow(Result.flip(result))
-  expect(error).toBeInstanceOf(WorkflowError)
-  expect(error.code).toBe(code)
-  return error
-}
-const denied = (state: WorkflowState, action: Action, code: WorkflowError["code"]) => {
-  const error = reject(transitionWorkflow(state, event(state, action)), code)
-  expect(error.revision).toBe(state.revision)
-}
-const ready = (state: WorkflowState) => readyTasks(state).map((task) => task.id)
-const start = (taskId: string, assignee = "agent") => ({ type: "start", taskId, assignee }) as const
-const assignment = { taskId: "a", attempt: 1, assignee: "agent" }
-const success = { ...assignment, type: "succeed", version: "v1", result: { count: 2 } } as const
-const failure = { ...assignment, type: "fail", result: { error: "missing input" } } as const
-const proof = {
-  type: "prove",
-  taskId: "a",
-  attempt: 1,
-  version: "v1",
-  gate: "x",
-  by: "owner",
-  evidence: "ref-1",
-} as const
-const correct = { type: "correct", taskId: "a", attempt: 1, reason: "changed input" } as const
-const cancel = { type: "cancel" } as const
-const stopped = { ...assignment, type: "stopped" } as const
+  start,
+  step,
+  stopped,
+  success,
+} from "./helpers.ts"
 
 test("rejects ambiguous or unreachable graphs and invalid budgets", () => {
   const invalid: WorkflowDefinition["tasks"][] = [

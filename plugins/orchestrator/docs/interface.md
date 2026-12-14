@@ -36,7 +36,9 @@ Une fois le suivi chargé, fermer son onglet n’interrompt pas cet ajout aux me
 
 Dans la fiche, **Description** rappelle le besoin. Sous **Spécification**, la **Preuve** contient la proposition de l’agent. **Preuve v2** correspond à sa deuxième version. **Passage 2** désigne la deuxième tentative de l’étape. Dépliez la preuve pour lire le rapport complet.
 
-**Valider** autorise le développement. Si un critère manque, choisissez **Demander une correction**, écrivez une demande précise et cliquez sur **Envoyer**. Si la cible a changé pendant la saisie, fermez la fenêtre, actualisez et relisez la preuve avant de décider.
+Les [questions des agents](questions.md) et les [demandes de Codex](attentes.md) apparaissent dans **Suivi**, indépendamment du ticket sélectionné. Les échanges d’explication restent dans la vue de l’agent.
+
+Avec le [réglage initial](projet.md), ouvrez **Relire la spécification** pour voir la version complète. **Valider** autorise le développement. Si un critère manque, choisissez **Demander une correction**, écrivez une demande précise et cliquez sur **Envoyer**. Si la cible a changé pendant la saisie, fermez la fenêtre, actualisez et relisez la preuve avant de décider.
 
 Avec plusieurs spécialistes, dépliez **Contributions reçues**. **2/4** signifie que deux des quatre contributions ont abouti. Lisez la preuve de chaque mission. Si **Redemander** est proposé pour une contribution terminée ou bloquée, indiquez ce qu’il faut reprendre. Les autres contributions sont conservées. Vous ne pouvez pas redemander une contribution pendant la rédaction de la synthèse ni après sa validation. Si une synthèse était déjà prête à valider, attendez celle qui intégrera la contribution corrigée.
 

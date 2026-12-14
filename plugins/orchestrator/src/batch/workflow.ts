@@ -56,14 +56,31 @@ const tasks = (count: number) => {
 }
 
 export const SpecialistCount = Schema.Literals([0, 2, 3, 4])
+const Exchange = Schema.Struct({
+  id: Schema.NonEmptyString,
+  jobId: Schema.NonEmptyString,
+  agentId: Schema.NonEmptyString,
+  prompt: Schema.NonEmptyString,
+  reply: Schema.optionalKey(Schema.String),
+})
+export type Exchange = typeof Exchange.Type
+const Approval = Schema.Literals(["review", "manual", "automatic"])
+export const overBudget = (task: WorkflowTask) =>
+  task.attempt - (task.clarifications ?? 0) > task.maxCorrections
 export const Entry = Schema.Struct({
   runId: Schema.NonEmptyString,
+  structured: Schema.optionalKey(Schema.Boolean),
+  approval: Schema.optionalKey(Approval),
+  exchanges: Schema.optionalKey(Schema.Array(Exchange)),
   specialists: Schema.optionalKey(SpecialistCount),
   base: Schema.optionalKey(Schema.NonEmptyString),
   objective: Schema.NonEmptyString,
   events: Schema.Array(WorkflowEvent),
 })
 export interface Run {
+  readonly structured?: boolean
+  readonly approval?: typeof Approval.Type
+  readonly exchanges?: readonly Exchange[]
   readonly specialists?: typeof SpecialistCount.Type
   readonly base?: string
   readonly revision: number
@@ -72,6 +89,11 @@ export interface Run {
   readonly flow: WorkflowState
 }
 
+const policies = (current?: typeof Entry.Type) => ({
+  ...(current?.structured !== undefined && { structured: current.structured }),
+  ...(current?.approval && { approval: current.approval }),
+  ...(current?.exchanges && { exchanges: current.exchanges }),
+})
 export const restore = (revision: number, history: Run["history"], current?: typeof Entry.Type) =>
   Effect.gen(function* () {
     const runId = current?.runId ?? String(revision + 1)
@@ -82,6 +104,7 @@ export const restore = (revision: number, history: Run["history"], current?: typ
     return {
       revision,
       history,
+      ...policies(current),
       objective: current?.objective ?? "",
       flow,
       ...(count > 0 && { specialists: count }),
@@ -89,7 +112,18 @@ export const restore = (revision: number, history: Run["history"], current?: typ
     } satisfies Run
   })
 
-export const entry = ({ objective, flow, specialists: count, base }: Run) => ({
+export const entry = ({
+  objective,
+  flow,
+  specialists: count,
+  base,
+  approval,
+  structured,
+  exchanges,
+}: Run) => ({
+  ...(approval && { approval }),
+  ...(structured !== undefined && { structured }),
+  ...(exchanges && { exchanges }),
   ...(count !== undefined && count > 0 && { specialists: count }),
   ...(base !== undefined && { base }),
   objective,
@@ -130,7 +164,8 @@ export const treeKey = (run: Run, taskId: string) =>
 export const currentTask = (run: Run) => {
   return run.flow.status === "cancelled"
     ? undefined
-    : (run.flow.tasks.find((task) => ["waiting", "failed", "exhausted"].includes(task.status)) ??
+    : (run.flow.tasks.find((task) => task.status === "input") ??
+        run.flow.tasks.find((task) => ["waiting", "failed", "exhausted"].includes(task.status)) ??
         active(run) ??
         readyTasks(run.flow)[0])
 }

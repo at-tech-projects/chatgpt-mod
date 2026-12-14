@@ -156,6 +156,13 @@ for (const mode of ["guarded", "protected"] as const) {
           const { turn } = sim.server.finish(id, "done")
           yield* jobs.observe("read-1", id, turn)
           expect((yield* jobs.read("read-1"))?.readOnly).toBe(true)
+          sim.server.unload(id)
+          const resumed = yield* sessions.resume(id, { excludeTurns: true })
+          expect(resumed.thread.turns).toEqual([])
+          expect(resumed.thread.id).toBe(id)
+          expect((yield* sessions.listTurns(id)).data[0]?.id).toBe(turn.id)
+          expect(sim.server.turns).toHaveLength(1)
+          yield* Effect.flip(sessions.resume(id))
           const writeOptions = mode === "guarded" ? { worktree: true } : undefined
           yield* jobs.dispatch("write-2", id, "write", writeOptions)
           expect(sim.server.turns[1]).toMatchObject({

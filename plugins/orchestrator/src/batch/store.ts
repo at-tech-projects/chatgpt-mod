@@ -12,6 +12,7 @@ import { Effect, Schema } from "effect"
 
 import {
   type Action,
+  type Exchange,
   advance,
   Entry,
   entry,
@@ -79,12 +80,15 @@ const decode = ({ source, id, version, problem, revision, ...saved }: typeof Rec
     Effect.map((run): Work => ({ source, id, version, problem, run })),
   )
 
+export type Override = (ticket: TrackerTicket) => Run["approval"]
 const append = (
   source: string,
   revision: number,
   records: readonly Work[],
   tickets: readonly TrackerTicket[],
   specialists: typeof SpecialistCount.Type,
+  approval: NonNullable<Run["approval"]>,
+  override?: Override,
 ) =>
   Effect.gen(function* () {
     const next = [...records]
@@ -100,7 +104,14 @@ const append = (
       // A durable, short surrogate for the source/ticket pair, even for 512-character tracker ids.
       const runId = ["batch", source, revision, next.length].join("/")
       const objective = [title, body].join("\n\n").trim()
-      const run = yield* restore(revision, [], { runId, objective, events: [], specialists })
+      const run = yield* restore(revision, [], {
+        runId,
+        objective,
+        events: [],
+        specialists,
+        structured: true,
+        approval: override?.(ticket) ?? approval,
+      })
       next.push({ source, id, version, problem: "", run })
     }
     return next
@@ -116,11 +127,50 @@ const checkBeforeSend =
       yield* check
     }).pipe(Effect.mapError(explain))
 
+const updateRun =
+  (
+    current: () => readonly Work[],
+    records: () => readonly Work[],
+    revision: () => number,
+    write: (next: readonly Work[]) => Effect.Effect<void, StorageError | string>,
+  ) =>
+  (
+    run: Run,
+    problem: string,
+    actions: readonly Action[],
+    base = run.base,
+    exchanges = run.exchanges,
+  ) =>
+    Effect.gen(function* () {
+      const previous = current().find((item) => item.run === run)
+      if (!previous) return yield* Effect.fail(stale)
+      if (
+        actions.length === 0 &&
+        problem === previous.problem &&
+        base === run.base &&
+        exchanges === run.exchanges
+      )
+        return run
+      const next = {
+        ...(yield* advance(run, actions)),
+        ...(exchanges && { exchanges }),
+        ...(base !== undefined && { base }),
+        revision: revision() + 1,
+      }
+      yield* write(
+        records().map((item) =>
+          item === previous ? Object.assign({}, item, { problem, run: next }) : item,
+        ),
+      )
+      return next
+    })
+
 export const loadBatch = (
   storage: StorageClient,
   source: string,
   check: Effect.Effect<void, string>,
   specialists: typeof SpecialistCount.Type = 0,
+  approval: NonNullable<Run["approval"]> = "review",
 ) =>
   Effect.gen(function* () {
     const snapshot = yield* storage.read(journal)
@@ -133,29 +183,24 @@ export const loadBatch = (
         revision = yield* storage.compareAndSet(journal, revision, next.map(encode))
         records = next
       })
-    const update = (run: Run, problem: string, actions: readonly Action[], base = run.base) =>
-      Effect.gen(function* () {
-        const previous = current().find((item) => item.run === run)
-        if (!previous) return yield* Effect.fail(stale)
-        if (actions.length === 0 && problem === previous.problem && base === run.base) return run
-        const next = {
-          ...(yield* advance(run, actions)),
-          ...(base !== undefined && { base }),
-          revision: revision + 1,
-        }
-        yield* write(
-          records.map((item) => (item === previous ? { ...item, problem, run: next } : item)),
-        )
-        return next
-      })
+    const addTickets = (tickets: readonly TrackerTicket[], override?: Override) =>
+      append(source, revision + 1, records, tickets, specialists, approval, override)
+    const update = updateRun(
+      current,
+      () => records,
+      () => revision,
+      write,
+    )
     return {
       all: () => records,
       current,
-      add: (tickets: readonly TrackerTicket[]) =>
+      add: (tickets: readonly TrackerTicket[], override?: Override) =>
         Effect.gen(function* () {
-          const next = yield* append(source, revision + 1, records, tickets, specialists)
+          const next = yield* addTickets(tickets, override)
           if (next.length !== records.length) yield* write(next)
         }),
+      dialogue: (run: Run, exchanges: readonly Exchange[]) =>
+        update(run, "", [], run.base, exchanges),
       pin: (run: Run, head: string) =>
         run.base !== undefined && run.base !== head
           ? Effect.fail("La révision de référence a changé. Cadrage suspendu.")

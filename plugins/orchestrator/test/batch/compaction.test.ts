@@ -4,6 +4,8 @@ import type { SessionEvent } from "@chatgpt-mod/sdk"
 import { GlobalRegistrator } from "@happy-dom/global-registrator"
 import { Effect } from "effect"
 
+import { specification } from "../turns.ts"
+
 GlobalRegistrator.register()
 const { createCodexSimulator } = await import("@chatgpt-mod/sdk/testing")
 const { openTracker, PluginContext, Storage, Trackers } = await import("@chatgpt-mod/sdk")
@@ -100,12 +102,12 @@ test("confirmation recovers the missed child result once and it survives a resta
     await ui.emit(high(parent))
     expect(sim.server.compactions).toEqual([parent])
     // Finish on the fake server without notifying the plugin.
-    const result = sim.server.finish(job.threadId, answer)
+    const result = sim.server.finish(job.threadId, specification(answer))
     const done = { kind: "compacted", threadId: parent, turnId: "native" } as const
     await ui.emit({ ...done, threadId: job.threadId })
     expect(ui.panel().textContent).not.toContain(answer)
     await ui.emit(done)
-    expect(ui.find("Valider")).toBeDefined()
+    expect(ui.find("Relire la spécification")).toBeDefined()
     await ui.emit(done)
     await ui.emit(result)
     expect(sim.server.turns).toHaveLength(1)
@@ -115,7 +117,7 @@ test("confirmation recovers the missed child result once and it survives a resta
   }
   const next = await open(sim, parent)
   try {
-    expect(next.find("Valider")).toBeDefined()
+    expect(next.find("Relire la spécification")).toBeDefined()
     await next.press("Valider")
     const [job] = sim.server.turns
     if (!job) throw new Error("Missing simulated child")

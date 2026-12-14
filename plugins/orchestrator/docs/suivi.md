@@ -2,14 +2,18 @@
 
 Ouvrez **Suivi** dans la conversation qui a lancé le ticket. Vérifiez son titre, l’étape et le passage avant d’intervenir. **Actualiser** rapproche les informations du ticket et de ses agents. Une étape déjà autorisée peut alors repartir si les conditions sont réunies. L’actualisation ne donne aucune nouvelle autorisation au dépôt et ne valide aucune spécification.
 
+## Une réponse est attendue
+
+Pour une [question sur le besoin](questions.md), choisissez **Je veux en discuter** pour ouvrir l’agent concerné ou **Répondre** pour confirmer votre décision. Pour une [demande de Codex](attentes.md), ouvrez la carte native. Une clarification ne compte pas comme correction. Une spécification incomplète doit être corrigée avant de pouvoir être validée.
+
 ## Que faut-il vérifier à chaque étape ?
 
-| Étape             | Ce qu’il faut lire dans **Preuve**                                                  | Ce qui permet de poursuivre                                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Spécification** | Le périmètre et les critères couvrent-ils la demande ?                              | Votre décision. **Valider** autorise le développement. **Demander une correction** permet de préciser ce qui manque. |
-| **Développement** | Quels fichiers ont changé ? Le travail est-il enregistré sur la branche du ticket ? | Le suivi confirme un nouveau commit local avant de lancer les tests.                                                 |
-| **Tests**         | Quelle commande a été exécutée et quel résultat a-t-elle donné ?                    | Le rapport doit correspondre à la commande observée sur le commit du développement.                                  |
-| **Revue**         | Les critères sont-ils couverts sur la version qui a passé les tests ?               | Une revue favorable vérifiée termine le travail local. Aucune publication ni fusion n’est automatique.               |
+| Étape             | Ce qu’il faut lire dans **Preuve**                                                  | Ce qui permet de poursuivre                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Spécification** | Le périmètre et les critères couvrent-ils la demande ?                              | La [politique d’approbation](projet.md) du ticket. Par défaut, ouvrez **Relire la spécification** puis choisissez **Valider**. **Demander une correction** permet de préciser ce qui manque. |
+| **Développement** | Quels fichiers ont changé ? Le travail est-il enregistré sur la branche du ticket ? | Le suivi confirme un nouveau commit local avant de lancer les tests.                                                                                                                         |
+| **Tests**         | Quelle commande a été exécutée et quel résultat a-t-elle donné ?                    | Le rapport doit correspondre à la commande observée sur le commit du développement.                                                                                                          |
+| **Revue**         | Les critères sont-ils couverts sur la version qui a passé les tests ?               | Une revue favorable vérifiée termine le travail local. Aucune publication ni fusion n’est automatique.                                                                                       |
 
 Un échec de tests ou un refus de revue confirmé peut renvoyer le ticket au développement. La correction doit alors produire un nouveau commit qui sera testé puis relu. Chaque tâche accepte jusqu’à trois corrections. Si la limite est atteinte, conservez les constats et revoyez le périmètre avant de préparer un autre ticket.
 

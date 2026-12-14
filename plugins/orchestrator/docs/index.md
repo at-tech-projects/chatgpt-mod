@@ -16,6 +16,10 @@ Le [guide des tickets](tickets.md) explique comment joindre une capture, garder 
 
 La conversation principale a pour consigne de répondre dans votre langue, en citant le titre exact du ticket. Elle donne d’abord le résultat, puis propose une action ou pose une question courte. Demandez les détails techniques si nécessaire. Le code revient aux agents. Le contrôle local limite les outils de la conversation et les écritures dans le dépôt, sans filtrer le texte des réponses.
 
+## Vous avez une idée, sans ticket
+
+Écrivez votre problème dans le chat. Si vous dites « Je perds le fil quand je change de conversation », la discussion peut vous aider à distinguer un brouillon perdu d’une position de lecture oubliée. Dans **Suivi › Affiner un besoin**, notez votre choix et un exemple à vérifier. Vous pouvez [reprendre la fiche ou préparer plusieurs tickets](refinement.md). La commande **Explorer en lecture seule** confie une question sur le projet à un agent sans lancer de ticket.
+
 ## Transformer une réponse en ticket
 
 Demandez par exemple « Propose un titre et des critères vérifiables pour retrouver mon brouillon ». Attendez la fin de la réponse, puis dépliez la barre au-dessus de la saisie.
@@ -27,15 +31,15 @@ Avec **GitHub Issues**, vérifiez le dépôt avant **Créer sur GitHub** ou **En
 
 ## Lancer et valider
 
-1. Une fois la réponse terminée, vérifiez le titre dans la barre dépliée ou dans **Suivi**, puis choisissez **Lancer**. Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
-2. À **Décision requise**, choisissez **Voir la fiche** dans la barre dépliée. Lisez la **Preuve** de l’étape **Spécification**. Si un critère manque, choisissez **Demander une correction**.
+1. Une fois la réponse terminée, vérifiez le titre et [le mode d’approbation](projet.md) dans **Suivi**, puis choisissez **Lancer**. Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
+2. Si une [question de l’agent](questions.md) apparaît, choisissez **Je veux en discuter** ou répondez directement. Pour une [demande native de Codex](attentes.md), agissez sur sa carte. Une fois la spécification disponible, choisissez **Relire la spécification** avec le réglage initial. Si un critère manque, choisissez **Demander une correction**.
 3. **Valider** autorise le développement, puis les tests et la revue. Le code reste sur une branche locale. Vous pouvez continuer à discuter pendant le cycle. L’étape suivante peut attendre la fin d’une réponse sans que vous ayez à relancer le ticket.
 
 ## Préparer un lot depuis un chat existant
 
 1. Dans l’en-tête du chat, ouvrez **Orchestrator**, puis **Ajouter › Nouveau ticket**. Vous pouvez préparer plusieurs tickets. Le chat conserve ses permissions.
 2. Quand le chat est au repos, dépliez **Session distincte avec contrôle local**. Choisissez la [capacité de la nouvelle session](projet.md), puis **Créer la session encadrée**. Vérifiez **Contrôle local actif** dans la nouvelle conversation.
-3. Dans **Suivi › Ajouter › Préparer un lot**, cochez les tickets disponibles et vérifiez le nombre indiqué sur le bouton de lancement. Chaque spécification attendra votre décision.
+3. Dans **Suivi › Ajouter › Préparer un lot**, cochez les tickets disponibles et vérifiez le nombre indiqué sur le bouton de lancement. Avec le réglage initial, chaque spécification attendra votre décision.
 
 ## En cas de doute
 

@@ -214,10 +214,10 @@ export const edits = ({
   prefs: Prefs
   changed: () => void
 }): Pick<Board, "configure" | "create" | "update" | "archive"> => ({
-  configure: (source, limit, specialists = view.get().specialists) => {
+  configure: (source, limit, specialists = view.get().specialists, policies) => {
     run(
       prefs
-        .set(data.revision(), source, limit, specialists)
+        .set(data.revision(), source, limit, specialists, policies)
         .pipe(Effect.andThen(data.load), Effect.andThen(Effect.sync(changed))),
     )
   },

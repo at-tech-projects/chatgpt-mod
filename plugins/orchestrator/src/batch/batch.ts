@@ -13,19 +13,27 @@ import {
 import { Effect, Schema, type Scope, Semaphore } from "effect"
 
 import { matchesWork, type Target } from "../agent/target.ts"
-import { opaqueReference } from "../progress/proof.ts"
-import { progress } from "../progress/ticket.ts"
+import { progress, waitingOnOwner } from "../progress/ticket.ts"
 import { canDelegate, type TicketAction, type TicketProgress } from "../tracking/board.ts"
-import { type Context as BatchContext, checkedCommit, decide, reconcile } from "./decisions.ts"
+import type { Context as BatchContext } from "./context.ts"
+import { checkedCommit, decide, reconcile } from "./decisions.ts"
 import { schedule } from "./schedule.ts"
-import { type Problem, type Work, explain, loadBatch, sourceKey, stale } from "./store.ts"
-import { SpecialistCount, currentTask, treeKey } from "./workflow.ts"
+import {
+  type Override,
+  type Problem,
+  type Work,
+  explain,
+  loadBatch,
+  sourceKey,
+  stale,
+} from "./store.ts"
+import { type Run, SpecialistCount, currentTask, treeKey } from "./workflow.ts"
 
 type Services = Sessions | Storage | PluginContext | SessionWorkflow | Scope.Scope
 type Command = Effect.Effect<void, string>
 interface Batch {
   readonly read: Effect.Effect<readonly TicketProgress[], string>
-  readonly start: (tickets: readonly TrackerTicket[]) => Command
+  readonly start: (tickets: readonly TrackerTicket[], override?: Override) => Command
   readonly act: (
     ticket: TrackerTicket,
     action: TicketAction,
@@ -66,10 +74,7 @@ const describe = (trees: AgentWorktrees, item: Work) => {
         ? row
         : {
             ...row,
-            ...(opaqueReference.test(agent) && {
-              displayDetail: "En attente de la libération du worktree de l’agent précédent.",
-            }),
-            detail: "En attente de la libération du worktree de l’agent " + agent + ".",
+            ...waitingOnOwner(agent),
           },
     ),
   )
@@ -90,11 +95,11 @@ const bind = (
     ),
     Effect.mapError(explain),
   )
-  const start = (tickets: readonly TrackerTicket[]) =>
+  const start: Batch["start"] = (tickets, override) =>
     execute((context) =>
       Effect.gen(function* () {
         if (context.assertTickets) yield* context.assertTickets(tickets, "reserve")
-        yield* context.add(tickets)
+        yield* context.add(tickets, override)
       }),
     )
   const act: Batch["act"] = (ticket, action, note = "", expectedRevision, missionId, target) => {
@@ -133,6 +138,15 @@ const guardDeliveries = (current: BatchContext): BatchContext => {
   }
   return { ...guarded, commit: checkedCommit(guarded) }
 }
+const checkResources = (sessions: Sessions["Service"], scope: AgentScope, trees: AgentWorktrees) =>
+  protection(sessions, scope).pipe(
+    Effect.tap(() =>
+      trees.available.pipe(
+        Effect.filterOrFail(Boolean, () => "Accès aux worktrees du projet non confirmé."),
+      ),
+    ),
+  )
+
 export const openBatch = (
   chatId: string,
   source: TrackerSource,
@@ -140,6 +154,7 @@ export const openBatch = (
   resources: Pick<BatchContext, "trees" | "evidence" | "onAssigned" | "assertTickets">,
   projectId: string,
   specialists = 0,
+  approval: NonNullable<Run["approval"]> = "review",
 ): Effect.Effect<Batch, string, Services> =>
   Effect.gen(function* () {
     if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 12)
@@ -154,14 +169,14 @@ export const openBatch = (
     const storage = yield* openStorage(scope)
     const jobs = yield* openAgentJobs(scope)
     const { trees } = resources
-    const check = protection(sessions, scope).pipe(
-      Effect.tap(() =>
-        trees.available.pipe(
-          Effect.filterOrFail(Boolean, () => "Accès aux worktrees du projet non confirmé."),
-        ),
-      ),
+    const check = checkResources(sessions, scope, trees)
+    const snapshot = loadBatch(
+      storage,
+      sourceKey(source),
+      check.pipe(Effect.asVoid),
+      specialists,
+      approval,
     )
-    const snapshot = loadBatch(storage, sourceKey(source), check.pipe(Effect.asVoid), specialists)
     const mutex = yield* Semaphore.make(1)
     const execute = (operation: Operation, retryTicket?: string) =>
       Effect.gen(function* () {

@@ -9,7 +9,19 @@ import { Effect, Equal, Schema } from "effect"
 
 import { SpecialistCount } from "../batch/workflow.ts"
 
+const Approval = Schema.Literals(["review", "manual", "automatic"])
+const Compaction = Schema.Literals(["threshold", "after-refinement", "suggest"])
+export type ApprovalPolicy = typeof Approval.Type
+export type CompactionPolicy = typeof Compaction.Type
+
+export interface ProjectPolicies {
+  readonly approval: ApprovalPolicy
+  readonly compaction: CompactionPolicy
+}
+
 const Preferences = Schema.Struct({
+  approval: Approval.pipe(Schema.withDecodingDefaultKey(Effect.succeed("review"))),
+  compaction: Compaction.pipe(Schema.withDecodingDefaultKey(Effect.succeed("threshold"))),
   source: TrackerSource,
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
   specialists: SpecialistCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
@@ -19,6 +31,8 @@ export const defaultPreferences: typeof Preferences.Type = {
   source: { kind: "sqlite" },
   concurrency: 3,
   specialists: 0,
+  approval: "review",
+  compaction: "threshold",
 }
 
 export const projectPreferences = (projectId: string, sourceBusy?: () => boolean) =>
@@ -27,7 +41,13 @@ export const projectPreferences = (projectId: string, sourceBusy?: () => boolean
     const read = storage
       .read(preferences)
       .pipe(Effect.map(({ revision, value }) => ({ revision, ...(value ?? defaultPreferences) })))
-    const set = (revision: number, source: TrackerSource, concurrency: number, specialists = 0) =>
+    const set = (
+      revision: number,
+      source: TrackerSource,
+      concurrency: number,
+      specialists = 0,
+      policies?: ProjectPolicies,
+    ) =>
       Effect.gen(function* () {
         if (!Schema.is(SpecialistCount)(specialists))
           return yield* new StorageError({ code: "InvalidData" })
@@ -41,6 +61,8 @@ export const projectPreferences = (projectId: string, sourceBusy?: () => boolean
           source,
           concurrency,
           specialists,
+          approval: policies ? policies.approval : current.approval,
+          compaction: policies ? policies.compaction : current.compaction,
         })
       })
     return { read, set }

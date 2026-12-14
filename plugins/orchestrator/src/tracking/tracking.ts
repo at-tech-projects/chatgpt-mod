@@ -14,7 +14,8 @@ import {
 import { Effect, type Scope } from "effect"
 
 import { projectReader } from "../project/catalog.ts"
-import { type Board, hasAssignment } from "./board.ts"
+import { refinementControls } from "../refinement/convert.ts"
+import { approvalKey, type Board, hasAssignment } from "./board.ts"
 import { edits, stateFor, dataSource, type State, type Prefs } from "./data.ts"
 import { localGuard } from "./local-guard.ts"
 import { monitor } from "./monitor.ts"
@@ -84,6 +85,17 @@ const syncBoard =
     )
   }
 
+const completion = (state: State, location: Location, sync: () => void) => (threadId: string) => {
+  const { progress, protectedSession, busy } = state.view.get()
+  const root = location.chatId === threadId && protectedSession?.status === "guarded"
+  const pending = root && (busy || progress.some((row) => row.state === "ready"))
+  if (
+    pending ||
+    state.view.get().investigation?.agent === threadId ||
+    progress.some((row) => hasAssignment(row, threadId))
+  )
+    sync()
+}
 export const createBoard = (
   location: Location,
   launch: Launch,
@@ -121,12 +133,7 @@ export const createBoard = (
       reload: () => {
         state.run(load, true)
       },
-      onCompletion: (threadId: string) => {
-        const { progress, protectedSession, busy } = state.view.get()
-        const root = location.chatId === threadId && protectedSession?.status === "guarded"
-        const pending = root && (busy || progress.some((row) => row.state === "ready"))
-        if (pending || progress.some((row) => hasAssignment(row, threadId))) sync()
-      },
+      onCompletion: completion(state, location, sync),
       sync,
     }
   })
@@ -195,16 +202,19 @@ const recover =
       ),
     )
   }
-const controls = ({
-  state,
-  data,
-  prefs,
-  monitorState,
-  load,
-  changed,
-  protect,
-  insert,
-}: Controls): Board => {
+const policies = ({ view, patch }: State): Pick<Board, "setApproval"> => ({
+  setApproval: (ticket, choice) => {
+    const current = view.get()
+    if (current.busy || !current.tickets.includes(ticket)) return
+    const approvals = new Map(current.approvals)
+    const key = approvalKey(current.source, ticket)
+    if (choice === null) approvals.delete(key)
+    else approvals.set(key, choice)
+    patch({ approvals })
+  },
+})
+const controls = (input: Controls): Board => {
+  const { state, data, prefs, monitorState, load, changed, protect, insert } = input
   const { view, patch, run } = state
   const execute = (...args: Parameters<typeof monitorState.action>) => {
     run(
@@ -229,6 +239,9 @@ const controls = ({
       run(data.page(true))
     },
     ...edits({ state, data, prefs, changed }),
+    ...policies(state),
+    explore: monitorState.explore,
+    ...refinementControls(state, data, changed),
     protect: () => {
       run(protect)
     },
@@ -239,6 +252,9 @@ const controls = ({
       // Keep the user-confirmed target when the next coordination turn replaces the reply.
       if (args[0] === "start" && !view.get().busy) patch({ selected: id })
       execute([id], ...args)
+    },
+    insertNeed: (text) => {
+      run(insert(text))
     },
     insertSummary: () => {
       run(insert(view.get().summary))
