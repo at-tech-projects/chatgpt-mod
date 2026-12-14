@@ -1,19 +1,26 @@
 import type { WorktreeFeature, WorktreeRequest } from "@chatgpt-mod/protocol"
 import { Effect } from "effect"
 
+import { checkpoint } from "./checkpoint.ts"
 import type { Receipt } from "./files.ts"
 import { branchHead } from "./git.ts"
+import { parkIgnored } from "./park.ts"
+import { restoreInto } from "./restore-checkout.ts"
 import type { Ticket } from "./restore.ts"
 import { dropSaved, inspectSaved, listSaved } from "./saved.ts"
+import { type Lease, shelve } from "./shelve.ts"
 
-export { checkpoint } from "./checkpoint.ts"
 export { restoreInto, restorePlan } from "./restore-checkout.ts"
-export { shelve } from "./shelve.ts"
 
 type SavedRequest = Extract<WorktreeRequest, { _tag: "ListSaved" | "InspectSaved" | "DropSaved" }>
 
 /** Operations this host performs beyond the original lease, commit and shelve contract. */
-export const features: readonly WorktreeFeature[] = ["restore", "checkpoint", "saved-changes"]
+export const features: readonly WorktreeFeature[] = [
+  "restore",
+  "checkpoint",
+  "saved-changes",
+  "park-ignored",
+]
 
 /** A lost reply to these requests may hide a change to the repository. */
 export const mutating = new Set<WorktreeRequest["_tag"]>([
@@ -42,3 +49,13 @@ export const savedRequest = (ticket: Ticket, previous: Receipt | null, request: 
     const head = yield* branchHead({ ...ticket, cwd: ticket.root })
     return yield* inspectSaved(ticket, request, head, request.revision)
   })
+
+/** Operations of the lease holder on its own checkout. Others resume the lease. */
+export const ownerOperation = (lease: Lease, request: WorktreeRequest) => {
+  if (request._tag === "Shelve") return shelve(lease)
+  if (request._tag === "ParkIgnored") return parkIgnored(lease)
+  if (request._tag === "Checkpoint") return checkpoint(lease, request)
+  if (request._tag !== "Acquire" || request.restore === undefined) return null
+  if (lease.receipt.phase !== "active") return Effect.fail("Unconfirmed" as const)
+  return restoreInto(lease, request, request.restore)
+}

@@ -177,6 +177,8 @@ Valeur proposée par défaut selon la cause.
 | Sauvegarde en conflit avec la branche                             | Reprise indisponible. Repartir sans, ou confier la réconciliation à l’agent |
 | Limite de corrections atteinte                                    | Pas de relance. Consulter ou supprimer la sauvegarde                        |
 
+**Fichiers ignorés.** Le comportement antérieur a été mesuré sur un vrai dépôt avant tout changement. Un `node_modules` ignoré faisait refuser `Shelve`, `Preflight` et `Release` avec `Dirty`, et seul un déplacement à la main libérait la copie. Le déplacement par l’hôte est retenu, car il ne supprime rien. Chaque entrée ignorée est renommée vers un dossier neuf sous `~/.codex/worktrees/codex-mod-ignored/`, sur le même volume. Un volume différent, un verrou ou un renommage refusé arrête l’opération avec `Dirty`. Les entrées déjà déplacées restent dans le dossier, les autres dans la copie. Le journal du ticket garde le dossier et les entrées, et la fiche les affiche.
+
 **Limites.** Un travail déjà repris ne s’annule pas d’un clic. Les dossiers vides sont perdus, car Git ne les suit pas. **Arrêter** termine le suivi du ticket. Ses sauvegardes restent consultables et supprimables dans **Copies de travail**, sans relance possible. Les fichiers ignorés déplacés ne sont jamais remis dans une copie. Un hôte antérieur répond `Unsupported` et la consigne revient à la commande, dans une forme sûre sous Windows. Le comportement sous Windows est couvert par des tests réservés à la CI Windows. Seule une recette réelle mesure la réaction d’un vrai modèle aux fichiers repris.
 
 ## Ordre de livraison

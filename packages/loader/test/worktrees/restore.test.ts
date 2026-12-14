@@ -383,7 +383,7 @@ real("the host announces its capabilities and a key without a branch has no save
   const capabilities = await repo.send({ ...scope, _tag: "Capabilities" })
   expect(capabilities).toEqual({
     _tag: "Capabilities",
-    features: ["restore", "checkpoint", "saved-changes"],
+    features: ["restore", "checkpoint", "saved-changes", "park-ignored"],
   })
   expect(await repo.send({ ...scope, _tag: "ListSaved", key: "none" })).toEqual({
     _tag: "SavedList",

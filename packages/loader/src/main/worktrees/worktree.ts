@@ -33,14 +33,13 @@ import {
   verify,
 } from "./git.ts"
 import {
-  checkpoint,
   features,
   isSavedRequest,
   mutating,
+  ownerOperation,
   restoreInto,
   restorePlan,
   savedRequest,
-  shelve,
 } from "./operations.ts"
 
 const decode = Schema.decodeUnknownEffect(WorktreeRequest, { onExcessProperty: "error" })
@@ -205,16 +204,9 @@ const acquireFresh = ({ repo, keyed, file, lease, previous, fresh }: Fresh, requ
     return yield* restoreInto(lease(current), request, restore)
   })
 
-// The lease holder alone can save, restore or resume its checkout.
-const forOwner = (lease: Lease, request: Exclude<Operation, { turnId: string }>) => {
-  if (request._tag === "Shelve") return shelve(lease)
-  if (request._tag === "Checkpoint") return checkpoint(lease, request)
-  if (request._tag === "Acquire" && request.restore !== undefined) {
-    if (lease.receipt.phase !== "active") return Effect.fail(uncertain())
-    return restoreInto(lease, request, request.restore)
-  }
-  return resume(lease, request)
-}
+// The lease holder alone can save, restore, park or resume its checkout.
+const forOwner = (lease: Lease, request: Exclude<Operation, { turnId: string }>) =>
+  ownerOperation(lease, request) ?? resume(lease, request)
 
 const execute = (home: string, run: Git, root: string, request: Operation) =>
   Effect.gen(function* () {
