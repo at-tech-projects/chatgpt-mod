@@ -103,3 +103,27 @@ test("ticket bases and integration accept only full revisions without agent or p
     Option.isNone(reply({ _tag: "Integrated", branch: "main", head: revision, cwd: "C:/x" })),
   ).toBe(true)
 })
+
+test("shelving targets one lease and replies with bounded saved changes", () => {
+  const decode = Schema.decodeUnknownOption(WorktreeRequest, strict)
+  expect(Option.isSome(decode({ ...target, _tag: "Shelve" }))).toBe(true)
+  for (const patch of [{ paths: ["a"] }, { ref: "refs/x" }, { agentId: undefined }])
+    expect(Option.isNone(decode({ ...target, _tag: "Shelve", ...patch }))).toBe(true)
+  const reply = Schema.decodeUnknownOption(WorktreeReply, strict)
+  const saved = {
+    revision: "a".repeat(40),
+    base: "b".repeat(40),
+    ref: "refs/codex-mod/saved/x/y",
+    paths: ["src/a.js"],
+    total: 1,
+  }
+  expect(Option.isSome(reply({ _tag: "Shelved", saved: null }))).toBe(true)
+  expect(Option.isSome(reply({ _tag: "Shelved", saved }))).toBe(true)
+  for (const patch of [
+    { total: 0 },
+    { base: "HEAD" },
+    { paths: Array.from({ length: 65 }, (_, i) => "f" + String(i)) },
+    { cwd: "C:/x" },
+  ])
+    expect(Option.isNone(reply({ _tag: "Shelved", saved: { ...saved, ...patch } }))).toBe(true)
+})
