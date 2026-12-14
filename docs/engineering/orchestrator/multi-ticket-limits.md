@@ -179,6 +179,25 @@ Valeur proposée par défaut selon la cause.
 
 **Fichiers ignorés.** Le comportement antérieur a été mesuré sur un vrai dépôt avant tout changement. Un `node_modules` ignoré faisait refuser `Shelve`, `Preflight` et `Release` avec `Dirty`, et seul un déplacement à la main libérait la copie. Le déplacement par l’hôte est retenu, car il ne supprime rien. Chaque entrée ignorée est renommée vers un dossier neuf sous `~/.codex/worktrees/codex-mod-ignored/`, sur le même volume. Un volume différent, un verrou ou un renommage refusé arrête l’opération avec `Dirty`. Les entrées déjà déplacées restent dans le dossier, les autres dans la copie. Le journal du ticket garde le dossier et les entrées, et la fiche les affiche.
 
+**Recette réelle à mener.** Elle consomme du quota de modèle et ne se lance qu’avec l’accord de la personne qui possède le compte. Utiliser la copie macOS de développement avec un profil jetable préparé par `--seed`, le proxy opencodex, un dépôt jetable sans dépendances et une seule tâche simultanée. Aucune interaction avec la fenêtre officielle. Dans une session encadrée, l’agent ne peut pas committer lui-même, donc tout échec avant le rapport laisse ses fichiers sans commit. Pour attendre ce moment sans écrire dans l’index de la copie, surveiller `git --no-optional-locks -C <copie> status --porcelain` jusqu’à au moins deux lignes.
+
+1. **Tour en erreur.** Dès que les fichiers apparaissent, arrêter le proxy et le laisser arrêté jusqu’à l’échec affiché par le suivi. Relancer le proxy, puis **Reprendre** avec **Reprendre les modifications**, proposé par défaut.
+2. **Interruption.** Même surveillance, puis interrompre le tour dans la conversation de l’agent. **Arrêter** termine le suivi du ticket et ne permet pas de relancer. Vérifier qu’aucun choix n’est proposé par défaut, puis choisir **Repartir sans**.
+3. **Question.** Une spécification qui laisse un point ouvert, l’arrondi par exemple. Ce déclencheur dépend du modèle.
+
+Après chaque déclencheur, vérifier les points suivants.
+
+- `git log --oneline codex-mod/<branche>` montre la sauvegarde, ou le commit de reprise, puis le commit de la tentative suivante.
+- `git for-each-ref refs/codex-mod/saved` liste les sauvegardes attendues, et la fiche les affiche avec leur état.
+- Le premier tour de la tentative suivante ne contient aucune commande de récupération. `git diff --stat <sauvegarde> <révision finale>` mesure ce que le modèle a gardé ou réécrit.
+- Après **Repartir sans**, la copie suivante ne contient pas les fichiers et le modèle ne les cherche pas dans les références.
+- Après la question, le même agent continue sans perdre ses fichiers.
+- La consigne de revue cite la plage complète du ticket.
+- **Intégrer** avance la branche principale du dépôt jetable.
+- Avec un `npm install` dans la copie, `node_modules` est déplacé sous `~/.codex/worktrees/codex-mod-ignored/` et la fiche l’indique.
+
+Terminer par `stop`, puis `prune` en aperçu seulement.
+
 **Limites.** Un travail déjà repris ne s’annule pas d’un clic. Les dossiers vides sont perdus, car Git ne les suit pas. **Arrêter** termine le suivi du ticket. Ses sauvegardes restent consultables et supprimables dans **Copies de travail**, sans relance possible. Les fichiers ignorés déplacés ne sont jamais remis dans une copie. Un hôte antérieur répond `Unsupported` et la consigne revient à la commande, dans une forme sûre sous Windows. Le comportement sous Windows est couvert par des tests réservés à la CI Windows. Seule une recette réelle mesure la réaction d’un vrai modèle aux fichiers repris.
 
 ## Ordre de livraison
@@ -195,4 +214,4 @@ Sur la copie macOS de développement, avec un dépôt jetable et une base vide, 
 
 ## État au 14 décembre 2026
 
-C1 à C5 sont livrés et protégés par les tests cités. `bun run check`, les scénarios de bout en bout, les captures visuelles et le test de session avec le vrai CLI réussissent. Deux vérifications restent à faire dans la copie de développement. La première porte sur la réaction de la fenêtre au rechargement de la racine. La seconde est la recette finale avec de vrais modèles, qui seule mesure les messages visibles de la racine. Les deux consomment du quota de modèle.
+C1 à C5 sont livrés et protégés par les tests cités. C7 et C8 sont livrés et couverts par les tests de l’hôte sur dépôt réel, les tests du SDK et les scénarios du simulateur. Les tests réservés à Windows de C8 tournent sur la CI `windows-latest`. `bun run check`, les scénarios de bout en bout, les captures visuelles et le test de session avec le vrai CLI réussissent. Deux vérifications restent à faire dans la copie de développement. La première porte sur la réaction de la fenêtre au rechargement de la racine. La seconde est la recette finale avec de vrais modèles, qui seule mesure les messages visibles de la racine. Les deux consomment du quota de modèle.
