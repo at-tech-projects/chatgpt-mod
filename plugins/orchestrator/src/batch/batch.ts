@@ -148,11 +148,16 @@ const checkResources = (sessions: Sessions["Service"], scope: AgentScope, trees:
     ),
   )
 
+type BatchResources = Pick<
+  BatchContext,
+  "trees" | "evidence" | "onAssigned" | "assertTickets" | "bases" | "coordination"
+>
+
 export const openBatch = (
   chatId: string,
   source: TrackerSource,
   concurrency: number,
-  resources: Pick<BatchContext, "trees" | "evidence" | "onAssigned" | "assertTickets" | "bases">,
+  resources: BatchResources,
   projectId: string,
   specialists = 0,
   approval: NonNullable<Run["approval"]> = "review",

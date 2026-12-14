@@ -1,9 +1,11 @@
 import { Select, SettingsRow, SettingsSection } from "@chatgpt-mod/ui"
+import { useState } from "react"
 
-import type {
-  ApprovalPolicy,
-  CompactionPolicy,
-  ProjectPolicies,
+import {
+  type ApprovalPolicy,
+  type CompactionPolicy,
+  defaultPreferences,
+  type ProjectPolicies,
 } from "../../tracking/preferences.ts"
 
 const approvals: Record<ApprovalPolicy, string> = {
@@ -19,7 +21,25 @@ const compactions: Record<CompactionPolicy, string> = {
   suggest: "Proposer le compactage dans le suivi et attendre votre accord.",
 }
 
-interface Props extends ProjectPolicies {
+/** Draft of the project policies, compared with the saved ones. */
+export const usePolicies = (saved: Partial<ProjectPolicies>) => {
+  const initial: ProjectPolicies = {
+    approval: saved.approval ?? defaultPreferences.approval,
+    compaction: saved.compaction ?? defaultPreferences.compaction,
+    coordination: saved.coordination ?? null,
+  }
+  const [approval, setApproval] = useState(initial.approval)
+  const [compaction, setCompaction] = useState(initial.compaction)
+  const [coordination, setCoordination] = useState(initial.coordination)
+  const value: ProjectPolicies = { approval, compaction, coordination }
+  const changed =
+    approval !== initial.approval ||
+    compaction !== initial.compaction ||
+    coordination !== initial.coordination
+  return { ...value, value, changed, setApproval, setCompaction, setCoordination }
+}
+
+interface Props extends Omit<ProjectPolicies, "coordination"> {
   readonly disabled: boolean
   readonly setApproval: (value: ApprovalPolicy) => void
   readonly setCompaction: (value: CompactionPolicy) => void

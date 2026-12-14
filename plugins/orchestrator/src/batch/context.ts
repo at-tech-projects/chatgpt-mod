@@ -15,4 +15,6 @@ export type Context = Resources &
     readonly evidence: NonNullable<Resources["evidence"]>
     /** Tasks the project may run at once. */
     readonly concurrency: number
+    /** Coordination model chosen for the project, or null for the host's automatic choice. */
+    readonly coordination?: string | null
   }

@@ -72,15 +72,19 @@ const pinBase = (run: Run, task: WorkflowTask) =>
   (isMission(task.id) || task.id === "spec" || (task.id === "dev" && task.attempt === 0))
 
 // Only a guarded root can be reloaded to free the places of finished agents.
-const spawn = (context: Context, requestId: string, retryRefused: boolean) =>
-  context.guarded === true
+const spawn = (context: Context, requestId: string, retryRefused: boolean) => {
+  const { coordination = null } = context
+  const model = coordination === null ? {} : { coordinationModel: coordination }
+  return context.guarded === true
     ? context.places.spawn(context.jobs.spawnAgent, requestId, {
         sessions: context.sessions,
         chatId: context.scope.chatId,
         retryRefused,
         concurrency: context.concurrency,
+        ...model,
       })
-    : context.jobs.spawnAgent(requestId, { retryRefused })
+    : context.jobs.spawnAgent(requestId, { retryRefused, ...model })
+}
 
 const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: boolean) =>
   Effect.gen(function* () {

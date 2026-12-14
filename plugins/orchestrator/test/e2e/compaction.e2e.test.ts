@@ -59,7 +59,7 @@ const setup = async (compaction: CompactionPolicy) => {
       ),
     )
   const prefs = run(projectPreferences("project"))
-  run(prefs.set(0, source, 3, 0, { approval: "review", compaction }))
+  run(prefs.set(0, source, 3, 0, { approval: "review", compaction, coordination: null }))
   const sim = createCodexSimulator({ storage, allowProtectedSession: true, allowWorktrees: true })
   const ui = await open(sim)
   const parent = await ui.protect()

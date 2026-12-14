@@ -25,6 +25,17 @@ Dans **Agents**, choisissez **Spécialistes du cadrage**. Le choix est enregistr
 
 Avec des spécialistes, un autre agent rassemble toutes les contributions en une spécification que vous validez. **Tâches simultanées** fixe le nombre de missions qui peuvent avancer ensemble dans le suivi, de 1 à 12, avec 3 par défaut. Avec deux places et quatre spécialistes, deux missions au maximum travaillent en même temps. Les autres attendent. Cliquez sur **Enregistrer** après votre choix.
 
+## Choisir le modèle de coordination
+
+La conversation de pilotage crée chaque agent par un court tour de coordination. Dans **Agents**, **Modèle de coordination** choisit le modèle de ce tour. Il ne change ni le modèle de la discussion ni celui des agents au travail.
+
+| Choix                        | Effet                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Automatique** (par défaut) | Le mod prend un modèle compatible. Si le fournisseur refuse la demande d’agent avant toute réponse, il essaie une fois le modèle compatible suivant. Ce modèle est ensuite gardé pour cette session et le suivi l’indique dans **Détails techniques**. |
+| Un modèle de la liste        | Toutes les demandes d’agent du projet utilisent ce modèle, sans autre essai. Choisissez-le si vous savez quel fournisseur accepte ces demandes.                                                                                                        |
+
+La liste ne propose que les modèles que Codex déclare capables de coordonner des agents. Certains fournisseurs non OpenAI refusent la demande d’agent de Codex. C’est le cas d’Anthropic via opencodex. Le refus n’a pas d’effet sur vos fichiers et aucun agent n’est créé. Si un modèle choisi disparaît de la liste, les lancements échouent jusqu’à un autre choix. Cliquez sur **Enregistrer** après votre choix.
+
 ## Choisir qui approuve la spécification
 
 Dans **Paramètres › Mods › Orchestrator**, sélectionnez le projet, puis ouvrez **Décisions et contexte**. Choisissez **Approbation des spécifications** et cliquez sur **Enregistrer**. Avant de lancer un ticket, vous pouvez choisir un autre mode dans **Suivi › Approbation de ce ticket**. L’option **Projet** suit le réglage du projet. Chaque ticket conserve le mode en vigueur à son lancement, même au sein d’un lot.

@@ -52,6 +52,7 @@ test("missing and legacy project settings default to simple without rewriting st
     specialists: 0,
     approval: "review",
     compaction: "threshold",
+    coordination: null,
   })
   expect(Effect.runSync(store.read(tracking))).toEqual({ revision: 1, value: legacy })
 })
@@ -69,6 +70,7 @@ test("invalid specialist counts fail on read and cannot overwrite a valid settin
     specialists: 4,
     approval: "review",
     compaction: "threshold",
+    coordination: null,
   })
   for (const specialists of [1, 2.5, 5, "2", null, false]) {
     revision = Effect.runSync(store.compareAndSet(tracking, revision, { ...legacy, specialists }))

@@ -60,6 +60,8 @@ export const explain = (error: Problem) => {
         ? "Limite de corrections atteinte."
         : "Transition refusée · " + error.code
     case "AgentJobError":
+      if (error.reason === "DispatchFailed")
+        return "Le fournisseur du modèle de coordination a refusé la demande d’agent, sans créer d’agent. Choisissez Reprendre pour réessayer, ou un autre Modèle de coordination dans les réglages du projet."
       if (error.reason === "SpawnRefused")
         return "Codex a refusé la création de l’agent, même après le rechargement automatique de la session. Laissez finir les missions en cours, puis choisissez Reprendre. Si le refus persiste, redémarrez Codex et reprenez la dernière session."
       return error.reason === "Unconfirmed"

@@ -17,7 +17,11 @@ export type CompactionPolicy = typeof Compaction.Type
 export interface ProjectPolicies {
   readonly approval: ApprovalPolicy
   readonly compaction: CompactionPolicy
+  /** A visible coordination model chosen for this project, or null for the automatic choice. */
+  readonly coordination: string | null
 }
+
+const Coordination = Schema.NullOr(Schema.NonEmptyString.check(Schema.isTrimmed()))
 
 const Preferences = Schema.Struct({
   approval: Approval.pipe(Schema.withDecodingDefaultKey(Effect.succeed("review"))),
@@ -25,6 +29,7 @@ const Preferences = Schema.Struct({
   source: TrackerSource,
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
   specialists: SpecialistCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  coordination: Coordination.pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 })
 const preferences = defineStore("tracking", 1, Preferences)
 export const defaultPreferences: typeof Preferences.Type = {
@@ -33,6 +38,7 @@ export const defaultPreferences: typeof Preferences.Type = {
   specialists: 0,
   approval: "review",
   compaction: "threshold",
+  coordination: null,
 }
 
 export const projectPreferences = (projectId: string, sourceBusy?: () => boolean) =>
@@ -63,6 +69,7 @@ export const projectPreferences = (projectId: string, sourceBusy?: () => boolean
           specialists,
           approval: policies ? policies.approval : current.approval,
           compaction: policies ? policies.compaction : current.compaction,
+          coordination: policies ? policies.coordination : current.coordination,
         })
       })
     return { read, set }

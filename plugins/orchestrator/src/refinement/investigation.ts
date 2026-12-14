@@ -8,6 +8,7 @@ import {
   type openAgentEvidence,
   openStorage,
   requestWorktreeAccess,
+  sessionAtRest,
   type Sessions,
   trackerSourceKey,
 } from "@chatgpt-mod/sdk"
@@ -43,7 +44,7 @@ const check = (sessions: Sessions["Service"], scope: AgentScope, launch: boolean
       guard.chatId !== chatId
     )
       return yield* Effect.fail("Contrôle local non confirmé.")
-    if (launch && root.status.type !== "idle")
+    if (launch && !sessionAtRest(root.status))
       return yield* Effect.fail("Attendez la fin du tour principal.")
   })
 
@@ -89,11 +90,18 @@ const context = (
           }),
         ),
       )
-    return { scope, source, jobs, guard, save, read, ...services }
+    const coordination = () => {
+      const model = state.view.get().coordination ?? null
+      return model === null ? {} : { coordinationModel: model }
+    }
+    return { scope, source, jobs, guard, save, read, coordination, ...services }
   })
 type Context = Effect.Success<ReturnType<typeof context>>
 
-const start = ({ read, save, source, scope, guard, jobs, trees }: Context, question: string) =>
+const start = (
+  { read, save, source, scope, guard, jobs, trees, coordination }: Context,
+  question: string,
+) =>
   Effect.gen(function* () {
     const snapshot = yield* read
     if (snapshot.value?.result === null || !question.trim()) return yield* Effect.fail(unconfirmed)
@@ -103,7 +111,7 @@ const start = ({ read, save, source, scope, guard, jobs, trees }: Context, quest
     const id = "explore/" + source + "/" + String(snapshot.revision + 1)
     const intent = { id, question, agent: null, result: null }
     const revision = yield* save(intent, snapshot.revision)
-    const spawn = yield* Effect.result(jobs.spawnAgent(id))
+    const spawn = yield* Effect.result(jobs.spawnAgent(id, coordination()))
     if (spawn._tag === "Failure") {
       const issue = spawn.failure
       if (issue._tag === "AgentJobError" && issue.reason === "SpawnRefused")

@@ -14,10 +14,14 @@ import { Schema } from "effect"
 import { useState } from "react"
 
 import { SpecialistCount } from "../../batch/workflow.ts"
-import { defaultPreferences } from "../../tracking/preferences.ts"
 import { type BoardProps, type PanelProps, sourceKey } from "../model.ts"
 import { ErrorMessage, line, muted, stack, surface } from "../presentation.tsx"
-import { Policies } from "./policies.tsx"
+import {
+  CoordinationModel,
+  type CoordinationProps,
+  useCoordinationModels,
+} from "./coordination.tsx"
+import { Policies, usePolicies } from "./policies.tsx"
 
 type Kind = TrackerSource["kind"]
 
@@ -150,9 +154,10 @@ const Stepper = ({ value, change, disabled }: CountProps) => (
 interface AgentsProps {
   readonly count: CountProps
   readonly budget: CountProps
+  readonly coordination: CoordinationProps
 }
 
-const Agents = ({ count, budget }: AgentsProps) => (
+const Agents = ({ count, budget, coordination }: AgentsProps) => (
   <SettingsSection title="Agents">
     <SettingsRow
       label="Spécialistes du cadrage"
@@ -164,6 +169,7 @@ const Agents = ({ count, budget }: AgentsProps) => (
       description="Le parent doit être protégé pour déléguer."
       control={<Stepper {...budget} />}
     />
+    <CoordinationModel {...coordination} />
   </SettingsSection>
 )
 
@@ -198,11 +204,9 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
   const [repo, setRepo] = useState(initialRepo)
   const [value, change] = useState(concurrency)
   const [count, setCount] = useState(specialists)
-  const initialApproval = view.approval ?? defaultPreferences.approval
-  const initialCompaction = view.compaction ?? defaultPreferences.compaction
-  const [approval, setApproval] = useState(initialApproval)
-  const [compaction, setCompaction] = useState(initialCompaction)
-  const policiesChanged = approval !== initialApproval || compaction !== initialCompaction
+  const policies = usePolicies(view)
+  const models = useCoordinationModels(board)
+  const { coordination, setCoordination, changed: policiesChanged } = policies
   const next: TrackerSource = kind === "github" ? { kind, repo: repo.trim() } : { kind }
   const valid = validSource(next)
   const changed =
@@ -212,7 +216,7 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
     kind !== source.kind ||
     (kind === "github" && repo.trim() !== initialRepo)
   const save = () => {
-    if (policiesChanged) board.configure(next, value, count, { approval, compaction })
+    if (policiesChanged) board.configure(next, value, count, policies.value)
     else if (count === 0 && specialists === 0) board.configure(next, value)
     else board.configure(next, value, count)
   }
@@ -222,8 +226,9 @@ const Settings = ({ board, view, reset }: PanelProps & { readonly reset: () => v
       <Agents
         count={{ value: count, change: setCount, disabled: busy }}
         budget={{ value, change, disabled: busy }}
+        coordination={{ value: coordination, change: setCoordination, models, disabled: busy }}
       />
-      <Policies {...{ approval, setApproval, compaction, setCompaction }} disabled={busy} />
+      <Policies {...policies} disabled={busy} />
       <ErrorMessage error={view.error} />
       <Actions busy={busy} changed={changed} valid={valid} reset={reset} save={save} />
     </div>
@@ -241,6 +246,7 @@ export const TrackerSettings = ({ board }: BoardProps) => {
         view.specialists ?? 0,
         view.approval,
         view.compaction,
+        view.coordination,
         reset,
       ].join("/")}
       board={board}
