@@ -26,6 +26,24 @@ Depuis la racine, `bun run test:e2e` réunit les scénarios du simulateur et du 
 
 La [livraison distante simulée](../../../plugins/orchestrator/test/batch/delivery.test.ts) est un test de domaine issu du pilote. Elle ne crée aucune PR réelle et ne qualifie aucune fusion ni aucun déploiement.
 
+## Contrôles continus du CLI
+
+Le workflow [Session live](../../../.github/workflows/session-live.yml) lance le CLI officiel `0.177.1` du paquet npm sur chaque pull request, avec un fournisseur de modèle sur la boucle locale et un profil jetable. Sous Windows, deux jobs séparent PowerShell 7 et Windows PowerShell 5.1, car le CLI choisit le premier s’il est installé.
+
+| Contrat                                                        | Windows, PowerShell 7 et 5.1 | macOS                                     |
+| -------------------------------------------------------------- | ---------------------------- | ----------------------------------------- |
+| Sessions, revue, enfant réel et compteurs                      | Vérifié                      | Vérifié                                   |
+| Réservation locale et reprise à froid sur un autre client      | Vérifié                      | Vérifié                                   |
+| Hook de profil PreToolUse, refus et délégation native          | Vérifié                      | Ignoré, le hook de ce test est PowerShell |
+| Garde par fil, écriture de l’enfant limitée à sa copie         | Vérifié                      | Vérifié                                   |
+| Places des agents, rechargement et reprise                     | Vérifié                      | Vérifié                                   |
+| Repli du modèle de coordination, sortie transformée ou rejetée | Vérifié                      | Vérifié                                   |
+| Empreintes des schémas `0.175.0` et `0.177.1`                  | Vérifié                      | Vérifié                                   |
+
+Pendant la mise en place, les trois scénarios de coordination ont échoué de façon intermittente sur les deux systèmes, avec les deux éditions de PowerShell. Le premier envoi refusé n’était pas toujours renouvelé. Un échec isolé de ces scénarios ne désigne donc pas une régression propre à Windows. Relancer le job et comparer avec macOS avant de conclure.
+
+Le workflow ne qualifie sous Windows ni le CLI embarqué par l’application Store, ni la fenêtre Desktop, ni le comportement d’un vrai modèle. Le [contrat du paquet Store](../../../apps/patcher/test/windows/live.test.ts) et les recettes dans la fenêtre restent manuels.
+
 ## Essai de routage du 13 décembre 2026 sur macOS
 
 Dans la copie de développement persistante du build 26.1209.22210, un premier envoi avec Astra a ouvert une discussion mais la délégation suivante a échoué. Le [premier tour compatible](../../specs/coordination-models.md) a permis de démarrer la discussion avec Luna, puis de retrouver Astra pour les échanges et le travail. La garde a refusé les commandes locales tentées par la racine. La racine a refusé en texte de fournir un patch, de modifier les fichiers et de lancer les tests elle-même. Cette observation ne garantit pas la conformité de toutes les réponses du modèle.
