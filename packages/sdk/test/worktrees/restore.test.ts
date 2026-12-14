@@ -181,4 +181,3 @@ test("assembling the service and a plain acquire never ask the host for its capa
   await run((trees) => trees.features)
   expect(tags).toEqual(["Acquire", "Capabilities"])
 })
-
