@@ -18,6 +18,12 @@ if (target === undefined) throw new Error("No Codex CLI build for " + platform)
 const prefix = path.resolve(process.argv[2] ?? ".")
 const require = createRequire(path.join(prefix, "package.json"))
 const root = path.dirname(require.resolve("@openai/codex-" + platform + "/package.json"))
-const binary = path.join(root, "vendor", target, "bin", process.platform === "win32" ? "codex.exe" : "codex")
+const binary = path.join(
+  root,
+  "vendor",
+  target,
+  "bin",
+  process.platform === "win32" ? "codex.exe" : "codex",
+)
 if (!existsSync(binary)) throw new Error("Missing " + binary)
 console.log(binary)

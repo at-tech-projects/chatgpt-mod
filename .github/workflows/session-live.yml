@@ -8,10 +8,18 @@ permissions:
 # Runs the real Codex CLI server against a loopback model provider. No model, account or secret.
 jobs:
   cli:
+    name: cli (${{ matrix.os }}${{ matrix.powershell && format(', PowerShell {0}', matrix.powershell) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # The Windows CLI runs commands and hooks with PowerShell 7 when it is installed, and with
+        # Windows PowerShell 5.1 otherwise. The runner has both, so one job hides PowerShell 7.
+        include:
+          - os: windows-latest
+            powershell: Core
+          - os: windows-latest
+            powershell: Desktop
+          - os: macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -36,6 +44,15 @@ jobs:
           binary=$(node .github/scripts/codex-binary.mjs "$prefix")
           "$binary" --version
           echo "CHATGPT_MOD_SESSION_BINARY=$binary" >> "$GITHUB_ENV"
+      # The runner is disposable. Only this job loses PowerShell 7.
+      - name: Hide PowerShell 7
+        if: matrix.powershell == 'Desktop'
+        shell: bash
+        run: |
+          mv "/c/Program Files/PowerShell/7" "/c/Program Files/PowerShell/7-hidden"
+          if command -v pwsh; then exit 1; fi
       - run: bun run test:session-live
+        shell: bash
         env:
           CODEX_HOME: ${{ runner.temp }}/codex-home
+          CHATGPT_MOD_SESSION_POWERSHELL: ${{ matrix.powershell }}
