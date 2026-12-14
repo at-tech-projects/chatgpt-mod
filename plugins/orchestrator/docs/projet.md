@@ -92,5 +92,7 @@ Dans le menu du projet, ouvrez **Mods › Détails du projet › Copies de trava
 
 - **En activité** indique qu’un agent utilise la copie. Si elle est **Conservée** ou **À vérifier**, consultez la session et sauvegardez les fichiers utiles. L’absence d’activité ne suffit pas à autoriser le retrait.
 - Pour une copie **Retirable**, choisissez **Examiner le retrait**. Vérifiez le chemin, puis confirmez avec **Retirer la copie**. Seul le dossier propre est retiré. La branche et ses commits sont conservés. En cas d’échec, actualisez la liste et vérifiez les fichiers et les verrous.
+- **Modifications conservées** liste les sauvegardes des tentatives pour les sessions dont le suivi est ouvert dans cette fenêtre. **Voir les modifications** ouvre le diff en lecture seule. **Supprimer** demande une confirmation, puis retire la référence de la sauvegarde du dépôt. Les fichiers qui n’existent que dans cette sauvegarde ne peuvent plus être repris ensuite. La branche du ticket ne change pas. Aucune sauvegarde n’est supprimée automatiquement.
+- Les fichiers ignorés déplacés hors d’une copie restent dans `~/.codex/worktrees/codex-mod-ignored/`. Supprimez ce dossier vous-même quand vous n’en avez plus besoin.
 
 [Revenir au premier ticket](index.md) · [Comprendre une attente ou un refus](suivi.md)

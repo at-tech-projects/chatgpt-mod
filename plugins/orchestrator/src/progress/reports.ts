@@ -15,7 +15,7 @@ import {
   specialists,
 } from "../batch/workflow.ts"
 import { clarificationInstructions, confirmedChoices, readReply } from "./clarifications.ts"
-import { shelfNote } from "./shelf.ts"
+import { reviewRange, shelfNote } from "./shelf.ts"
 import { readSpecification, specificationInstructions } from "./specification.ts"
 
 const text = Schema.NonEmptyString.check(Schema.isTrimmed())
@@ -45,7 +45,7 @@ const instructions: Readonly<Record<string, string>> = {
   tests:
     'Vérifie la révision indiquée sans modifier le code. Exécute les tests locaux dans un appel séparé contenant uniquement la commande de tests. Ne la combine pas avec une commande Git. Reprends la commande exacte et son code de sortie. Réponds uniquement en JSON {"revision":"sha indiqué","command":"commande exécutée","exitCode":0,"evidence":"résultats ou reproduction"}.',
   review:
-    'Relis le diff de la révision indiquée en lecture seule. Vérifie les critères et signale tout blocage avec approved=false. Réponds uniquement en JSON {"revision":"sha indiqué","approved":true,"evidence":"critères vérifiés ou constats"}.',
+    'Relis en lecture seule toutes les modifications du ticket, de sa révision de départ à la révision indiquée. Vérifie les critères et signale tout blocage avec approved=false. Réponds uniquement en JSON {"revision":"sha indiqué","approved":true,"evidence":"critères vérifiés ou constats"}.',
 }
 
 const correction = (run: Run, task: WorkflowTask) => {
@@ -96,6 +96,7 @@ export const prompt = (run: Run, task: WorkflowTask, guarded = false) => {
       : "",
     "Travail local uniquement. Aucun accès réseau, publication, fusion, déploiement ou sous-délégation.",
     brief(task),
+    reviewRange(run, task),
     task.id === "spec"
       ? run.structured === true
         ? specificationInstructions

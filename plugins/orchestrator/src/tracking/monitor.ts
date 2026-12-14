@@ -188,6 +188,13 @@ const perform = (
   })
 }
 
+const inspector = (current: () => Batch | undefined) => (ticketId: string, revision: string) => {
+  const batch = current()
+  return batch
+    ? batch.inspect(ticketId, revision)
+    : Effect.fail("Actualisez le suivi avant de continuer.")
+}
+
 export const monitor = (
   state: State,
   location: Location,
@@ -235,5 +242,5 @@ export const monitor = (
   })
   const action = (...args: Command) => perform(state, batch, access, args)
   const explore = explorationControl(state, data.check, exploration)
-  return { connect, reconcile, action, authorize, explore }
+  return { connect, reconcile, action, authorize, explore, inspect: inspector(() => batch) }
 }

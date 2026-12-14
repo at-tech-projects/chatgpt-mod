@@ -124,7 +124,8 @@ export const createBoard = (
     })
     const sync = syncBoard(state, data, monitorState)
     const models = sessions.listCoordinationModels
-    const listed = models ? { ...board, coordinationModels: models } : board
+    const inspected = { ...board, inspectSaved: monitorState.inspect }
+    const listed = models ? { ...inspected, coordinationModels: models } : inspected
     return {
       board: guard
         ? { ...listed, localGuard: guard }

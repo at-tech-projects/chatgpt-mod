@@ -12,21 +12,6 @@ export const IntegratedStatus = ({ integration }: { readonly integration: Integr
   </span>
 )
 
-type Shelf = NonNullable<TicketProgress["shelved"]>
-
-export const ShelfNote = ({ shelf }: { readonly shelf: Shelf }) => (
-  <span role="note">
-    {"Modifications sans commit de la tentative " +
-      String(shelf.attempt) +
-      " conservées · " +
-      shelf.revision.slice(0, 7) +
-      " · " +
-      String(shelf.total) +
-      (shelf.total > 1 ? " fichiers" : " fichier") +
-      ". Le prochain développement les reprend."}
-  </span>
-)
-
 // The host refuses a dirty main checkout or a diverged branch without changing anything.
 export const IntegrationPrompt = (
   props: ControlsProps & { readonly reason: string; readonly close: () => void },

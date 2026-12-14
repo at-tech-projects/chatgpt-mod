@@ -9,6 +9,8 @@ import {
 } from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
+import { Checkpoint, Parked, Shelf } from "./saves-model.ts"
+
 export const specialists = [
   {
     id: "scope",
@@ -67,17 +69,6 @@ export type Exchange = typeof Exchange.Type
 const Approval = Schema.Literals(["review", "manual", "automatic"])
 const Integration = Schema.Struct({ branch: Schema.NonEmptyString, head: Schema.NonEmptyString })
 type Integration = typeof Integration.Type
-// Uncommitted changes of an attempt, saved by the host on a dedicated ref before release.
-const Shelf = Schema.Struct({
-  taskId: Schema.NonEmptyString,
-  attempt: Schema.Int,
-  revision: Schema.NonEmptyString,
-  base: Schema.NonEmptyString,
-  ref: Schema.NonEmptyString,
-  paths: Schema.Array(Schema.String),
-  total: Schema.Int,
-})
-type Shelf = typeof Shelf.Type
 export const overBudget = (task: WorkflowTask) =>
   task.attempt - (task.clarifications ?? 0) > task.maxCorrections
 export const Entry = Schema.Struct({
@@ -88,7 +79,13 @@ export const Entry = Schema.Struct({
   specialists: Schema.optionalKey(SpecialistCount),
   base: Schema.optionalKey(Schema.NonEmptyString),
   integrated: Schema.optionalKey(Integration),
+  // A single save, written before several saves were kept. Read only.
   shelved: Schema.optionalKey(Shelf),
+  shelves: Schema.optionalKey(Schema.Array(Shelf)),
+  parked: Schema.optionalKey(Schema.Array(Parked)),
+  checkpoints: Schema.optionalKey(Schema.Array(Checkpoint)),
+  /** Head of the first development copy. Reviews read the whole range from it. */
+  origin: Schema.optionalKey(Schema.NonEmptyString),
   objective: Schema.NonEmptyString,
   events: Schema.Array(WorkflowEvent),
 })
@@ -99,7 +96,10 @@ export interface Run {
   readonly specialists?: typeof SpecialistCount.Type
   readonly base?: string
   readonly integrated?: Integration
-  readonly shelved?: Shelf
+  readonly shelves?: readonly Shelf[]
+  readonly parked?: readonly Parked[]
+  readonly checkpoints?: readonly Checkpoint[]
+  readonly origin?: string
   readonly revision: number
   readonly history: readonly (typeof Entry.Type)[]
   readonly objective: string
@@ -112,9 +112,17 @@ const policies = (current?: typeof Entry.Type) => ({
   ...(current?.exchanges && { exchanges: current.exchanges }),
   ...(current?.base !== undefined && { base: current.base }),
 })
+const shelvesOf = (current?: typeof Entry.Type) => {
+  const legacy = current?.shelved === undefined ? [] : [current.shelved]
+  const all = current?.shelves ?? legacy
+  return all.length > 0 ? { shelves: all } : {}
+}
 const notes = (current?: typeof Entry.Type) => ({
   ...(current?.integrated !== undefined && { integrated: current.integrated }),
-  ...(current?.shelved !== undefined && { shelved: current.shelved }),
+  ...shelvesOf(current),
+  ...(current?.parked !== undefined && { parked: current.parked }),
+  ...(current?.checkpoints !== undefined && { checkpoints: current.checkpoints }),
+  ...(current?.origin !== undefined && { origin: current.origin }),
 })
 export const restore = (revision: number, history: Run["history"], current?: typeof Entry.Type) =>
   Effect.gen(function* () {
@@ -134,28 +142,37 @@ export const restore = (revision: number, history: Run["history"], current?: typ
     } satisfies Run
   })
 
-export const entry = ({
-  objective,
-  flow,
-  specialists: count,
-  base,
-  integrated,
-  shelved,
-  approval,
-  structured,
-  exchanges,
-}: Run) => ({
-  ...(approval && { approval }),
-  ...(structured !== undefined && { structured }),
-  ...(exchanges && { exchanges }),
-  ...(count !== undefined && count > 0 && { specialists: count }),
-  ...(base !== undefined && { base }),
-  ...(integrated !== undefined && { integrated }),
-  ...(shelved !== undefined && { shelved }),
-  objective,
-  runId: flow.runId,
-  events: flow.events,
+const savesEntry = ({ shelves, parked, checkpoints, origin }: Run) => ({
+  ...(shelves !== undefined && shelves.length > 0 && { shelves }),
+  ...(parked !== undefined && { parked }),
+  ...(checkpoints !== undefined && { checkpoints }),
+  ...(origin !== undefined && { origin }),
 })
+
+export const entry = (run: Run) => {
+  const {
+    objective,
+    flow,
+    specialists: count,
+    base,
+    integrated,
+    approval,
+    structured,
+    exchanges,
+  } = run
+  return {
+    ...(approval && { approval }),
+    ...(structured !== undefined && { structured }),
+    ...(exchanges && { exchanges }),
+    ...(count !== undefined && count > 0 && { specialists: count }),
+    ...(base !== undefined && { base }),
+    ...(integrated !== undefined && { integrated }),
+    ...savesEntry(run),
+    objective,
+    runId: flow.runId,
+    events: flow.events,
+  }
+}
 
 type Body<E> = E extends WorkflowEvent ? Omit<E, "runId" | "id" | "revision"> : never
 export type Action = Body<WorkflowEvent>
@@ -201,10 +218,10 @@ export const jobId = (run: Run, task: WorkflowTask, attempt = task.attempt) =>
 
 export const development = (run: Run) => run.flow.tasks.find((task) => task.id === "dev")
 
-/** Saved changes of a development attempt that no later development has committed yet. */
+/** The latest save of a failed development attempt that no later attempt has handled. */
 export const pendingShelf = (run: Run, task: Pick<WorkflowTask, "id">) => {
-  const shelf = run.shelved
-  if (task.id !== "dev" || shelf?.taskId !== "dev") return
+  const shelf = run.shelves?.findLast((item) => item.taskId === "dev")
+  if (task.id !== "dev" || !shelf || (shelf.state ?? "pending") !== "pending") return
   const committed = run.flow.events.some(
     (event) => event.type === "succeed" && event.taskId === "dev" && event.attempt >= shelf.attempt,
   )

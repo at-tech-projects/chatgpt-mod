@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { isCompleteSpecification } from "../progress/specification.ts"
 import type { Context } from "./context.ts"
-import type { verify as verifyEvidence } from "./decisions.ts"
+import type { verify as verifyEvidence } from "./verdict.ts"
 import { jobId, currentTask, type Run } from "./workflow.ts"
 
 // Replay the same policy for a past proof, even after subsequent development corrections.

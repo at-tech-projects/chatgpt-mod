@@ -4,6 +4,7 @@ import {
   openAgentJobs,
   openStorage,
   type PluginContext,
+  type SavedChangesView,
   Sessions,
   type SessionWorkflow,
   type Storage,
@@ -16,8 +17,8 @@ import { matchesWork, type Target } from "../agent/target.ts"
 import { progress, waitingOnOwner } from "../progress/ticket.ts"
 import { canDelegate, type TicketAction, type TicketProgress } from "../tracking/board.ts"
 import type { Context as BatchContext } from "./context.ts"
-import { checkedCommit, decide, reconcile } from "./decisions.ts"
-import { schedule } from "./schedule.ts"
+import { decide, reconcile } from "./decisions.ts"
+import { checkedCommit, schedule } from "./schedule.ts"
 import {
   type Override,
   type Problem,
@@ -43,6 +44,8 @@ interface Batch {
     target?: Target,
   ) => Command
   readonly reconcile: Command
+  /** Read-only view of a save of a ticket of this chat. */
+  readonly inspect: (ticketId: string, revision: string) => Effect.Effect<SavedChangesView, string>
 }
 
 const scopeOf = (sessions: Sessions["Service"], chatId: string) =>
@@ -80,6 +83,27 @@ const describe = (trees: AgentWorktrees, item: Work) => {
   )
 }
 
+// Saves belong to the development key of the ticket.
+const inspectWith =
+  (snapshot: ReturnType<typeof loadBatch>, trees: AgentWorktrees): Batch["inspect"] =>
+  (ticketId, revision) =>
+    snapshot.pipe(
+      Effect.mapError(explain),
+      Effect.flatMap((journal) => {
+        const work = journal.current().find((item) => item.id === ticketId)
+        if (!work) return Effect.fail(stale)
+        return trees
+          .inspectSaved(treeKey(work.run, "dev"), revision)
+          .pipe(
+            Effect.mapError((error) =>
+              error === "Worktree · Unsupported" || error === "Worktree · InvalidRequest"
+                ? "Cette version de chatgpt-mod ne sait pas afficher une sauvegarde."
+                : error,
+            ),
+          )
+      }),
+    )
+
 const bind = (
   snapshot: ReturnType<typeof loadBatch>,
   execute: (operation: Operation, retryTicket?: string) => Command,
@@ -113,7 +137,7 @@ const bind = (
           if (target && !matchesWork(target, context.scope, work, missionId))
             return yield* Effect.fail(stale)
           // Integration concerns reviewed code. A later edit or closure of the ticket does not block it.
-          if (action !== "stop" && action !== "pause" && action !== "integrate") {
+          if (!["stop", "pause", "integrate", "dropSaved"].includes(action)) {
             if (work.version !== ticket.version || ticket.state !== "open")
               return yield* Effect.fail(stale)
             if (context.assertTickets) yield* context.assertTickets([work])
@@ -123,7 +147,7 @@ const bind = (
       action === "resume" ? ticket.id : undefined,
     )
   }
-  return { read, start, act, reconcile: execute(reconcile) }
+  return { read, start, act, reconcile: execute(reconcile), inspect: inspectWith(snapshot, trees) }
 }
 
 const guardDeliveries = (current: BatchContext): BatchContext => {

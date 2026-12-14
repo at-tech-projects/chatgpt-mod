@@ -18,12 +18,16 @@ export const labels = {
   correct: "Demander une correction",
   stop: "Arrêter",
   integrate: "Intégrer",
+  restoreSaved: "Reprendre les modifications",
+  discardSaved: "Repartir sans",
+  delegateSaved: "Confier la réconciliation à l’agent",
+  dropSaved: "Supprimer la sauvegarde",
 }
 export const titles = { ...labels, integrate: "Intégrer le ticket" }
 
-export type Prompt = "correct" | "steer" | "stop" | "integrate"
+export type Prompt = "correct" | "steer" | "stop" | "integrate" | "resume"
 
-export const opensDialog = (action: TicketAction): action is Prompt =>
+export const opensDialog = (action: TicketAction): action is Exclude<Prompt, "resume"> =>
   action === "steer" || action === "correct" || action === "stop" || action === "integrate"
 
 export const promptTarget = ({ ticket, progress }: Item, mission?: MissionProgress) => {
