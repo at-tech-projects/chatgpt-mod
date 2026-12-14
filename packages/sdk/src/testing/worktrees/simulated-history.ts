@@ -12,7 +12,7 @@ interface Graph {
 }
 
 // A stable 40-digit identifier, so that two keys of one ticket share the same merge.
-const mergeId = (...parts: readonly string[]) => {
+export const stableId = (...parts: readonly string[]) => {
   let hash = 0x81_1c_9d_c5
   let id = ""
   for (let round = 0; id.length < 40; round++) {
@@ -52,7 +52,7 @@ const baseFor = (graph: Graph, bases: readonly string[]): string | WorktreeReply
       continue
     }
     if (graph.conflicting.has(revision)) return conflict
-    const merged = mergeId(current, revision)
+    const merged = stableId(current, revision)
     graph.parents.set(merged, [current, revision])
     current = merged
   }

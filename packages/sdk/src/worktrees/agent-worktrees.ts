@@ -6,8 +6,14 @@ import { type AgentScope, verifyAgent } from "../agents/agent-scope.ts"
 import { openStorage, type StorageClient } from "../persistence/storage.ts"
 import { Sessions } from "../sessions/sessions.ts"
 import { type Lease, leases, remember } from "./agent-workspace.ts"
+import { ticketCopies } from "./ticket-copies.ts"
 import { worktreeCommits } from "./worktree-commits.ts"
-import { Worktrees, worktreesAvailable, type WorktreeReply } from "./worktrees.ts"
+import {
+  type ShelvedChanges,
+  Worktrees,
+  worktreesAvailable,
+  type WorktreeReply,
+} from "./worktrees.ts"
 
 type Host = Worktrees["Service"]["execute"]
 type Ready = Extract<WorktreeReply, { _tag: "Ready" }>
@@ -83,19 +89,6 @@ const ownerOf = (storage: StorageClient) => (key: string) =>
     Effect.map(({ value = [] }) => value.find((item) => item.key === key)?.agentId),
     Effect.mapError(() => "Worktree · Unconfirmed"),
   )
-
-// Integration is bound to the plugin, project, parent and key. No agent has to remain.
-const integrateWith =
-  (host: Host, scope: AgentScope, plugin: string, mutex: Semaphore.Semaphore) =>
-  (key: string, revision: string) =>
-    host({ _tag: "Integrate", ...scope, plugin, key, revision }).pipe(
-      Effect.flatMap((result) =>
-        result._tag === "Integrated"
-          ? Effect.succeed({ branch: result.branch, head: result.head })
-          : refused(result._tag === "Error" ? result.code : "Unconfirmed"),
-      ),
-      Semaphore.withPermit(mutex),
-    )
 
 type Operation = "Acquire" | "Check" | "Preflight"
 const requestFor = (
@@ -182,6 +175,11 @@ export interface AgentWorktrees {
   readonly retained: Effect.Effect<readonly Lease[], string>
   /** Fast-forward the main checkout's branch to this key's revision. Never pushes. */
   readonly integrate: (key: string, revision: string) => Effect.Effect<Integrated, string>
+  /**
+   * Save the uncommitted changes of an agent at rest on a dedicated ref, then clean its copy.
+   * Returns `null` when the copy was already clean. The lease stays with the agent.
+   */
+  readonly shelve: (agentId: string, key: string) => Effect.Effect<ShelvedChanges | null, string>
   /** Archive a confirmed terminal child, then release only its clean checkout. */
   readonly finish: Handoff
 }
@@ -256,7 +254,7 @@ export const openAgentWorktrees = (
       preflight: (id, key) => inspect(id, key, "Preflight").pipe(Semaphore.withPermit(mutex)),
       ...worktreeCommits(scope, plugin, sessions, storage, execute, mutex),
       owner: ownerOf(storage),
-      integrate: integrateWith(execute, scope, plugin, mutex),
+      ...ticketCopies(execute, scope, plugin, sessions, storage, mutex),
       finish: finishWorker(scope, sessions, storage, inspect, releaseOne, mutex),
       retained,
     } satisfies AgentWorktrees

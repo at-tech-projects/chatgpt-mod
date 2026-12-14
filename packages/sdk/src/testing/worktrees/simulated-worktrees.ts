@@ -8,6 +8,7 @@ import type {
   Worktrees,
 } from "../../worktrees/worktrees.ts"
 import { history, invalid } from "./simulated-history.ts"
+import { shelveControls, shelveIn, type SimulatedShelve } from "./simulated-shelve.ts"
 
 interface Checkout {
   readonly id: string
@@ -28,6 +29,7 @@ interface SimulatedAcquisition {
 }
 
 type Integrate = Extract<WorktreeRequest, { _tag: "Integrate" }>
+type Shelve = Extract<WorktreeRequest, { _tag: "Shelve" }>
 type Acquire = Extract<WorktreeRequest, { _tag: "Acquire" }>
 
 const needsClean = (request: WorktreeRequest) =>
@@ -65,6 +67,8 @@ const state = () => {
   const released: string[] = []
   const acquisitions: SimulatedAcquisition[] = []
   const integrations: Integrate[] = []
+  const shelves: SimulatedShelve[] = []
+  const ignored = new Set<string>()
   const receipts = new Map<string, WorktreeReply>()
   const graph = history()
   const currentHead = (branch: string) => heads.get(branch) ?? graph.main.head
@@ -89,7 +93,18 @@ const state = () => {
     }
     return result
   }
-  return { owners, heads, released, acquisitions, integrations, graph, currentHead, record }
+  return {
+    owners,
+    heads,
+    released,
+    acquisitions,
+    integrations,
+    shelves,
+    ignored,
+    graph,
+    currentHead,
+    record,
+  }
 }
 type State = ReturnType<typeof state>
 const branchOf = ({ plugin, projectId, chatId, key }: WorktreeRequest) =>
@@ -120,7 +135,7 @@ const serviceFor = (
 ): Worktrees["Service"] => {
   const { owners, released, currentHead, record } = store
   const lease = (
-    request: Exclude<WorktreeRequest, Integrate | { turnId: string }>,
+    request: Exclude<WorktreeRequest, Integrate | Shelve | { turnId: string }>,
   ): WorktreeReply => {
     const branch = branchOf(request)
     const { agentId } = request
@@ -148,6 +163,7 @@ const serviceFor = (
       store.integrations.push(request)
       return store.graph.integrate(store.heads.get(branchOf(request)), request)
     }
+    if (request._tag === "Shelve") return shelveIn(store, request, branchOf(request))
     return "turnId" in request ? record(request, branchOf(request)) : lease(request)
   }
   return { execute: (request) => Effect.sync(() => execute(request)) }
@@ -193,6 +209,7 @@ export const simulatedWorktrees = (
     acquisitions: store.acquisitions as readonly SimulatedAcquisition[],
     /** Every Integrate request, accepted or not. */
     integrations: store.integrations as readonly Integrate[],
+    ...shelveControls(store),
     ...graph.controls,
     active: () => [...owners.values()],
     authorize: (value: boolean) => {

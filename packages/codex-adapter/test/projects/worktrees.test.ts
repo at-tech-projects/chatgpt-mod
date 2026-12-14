@@ -255,3 +255,13 @@ test("integration needs its own success and an Acquire forwards reviewed bases u
   expect(await execute(based)).toEqual(ready)
   expect(invoked.map(({ payload }) => payload)).toEqual([integrate, integrate, integrate, based])
 })
+
+test("shelving needs its own reply and an ambiguous answer stays unconfirmed", async () => {
+  const shelved = { _tag: "Shelved", saved: null } as const
+  const replies = [shelved, ready, { _tag: "Error", code: "Dirty" }]
+  const { execute } = setup(() => replies.shift())
+  const shelve = { ...request, _tag: "Shelve" } as const
+  expect(await execute(shelve)).toEqual(shelved)
+  expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Unconfirmed" })
+  expect(await execute(shelve)).toEqual({ _tag: "Error", code: "Dirty" })
+})
