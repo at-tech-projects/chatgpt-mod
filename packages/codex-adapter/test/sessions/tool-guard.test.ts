@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { AGENT_PROVISION_PROMPT } from "@chatgpt-mod/sdk"
 import { Effect } from "effect"
 
-import { localGuards } from "../../src/sessions/guard-config.ts"
+import { localGuards, rootTurnInstructions } from "../../src/sessions/guard-config.ts"
 import { agent, fixture, parent, source, tree, turn, userModel, v1, v2 } from "./guard-fixture.ts"
 
 const guardedSessionFlags = localGuards.windows.flags
@@ -63,7 +63,9 @@ test("only a newly verified parent is named, and a cold resume reinstalls the di
   expect(guardedSessionFlags.developerInstructions).toContain("codex_mod_dispatch")
   expect(guardedSessionFlags.developerInstructions).toContain("Never produce code")
   expect(guardedSessionFlags.developerInstructions).toContain("CHILD WORKTREE")
-  expect(guardedSessionFlags.developerInstructions).toContain("summarize a subagent_notification")
+  expect(guardedSessionFlags.developerInstructions).toContain("subagent_notification is never")
+  expect(guardedSessionFlags.developerInstructions).toContain("quote, restate or summarize it")
+  expect(guardedSessionFlags.developerInstructions).toContain("Ticket | Périmètre | Prérequis")
   expect(guardedSessionFlags.developerInstructions).toContain("PROJECT ROOT")
   expect(guardedSessionFlags.developerInstructions).toContain("Ask one question at a time")
   expect(guardedSessionFlags.developerInstructions).toContain("independently verifiable outcomes")
@@ -221,12 +223,24 @@ test("v2 uses a visible v1 only for provisioning and preserves the user's worktr
     model: v1.model,
     approvalPolicy: "never",
     sandboxPolicy: { type: "readOnly", networkAccess: false },
+    collaborationMode: {
+      mode: "default",
+      settings: {
+        model: v1.model,
+        reasoning_effort: parent.reasoningEffort,
+        developer_instructions: rootTurnInstructions,
+      },
+    },
   })
+  for (const rule of ["subagent_notification is never", "without any text", "Aucun"])
+    expect(rootTurnInstructions).toContain(rule)
   expect(turns[1]).toMatchObject({
     threadId: agent.id,
     model: userModel,
     sandboxPolicy: { type: "workspaceWrite", networkAccess: false },
   })
+  // Worker turns keep their own settings, never the root's coordination instructions.
+  expect(turns[1]).not.toHaveProperty("collaborationMode")
   expect(turns[2]).toMatchObject({ threadId: agent.id, model: "chosen", effort: "high" })
 })
 

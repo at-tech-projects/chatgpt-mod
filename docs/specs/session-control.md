@@ -66,7 +66,9 @@ La réservation laisse accessibles des opérations qui modifient la session, not
 
 ### Coordination ordinaire
 
-Après accord sur ce mode, ouvrir `const jobs = yield* openAgentJobs(scope)` puis appeler `yield* jobs.spawnAgent(requestId)`. Une réservation locale ordinaire est compatible avec cette opération. Le SDK utilise `sessions.requestAgent(parentId)`, qui démarre un tour visible et potentiellement facturable. La consigne demande de créer un seul enfant sans recopier le contexte et de lui faire répondre `READY`. Le modèle du parent conserve l’accès à son contexte et aux outils autorisés.
+Après accord sur ce mode, ouvrir `const jobs = yield* openAgentJobs(scope)` puis appeler `yield* jobs.spawnAgent(requestId)`. Une réservation locale ordinaire est compatible avec cette opération. Le SDK utilise `sessions.requestAgent(parentId)`, qui démarre un tour visible et potentiellement facturable. La consigne demande de créer un seul enfant sans recopier le contexte et de lui faire répondre `READY`. Elle interdit aussi de répondre aux notifications des enfants, de les citer ou de les résumer, et demande un tour sans texte. Le modèle du parent conserve l’accès à son contexte et aux outils autorisés.
+
+`AGENT_PROVISION_PROMPT` contient le texte actuel de cette consigne. `PREVIOUS_AGENT_PROVISION_PROMPTS` liste les textes antérieurs. Le SDK et l’hôte les reconnaissent encore dans l’historique pour valider un reçu, sans jamais les envoyer. Le [test du refus](../../packages/sdk/test/agents/agent-refusal.test.ts) protège cette compatibilité.
 
 Le [contrôle de création](../../packages/sdk/src/agents/agent-provision.ts) attend au plus 60 secondes la trace complète du tour exact et la disponibilité des fils. Il exige un tour terminé, la consigne attendue et un unique appel `spawnAgent` réussi du parent vers un destinataire. Une commande supplémentaire invalide la preuve. Ce contrôle ne vérifie ni le texte transmis par le modèle à l’enfant ni sa réponse `READY`. Il intervient après le tour et ne peut ni empêcher ni annuler une action du modèle. Le plugin envoie son objectif métier ensuite, par un appel séparé à `jobs.dispatch`.
 

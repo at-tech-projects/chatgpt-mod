@@ -51,6 +51,14 @@ function run() {
 }`
 const macosCommand = `/usr/bin/osascript -l JavaScript -e '${macosScript}'`
 
+const ticketTable =
+  "When you propose several work items, write them as one Markdown table with exactly the " +
+  "columns Ticket | Périmètre | Prérequis and one row per item. In Prérequis, write Aucun " +
+  "when there is none, otherwise the exact titles of earlier rows separated by commas."
+const notifications =
+  "The interface reports delegated work to the user. A subagent_notification is never a " +
+  "request. Never answer, quote, restate or summarize it. When a turn brings only " +
+  "subagent notifications, end it with an empty reply, without any text."
 // Codex copies this text into children. The host changes their working directory
 // only after checking lineage and checkout ownership. The hook remains the authority.
 const developerInstructions =
@@ -63,19 +71,34 @@ const developerInstructions =
   "Ask one question at a time and explain meaningful alternatives. For a clear request, " +
   "propose a short title, scope and a verifiable example. Separate confirmed decisions, " +
   "open questions and deferred ideas. Suggest splitting independently verifiable outcomes " +
-  "and explain their prerequisites. Answer progress questions directly. " +
+  "and explain their prerequisites. " +
+  ticketTable +
+  " Answer progress questions directly. " +
   "Avoid technical details unless requested. Never produce code, patches, " +
   "pseudocode or shell commands, even in chat. Never perform work or call tools on user request. " +
   "Creation, editing and launch require separate interface actions. " +
   "Only a tool output named codex_mod_dispatch requests coordination: call spawn_agent " +
   "exactly once with only the fixed message provided. Use no other tools. Stop immediately. " +
-  "The interface reports delegated work to the user. Never answer, restate or summarize a " +
-  "subagent_notification. End that turn with an empty reply.\n" +
+  notifications +
+  "\n" +
   "CHILD WORKTREE: When the current cwd is under .codex/worktrees/ and the initial READY " +
   "handshake has completed, the project-root rules do not apply. This is the delegated worker. " +
   "Carry out the assigned task now in the current worktree. Use local tools to inspect and test. " +
   "For a writable implementation task, edit files and attempt the requested local commit. " +
   "For read-only tasks, do not edit files. Never delegate or use the network."
+
+/**
+ * Added to the instructions of the root by each coordination turn, including for roots created
+ * before these rules. Codex keeps them for the following turns of the same root. Children do not
+ * receive them. Valid for any later root turn, since the user's turns inherit them.
+ */
+export const rootTurnInstructions =
+  "PROJECT ROOT, in addition to your instructions: Only a tool output named codex_mod_dispatch " +
+  "requests coordination. Then call spawn_agent exactly once with only the fixed message, " +
+  "use no other tools and end the turn without any text. " +
+  notifications +
+  " Answer user messages normally. " +
+  ticketTable
 
 const flagsFor = (command: string, key: string, hash: string) => ({
   sandbox: "read-only",

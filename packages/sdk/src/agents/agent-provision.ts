@@ -3,8 +3,12 @@ import { Effect, Schedule, Schema } from "effect"
 
 import { defineStore, type StorageClient } from "../persistence/storage.ts"
 import { findSessionTurn, provisional } from "../sessions/active-turn.ts"
+import {
+  AGENT_PROVISION_PROMPT,
+  PREVIOUS_AGENT_PROVISION_PROMPTS,
+} from "../sessions/provision-prompt.ts"
 import { provisionRoute } from "../sessions/session-protection.ts"
-import { AGENT_PROVISION_PROMPT, type Sessions, type SessionTurn } from "../sessions/sessions.ts"
+import type { Sessions, SessionTurn } from "../sessions/sessions.ts"
 import { rootAgentScope } from "./agent-queries.ts"
 import { type AgentScope, Id, issue, readyPair, verifyAgent } from "./agent-scope.ts"
 
@@ -14,16 +18,18 @@ const Receipt = Schema.Union([
   Schema.TaggedStruct("Native", { parentId: Id, childId: Schema.NullOr(Id) }),
 ])
 
-// Only history may contain the older prompt. Never send it to the guarded route.
-const legacyPrompt =
+// Only history may contain the older prompts. Never send them to the guarded route.
+const recognizedPrompts = new Set([
+  AGENT_PROVISION_PROMPT,
+  ...PREVIOUS_AGENT_PROVISION_PROMPTS,
   'Call spawn_agent exactly once to create exactly one child with agent_type "default". Omit fork_context. ' +
-  'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
-  "Use no other tools. End your turn immediately after creation. Do not wait for the child."
+    'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
+    "Use no other tools. End your turn immediately after creation. Do not wait for the child.",
+])
 
 const matchesDispatch = (input: SessionTurn["items"][number], guarded: boolean) =>
   (guarded && input.kind === "agent-dispatch") ||
-  (input.kind === "user-message" &&
-    (input.text === AGENT_PROVISION_PROMPT || input.text === legacyPrompt))
+  (input.kind === "user-message" && recognizedPrompts.has(input.text))
 
 // A failed dispatch is definitive only when the full turn has no sign of a child.
 // Unlike a creation, any agent activity makes the refusal ambiguous.

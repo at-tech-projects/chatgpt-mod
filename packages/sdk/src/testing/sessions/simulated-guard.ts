@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
-import { AGENT_PROVISION_PROMPT, SessionError, type Sessions } from "../../sessions/sessions.ts"
+import { AGENT_PROVISION_PROMPT } from "../../sessions/provision-prompt.ts"
+import { SessionError, type Sessions } from "../../sessions/sessions.ts"
 import { WorktreeRequest, type Worktrees } from "../../worktrees/worktrees.ts"
 import type { State } from "./simulated-state.ts"
 

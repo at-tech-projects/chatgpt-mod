@@ -203,11 +203,6 @@ type Action<A> = Effect.Effect<A, SessionError>
 type ThreadRead = { readonly includeTurns?: boolean }
 type ThreadLoad = SessionOptions & { readonly excludeTurns?: boolean }
 
-export const AGENT_PROVISION_PROMPT =
-  'Call spawn_agent exactly once to create exactly one child. Pass only the "message" field. Omit fork_context and all optional arguments. ' +
-  'Give the child this exact message: "Reply READY only. Do not use any tools or do any work." ' +
-  "Use no other tools. End your turn immediately after creation. Do not wait for the child."
-
 /** Explicit thread and turn ids, independent of the visible chat. */
 export class Sessions extends Context.Service<
   Sessions,

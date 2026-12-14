@@ -1,4 +1,9 @@
-import { AGENT_PROVISION_PROMPT, type AppServer, AppServerError } from "@chatgpt-mod/sdk"
+import {
+  AGENT_PROVISION_PROMPT,
+  type AppServer,
+  AppServerError,
+  PREVIOUS_AGENT_PROVISION_PROMPTS,
+} from "@chatgpt-mod/sdk"
 import { Effect, Schema } from "effect"
 
 import { Id } from "./protocol.ts"
@@ -19,9 +24,14 @@ const work = new Set([
 ])
 
 const targeted = Schema.is(Schema.Struct({ threadId: Id }))
+// An older plugin build can still send the previous fixed text. Keep it free of rewrites too.
 const provisioning = Schema.is(
   Schema.Struct({
-    input: Schema.Tuple([Schema.Struct({ text: Schema.Literal(AGENT_PROVISION_PROMPT) })]),
+    input: Schema.Tuple([
+      Schema.Struct({
+        text: Schema.Literals([AGENT_PROVISION_PROMPT, ...PREVIOUS_AGENT_PROVISION_PROMPTS]),
+      }),
+    ]),
   }),
 )
 
