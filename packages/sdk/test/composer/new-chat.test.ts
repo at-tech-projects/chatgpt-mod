@@ -67,3 +67,31 @@ test("the test composer holds new-chat sends exclusively until the plugin unload
   expect(draft.get()).toBe(text)
   expect(sent).toHaveLength(3)
 })
+
+test("accepted submissions only clear the original text", async () => {
+  const pending = Promise.withResolvers<boolean>()
+  const core = testCore()
+  const { close } = await core.start(
+    definePlugin({
+      id: "draft-preservation",
+      inject: [Composer],
+      config: Schema.Struct({}),
+      setup: () =>
+        Effect.gen(function* () {
+          yield* (yield* Composer).claimNewChat(() => Effect.promise(() => pending.promise))
+        }),
+    }),
+  )
+  try {
+    core.composer.draft.set("Initial message")
+    const sent = core.composer.sendNewChat()
+    core.composer.draft.set("Another draft")
+    pending.resolve(true)
+    expect(await sent).toBe(true)
+    expect(core.composer.draft.get()).toBe("Another draft")
+  } finally {
+    pending.resolve(false)
+    await close()
+    core.dispose()
+  }
+})

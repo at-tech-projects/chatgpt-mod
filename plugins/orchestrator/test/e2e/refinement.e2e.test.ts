@@ -49,7 +49,7 @@ test("a single root question offers no conversion and never prefills a need", as
     ui.core.composer.draft.set("Faciliter les exports")
     await ui.core.composer.sendNewChat()
     const root = callAt(sim, 0)
-    expect(root.text).toContain("une seule question")
+    expect(root.text).toBe("Faciliter les exports\n\nSuivi du projet\nAucun ticket chargé.")
     await ui.finish(root.threadId, "**Quel format souhaitez-vous exporter ?**")
     const actions = within(required(ui.core.anchor(Anchors.Composer.Above.id)))
     await click(actions.getByRole("button", { name: "Déplier le pilotage" }))

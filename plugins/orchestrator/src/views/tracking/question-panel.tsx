@@ -3,6 +3,7 @@ import { useState } from "react"
 
 import type { Target } from "../../agent/target.ts"
 import { keepScope, type AgentQuestion } from "../../tracking/board.ts"
+import { Markdown } from "../markdown.tsx"
 import { blockReason, type Item, type PanelProps } from "../model.ts"
 import { ErrorMessage, line, secondary, stack } from "../presentation.tsx"
 import { useTicketActions, wrapButton } from "./actions.tsx"
@@ -83,7 +84,7 @@ const Exchange = ({ dialogue = [] }: AgentQuestion) => (
           {prompt}
         </div>
         <span style={{ ...secondary, marginBlockStart: 6 }}>Agent</span>
-        <div style={text}>{reply}</div>
+        <Markdown text={reply} />
       </div>
     ))}
   </div>

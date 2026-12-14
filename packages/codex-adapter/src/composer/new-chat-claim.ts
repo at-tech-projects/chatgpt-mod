@@ -44,10 +44,12 @@ const readNewChatDraft = (
 ) => {
   const editor = root.querySelector<HTMLElement>(screen.editor)
   if (editor === null) return null
+  const text = editing.read(editor)
   return {
-    submission: { text: editing.read(editor), ...screen.target(root) },
+    submission: { text, ...screen.target(root) },
     clear: () => {
-      if (editor.isConnected) editing.write(doc, editor, "", "replace")
+      if (editor.isConnected && screen.root(doc) === root && editing.read(editor) === text)
+        editing.write(doc, editor, "", "replace")
     },
   }
 }

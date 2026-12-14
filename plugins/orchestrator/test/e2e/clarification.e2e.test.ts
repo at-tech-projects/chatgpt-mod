@@ -89,6 +89,8 @@ test("a question cannot be approved, discussion and the resumed mission use only
     expect(agent.textContent).toContain("Sept jours.")
     sim.server.unload(child)
     await respond(agent, "Sept jours en local")
+    expect(agent.textContent).toContain("Réponse enregistrée")
+    expect(agent.textContent).toContain("Sept jours en local")
     expect(callAt(sim, 3).threadId).toBe(child)
     expect(callAt(sim, 3).text).toContain("Sept jours en local")
     expect(ui.core.composer.draft.get()).toBe(draft)
@@ -146,7 +148,8 @@ test("open questions stop automatic approval even after reload and repeated answ
       await current.finish(child, i < 5 ? question : spec)
     })
     expect(sim.server.turns).toHaveLength(6)
-    await current.press("Demander une correction")
+    await current.press("Relire la spécification")
+    await click(button(within(document.body).getByRole("dialog"), "Demander une correction"))
     const dialog = within(document.body).getByRole("dialog")
     fireEvent.change(within(dialog).getByLabelText("Correction demandée"), {
       target: { value: "Ajuster le critère" },

@@ -2,7 +2,7 @@ import { lastPublicTurnMessage, Sessions, useService, useSessionEvent } from "@c
 import { Effect } from "effect"
 import { useEffect, useState } from "react"
 
-import { isQuestion } from "./guidance.ts"
+import { proposedNeed } from "./guidance.ts"
 
 // Re-read the latest full turn on entry and completion. Notifications can omit the items.
 export const useReply = (chatId: string) => {
@@ -29,7 +29,7 @@ export const useReply = (chatId: string) => {
           )
             return ""
           const text = lastPublicTurnMessage(turn)?.text.trim() ?? ""
-          return isQuestion(text) ? "" : text
+          return proposedNeed(text) ? text : ""
         }),
         Effect.orElseSucceed(() => ""),
         Effect.map(setReply),

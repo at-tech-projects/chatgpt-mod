@@ -16,7 +16,14 @@ interface AgentProps extends BoardProps {
   readonly onReturn: () => void
 }
 
-const attemptState = ({ active, proof, stopping, pending }: ReturnType<typeof focusedAttempt>) => {
+const attemptState = ({
+  active,
+  proof,
+  stopping,
+  pending,
+  acknowledged,
+}: ReturnType<typeof focusedAttempt>) => {
+  if (acknowledged) return "Réponse enregistrée"
   if (pending) return "Question en attente"
   if (active) return "En cours"
   if (proof) return stateLabel[proof.step.state]
@@ -152,6 +159,18 @@ export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
         )}
         {active && <ErrorMessage error={ticketWarning(active)} />}
         {(active ?? pending) && <ErrorMessage error={view.error} />}
+        {attemptView.acknowledged && (
+          <div style={stack}>
+            <strong>Décision transmise à la mission</strong>
+            <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {attemptView.acknowledged.answer}
+            </div>
+            <span style={secondary}>
+              Ce passage est clos. Retrouvez la suite dans le suivi du ticket.
+            </span>
+            <Button onClick={onReturn}>Voir la suite dans Suivi</Button>
+          </div>
+        )}
         {pending && <QuestionPanel board={board} view={view} {...pending} inAgent />}
         <Activity attemptView={attemptView} live={live} focus={focus} />
       </div>

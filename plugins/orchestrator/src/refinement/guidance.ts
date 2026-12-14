@@ -15,7 +15,27 @@ export const isQuestion = (text: string) => {
   )
 }
 
+// Only an explicit proposal can accompany a closing question. Keep it in the
+// editable sheet, without offering one-click conversion of a question.
+const proposalCue = /(?:\b(?:propose|proposition|ticket|critères?|périmètre)\b|^#{1,4}\s)/imu
+const criteriaSection =
+  /^(?:[#*_ ]*)(?:critères?(?: d[’']acceptation)?|exemples? de validation|acceptance criteria|pour vérifier|tests? à prévoir)\b/imu
+export const proposedNeed = (text: string) => {
+  if (!isQuestion(text)) return text
+  if (!proposalCue.test(text) || !text.includes("\n")) return ""
+  const body = text
+    .replace(/(?:^|[.!]\s+|\n+)[^.!?？\n]*[?？][*_\s]*$/u, (match) =>
+      match.startsWith(".") ? "." : "",
+    )
+    .trim()
+  return body !== text && !isQuestion(body) && /\n/u.test(body) ? body : ""
+}
+
 const candidates = (text: string) => {
+  // Examples and acceptance checks do not represent independently usable features.
+  const criteria = text.search(criteriaSection)
+  if (criteria >= 0) return []
+  if (/(?:pour vérifier|pour tester|critères? d[’']acceptation)/iu.test(text)) return []
   const lines = text
     .split("\n")
     .map((line) => line.trim())

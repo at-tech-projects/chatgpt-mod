@@ -185,3 +185,39 @@ test("the side panel follows the new chat when tabs are unavailable", async () =
     await close()
   }
 })
+
+test("a folder-only thread resolves its project before the board binds the tracker", async () => {
+  let refreshed = false
+  let reads = 0
+  const core = testCore({
+    sessions: {
+      read: (id) =>
+        Effect.sync(() => {
+          reads++
+          // The sidebar learns the project when the chat appears, before openBatch reads again.
+          return child(id, {
+            parentThreadId: null,
+            projectId: refreshed || reads > 1 ? "stable" : null,
+          })
+        }),
+      protection: (id) => Effect.succeed(receipt(id)),
+      requireDelegation: () => Effect.void,
+    },
+  })
+  core.workspace.refresh = Effect.sync(() => {
+    refreshed = true
+  })
+  const host = await core.start(plugin)
+  try {
+    core.showChat("A")
+    const header = required(core.anchor(Anchors.Window.TitleBar.id))
+    await click(button(header, "Orchestrator"))
+    const tab = required(core.tabs.tab(ticket))
+    expect(refreshed).toBe(true)
+    expect(tab.textContent).not.toContain("Le projet de la conversation a changé")
+    expect(tab.textContent).toContain("Ajoutez un ticket")
+  } finally {
+    await host.close()
+    core.dispose()
+  }
+})

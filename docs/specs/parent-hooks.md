@@ -2,6 +2,8 @@
 
 Essai Windows du 12 décembre 2026 avec Bun 1.4.4. Vérifié sur le CLI autonome officiel `0.175.0` et sur le CLI `0.177.1` du paquet Store `26.1209.2770.0`. Le hook par fil a été porté sur macOS le 13 décembre, voir [l’essai sur macOS](#essai-sur-macos).
 
+Les consignes de coordination demandent à la racine d’explorer une idée vague avec une question à la fois et de distinguer les résultats vérifiables séparément. Ces indications sont fournies à la création du parent. Elles ne sont pas ajoutées au texte de la personne. Elles ne constituent aucune garantie sur la réponse du modèle ni sur les permissions.
+
 ## Contrôle local par conversation
 
 Le [contrat du SDK](plugin-api.md) distingue `blocked`, `guarded` et `protected`. L’[ADR 0028](../adr/0028-controle-local.md) décrit le choix. L’[adaptateur](../../packages/codex-adapter/src/sessions/tool-guard.ts) est activé pour le profil exact `26.1209.22210` quand la fenêtre annonce `Win32` ou `MacIntel`. Chaque plateforme a sa propre garde, choisie par le profil ([ADR 0036](../adr/0036-controle-local-macos.md)). Une version ou plateforme inconnue n’expose pas les opérations facultatives. La fonction est expérimentale. Le contrôle strict reste indisponible sur le moteur officiel.

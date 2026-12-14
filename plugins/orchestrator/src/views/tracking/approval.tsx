@@ -32,7 +32,36 @@ const OpenReview = ({ disabled, onOpen }: { disabled: boolean; onOpen: () => voi
     Relire la spécification
   </Button>
 )
-export const ReviewApproval = (props: ControlsProps & { disabled: boolean }) => {
+interface ReviewActionsProps {
+  disabled: boolean
+  confirm: () => void
+  close: () => void
+  correct: () => void
+}
+const ReviewActions = ({ disabled, confirm, close, correct }: ReviewActionsProps) => (
+  <div style={line}>
+    <Button variant="ghost" onClick={close}>
+      Fermer
+    </Button>
+    <Button
+      variant="soft"
+      disabled={disabled}
+      onClick={() => {
+        close()
+        correct()
+      }}
+    >
+      Demander une correction
+    </Button>
+    <Button variant="solid" color="primary" disabled={disabled} onClick={confirm}>
+      Valider
+    </Button>
+  </div>
+)
+
+export const ReviewApproval = (
+  props: ControlsProps & { disabled: boolean; correct: () => void },
+) => {
   const { board, view, ticket, progress, disabled } = props
   const [open, setOpen] = useState(false)
   const spec = progress.steps.find(
@@ -61,19 +90,14 @@ export const ReviewApproval = (props: ControlsProps & { disabled: boolean }) => 
       >
         <div style={stack}>
           <Preview text={spec.proof?.text ?? spec.evidence} />
-          <div style={line}>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setOpen(false)
-              }}
-            >
-              Fermer
-            </Button>
-            <Button variant="solid" color="primary" disabled={disabled} onClick={confirm}>
-              Valider
-            </Button>
-          </div>
+          <ReviewActions
+            disabled={disabled}
+            confirm={confirm}
+            close={() => {
+              setOpen(false)
+            }}
+            correct={props.correct}
+          />
         </div>
       </Dialog>
     </>

@@ -2,7 +2,7 @@ import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { Button, cssVar, Dialog } from "@chatgpt-mod/ui"
 
 import { Refinement, ScopeChanges } from "../../refinement/dialog.tsx"
-import { outcomes } from "../../refinement/guidance.ts"
+import { outcomes, proposedNeed, isQuestion } from "../../refinement/guidance.ts"
 import { type Item, type PanelProps, ticketLabel } from "../model.ts"
 import { between, line } from "../presentation.tsx"
 import { destination, Editor, useTicketDialog } from "./editor.tsx"
@@ -61,14 +61,17 @@ const DraftDialog = ({ board, view, draft, close }: DialogProps) => {
 
 const divider = "1px solid " + cssVar("border")
 
+const draftText = (text: string) => (isQuestion(text) ? "" : text)
 const DraftActions = ({
   board,
   view,
   current,
-  reply,
+  reply: original,
   show,
 }: ActionsProps & { show: (draft: Draft) => void }) => {
   const ticket = current?.ticket
+  const seed = proposedNeed(original)
+  const reply = draftText(original)
   if (view.protectedSession?.status !== "guarded") return null
   return (
     <div role="group" aria-label="Rédaction de tickets" style={{ ...line, gap: 4 }}>
@@ -87,9 +90,9 @@ const DraftActions = ({
       <Refinement
         board={board}
         view={view}
-        seed={reply}
-        origin={reply ? "Réponse de la racine" : "Saisie personnelle"}
-        label={outcomes(reply).length > 1 ? "Découpage conseillé" : "Affiner un besoin"}
+        seed={seed}
+        origin={seed ? "Réponse de la racine" : "Saisie personnelle"}
+        label={outcomes(seed).length > 1 ? "Découpage conseillé" : "Affiner un besoin"}
       />
       {reply && ticket?.state === "open" && ticket.version !== "" && (
         <Button

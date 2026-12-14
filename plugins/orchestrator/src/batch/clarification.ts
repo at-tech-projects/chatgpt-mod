@@ -40,7 +40,18 @@ const project = (run: Run, task: WorkflowTask): AgentQuestion[] => {
 }
 export const questionsOf = (run: Run) => {
   const questions = run.flow.tasks.flatMap((task) => project(run, task))
-  return questions.length > 0 ? { questions } : {}
+  const answers = run.flow.events.flatMap((event) =>
+    event.type === "answer"
+      ? [
+          {
+            jobId: [run.flow.runId, event.taskId, event.attempt].join("/"),
+            agentId: event.assignee,
+            answer: event.answer,
+          },
+        ]
+      : [],
+  )
+  return { ...(questions.length > 0 && { questions }), ...(answers.length > 0 && { answers }) }
 }
 
 const questionProof = (ctx: Context, run: Run, task: WorkflowTask, target: Target) =>

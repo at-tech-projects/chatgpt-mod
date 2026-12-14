@@ -16,6 +16,8 @@ Même si vous écrivez « D’accord pour le CSV » dans la discussion, la missi
 
 Dans la carte de la question ou dans la vue de l’agent, saisissez votre choix dans **Réponse**, puis choisissez **Répondre**. Donnez une consigne compréhensible sans relire la discussion, par exemple « Exporter en CSV avec une ligne d’en-tête ».
 
+Dans la vue de l’agent, **Réponse enregistrée** confirme que le choix est conservé. **Voir la suite dans Suivi** permet de vérifier le passage suivant. L’enregistrement ne garantit pas que la mission a déjà repris.
+
 Le journal conserve la question et votre décision. Les agents qui interviennent ensuite sur ce ticket pendant le même cycle reçoivent ce choix. La mission peut reprendre pour un nouveau passage. Cette précision ne consomme pas de correction. Si la question portait sur la spécification, vous devrez encore relire et valider la proposition.
 
 ## Si le périmètre change

@@ -194,15 +194,18 @@ export const useTicketActions = (props: ControlsProps) => {
   return { run, dialog, disabled }
 }
 
+const canRestore = (props: ControlsProps, actions: readonly TicketAction[]) =>
+  props.view.worktreesAvailable === false &&
+  !actions.includes("start") &&
+  actionBlock(props, "start") === ""
 export const Controls = (props: ControlsProps) => {
   const { ticket } = props
   const { run, dialog, disabled } = useTicketActions(props)
   const actions = available(props)
+  if (props.view.launching?.includes(ticket.id) === true)
+    return <span role="status">Lancement en cours…</span>
   if (actions.length === 0) return null
-  const restore =
-    props.view.worktreesAvailable === false &&
-    !actions.includes("start") &&
-    actionBlock(props, "start") === ""
+  const restore = canRestore(props, actions)
   const buttons: readonly TicketAction[] = restore ? ["start", ...actions] : actions
   return (
     <div
@@ -217,6 +220,9 @@ export const Controls = (props: ControlsProps) => {
               key={JSON.stringify([ticket.id, ticket.version, props.progress.revision])}
               {...props}
               disabled={disabled(action)}
+              correct={() => {
+                run("correct")
+              }}
             />
           )
         const primary = ["start", "approve", "resume"].includes(action)

@@ -49,12 +49,15 @@ const editDom = (doc: Document, editor: HTMLElement, text: string, mode: "replac
  * with the native editing command. The command is deprecated but it is the only input path the
  * page's editor and its undo history both understand.
  */
-const typeText = (doc: Document, text: string) =>
+const typeText = (doc: Document, text: string) => {
+  const operation = text === "" ? "delete" : "insertText"
   // oxlint-disable-next-line typescript/no-deprecated
-  typeof doc.execCommand === "function" && doc.execCommand("insertText", false, text)
+  return typeof doc.execCommand === "function" && doc.execCommand(operation, false, text)
+}
 
 /** Writes into one editor as the user would, falling back to a DOM edit the editor re-reads. */
 const write = (doc: Document, editor: HTMLElement, text: string, mode: "replace" | "insert") => {
+  if (text === "" && mode === "insert") return
   select(doc, editor, mode)
   if (!typeText(doc, text)) editDom(doc, editor, text, mode)
 }

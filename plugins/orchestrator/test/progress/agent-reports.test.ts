@@ -243,7 +243,9 @@ test("keeping the current scope carries the explicit decision into the next atte
   const restored = Effect.runSync(restore(3, [], entry(resumed)))
   const next = task(restored, "spec")
   expect(next).toMatchObject({ status: "running", attempt: 2, clarifications: 1 })
-  expect(questionsOf(restored)).toEqual({})
+  expect(questionsOf(restored)).toEqual({
+    answers: [{ agentId: "analyst", jobId: "ticket/spec/1", answer: keepScope }],
+  })
   const instructions = prompt(restored, next)
   expect(instructions).toContain(change.question)
   expect(instructions).toContain(keepScope)

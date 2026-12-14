@@ -1,6 +1,6 @@
 # Affiner un besoin avant de créer des tickets
 
-Ouvrez **Suivi → Affiner un besoin** dans la conversation du projet. Vous pouvez aussi déplier le pilotage d’une conversation encadrée. Une question de la conversation principale reste une question. Une proposition peut préremplir la fiche ou l’éditeur. Aucun texte ne crée de ticket, ne remplace une décision et ne lance de travail à lui seul.
+Ouvrez **Suivi → Affiner un besoin** dans la conversation du projet. Vous pouvez aussi déplier le pilotage d’une conversation encadrée. Une question de la conversation principale reste une question. Une proposition peut préremplir la fiche ou l’éditeur. Si la dernière proposition comprend plusieurs lignes et se termine par une demande de confirmation, ouvrez **Affiner un besoin** dans le suivi ou dans le pilotage. Quand la proposition est reconnue, vous y retrouvez son contenu sans la question finale. Vérifiez le texte retenu avant d’enregistrer. Aucun texte ne crée de ticket, ne remplace une décision et ne lance de travail à lui seul.
 
 ## Partir d’une idée ou d’un ticket
 
@@ -35,7 +35,7 @@ Après confirmation, la fiche conserve la proposition de départ. Le ticket cont
 
 ## Découper plusieurs résultats
 
-Si vous pouvez vérifier séparément plusieurs résultats, écrivez-les sous forme de liste dans **Besoin** ou **Résultat attendu**. Par exemple, vous pouvez distinguer l’import de contacts, la recherche et l’export CSV. La suggestion **Découpage conseillé** se fonde sur la forme du texte. Vérifiez qu’il s’agit bien de résultats indépendants.
+Si vous pouvez vérifier séparément plusieurs résultats, écrivez-les sous forme de liste dans **Besoin** ou **Résultat attendu**. Par exemple, vous pouvez distinguer l’import de contacts, la recherche et l’export CSV. La suggestion **Découpage conseillé** se fonde sur la forme du texte. Une section de critères d’acceptation identifiée comme telle ne déclenche pas de suggestion de découpage. Vérifiez qu’il s’agit bien de résultats indépendants.
 
 1. Choisissez **Examiner le découpage**, ou **Découper en tickets** pour préparer les résultats vous-même.
 2. Corrigez chaque titre et description. Les rubriques communes peuvent être reprises dans chaque description. Décochez les résultats à garder pour plus tard.

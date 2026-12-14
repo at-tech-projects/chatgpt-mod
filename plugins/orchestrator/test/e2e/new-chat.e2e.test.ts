@@ -308,3 +308,45 @@ test("without a local guard the switch stays off and Codex keeps its own send", 
     await ui.close()
   }
 })
+
+test.each([
+  [
+    "Je te propose un ticket **Recherche**. Pour vérifier le résultat :\n- Saisir cafe retrouve Café.\n- Effacer la saisie restitue tout.\n\nÇa te convient ?",
+    false,
+  ],
+  [
+    "## Recherche\n\n**Critères d’acceptation**\n- Saisir cafe retrouve Café.\n- Effacer la saisie restitue tout.",
+    true,
+  ],
+] as const)(
+  "a single proposal reaches both refinement entry points without splitting its checks · %s",
+  async (reply, ready) => {
+    const sim = createCodexSimulator({ allowGuardedSession: true })
+    const ui = await newChat(sim)
+    try {
+      await click(ui.toggle())
+      ui.core.composer.draft.set("Retrouver une note")
+      expect(await ui.core.composer.sendNewChat()).toBe(true)
+      await ui.finish(callAt(sim, 0).threadId, reply)
+      const actions = within(required(ui.core.anchor(Anchors.Composer.Above.id)))
+      await click(actions.getByRole("button", { name: "Déplier le pilotage" }))
+      expect(actions.queryByRole("button", { name: "Créer depuis la réponse" }) !== null).toBe(
+        ready,
+      )
+      const panel = within(required(ui.core.tabs.tab("orchestrator/ticket")))
+      const check = async (node: HTMLElement) => {
+        await click(node)
+        const dialog = within(within(document.body).getByRole("dialog"))
+        const idea = await dialog.findByLabelText("Besoin")
+        expect(idea).toHaveProperty("value", reply.split("\n\nÇa")[0])
+        expect(dialog.queryByText(/Découpage conseillé/u)).toBeNull()
+        await click(dialog.getByRole("button", { name: "Close" }))
+      }
+      await check(await panel.findByRole("button", { name: "Affiner un besoin" }))
+      await check(await actions.findByRole("button", { name: "Affiner un besoin" }))
+      expect(sim.server.created).toHaveLength(1)
+    } finally {
+      await ui.close()
+    }
+  },
+)

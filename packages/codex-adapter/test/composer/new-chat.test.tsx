@@ -192,3 +192,23 @@ test("the new-chat screen opens a created chat, only from its own route and whil
   )
   expect(route.calls).toEqual(["/local/" + to])
 })
+
+test("late acceptance keeps changes typed while the new chat is starting", async () => {
+  const screen = newChatScreen()
+  const pending = Promise.withResolvers<boolean>()
+  const probe = holder(() => Effect.promise(() => pending.promise))
+  const { close } = await start(VERIFIED, probe.plugin)
+  try {
+    screen.send.click()
+    expect(probe.sent).toHaveLength(1)
+    screen.editor.textContent = "A second thought"
+    await act(async () => {
+      pending.resolve(true)
+      await pending.promise
+    })
+    expect(text(screen.editor)).toBe("A second thought")
+  } finally {
+    pending.resolve(false)
+    await close()
+  }
+})

@@ -14,12 +14,11 @@ import {
 import { Effect, type Scope } from "effect"
 
 import { projectReader } from "../project/catalog.ts"
-import { refinementControls } from "../refinement/convert.ts"
-import { approvalKey, type Board, hasAssignment } from "./board.ts"
-import { edits, stateFor, dataSource, type State, type Prefs } from "./data.ts"
+import { hasAssignment } from "./board.ts"
+import { controls } from "./controls.ts"
+import { stateFor, dataSource, type State } from "./data.ts"
 import { localGuard } from "./local-guard.ts"
 import { monitor } from "./monitor.ts"
-import { recoverLinks } from "./pending.ts"
 import { projectPreferences } from "./preferences.ts"
 
 type Services =
@@ -175,89 +174,3 @@ const insertSummary = (
     if (!(yield* composer.insert((composer.draft.get() ? "\n" : "") + text)))
       return yield* Effect.fail("Brouillon indisponible.")
   })
-interface Controls {
-  state: State
-  data: ReturnType<typeof dataSource>
-  prefs: Prefs
-  monitorState: ReturnType<typeof monitor>
-  load: Command
-  changed: () => void
-  protect: Command
-  insert: (text: string) => Command
-}
-
-const recover =
-  (
-    state: State,
-    data: Controls["data"],
-    load: Command,
-    changed: () => void,
-  ): NonNullable<Board["resolveSave"]> =>
-  (ticket) => {
-    state.run(
-      data.check.pipe(
-        Effect.andThen(recoverLinks(data.reader.db, state.view.get(), ticket)),
-        Effect.andThen(load),
-        Effect.tap(() => Effect.sync(changed)),
-      ),
-    )
-  }
-const policies = ({ view, patch }: State): Pick<Board, "setApproval"> => ({
-  setApproval: (ticket, choice) => {
-    const current = view.get()
-    if (current.busy || !current.tickets.includes(ticket)) return
-    const approvals = new Map(current.approvals)
-    const key = approvalKey(current.source, ticket)
-    if (choice === null) approvals.delete(key)
-    else approvals.set(key, choice)
-    patch({ approvals })
-  },
-})
-const controls = (input: Controls): Board => {
-  const { state, data, prefs, monitorState, load, changed, protect, insert } = input
-  const { view, patch, run } = state
-  const execute = (...args: Parameters<typeof monitorState.action>) => {
-    run(
-      data.check.pipe(
-        Effect.andThen(monitorState.action(...args)),
-        Effect.andThen(data.library()),
-        Effect.asVoid,
-      ),
-    )
-  }
-  return {
-    view,
-    storage: data.reader.db,
-    resolveSave: recover(state, data, load, changed),
-    select: (selected) => {
-      patch({ selected })
-    },
-    refresh: () => {
-      run(load)
-    },
-    loadMore: () => {
-      run(data.page(true))
-    },
-    ...edits({ state, data, prefs, changed }),
-    ...policies(state),
-    explore: monitorState.explore,
-    ...refinementControls(state, data, changed),
-    protect: () => {
-      run(protect)
-    },
-    startBatch: (ids) => {
-      execute(ids, "start")
-    },
-    act: (id, ...args) => {
-      // Keep the user-confirmed target when the next coordination turn replaces the reply.
-      if (args[0] === "start" && !view.get().busy) patch({ selected: id })
-      execute([id], ...args)
-    },
-    insertNeed: (text) => {
-      run(insert(text))
-    },
-    insertSummary: () => {
-      run(insert(view.get().summary))
-    },
-  }
-}

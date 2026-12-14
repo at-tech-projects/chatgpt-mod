@@ -133,21 +133,28 @@ const focusedQuestion = (view: TrackingView, focus: Target, source: TicketProgre
     : undefined
 }
 
+const acknowledgedAnswer = (source: TicketProgress, focus: Target) =>
+  source.answers?.find((item) => assigned(item, focus))
+const sameStep = (
+  step: { label: string; attempt: number; agentId?: string; jobId?: string },
+  focus: Target,
+) => step.label === focus.phase && step.attempt === focus.attempt && assigned(step, focus)
+const focusTicket = (view: TrackingView, focus: Target) =>
+  view.tickets.find((entry) => entry.id === focus.ticketId && entry.version === focus.ticketVersion)
 export const focusedAttempt = (view: TrackingView, focus: Target) => {
   if (!inContext(view, focus)) return {}
-  const ticket = view.tickets.find((entry) => entry.id === focus.ticketId)
-  if (!ticket || ticket.version !== focus.ticketVersion) return {}
+  const ticket = focusTicket(view, focus)
+  if (!ticket) return {}
   const source = view.progress.find((entry) => entry.id === focus.ticketId)
   if (source?.ticketVersion !== focus.ticketVersion) return {}
   if (source.stopping === true) return { stopping: true }
+  const acknowledged = acknowledgedAnswer(source, focus)
+  if (acknowledged) return { acknowledged }
   const pending = focusedQuestion(view, focus, source)
   if (pending) return { pending: { ...pending, ticket, progress: source } }
   const progress = agentProgress(source, focus.missionId)
   if (!progress) return {}
-  const step = progress.steps.find(
-    (entry) =>
-      entry.label === focus.phase && entry.attempt === focus.attempt && assigned(entry, focus),
-  )
+  const step = progress.steps.find((entry) => sameStep(entry, focus))
   if (!step) return {}
   if (step.state !== "active") return { proof: { progress, step } }
   if (sameAttempt(targetOf(view, focus.chatId, focus.ticketId, focus.missionId), focus))

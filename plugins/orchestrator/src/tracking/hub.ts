@@ -39,8 +39,14 @@ export type Hub = Effect.Success<typeof createHub>
 const locate = (id: string) =>
   Effect.gen(function* () {
     const workspace = yield* Workspace
+    const sessions = yield* Sessions
+    let thread = yield* sessions.read(id)
+    if (thread.projectId === null || thread.projectId === undefined) {
+      // Resolve the new chat after navigation before allocating a project-scoped board.
+      yield* workspace.refresh
+      thread = yield* sessions.read(id)
+    }
     const projects = workspace.projects.get()
-    const thread = yield* (yield* Sessions).read(id)
     const projectId = thread.projectId ?? thread.cwd
     if (thread.id !== id || !projectId.trim()) return yield* Effect.fail("Projet introuvable.")
     const match =

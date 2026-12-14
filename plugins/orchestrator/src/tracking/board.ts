@@ -54,6 +54,7 @@ export interface AgentQuestion {
 }
 
 export interface TicketProgress {
+  readonly answers?: readonly { jobId: string; agentId: string; answer: string }[]
   readonly questions?: readonly AgentQuestion[]
   readonly approval?: ProjectPolicies["approval"]
   readonly contributions?: ReturnType<typeof contributionCount> | undefined
@@ -87,6 +88,7 @@ export const approvalKey = (source: TrackerSource, ticket: TrackerTicket) =>
   JSON.stringify([trackerSourceKey(source), ticket.id, ticket.version])
 export interface TrackingView extends Partial<ProjectPolicies> {
   readonly approvals?: ReadonlyMap<string, ProjectPolicies["approval"]>
+  readonly launching?: readonly string[]
   readonly investigation?: Investigation | null
   readonly library?: Library
   readonly projectId: string
