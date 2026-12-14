@@ -83,15 +83,17 @@ jobs:
             out=$(printf '%s' "$payload" | timeout 40 "$@" 2>&1); code=$?
             echo "$label: exit $code in $(( ($(date +%s%N) - start) / 1000000 )) ms: $(echo "$out" | tr -d '\r' | head -c 200)"
           }
-          for round in 1 2; do
-            h=$(cygpath -w "$(mktemp -d)")
-            base=(env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" PSModulePath="$PSModulePath" USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h")
-            proxies=(HTTP_PROXY=http://127.0.0.1:1 HTTPS_PROXY=http://127.0.0.1:1 ALL_PROXY=http://127.0.0.1:1 NO_PROXY=127.0.0.1)
-            run "minimal, -NonInteractive" "${base[@]}" "$ps" -NoProfile -NonInteractive -Command "$script"
-            run "minimal, CLI arguments" "${base[@]}" "$ps" -NoProfile -Command "$script"
-            run "minimal + proxies, CLI arguments" "${base[@]}" "${proxies[@]}" "$ps" -NoProfile -Command "$script"
-            run "full env + proxies, CLI arguments" env "${proxies[@]}" "$ps" -NoProfile -Command "$script"
+          h=$(cygpath -w "$(mktemp -d)")
+          base=(env -i PATH="$PATH" SystemRoot="$SYSTEMROOT" PSModulePath="$PSModulePath" USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h")
+          candidates="WINDIR PROGRAMFILES PROGRAMDATA ALLUSERSPROFILE PATHEXT PROCESSOR_ARCHITECTURE COMPUTERNAME USERNAME USERDOMAIN SYSTEMDRIVE HOMEDRIVE HOMEPATH PROGRAMW6432 COMMONPROGRAMFILES PUBLIC OS NUMBER_OF_PROCESSORS"
+          all=()
+          run "minimal" "${base[@]}" "$ps" -NoProfile -Command "$script"
+          for name in $candidates; do
+            all+=("$name=${!name}")
+            run "minimal + $name" "${base[@]}" "$name=${!name}" "$ps" -NoProfile -Command "$script"
           done
+          run "minimal + all candidates" "${base[@]}" "${all[@]}" "$ps" -NoProfile -Command "$script"
+          run "full env, fresh profile" env USERPROFILE="$h" HOME="$h" APPDATA="$h" LOCALAPPDATA="$h" TEMP="$h" TMP="$h" "$ps" -NoProfile -Command "$script"
       - name: Diagnose PreToolUse start-up
         if: runner.os == 'Windows'
         continue-on-error: true
