@@ -11,6 +11,7 @@ import {
   prerequisites,
   projectCatalog,
   type Reader,
+  reviewedRevisionOf,
   unmet,
 } from "../project/catalog.ts"
 import { explain, type projectPreferences } from "./preferences.ts"
@@ -22,6 +23,12 @@ export type TicketCheck = (
   tickets: readonly Version[],
   mode?: "reserve" | "settle",
 ) => Effect.Effect<void, string>
+/** Reviewed revisions that the first checkout of a ticket must contain. */
+export type TicketBases = (ticket: Pick<Version, "id">) => Effect.Effect<readonly string[], string>
+
+// The host accepts 16 revisions. Transitive prerequisites are included in case an older
+// ticket started before its own prerequisites were merged.
+const maxBases = 16
 
 const verify = (
   tickets: readonly Version[],
@@ -86,3 +93,30 @@ export const checkTickets = (
         yield* claimTickets(reader.db, source, chatId, library, tickets)
     }).pipe(Effect.mapError(explain))
 }
+
+export const ticketBases =
+  (client: Client, reader: Reader, source: TrackerSource): TicketBases =>
+  (ticket) =>
+    Effect.gen(function* () {
+      const { value: book = emptyCatalog } = yield* reader.db.read(projectCatalog(source))
+      const deps = prerequisites(book, ticket.id)
+      if (deps.length === 0) return []
+      const library = yield* reader.read(source)
+      const latest = yield* client.byIds(deps)
+      const revisions = new Set<string>()
+      for (const id of deps) {
+        const item = latest.find((t) => t.id === id)
+        const revision = item && reviewedRevisionOf(library.history, item)
+        if (revision === undefined)
+          return yield* Effect.fail(
+            "Révision revue introuvable pour le prérequis · " +
+              (item?.title ?? "ticket indisponible"),
+          )
+        revisions.add(revision)
+      }
+      if (revisions.size > maxBases)
+        return yield* Effect.fail(
+          "Plus de 16 prérequis à réunir. Intégrez-en une partie dans la branche de départ, puis relancez.",
+        )
+      return [...revisions]
+    }).pipe(Effect.mapError(explain))

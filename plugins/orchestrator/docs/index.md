@@ -34,6 +34,7 @@ Avec **GitHub Issues**, vérifiez le dépôt avant **Créer sur GitHub** ou **En
 1. Une fois la réponse terminée, vérifiez le titre et [le mode d’approbation](projet.md) dans **Suivi**, puis choisissez **Lancer**. La mention **Lancement en cours…** indique que la demande est prise en charge. Si Codex demande l’accès au dépôt, vérifiez le dossier. **Annuler** laisse le ticket disponible.
 2. Si une [question de l’agent](questions.md) apparaît, choisissez **Je veux en discuter** ou répondez directement. Pour une [demande native de Codex](attentes.md), agissez sur sa carte. Une fois la spécification disponible, choisissez **Relire la spécification** avec le réglage initial. Si un critère manque, choisissez **Demander une correction** directement dans la fenêtre de relecture.
 3. **Valider** autorise le développement, puis les tests et la revue. Le code reste sur une branche locale. Vous pouvez continuer à discuter pendant le cycle. L’étape suivante peut attendre la fin d’une réponse sans que vous ayez à relancer le ticket.
+4. Une fois le ticket **Terminé**, choisissez [Intégrer](suivi.md#intégrer-un-ticket-terminé) pour avancer la branche de départ de votre dépôt local. Un ticket qui dépend d’autres tickets part de leur code revu sans que vous ayez à le fusionner.
 
 ## Préparer un lot depuis un chat existant
 

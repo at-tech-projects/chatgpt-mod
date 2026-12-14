@@ -190,6 +190,7 @@ export const progress = (work: Work): TicketProgress => {
     ticketVersion: work.version,
     ...questionsOf(run),
     ...(run.approval && { approval: run.approval }),
+    ...(run.integrated && { integrated: run.integrated }),
     originalTitle: run.objective.split("\n", 1)[0] ?? "",
     ...(run.flow.status === "cancelling" && { stopping: true }),
     state,

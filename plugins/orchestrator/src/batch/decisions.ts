@@ -7,7 +7,7 @@ import { feedback, missingReport, outcome } from "../progress/reports.ts"
 import { approve, canAutoApprove } from "./approval.ts"
 import { clarify, interruptDiscussion, syncExchanges } from "./clarification.ts"
 import type { Context, Decision } from "./context.ts"
-import { explain, type Problem, type Work } from "./store.ts"
+import { explain, integrationFailure, type Problem, type Work } from "./store.ts"
 import {
   type Action,
   active,
@@ -21,6 +21,7 @@ import {
   jobId,
   type Run,
   development,
+  reviewedRevision,
 } from "./workflow.ts"
 
 const invalid = "Preuve absente ou périmée. Vérifiez le tour de l’enfant."
@@ -169,6 +170,19 @@ const correct = (context: Context, run: Run, note: string, missionId?: string) =
     if (!next) return yield* Effect.fail("Limite de corrections atteinte.")
     yield* context.commit(run, next)
   })
+// Recheck every proof first. The review verdict must still describe this revision.
+const integrate = (context: Context, work: Work) =>
+  Effect.gen(function* () {
+    const revision = reviewedRevision(work.run)
+    if (revision === undefined)
+      return yield* Effect.fail("Seul un ticket terminé avec une révision revue peut être intégré.")
+    yield* verify(context, work.run)
+    const result = yield* context.trees
+      .integrate(treeKey(work.run, "review"), revision)
+      .pipe(Effect.mapError(integrationFailure(revision)))
+    yield* context.integrated(work, result)
+  })
+
 export const decide = (
   context: Context,
   work: Work,
@@ -200,7 +214,10 @@ export const decide = (
         return yield* guide(context, run, note, missionId, target)
       case "correct": {
         yield* correct(context, run, note, missionId)
+        return
       }
+      case "integrate":
+        return yield* integrate(context, work)
     }
   })
 

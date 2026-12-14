@@ -1,5 +1,44 @@
-import type { TicketAction, TicketState, TicketProgress } from "../../tracking/board.ts"
-import type { Item, PanelProps } from "../model.ts"
+import type {
+  MissionProgress,
+  TicketAction,
+  TicketState,
+  TicketProgress,
+} from "../../tracking/board.ts"
+import { agentName, type Item, type PanelProps, ticketLabel } from "../model.ts"
+
+export const labels = {
+  start: "Lancer",
+  steer: "Préciser à l’agent",
+  pause: "Pause",
+  resume: "Reprendre",
+  approve: "Valider",
+  reviewed: "Confirmer la validation",
+  discuss: "Je veux en discuter",
+  answer: "Répondre",
+  correct: "Demander une correction",
+  stop: "Arrêter",
+  integrate: "Intégrer",
+}
+export const titles = { ...labels, integrate: "Intégrer le ticket" }
+
+export type Prompt = "correct" | "steer" | "stop" | "integrate"
+
+export const opensDialog = (action: TicketAction): action is Prompt =>
+  action === "steer" || action === "correct" || action === "stop" || action === "integrate"
+
+export const promptTarget = ({ ticket, progress }: Item, mission?: MissionProgress) => {
+  const step = mission ?? progress.steps.find((s) => s.label === progress.phase)
+  const name = mission?.label ?? agentName(progress)
+  return [
+    ticketLabel(ticket),
+    name === progress.phase ? null : name,
+    progress.phase,
+    step === undefined || step.attempt === 0 ? "" : "passage " + String(step.attempt),
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
+
 const commands: Record<TicketState, readonly TicketAction[]> = {
   ready: ["start"],
   active: ["steer", "pause", "stop"],
@@ -38,7 +77,20 @@ const blockedActions = ({ missions, steps, phase }: TicketProgress): readonly Ti
     : ["resume", "stop"]
 }
 
-export const available = ({ progress, view }: ControlsProps): readonly TicketAction[] => {
+/** The reviewed revision of a completed ticket. */
+export const reviewedHead = ({ steps }: TicketProgress) => {
+  const version = steps.find((step) => step.label === "Revue" && step.state === "done")?.proof
+    ?.version
+  return version !== undefined && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(version)
+    ? version
+    : undefined
+}
+
+// A completed ticket offers integration once, while its reviewed revision is known.
+const finished = (progress: TicketProgress): readonly TicketAction[] =>
+  progress.integrated === undefined && reviewedHead(progress) !== undefined ? ["integrate"] : []
+
+const ongoing = ({ progress, view }: ControlsProps): readonly TicketAction[] => {
   const { state, steps, phase } = progress
   if (progress.stopping === true) return []
   if (state === "waiting" && progress.questions !== undefined) return ["pause", "stop"]
@@ -52,3 +104,8 @@ export const available = ({ progress, view }: ControlsProps): readonly TicketAct
     return ["stop"]
   return commands[state]
 }
+
+export const available = (props: ControlsProps): readonly TicketAction[] =>
+  props.progress.state === "done" && props.progress.stopping !== true
+    ? finished(props.progress)
+    : ongoing(props)

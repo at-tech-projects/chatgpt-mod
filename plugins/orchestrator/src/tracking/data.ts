@@ -14,7 +14,7 @@ import type { Board, TrackingView, TicketProgress } from "./board.ts"
 import { saveTicket, archiveTicket } from "./edit-ticket.ts"
 import { defaultPreferences, explain, type projectPreferences } from "./preferences.ts"
 import { projectData, projectRows, type Loader } from "./project-data.ts"
-import { checkTickets } from "./ticket-check.ts"
+import { checkTickets, ticketBases } from "./ticket-check.ts"
 import type { Command, Launch, Location } from "./tracking.ts"
 
 const empty = ({ name, projectId }: Location): TrackingView => ({
@@ -176,6 +176,7 @@ export const dataSource = (state: State, location: Location, prefs: Prefs, reade
       checkTickets(client, prefs, revision, reader, view.get().source, location.chatId),
     ),
   )
+  const bases = check.pipe(Effect.map((client) => ticketBases(client, reader, view.get().source)))
   const load = Effect.gen(function* () {
     const { revision: next, ...settings } = yield* prefs.read
     keepPage = false
@@ -195,6 +196,7 @@ export const dataSource = (state: State, location: Location, prefs: Prefs, reade
     load,
     check,
     validation,
+    bases,
     page,
     reader,
     library,

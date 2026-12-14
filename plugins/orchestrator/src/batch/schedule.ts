@@ -6,7 +6,7 @@ import { progress } from "../progress/ticket.ts"
 import { approve, canAutoApprove } from "./approval.ts"
 import type { Context } from "./context.ts"
 import { isolated, verify } from "./decisions.ts"
-import type { Work } from "./store.ts"
+import { baseFailure, type Work } from "./store.ts"
 import { isMission, jobId, treeKey, type Run } from "./workflow.ts"
 
 // A 24 KiB result can appear in both the workflow and the evidence log. This is headroom, not a reservation.
@@ -87,6 +87,8 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
       return
     yield* checkSpace(context)
     if (context.assertTickets) yield* context.assertTickets([work])
+    // Reviewed prerequisites shape only the first checkout of each key. Read them before spawning.
+    const bases = context.bases ? yield* context.bases(work) : []
     yield* context.beforeSend(run)
     const agent = yield* context.jobs.spawnAgent(jobId(run, task, task.attempt + 1), {
       retryRefused,
@@ -100,7 +102,9 @@ const launch = (context: Context, work: Work, task: WorkflowTask, retryRefused: 
     // Native provisioning can take a full turn. Recheck before allocating or sending any work.
     if (context.assertTickets) yield* context.assertTickets([work])
     yield* context.beforeSend(run)
-    const tree = yield* context.trees.acquire(agent.id, key)
+    const tree = yield* context.trees
+      .acquire(agent.id, key, bases)
+      .pipe(Effect.mapError(baseFailure(bases)))
     const checkBase = pinBase(run, task)
     const pinned = checkBase ? yield* context.pin(run, tree.head) : run
     const beforeSend = (started: Run) =>

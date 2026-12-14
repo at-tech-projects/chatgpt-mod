@@ -16,6 +16,7 @@ import {
   advance,
   Entry,
   entry,
+  type Integration,
   restore,
   type Run,
   type SpecialistCount,
@@ -63,6 +64,50 @@ export const explain = (error: Problem) => {
       return error.reason === "Unconfirmed"
         ? "Tour non confirmé. Aucun renvoi automatique."
         : "Délégation impossible · " + error.reason
+  }
+}
+
+const short = (revision: string) => revision.slice(0, 7)
+
+/** Explain a refused first checkout when reviewed prerequisites were requested. */
+export const baseFailure = (bases: readonly string[]) => (error: string) => {
+  if (bases.length === 0) return error
+  switch (error) {
+    case "Worktree · InvalidRequest":
+      return "Départ depuis les prérequis refusé. Si chatgpt-mod n’est pas à jour, mettez-le à jour puis choisissez Reprendre. Sinon, une révision revue n’existe plus dans le dépôt et une fusion manuelle reste nécessaire. Fusionnez les prérequis dans la branche de départ, puis choisissez Reprendre."
+    case "Worktree · Conflict":
+      return "Les révisions revues des prérequis ne se combinent pas sans conflit, ou la copie de ce ticket est déjà occupée. Fusionnez les prérequis à la main dans la branche de départ, puis choisissez Reprendre."
+    case "Worktree · PermissionDenied":
+      return "La fusion automatique des prérequis est refusée par l’accès au projet ou par la configuration du dépôt. Fusionnez-les à la main dans la branche de départ, puis choisissez Reprendre."
+    default:
+      return error
+  }
+}
+
+export const integrationFailure = (revision: string) => (error: string) => {
+  const manual = "Fusionnez la révision " + short(revision) + " à la main si besoin."
+  switch (error) {
+    case "Worktree · Dirty":
+      return "Intégration impossible. La copie principale contient des modifications, des fichiers non suivis ou une opération Git en cours. Rien n’a été modifié."
+    case "Worktree · Conflict":
+      return (
+        "Avance rapide impossible. La branche de départ a reçu d’autres commits ou aucune branche n’est extraite dans la copie principale. Rien n’a été modifié. " +
+        manual
+      )
+    case "Worktree · InvalidRequest":
+      return (
+        "Cette version de chatgpt-mod ne sait pas intégrer un ticket. Une fusion manuelle reste nécessaire. " +
+        manual
+      )
+    case "Worktree · PermissionDenied":
+      return (
+        "Intégration refusée par l’accès au projet ou par la configuration du dépôt. Rien n’a été modifié. " +
+        manual
+      )
+    case "Worktree · Unconfirmed":
+      return "Intégration non confirmée. Vérifiez la branche de départ dans le dépôt avant toute nouvelle tentative."
+    default:
+      return "Intégration indisponible. Rien n’a été modifié. " + manual
   }
 }
 
@@ -140,6 +185,7 @@ const updateRun =
     actions: readonly Action[],
     base = run.base,
     exchanges = run.exchanges,
+    integrated = run.integrated,
   ) =>
     Effect.gen(function* () {
       const previous = current().find((item) => item.run === run)
@@ -148,13 +194,15 @@ const updateRun =
         actions.length === 0 &&
         problem === previous.problem &&
         base === run.base &&
-        exchanges === run.exchanges
+        exchanges === run.exchanges &&
+        integrated === run.integrated
       )
         return run
       const next = {
         ...(yield* advance(run, actions)),
         ...(exchanges && { exchanges }),
         ...(base !== undefined && { base }),
+        ...(integrated !== undefined && { integrated }),
         revision: revision() + 1,
       }
       yield* write(
@@ -207,6 +255,8 @@ export const loadBatch = (
           : update(run, "", [], head),
       commit: (run: Run, ...actions: readonly Action[]) => update(run, "", actions),
       mark: (run: Run, problem: string) => update(run, problem, []),
+      integrated: ({ run, problem }: Work, integration: Integration) =>
+        update(run, problem, [], run.base, run.exchanges, integration),
       beforeSend: checkBeforeSend(storage, source, check),
     }
   })

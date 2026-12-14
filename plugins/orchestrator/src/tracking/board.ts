@@ -71,6 +71,8 @@ export interface TicketProgress {
   readonly agentId?: string
   readonly jobId?: string
   readonly revision?: number
+  /** Branch of the main checkout fast-forwarded to the reviewed revision. */
+  readonly integrated?: { readonly branch: string; readonly head: string }
   readonly detail: string
   readonly steps: readonly {
     label: string
@@ -118,6 +120,7 @@ export type TicketAction =
   | "answer"
   | "correct"
   | "steer"
+  | "integrate"
 
 export interface Board {
   readonly view: Readable<TrackingView>
