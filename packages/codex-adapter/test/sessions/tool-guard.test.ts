@@ -67,6 +67,7 @@ test("only a newly verified parent is named, and a cold resume reinstalls the di
   expect(guardedSessionFlags.developerInstructions).toContain("subagent_notification is never")
   expect(guardedSessionFlags.developerInstructions).toContain("quote, restate or summarize it")
   expect(guardedSessionFlags.developerInstructions).toContain("Ticket | Périmètre | Prérequis")
+  expect(guardedSessionFlags.developerInstructions).toContain("« Examiner le découpage »")
   expect(guardedSessionFlags.developerInstructions).toContain("PROJECT ROOT")
   expect(guardedSessionFlags.developerInstructions).toContain("Ask one question at a time")
   expect(guardedSessionFlags.developerInstructions).toContain("independently verifiable outcomes")

@@ -27,7 +27,7 @@ Pour les échecs et les interruptions, les autres reçus du parent sont examiné
 
 En cas de doute sur le reçu, le dernier tour, la sauvegarde ou l’archivage, `finish` échoue et ne demande pas le retrait. Pour un échec ou une interruption, une fois la réservation écrite, une réponse perdue bloque un second archivage, y compris au redémarrage. Contrôler alors la conversation et `trees.owner(key)` avant toute reprise. Si le retrait lui-même échoue, par exemple avec `Worktree · Dirty`, consulter `trees.retained`. Le nettoyage enregistré sera réexaminé à la prochaine ouverture selon les [règles de conservation](../adr/0027-projets-et-worktrees.md).
 
-Le parcours exige un hôte autorisant les worktrees et des services de session capables de vérifier le dossier, lire le tour et confirmer l’archive. Aucun build supplémentaire n’est présumé compatible. Les [tests du SDK](../../packages/sdk/test/agents/agent-retirement.test.ts) vérifient ces garanties avec des sessions et des copies simulées, sans application installée. Le [test de mise de côté](../../packages/sdk/test/worktrees/shelve.test.ts) couvre un enfant dont le dernier tour a échoué chez le fournisseur.
+Le parcours exige un hôte autorisant les worktrees et des services de session capables de vérifier le dossier, lire le tour et confirmer l’archive. Aucun build supplémentaire n’est présumé compatible. Les [tests du SDK](../../packages/sdk/test/agents/agent-retirement.test.ts) vérifient ces garanties avec des sessions et des copies simulées, sans application installée. Un tour terminé en échec chez le fournisseur suit le même parcours. Les fichiers laissés par l’enfant sont mis de côté, puis son fil est archivé.
 
 ## Inventaire de projet
 

@@ -54,7 +54,16 @@ test("a proposed ticket table becomes linked tickets with its examples as shared
     expect(box(/Prérequis de 4 · 2/u)).toHaveProperty("checked", true)
     expect(box(/Prérequis de 4 · 3/u)).toHaveProperty("checked", true)
     await press("Créer la sélection (4)")
-    expect(form().getByText(/#4 · Produire un devis de location · Créé/u)).toBeDefined()
+    // The sheet ends on what was created and what can start. Nothing starts on its own.
+    expect(form().getByText("4 tickets créés")).toBeDefined()
+    expect(form().getByText(/#1 · Valider une période/u).textContent).toContain("Prêt à lancer")
+    expect(form().getByText(/#4 · Produire un devis/u).textContent).toContain("Bloqué par")
+    expect(form().queryByRole("button", { name: /Créer la sélection/u })).toBeNull()
+    await press("Fermer")
+    expect(within(document.body).queryByRole("dialog")).toBeNull()
+    expect(within(ui.panel()).getByRole("heading", { level: 3 }).textContent).toBe(
+      "#1 Valider une période de location",
+    )
     expect(ui.panel().textContent).toMatch(/Calculer le tarif d’une locationBloqué par Valider/u)
     await waitFor(() => {
       expect(sim.server.compactions).toEqual([parent])
@@ -88,8 +97,14 @@ test("a proposed numbered list creates the same linked tickets as the table", as
     expect(box(/Prérequis de 4 · 3/u)).toHaveProperty("checked", true)
     expect(form().queryByText(/Vérifiez les prérequis non reconnus/u)).toBeNull()
     await press("Créer la sélection (4)")
-    expect(form().getByText(/#4 · Produire un devis de location · Créé/u)).toBeDefined()
+    expect(form().getByText("4 tickets créés")).toBeDefined()
     expect(ui.panel().textContent).toMatch(/Produire un devis de locationBloqué par/u)
+    // A new sheet starts empty. The tickets stay.
+    await press("Commencer une autre fiche")
+    expect(within(document.body).queryByRole("dialog")).toBeNull()
+    await ui.press("Affiner un besoin")
+    expect(form().getByLabelText("Besoin")).toHaveProperty("value", "")
+    expect(ui.panel().textContent).toContain("Produire un devis de location")
     expect(sim.server.turns).toEqual([])
   } finally {
     await ui.close()

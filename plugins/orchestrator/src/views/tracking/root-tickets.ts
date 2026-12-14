@@ -1,10 +1,19 @@
 import { meta } from "../../project/catalog.ts"
 import type { TicketState, TrackingView } from "../../tracking/board.ts"
-import { blockReason, countLabel, type Item, itemsFor, stateLabel, ticketLabel } from "../model.ts"
+import {
+  blockReason,
+  countLabel,
+  type Item,
+  itemsFor,
+  progressLabel,
+  stateLabel,
+  ticketLabel,
+} from "../model.ts"
 
 const priority = ["waiting", "blocked", "active", "paused", "ready", "done", "cancelled"] as const
+// Questions are counted apart. A waiting ticket without a question usually has a specification to validate.
 const labels: Record<TicketState, [string, string]> = {
-  waiting: ["décision", "décisions"],
+  waiting: ["à valider", "à valider"],
   blocked: ["bloqué", "bloqués"],
   active: ["en cours", "en cours"],
   paused: ["en pause", "en pause"],
@@ -31,7 +40,7 @@ export const phaseLabel = (item: Item) => {
   if (progress.stopping === true) return "Arrêt en cours"
   if (closedOnly(item)) return "Fermé"
   if (progress.state === "active" && progress.phase) return progress.phase
-  return stateLabel[progress.state]
+  return progressLabel(progress)
 }
 
 const stateOf = (view: TrackingView, { ticket, progress }: Item) => {

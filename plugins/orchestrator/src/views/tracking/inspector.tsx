@@ -21,7 +21,7 @@ import { Add, TicketRow } from "./tickets.tsx"
 
 const emptyBoard = (view: PanelProps["view"]) =>
   view.protectedSession?.status === "guarded"
-    ? "Décrivez votre idée dans le chat ou choisissez « Affiner un besoin ». Ajoutez un ticket quand le besoin est clair."
+    ? "Décrivez votre idée dans le chat. Le découpage proposé par la racine apparaît ici, prêt à examiner. Vous pouvez aussi choisir « Affiner un besoin »."
     : "Ajoutez un ticket pour commencer le suivi."
 const Tickets = ({ board, view }: PanelProps) => {
   const items = itemsFor(view)

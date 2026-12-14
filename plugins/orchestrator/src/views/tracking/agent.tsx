@@ -4,9 +4,9 @@ import { Badge, Button, cssVar, Icon } from "@chatgpt-mod/ui"
 import type { AgentFeed } from "../../agent/focus.ts"
 import { focusedAttempt, type Target } from "../../agent/target.ts"
 import { Markdown } from "../markdown.tsx"
-import { agentName, type BoardProps, stateLabel } from "../model.ts"
+import { agentName, type BoardProps, type PanelProps, stateLabel } from "../model.ts"
 import { between, ErrorMessage, heading, line, pane, secondary, stack } from "../presentation.tsx"
-import { Controls, ticketWarning } from "./actions.tsx"
+import { Controls, TicketSaves, ticketWarning } from "./actions.tsx"
 import { QuestionPanel } from "./question-panel.tsx"
 import { Timeline } from "./timeline.tsx"
 
@@ -132,6 +132,19 @@ const Activity = ({
   )
 }
 
+type Active = NonNullable<ReturnType<typeof focusedAttempt>["active"]>
+
+// Saves sit in the flow. The sticky header keeps only the actions.
+const ActiveNotes = ({ board, view, active }: PanelProps & { active: Active }) => (
+  <>
+    <div style={secondary}>
+      Utilisez « Préciser à l’agent » pour le guider. La saisie de Codex reste reliée au parent.
+    </div>
+    <ErrorMessage error={ticketWarning(active)} />
+    <TicketSaves board={board} view={view} {...active} />
+  </>
+)
+
 export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
   const view = useReadable(board.view)
   const attemptView = focusedAttempt(view, focus)
@@ -146,18 +159,20 @@ export const AgentView = ({ board, focus, live, onReturn }: AgentProps) => {
           <Button icon="arrow-left" variant="ghost" onClick={onReturn}>
             Retour à l’orchestration
           </Button>
-          {active && <Controls board={board} view={view} missionId={focus.missionId} {...active} />}
+          {active && (
+            <Controls
+              board={board}
+              view={view}
+              missionId={focus.missionId}
+              {...active}
+              saves={false}
+            />
+          )}
         </div>
       </header>
       <div style={{ ...column, gap: 16 }}>
         <AgentTitle name={name} state={attemptState(attemptView)} focus={focus} />
-        {active && (
-          <div style={secondary}>
-            Utilisez « Préciser à l’agent » pour le guider. La saisie de Codex reste reliée au
-            parent.
-          </div>
-        )}
-        {active && <ErrorMessage error={ticketWarning(active)} />}
+        {active && <ActiveNotes board={board} view={view} active={active} />}
         {(active ?? pending) && <ErrorMessage error={view.error} />}
         {attemptView.acknowledged && (
           <div style={stack}>

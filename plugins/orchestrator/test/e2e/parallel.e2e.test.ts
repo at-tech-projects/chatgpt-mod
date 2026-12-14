@@ -110,7 +110,7 @@ test("two tickets with four specialists share two slots, retain scope after rest
     expect(sim.trees.active()).toEqual([])
     expect(sim.trees.released).toHaveLength(10)
     expect(current.core.composer.draft.get()).toBe("Brouillon intact")
-    expect(current.panel().textContent).toContain("Décision requise")
+    expect(current.panel().textContent).toContain("Spécification à valider")
   } finally {
     await current.close()
   }
@@ -157,7 +157,7 @@ test("an offline restart collects a missed completion without starting or approv
     sim.server.finish(spec.threadId, specification("Plan enregistré"))
     offline = true
     ui = await open(sim, parent)
-    expect(ui.panel().textContent).toContain("Décision requise")
+    expect(ui.panel().textContent).toContain("Spécification à valider")
     expect(ui.find("Relire la spécification").hasAttribute("disabled")).toBe(true)
     expect(sim.trees.active()).toHaveLength(0)
     expect(sim.server.turns).toHaveLength(1)

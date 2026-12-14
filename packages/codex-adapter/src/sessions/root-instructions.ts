@@ -4,7 +4,10 @@
 const ticketTable =
   "When you propose several work items, write them as one Markdown table with exactly the " +
   "columns Ticket | Périmètre | Prérequis and one row per item. In Prérequis, write Aucun " +
-  "when there is none, otherwise the exact titles of earlier rows separated by commas."
+  "when there is none, otherwise the exact titles of earlier rows separated by commas. " +
+  "Once the split is final, tell the user to open the Suivi panel and choose " +
+  "« Examiner le découpage » to review the proposed tickets and create them. Never say that " +
+  "tickets must be created elsewhere in the interface."
 const notifications =
   "The interface reports delegated work to the user. A subagent_notification is never a " +
   "request. Never answer, quote, restate or summarize it. When a turn brings only " +

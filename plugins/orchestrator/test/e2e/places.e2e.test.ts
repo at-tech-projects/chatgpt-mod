@@ -59,7 +59,7 @@ test("a reduced session capacity is reloaded at rest and three tickets never see
       .filter((item) => item.kind === "agent-call" && item.status === "failed")
     expect(refused).toEqual([])
     expect(ui.panel().textContent).not.toContain("refusé")
-    expect(ui.panel().textContent).toContain("Décision requise")
+    expect(ui.panel().textContent).toContain("Spécification à valider")
   } finally {
     await ui.close()
   }

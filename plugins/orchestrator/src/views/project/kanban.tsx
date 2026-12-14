@@ -2,7 +2,7 @@ import { cssVar, Icon, ListRow } from "@chatgpt-mod/ui"
 
 import { meta } from "../../project/catalog.ts"
 import type { TrackingView } from "../../tracking/board.ts"
-import { agentName, preview, blockReason, type Item, stateLabel, ticketLabel } from "../model.ts"
+import { agentName, preview, blockReason, type Item, progressLabel, ticketLabel } from "../model.ts"
 import { line, secondary, StepIcon, truncate } from "../presentation.tsx"
 
 const lanes = ["À faire", "En cours", "À valider", "Terminés"] as const
@@ -20,7 +20,7 @@ const caption = (view: TrackingView, item: Item) => {
   if (reason) return reason
   if (progress.state === "ready" && progress.steps.length === 0) return "Prêt"
   if (progress.state === "active") return progress.phase + " en cours"
-  return stateLabel[progress.state]
+  return progressLabel(progress)
 }
 
 type Props = { view: TrackingView; items: Item[]; select: (id: string) => void }

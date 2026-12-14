@@ -68,7 +68,8 @@ Tests livrés. [Test de session réel](../../../packages/codex-adapter/test/sess
 
 **Garantie.** Un découpage proposé par la racine se retrouve dans la fiche sans recopie.
 
-- La consigne de la racine fixe le format d’une proposition à plusieurs tickets, un tableau `Ticket | Périmètre | Prérequis` avec « Aucun » pour l’absence de prérequis et les titres exacts des lignes précédentes.
+- La consigne de la racine fixe le format d’une proposition à plusieurs tickets, un tableau `Ticket | Périmètre | Prérequis` avec « Aucun » pour l’absence de prérequis et les titres exacts des lignes précédentes. Elle demande aussi, une fois le découpage final, d’indiquer le bouton **Examiner le découpage** de **Suivi**.
+- Tant qu’aucun ticket n’est issu du découpage de la dernière réponse, **Suivi** et le pilotage proposent **Examiner le découpage**, qui ouvre la fiche sur ses résultats. La fiche retient la clé du découpage, une empreinte de ses lignes, dans le champ facultatif `plan` de son état enregistré. La proposition disparaît quand un ticket porte un titre proposé ou que la fiche de même clé a créé des tickets. Une fiche en pause, en cours de découpage ou en attente de vérification n’est jamais remplacée.
 - L’import reconnaît aussi les synonymes courants des colonnes, en français et en anglais, et une liste numérotée dont chaque élément porte une ligne « Prérequis ». Seul le premier élément peut l’omettre. Une ligne « Périmètre » facultative fournit la description.
 - Un prérequis peut citer un titre, une partie de titre sans ambiguïté ou un numéro de ligne, comme « 2 et 3 » ou « Ticket 1 ».
 - Tout prérequis non résolu, ambigu ou qui vise un élément suivant reste soumis à la vérification d’une personne. Deux découpages dans la même réponse n’importent rien.

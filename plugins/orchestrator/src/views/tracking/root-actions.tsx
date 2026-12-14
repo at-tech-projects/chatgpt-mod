@@ -1,15 +1,16 @@
 import type { TrackerTicket } from "@chatgpt-mod/sdk"
 import { Button, cssVar, Dialog } from "@chatgpt-mod/ui"
 
-import { Refinement, ScopeChanges } from "../../refinement/dialog.tsx"
-import { outcomes, proposedNeed, isQuestion } from "../../refinement/guidance.ts"
+import { proposedNeed, isQuestion } from "../../refinement/guidance.ts"
+import { RefineFromReply } from "../../refinement/proposed.tsx"
+import { ScopeChanges } from "../../refinement/scope-changes.tsx"
 import { type Item, type PanelProps, ticketLabel } from "../model.ts"
 import { between, line } from "../presentation.tsx"
 import { destination, Editor, useTicketDialog } from "./editor.tsx"
 import { TicketFocus } from "./root-details.tsx"
 import { Choose } from "./tickets.tsx"
 
-export { useReply } from "../../refinement/reply.ts"
+export { useReply } from "../../refinement/proposed.tsx"
 
 type Draft =
   | { mode: "choose" }
@@ -62,6 +63,7 @@ const DraftDialog = ({ board, view, draft, close }: DialogProps) => {
 const divider = "1px solid " + cssVar("border")
 
 const draftText = (text: string) => (isQuestion(text) ? "" : text)
+
 const DraftActions = ({
   board,
   view,
@@ -87,13 +89,7 @@ const DraftActions = ({
       >
         {reply ? "Créer depuis la réponse" : "Nouveau ticket"}
       </Button>
-      <Refinement
-        board={board}
-        view={view}
-        seed={seed}
-        origin={seed ? "Réponse de la racine" : "Saisie personnelle"}
-        label={outcomes(seed).length > 1 ? "Découpage conseillé" : "Affiner un besoin"}
-      />
+      <RefineFromReply board={board} view={view} seed={seed} />
       {reply && ticket?.state === "open" && ticket.version !== "" && (
         <Button
           size="sm"

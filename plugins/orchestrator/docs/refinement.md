@@ -2,6 +2,23 @@
 
 Ouvrez **Suivi → Affiner un besoin** dans la conversation du projet. Vous pouvez aussi déplier le pilotage d’une conversation encadrée. Une question de la conversation principale reste une question. Une proposition peut préremplir la fiche ou l’éditeur. Si la dernière proposition comprend plusieurs lignes et se termine par une demande de confirmation, ouvrez **Affiner un besoin** dans le suivi ou dans le pilotage. Quand la proposition est reconnue, vous y retrouvez son contenu sans la question finale. Vérifiez le texte retenu avant d’enregistrer. Aucun texte ne crée de ticket, ne remplace une décision et ne lance de travail à lui seul.
 
+## Créer les tickets proposés dans la conversation
+
+Décrivez votre idée dans la conversation encadrée. Quand la dernière réponse contient un [découpage reconnu](#decouper-plusieurs-resultats), **Suivi** affiche par exemple **Découpage proposé · 4 tickets** avec les titres proposés. La racine vous indique ce bouton à la fin de sa proposition.
+
+1. Choisissez **Examiner le découpage** dans **Suivi**. Le même bouton apparaît dans le pilotage, au-dessus de la saisie.
+2. La fiche s’ouvre directement sur les résultats. Les titres, les descriptions et les prérequis sont préremplis. Relisez-les et corrigez-les si besoin.
+3. Choisissez **Créer la sélection**. Rien n’est créé ni lancé avant ce clic.
+
+La proposition disparaît dès qu’un ticket porte l’un des titres proposés ou que la fiche a créé des tickets à partir de ce découpage. Une nouvelle réponse avec un autre découpage affiche une nouvelle proposition. Si vous fermez la fiche sans créer, la proposition reste visible.
+
+La conversation garde une seule fiche par source. **Examiner le découpage** la traite selon son état.
+
+- **Fiche ouverte sur ce même découpage.** Vous retrouvez vos corrections enregistrées.
+- **Fiche terminée.** Le nouveau découpage la remplace.
+- **Fiche encore au stade du besoin.** Vos rubriques sont conservées. La réponse s’ajoute au besoin et les résultats sont préparés. Enregistrez pour garder ce regroupement.
+- **Fiche en pause, avec des résultats en préparation ou une écriture à vérifier.** Elle s’ouvre telle quelle et rien n’est remplacé. Terminez-la ou effacez-la, puis choisissez à nouveau **Examiner le découpage**.
+
 ## Partir d’une idée ou d’un ticket
 
 - **Idée floue.** Décrivez le problème dans **Besoin**. Par exemple, « Je perds le dossier d’export à chaque ouverture ». Le conseil en tête de la fiche évolue selon vos réponses. Précisez le résultat attendu, les limites et une façon de vérifier le résultat.
@@ -50,6 +67,16 @@ Collez cette réponse dans **Besoin** ou partez de la réponse de la racine. **E
 4. Vérifiez la source et le nombre affiché par **Créer la sélection**. Ce bouton écrit les résultats retenus dans l’ordre affiché. Il reste possible de revenir ensuite aux résultats non retenus.
 
 Avec un ticket de départ, chaque résultat devient un sous-ticket. Sinon, les tickets sont reliés au premier créé. Le regroupement ne fixe aucun ordre de travail. Seuls les [prérequis](tickets.md) bloquent un lancement. **Lancer** reste une action distincte.
+
+## Après la création
+
+Quand tous les résultats retenus sont créés, la fiche affiche par exemple **4 tickets créés**. Chaque ticket y figure avec son état, **Prêt à lancer** ou **Bloqué par** suivi de ses prérequis.
+
+- **Lancer les tickets prêts** démarre ceux dont les prérequis sont terminés, puis ferme la fiche. Chacun suit le mode d’approbation prévu pour lui. Ce bouton n’apparaît que dans une session encadrée, quand au moins un ticket créé peut partir. Les autres tickets restent à lancer plus tard, une fois leurs prérequis terminés.
+- **Fermer** ferme la fiche et sélectionne dans **Suivi** le premier ticket prêt. Vous pouvez y vérifier sa description avant **Lancer**.
+- **Revoir les résultats non créés** apparaît si vous aviez décoché des résultats. La fiche les affiche à nouveau pour les créer plus tard.
+
+En rouvrant **Affiner un besoin**, vous retrouvez ce récapitulatif. **Commencer une autre fiche** l’efface et ferme la fenêtre. Les tickets créés et leurs liens restent en place. Un nouveau découpage proposé dans la conversation remplace aussi ce récapitulatif.
 
 ## Si une création s’interrompt
 

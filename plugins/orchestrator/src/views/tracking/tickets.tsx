@@ -19,7 +19,7 @@ import {
   itemsFor,
   matches,
   type PanelProps,
-  stateLabel,
+  progressLabel,
   ticketLabel,
 } from "../model.ts"
 import {
@@ -43,7 +43,7 @@ export const TicketRow = ({ ticket, progress, reason }: Item & { reason?: string
         ? "Fermé"
         : state === "active" && phase !== ""
           ? phase + " en cours"
-          : stateLabel[state]
+          : progressLabel(progress)
   return (
     <span
       style={{ ...stack, gridTemplateColumns: "18px minmax(0,1fr)", gap: 8, alignItems: "center" }}

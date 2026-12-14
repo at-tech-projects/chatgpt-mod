@@ -132,8 +132,11 @@ const split = async (ui: UI) => {
   fireEvent.change(form().getByLabelText("Besoin"), { target: { value: plan } })
   await click(form().getByRole("button", { name: "Examiner le découpage" }))
   await click(form().getByRole("button", { name: "Créer la sélection (4)" }))
-  expect(form().getByText(/#4 · Delta · Créé/u)).toBeDefined()
-  fireEvent.keyDown(within(document.body).getByRole("dialog"), { key: "Escape" })
+  expect(form().getByText("4 tickets créés")).toBeDefined()
+  expect(form().getByText(/#4 · Delta/u).textContent).toContain("Bloqué par Alpha")
+  expect(form().getByRole("button", { name: "Lancer les tickets prêts (3)" })).toBeDefined()
+  await click(form().getByRole("button", { name: "Fermer" }))
+  expect(within(document.body).queryByRole("dialog")).toBeNull()
 }
 
 test("launching the ready tickets respects simultaneous tasks, prerequisites and each approval", async () => {

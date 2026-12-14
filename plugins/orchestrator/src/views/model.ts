@@ -67,6 +67,28 @@ export const stateLabel: Record<TicketState, string> = {
   cancelled: "Arrêté",
 }
 
+/** What a waiting ticket expects from the person: an answer, a specification review or another decision. */
+export const waitingKind = (progress: Pick<TicketProgress, "state" | "questions" | "phase">) => {
+  if (progress.state !== "waiting") return
+  if ((progress.questions?.length ?? 0) > 0) return "question"
+  return progress.phase === "Spécification" ? "specification" : "decision"
+}
+
+const waitingLabels = {
+  question: "Question en attente",
+  specification: "Spécification à valider",
+  decision: stateLabel.waiting,
+} as const
+
+/** Status of a ticket. A waiting ticket names what it waits for. */
+export const progressLabel = (
+  progress: Pick<TicketProgress, "state" | "questions" | "phase">,
+  state: TicketState = progress.state,
+) => {
+  const kind = state === "waiting" ? waitingKind({ ...progress, state }) : undefined
+  return kind === undefined ? stateLabel[state] : waitingLabels[kind]
+}
+
 export const ticketNumber = (id: string) => {
   if (/^[a-f0-9]{32}$/u.test(id)) return "#" + id.slice(0, 8)
   return id.startsWith("#") ? id : "#" + id

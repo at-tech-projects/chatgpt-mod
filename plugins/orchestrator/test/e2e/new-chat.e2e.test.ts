@@ -60,7 +60,7 @@ test("a project question reaches the root without spawning an agent", async () =
       "agent-message",
     ])
     expect(required(ui.core.tabs.tab("orchestrator/ticket")).textContent).toContain(
-      "Ajoutez un ticket",
+      "Le découpage proposé par la racine apparaît ici",
     )
     expect(await ui.core.composer.submit("Bonjour", "chat")).toBe("Bonjour")
   } finally {
