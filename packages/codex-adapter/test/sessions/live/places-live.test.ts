@@ -11,8 +11,9 @@ import {
 import { fakeStorage } from "@chatgpt-mod/sdk/testing"
 import { Effect, Schedule } from "effect"
 
-import { localGuards, rootTurnInstructions } from "../../../src/sessions/guard-config.ts"
+import { localGuards } from "../../../src/sessions/guard-config.ts"
 import { makeSessions } from "../../../src/sessions/host.ts"
+import { rootTurnInstructions } from "../../../src/sessions/root-instructions.ts"
 import { offlineCatalog } from "./guard.ts"
 import { prompts } from "./provider.ts"
 import { connectProfile, enabled, liveProfile } from "./server.ts"

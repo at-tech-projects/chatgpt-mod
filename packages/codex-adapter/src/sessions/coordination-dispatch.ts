@@ -7,36 +7,62 @@ import {
   type SessionThread,
   type SessionTurn,
 } from "@chatgpt-mod/sdk"
-import { Effect, Schedule, Schema } from "effect"
+import { Effect, Option, Schedule, Schema } from "effect"
 
 import {
   coordinationModels,
+  type Memory,
   name,
   RememberCoordination,
-  restoreModel,
   SaveDispatch,
   type Send,
   unavailable,
 } from "./coordination-models.ts"
 import { dispatchInput } from "./dispatch.ts"
-import { rootTurnInstructions } from "./guard-config.ts"
-import { toTurn, TurnPage } from "./protocol.ts"
+import { Empty, toTurn, TurnPage } from "./protocol.ts"
+import { closedMode, newRequestToken, requestMode } from "./root-instructions.ts"
 
 type Server = AppServer["Service"]
 type Service = Sessions["Service"]
 type Saved = (
   id: string,
-) => Effect.Effect<{ readonly coordination?: string } | undefined, SessionError>
+) => Effect.Effect<
+  { readonly coordination?: string; readonly channel?: Memory["channel"] } | undefined,
+  SessionError
+>
 
-// Pending subagent notifications reach the model in this turn. Per-turn instructions also update
-// roots created before the current rules, and Codex keeps them for the following turns.
-// The effort stays the parent's own. restoreModel then covers the persisted model.
-const coordinationMode = (model: string, effort: string | null) => ({
-  collaborationMode: {
-    mode: "default",
-    settings: { model, reasoning_effort: effort, developer_instructions: rootTurnInstructions },
-  },
-})
+// A proxy can turn the orphan tool output into user text, which the root must refuse. The turn
+// also carries the request with a fresh token in its developer instructions. Codex fixes them
+// when the turn starts, so closing right after turn/start only affects later turns. The close
+// restores the work model (unless the user changed it meanwhile) and the root's normal rules,
+// for roots created before the current rules too. The effort stays the parent's own.
+const closeRequest = (
+  server: Server,
+  read: Service["read"],
+  threadId: string,
+  selected: string,
+  original: string,
+  effort: string | null,
+) =>
+  Effect.gen(function* () {
+    const current = (yield* Effect.option(read(threadId))).pipe(
+      Option.map((thread) => thread.model),
+      Option.getOrNull,
+    )
+    const model = current === null || current === selected ? original : current
+    const result = yield* server.request("thread/settings/update", {
+      threadId,
+      model,
+      collaborationMode: closedMode(model, effort),
+    })
+    yield* Schema.decodeUnknownEffect(Empty)(result)
+  }).pipe(
+    Effect.mapError(() =>
+      unavailable(
+        "Fermeture de la demande de coordination non confirmée. Vérifiez le parent avant tout nouvel envoi.",
+      ),
+    ),
+  )
 
 const decodeTurns = Schema.decodeUnknownEffect(TurnPage)
 // The request may not be listed yet. An empty turn has produced nothing either.
@@ -44,7 +70,7 @@ const onlyRequest = (turn: SessionTurn) =>
   turn.items.every((item) => item.kind === "agent-dispatch")
 
 // Some providers reject the dispatch tool output before producing anything. The CLI then fails
-// the turn with only that output. Any other item, or the end of the turn, proves it went further.
+// the turn with only that output, or with no item at all without it. Any other item, or the end of the turn, proves it went further.
 const outcome = (server: Server, threadId: string, turnId: string) =>
   server
     .request("thread/turns/list", { threadId, limit: 1, sortDirection: "desc", itemsView: "full" })
@@ -65,36 +91,95 @@ const outcome = (server: Server, threadId: string, turnId: string) =>
       Effect.orElseSucceed(() => "unknown" as const),
     )
 
-const remembered = (saved: Saved | undefined, id: string) =>
+const memoryOf = (saved: Saved | undefined, id: string) =>
   saved === undefined
     ? Effect.succeed(null)
     : saved(id).pipe(
-        Effect.map((receipt) => receipt?.coordination ?? null),
+        Effect.map((receipt) => receipt ?? null),
         Effect.orElseSucceed(() => null),
       )
 
-type Dispatch = (model: string) => Effect.Effect<SessionTurn, SessionError>
+type Channel = NonNullable<Memory["channel"]> | "output"
+interface Attempt {
+  readonly model: string
+  readonly channel: Channel
+}
+type Dispatch = (attempt: Attempt) => Effect.Effect<SessionTurn, SessionError>
 
-// A single renewal with the next model, only after a failure before any output.
+// Without the tool output, the request travels only in the developer instructions of the turn,
+// for providers that reject an output without call_id. The empty input adds no user message.
+const inputFor = (channel: Channel) => (channel === "output" ? dispatchInput : { input: [] })
+
+// After a failure before any output: the same model without the tool output, then, for the
+// automatic choice only, the next visible v1 model.
+const renewals = (first: Attempt, next: string | undefined): Attempt[] => [
+  ...(first.channel === "output" ? [{ model: first.model, channel: "instructions" as const }] : []),
+  ...(next === undefined ? [] : [{ model: next, channel: "instructions" as const }]),
+]
+
+// Codex keeps a rejected tool output in the history, and such a provider then rejects every
+// later request of the root, user turns included. The failed turn is still the last one: remove
+// it before renewing. Without this method, the renewal reveals whether the history still fails.
+const withdraw = (server: Server, threadId: string, beforeTurnId: string) =>
+  server.request("thread/revert", { threadId, beforeTurnId }).pipe(
+    Effect.asVoid,
+    Effect.catch(() => Effect.logWarning("Could not remove the rejected coordination turn.")),
+  )
+
 const renew = (
   server: Server,
   id: string,
   check: Effect.Effect<boolean, SessionError>,
   dispatch: Dispatch,
-  first: SessionTurn,
+  first: Attempt,
   next: string | undefined,
 ) =>
   Effect.gen(function* () {
-    if (next === undefined || (yield* outcome(server, id, first.id)) !== "failed")
-      return { turn: first, fallback: false }
-    if (!(yield* check)) return yield* unavailable("Contrôle local non confirmé.")
-    const turn = yield* dispatch(next)
-    return { turn, fallback: (yield* outcome(server, id, turn.id)) === "proceeding" }
+    let used = first
+    let turn = yield* dispatch(first)
+    for (const attempt of renewals(first, next)) {
+      if ((yield* outcome(server, id, turn.id)) !== "failed") break
+      if (used.channel === "output") yield* withdraw(server, id, turn.id)
+      if (!(yield* check)) return yield* unavailable("Contrôle local non confirmé.")
+      used = attempt
+      turn = yield* dispatch(attempt)
+    }
+    const kept = used !== first && (yield* outcome(server, id, turn.id)) === "proceeding"
+    return { turn, used, kept }
+  })
+
+// Only what changed is remembered: the channel, the model or both.
+const remember = (parent: SessionThread, first: Attempt, used: Attempt) =>
+  Effect.flatMap(RememberCoordination, (save) =>
+    save(parent, {
+      ...(used.channel !== first.channel && { channel: "instructions" as const }),
+      ...(used.model !== first.model && { model: used.model }),
+    }),
+  )
+
+// An explicit model must still be visible. Otherwise the remembered model, then the current one.
+const choose = (
+  server: Server,
+  original: string,
+  explicit: string | undefined,
+  memory: Effect.Success<ReturnType<typeof memoryOf>>,
+) =>
+  Effect.gen(function* () {
+    const preferred = explicit ?? memory?.coordination ?? null
+    const { model, alternatives } = yield* coordinationModels(server, original, preferred)
+    if (explicit !== undefined && model !== explicit)
+      return yield* unavailable(
+        "Le modèle de coordination choisi n’est plus disponible. Aucune demande d’agent envoyée.",
+      )
+    const first: Attempt = { model, channel: memory?.channel ?? "output" }
+    const next = explicit === undefined ? alternatives.find((m) => m !== model) : undefined
+    return { first, next }
   })
 
 /**
- * Automatic choice: a turn that fails before any output is renewed once with the next visible v1
- * model, which this parent then keeps. An explicit model is used alone, without fallback.
+ * A turn that fails before any output is renewed without the tool output, then with the next
+ * visible v1 model in automatic mode. The parent keeps what worked. An explicit model is never
+ * replaced.
  */
 export const provisionAgent =
   (
@@ -109,35 +194,30 @@ export const provisionAgent =
       const parent = yield* read(id)
       const original = parent.model
       if (!Schema.is(name)(original)) return yield* unavailable("Modèle du parent non confirmé.")
-      const explicit = options?.coordinationModel
-      const preferred = explicit ?? (yield* remembered(saved, id))
-      const { model, alternatives } = yield* coordinationModels(server, original, preferred)
-      if (explicit !== undefined && model !== explicit)
-        return yield* unavailable(
-          "Le modèle de coordination choisi n’est plus disponible. Aucune demande d’agent envoyée.",
-        )
+      const memory = yield* memoryOf(saved, id)
+      const { first, next } = yield* choose(server, original, options?.coordinationModel, memory)
       if (!(yield* verify(parent))) return yield* unavailable("Contrôle local non confirmé.")
-      const dispatch: Dispatch = (selected) =>
-        send(
-          id,
-          AGENT_PROVISION_PROMPT,
-          { model: selected },
-          {
-            ...dispatchInput,
-            approvalPolicy: "never",
-            sandboxPolicy: { type: "readOnly", networkAccess: false },
-            ...coordinationMode(selected, parent.reasoningEffort ?? null),
-          },
-        ).pipe(Effect.onExit(() => restoreModel(server, read, id, selected, original)))
-      const first = yield* dispatch(model)
-      const next = explicit === undefined ? alternatives.find((m) => m !== model) : undefined
+      const effort = parent.reasoningEffort ?? null
+      const dispatch: Dispatch = ({ model: selected, channel }) =>
+        Effect.suspend(() =>
+          send(
+            id,
+            AGENT_PROVISION_PROMPT,
+            { model: selected },
+            {
+              ...inputFor(channel),
+              approvalPolicy: "never",
+              sandboxPolicy: { type: "readOnly", networkAccess: false },
+              collaborationMode: requestMode(selected, effort, newRequestToken()),
+            },
+          ),
+        ).pipe(Effect.onExit(() => closeRequest(server, read, id, selected, original, effort)))
       const check = Effect.flatMap(read(id), verify)
-      const { turn, fallback } = yield* renew(server, id, check, dispatch, first, next)
-      const used = turn === first ? model : (next ?? model)
-      if (fallback) yield* (yield* RememberCoordination)(parent, used)
-      if (used !== original) {
+      const { turn, used, kept } = yield* renew(server, id, check, dispatch, first, next)
+      if (kept) yield* remember(parent, first, used)
+      if (used.model !== original) {
         const save = yield* SaveDispatch
-        yield* save(parent, { turnId: turn.id, workModel: original, coordinationModel: used })
+        yield* save(parent, { turnId: turn.id, workModel: original, coordinationModel: used.model })
       }
       return turn
     })

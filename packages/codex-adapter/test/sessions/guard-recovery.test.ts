@@ -67,6 +67,11 @@ test("cold recovery restores the work model only for the exact last guarded disp
   noisy.state.last = { ...turn, items: [...commentary, request, ...commentary, created] }
   Effect.runSync(restoreGuard(noisy.service, saved))
   expect(noisy.state.updates).toEqual([[thread.id, { model: workModel }]])
+  // The receipt names this turn, so a request carried by its instructions alone counts too.
+  const carried = fixture()
+  carried.state.last = { ...turn, items: [...commentary, created] }
+  Effect.runSync(restoreGuard(carried.service, saved))
+  expect(carried.state.updates).toEqual([[thread.id, { model: workModel }]])
 })
 
 test("another selection, missing guard, different turn or incomplete proof never changes settings", () => {
@@ -87,7 +92,6 @@ test("another selection, missing guard, different turn or incomplete proof never
         ],
       },
     },
-    { last: { ...turn, items: turn.items.slice(1) } },
     { last: { ...turn, items: turn.items.slice(0, 1) } },
     { last: { ...turn, items: [...turn.items, ...turn.items.slice(1)] } },
     { last: withCall({ receiverThreadIds: ["B", "C"] }) },

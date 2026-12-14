@@ -18,6 +18,8 @@ export const Parent = Schema.Struct({
   dispatch: Schema.optionalKey(DispatchReceipt),
   /** Coordination model that worked after a fallback. Used first for this parent. */
   coordination: Schema.optionalKey(name),
+  /** The request travels without tool output for this parent, after a provider rejected it. */
+  channel: Schema.optionalKey(Schema.Literal("instructions")),
 })
 export const record = defineStore("guarded-parent", 1, Parent)
 
@@ -28,7 +30,7 @@ export const matches = (thread: SessionThread, saved: typeof Parent.Type) =>
 export const update = (
   storage: StorageClient,
   parent: SessionThread,
-  change: Partial<Pick<typeof Parent.Type, "dispatch" | "coordination">>,
+  change: Partial<Pick<typeof Parent.Type, "dispatch" | "coordination" | "channel">>,
   warning: string,
 ) =>
   Effect.gen(function* () {
