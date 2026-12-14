@@ -73,7 +73,11 @@ const assignment = (
     const saved = yield* storage.read(jobStore(job.id))
     if (!Equal.equals(saved.value, job)) return yield* refused
     const { agent, lease } = yield* verifyAgent(sessions, scope, job.agentId, storage)
-    if (!lease?.binding || lease.key !== key || !["idle", "notLoaded"].includes(agent.status.type))
+    // A turn failed by the provider leaves systemError: nothing runs, but only a failed job
+    // explains it. Any other job with that status stays uncertain.
+    const rest =
+      job.status === "failed" ? ["idle", "notLoaded", "systemError"] : ["idle", "notLoaded"]
+    if (!lease?.binding || lease.key !== key || !rest.includes(agent.status.type))
       return yield* refused
     return { lease, sessionId: agent.sessionId }
   })

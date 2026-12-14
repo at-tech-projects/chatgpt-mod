@@ -289,3 +289,22 @@ test("ignored files are moved beside the copy and listed, then the next attempt 
     await ui.close()
   }
 })
+
+test("a developer turn failed by the provider still saves, archives and restores its files", async () => {
+  const run = await started()
+  const { sim, ui, dev } = run
+  try {
+    await failWith(run, { status: "failed", items: [] })
+    const text = ui.panel().textContent
+    expect(text).toContain("La tentative 1 a laissé 2 fichiers sans commit")
+    expect(text).not.toContain("Worktree · Conflict")
+    expect(text).not.toContain("Archivage de l’agent non confirmé")
+    expect(sim.trees.released).toContain(dev)
+    await ui.press("Reprendre")
+    await click(dialog().getByRole("button", { name: "Envoyer" }))
+    expect(sim.trees.files(callAt(sim, 2).threadId)).toEqual(files)
+    await finishFrom(run, 2)
+  } finally {
+    await ui.close()
+  }
+})

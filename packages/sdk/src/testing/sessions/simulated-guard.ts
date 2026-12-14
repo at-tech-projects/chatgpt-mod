@@ -12,7 +12,8 @@ const unavailable = (message: string) =>
 const archive = (state: State) => (id: string) =>
   Effect.suspend(() => {
     const current = state.get(id)
-    if (current.parentThreadId === null || current.status.type !== "idle")
+    // A child whose last turn failed (systemError) runs nothing and can be archived.
+    if (current.parentThreadId === null || !sessionAtRest(current.status))
       return unavailable("Cannot archive")
     state.threads.set(id, { ...current, status: { type: "notLoaded" } })
     return Effect.void
