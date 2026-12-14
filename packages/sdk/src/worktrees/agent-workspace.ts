@@ -12,6 +12,8 @@ const Lease = Schema.Struct({
       cwd: Schema.NonEmptyString,
       branch: Schema.NonEmptyString,
       base: Schema.NonEmptyString,
+      // Head of the checkout before a restore. Older bindings lack it and use `base`.
+      origin: Schema.optionalKey(Schema.NonEmptyString),
     }),
   ),
 })
@@ -23,11 +25,18 @@ export const leaseOf = (storage: StorageClient, agentId: string) =>
     .read(leases)
     .pipe(Effect.map(({ value = [] }) => value.find((item) => item.agentId === agentId)))
 
+const bound = (binding: NonNullable<Lease["binding"]>) => ({
+  base: binding.base,
+  origin: binding.origin ?? binding.base,
+})
+
+/** Bind the first checkout of a lease. Later calls return the recorded base and origin. */
 export const remember = (
   storage: StorageClient,
   agentId: string,
   key: string,
   checkout: { cwd: string; branch: string; head: string },
+  origin = checkout.head,
 ) =>
   Effect.gen(function* () {
     const { value = [], revision } = yield* storage.read(leases)
@@ -38,9 +47,19 @@ export const remember = (
     if (previous.binding) {
       if (previous.binding.cwd !== cwd || previous.binding.branch !== branch)
         return yield* Effect.fail("Worktree · Conflict")
-      return previous.binding.base
+      return bound(previous.binding)
     }
-    const next = { ...previous, binding: { cwd, branch, base } }
+    const next = { ...previous, binding: { cwd, branch, base, origin } }
     yield* storage.compareAndSet(leases, revision, value.with(value.indexOf(previous), next))
-    return base
+    return { base, origin }
   })
+
+/** After the host moved the branch of a lease, its commits start from the new head. */
+export const rebase = (storage: StorageClient, agentId: string, key: string, head: string) =>
+  storage.transaction(leases, (current = []) =>
+    current.map((item) =>
+      item.agentId === agentId && item.key === key && item.binding
+        ? { ...item, binding: { ...item.binding, ...bound(item.binding), base: head } }
+        : item,
+    ),
+  )

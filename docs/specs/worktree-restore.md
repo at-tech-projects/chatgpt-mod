@@ -139,13 +139,16 @@ Extension additive du canal worktree v1. `PROTOCOL_VERSION` reste à 1, pour la 
 
 Le double de `@chatgpt-mod/sdk/testing` modélise le contenu des fichiers de chaque copie et de chaque révision.
 
-| Besoin                             | Commande ou observation                                                                            |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Écrire ou supprimer un fichier     | `sim.trees.write(agentId, path, content)` et `sim.trees.remove(agentId, path)`                     |
-| Lire la copie d’un agent           | `sim.trees.files(agentId)` renvoie un objet chemin → contenu                                       |
-| Lire une révision                  | `sim.trees.contents(revision)`                                                                     |
-| Faire avancer la branche d’une clé | `sim.trees.divergeBranch(key, paths)` crée un commit qui modifie ces chemins                       |
-| Simuler un hôte partiel            | `sim.trees.capabilities({ restore: false })` retire une capacité. `legacyHost()` les retire toutes |
-| Perdre une réponse                 | `sim.trees.loseNextReply("Shelve")` applique l’opération puis répond `Unconfirmed`                 |
+| Besoin                             | Commande ou observation                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Écrire ou supprimer un fichier     | `sim.trees.write(agentId, path, content)` et `sim.trees.remove(agentId, path)`                                                                                                                    |
+| Lire la copie d’un agent           | `sim.trees.files(agentId)` renvoie un objet chemin → contenu                                                                                                                                      |
+| Lire une révision                  | `sim.trees.contents(revision)`                                                                                                                                                                    |
+| Faire avancer la branche d’une clé | `sim.trees.divergeBranch(key, paths)` crée un commit qui modifie ces chemins                                                                                                                      |
+| Simuler un hôte partiel            | `sim.trees.capabilities({ restore: false })` retire une capacité. `legacyHost()` les retire toutes                                                                                                |
+| Observer les effets                | `sim.trees.checkpoints`, `parked` et `dropped` conservent les enregistrements, les déplacements et les suppressions. `sim.trees.changed(from, to)` liste les chemins changés entre deux révisions |
+| Perdre une réponse                 | `sim.trees.loseNextReply("Shelve")` applique l’opération puis répond `Unconfirmed`                                                                                                                |
+
+Les [tests du SDK](../../packages/sdk/test/worktrees/restore.test.ts) vérifient sur le double que les fichiers repris sont présents dans la nouvelle copie sans action de l’agent, que `base` et `origin` suivent la reprise puis `checkpoint`, que `Unsupported` part sans requête ni réservation, ainsi que `Diverged`, `parkIgnored` et la reprise d’une réponse perdue par `savedChanges`.
 
 Les [tests de l’hôte](../../packages/loader/test/worktrees/restore.test.ts) utilisent un vrai dépôt Git temporaire. Ils couvrent l’avance rapide à l’octet près (fichier binaire, CRLF, fichier exécutable), les suppressions et renommages, la fusion déterministe calculée deux fois, le refus `Diverged` sans effet, une révision étrangère, les chemins écartés (`.env`, `node_modules`, attribut `filter`, lien symbolique), trois sauvegardes enchaînées, une panne avant et après la mise à jour de la branche puis la demande répétée, la consultation, la liste et la suppression. Le [protocole](../../packages/protocol/test/bridge/worktree.test.ts) et l’[adaptateur](../../packages/codex-adapter/test/projects/worktrees.test.ts) vérifient les formes acceptées, la correspondance de la sauvegarde reprise et les délais.
