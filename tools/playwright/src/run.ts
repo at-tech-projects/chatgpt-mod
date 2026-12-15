@@ -6,15 +6,15 @@ import {
   startScriptedModel,
 } from "@chatgpt-mod/scripted-model"
 import { BunServices } from "@effect/platform-bun"
-import { type Browser, chromium, type Locator, type Page, test } from "@playwright/test"
-import { Effect, Exit, FileSystem, Option, Path, Schema, Scope } from "effect"
+import { type Locator, type Page, test } from "@playwright/test"
+import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
-import { freezePage } from "./capture.ts"
-import { DesktopError } from "./errors.ts"
-import { hostDiagnostics, hostLocates, SETTLED } from "./host.ts"
+import { attach, promise, slug } from "./attach.ts"
+import { freezePage, hostDiagnostics } from "./host.ts"
 import { launchRun } from "./launch.ts"
+import { type LaunchOutput, type Patcher, PatcherLive } from "./patcher.ts"
 import { outputDir, platformName } from "./platform.ts"
-import { registerSurfaceEngine, surfaceSelector, type SurfaceTarget } from "./surface.ts"
+import { surfaceSelector, type SurfaceTarget } from "./surface.ts"
 
 export interface DesktopOptions {
   /** Rules of the scripted model. Default: a short fixed text for every request. */
@@ -58,97 +58,21 @@ export interface DesktopSession extends DesktopRun {
 
 const defaultReply = () => reply.text("Réponse scriptée.")
 
-const promise = <A>(message: string, run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (error) => new DesktopError({ message: message + ": " + String(error) }),
-  })
-
-const mainPage = (browser: Browser) =>
-  Effect.gen(function* () {
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      const page = browser
-        .contexts()
-        .flatMap((context) => context.pages())
-        .find((candidate) => candidate.url().startsWith("app://-/index.html"))
-      if (page !== undefined) return page
-      yield* Effect.sleep("500 millis")
-    }
-    return yield* new DesktopError({ message: "no app:// page on the debug port" })
-  })
-
-/** Waits for the plugins to settle, then checks that the host resolves surfaces. */
-const readyHost = (page: Page) =>
-  Effect.gen(function* () {
-    // A plugin waiting for a service that never comes stays pending: go on after the delay.
-    yield* promise("host", () =>
-      page.waitForFunction(SETTLED, undefined, { timeout: 20_000 }),
-    ).pipe(Effect.ignore)
-    if (!(yield* promise("host", () => hostLocates(page))))
-      return yield* new DesktopError({
-        message: "host without locate: the loader in dist/ is older, run bun run build",
-      })
-  })
-
 const Diagnostics = Schema.Struct({ profile: Schema.String })
 
-const slug = (value: string) =>
-  value
-    .normalize("NFKD")
-    .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[^a-zA-Z0-9._-]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "")
-    .toLowerCase() || "run"
-
-type Launched = Effect.Success<ReturnType<typeof launchRun>>
-
-/** Connects Playwright to the copy, settles the page and records a trace of the run. */
-const attach = (launched: Launched, options: DesktopOptions) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* promise("selector engine", registerSurfaceEngine)
-    const browser = yield* Effect.acquireRelease(
-      promise("connectOverCDP", () =>
-        chromium.connectOverCDP("http://127.0.0.1:" + String(launched.port)),
-      ),
-      // Disconnects only: the patcher stops the copy.
-      (connected) => Effect.promise(() => connected.close()).pipe(Effect.ignore),
-    )
-    const page = yield* mainPage(browser)
-    yield* readyHost(page)
-    yield* promise("emulation", async () => {
-      await page.emulateMedia({ colorScheme: options.theme ?? "dark", reducedMotion: "reduce" })
-      await page.setViewportSize(options.viewport ?? { width: 1280, height: 800 })
-    })
-    const traces = path.join(outputDir, "traces")
-    yield* fs.makeDirectory(traces, { recursive: true })
-    const context = page.context()
-    const title = options.trace ?? launched.run
-    // Playwright UI mode may already trace this context: then its own trace is kept.
-    const tracing = yield* promise("tracing", () =>
-      context.tracing.start({ screenshots: true, snapshots: true, title }),
-    ).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    )
-    if (tracing)
-      yield* Effect.addFinalizer(() =>
-        Effect.promise(() =>
-          context.tracing.stop({ path: path.join(traces, slug(title) + ".zip") }),
-        ).pipe(Effect.ignore),
-      )
-    return page
-  })
-
-const acquire = (options: DesktopOptions) =>
+const acquire = (options: DesktopOptions, onLaunch?: (launched: LaunchOutput) => void) =>
   Effect.gen(function* () {
     const model = yield* Effect.acquireRelease(
       Effect.sync(() => startScriptedModel(options.respond ?? defaultReply)),
       (server) => Effect.promise(() => server.close()),
     )
-    const launched = yield* launchRun(options, model.url)
-    const page = yield* attach(launched, options)
+    const launched = yield* launchRun(options, model.url, onLaunch)
+    const page = yield* attach(launched, {
+      theme: options.theme,
+      viewport: options.viewport,
+      traces: outputDir + "/traces",
+      trace: options.trace ?? launched.run,
+    })
     const diagnostics = yield* promise("diagnostics", () => hostDiagnostics(page))
     const profile = Option.match(Schema.decodeUnknownOption(Diagnostics)(diagnostics), {
       onNone: () => "unknown",
@@ -202,20 +126,34 @@ const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): Deskt
   }
 }
 
-/**
- * Starts a scripted model, launches a disposable copy through the patcher and attaches
- * Playwright to it. `stop` releases everything in reverse order and stops this run only.
- */
-export const startDesktop = async (options: DesktopOptions = {}): Promise<DesktopSession> => {
+/** How a start is driven, by useDesktop and by the harness tests. */
+export interface StartControl {
+  /**
+   * Aborting interrupts the start and releases what it acquired. A launch in progress first
+   * finishes, then its run is stopped.
+   */
+  readonly signal?: AbortSignal
+  /** Called as soon as the patcher reports the launch, before Playwright attaches. */
+  readonly onLaunch?: (launched: LaunchOutput) => void
+  /** The patcher. Default: the CLI of the repository. */
+  readonly patcher?: Layer.Layer<Patcher>
+}
+
+export const openDesktop = async (
+  options: DesktopOptions,
+  control: StartControl = {},
+): Promise<DesktopSession> => {
   const scope = Scope.makeUnsafe()
+  const services = Layer.merge(control.patcher ?? PatcherLive, BunServices.layer)
   const close = () =>
     // Boundary between the Promise API of the scenarios and the scoped resources.
     // oxlint-disable-next-line effecttsgo/strict-effect-provide
-    Effect.runPromise(Scope.close(scope, Exit.void).pipe(Effect.provide(BunServices.layer)))
+    Effect.runPromise(Scope.close(scope, Exit.void).pipe(Effect.provide(services)))
   try {
     const acquired = await Effect.runPromise(
       // oxlint-disable-next-line effecttsgo/strict-effect-provide
-      Scope.provide(acquire(options), scope).pipe(Effect.provide(BunServices.layer)),
+      Scope.provide(acquire(options, control.onLaunch), scope).pipe(Effect.provide(services)),
+      { signal: control.signal },
     )
     return { ...surfaceRun(acquired), stop: close }
   } catch (error) {
@@ -223,3 +161,10 @@ export const startDesktop = async (options: DesktopOptions = {}): Promise<Deskto
     throw error
   }
 }
+
+/**
+ * Starts a scripted model, launches a disposable copy through the patcher and attaches
+ * Playwright to it. `stop` releases everything in reverse order and stops this run only.
+ */
+export const startDesktop = (options: DesktopOptions = {}): Promise<DesktopSession> =>
+  openDesktop(options)

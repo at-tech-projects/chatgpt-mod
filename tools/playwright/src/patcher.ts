@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Context, Duration, Effect, Layer, Schema } from "effect"
 
 import { DesktopError } from "./errors.ts"
 import { repositoryRoot } from "./platform.ts"
@@ -13,7 +13,30 @@ const LaunchOutput = Schema.Struct({
   injected: Schema.Int,
   seeded: Schema.optionalKey(Schema.Array(Schema.String)),
 })
-type LaunchOutput = typeof LaunchOutput.Type
+export type LaunchOutput = typeof LaunchOutput.Type
+
+export interface LaunchOptions {
+  readonly port: number
+  readonly seed: string
+  readonly examples: boolean
+}
+
+/** A launch waits for the window of the copy (docs/specs/patcher.md): bounded all the same. */
+export const LAUNCH_TIMEOUT_MS = 150_000
+export const STOP_TIMEOUT_MS = 60_000
+
+/**
+ * The patcher CLI, the only component allowed to start and stop the copy. Tests replace it
+ * with a fake layer.
+ */
+export class Patcher extends Context.Service<
+  Patcher,
+  {
+    readonly launch: (options: LaunchOptions) => Effect.Effect<LaunchOutput, DesktopError>
+    /** Stops this run only. Other copies, including a developer's own, stay open. */
+    readonly stop: (run: string) => Effect.Effect<void, DesktopError>
+  }
+>()("@chatgpt-mod/playwright/Patcher") {}
 
 /** The CLI prints one indented JSON object, possibly after log lines. */
 export const lastJsonObject = (stdout: string): unknown => {
@@ -28,34 +51,52 @@ export const lastJsonObject = (stdout: string): unknown => {
   }
 }
 
-const patcher = (args: ReadonlyArray<string>) =>
-  Effect.tryPromise({
-    try: async () => {
-      const child = Bun.spawn(
-        [Bun.which("bun") ?? "bun", "run", "apps/patcher/src/main.ts", ...args],
-        {
+/**
+ * Runs a command to its end, or stops it with SIGTERM after `timeoutMs` (SIGKILL 10 s later).
+ * The patcher then releases what it holds, as on Ctrl+C.
+ */
+export const runCommand = (command: ReadonlyArray<string>, timeoutMs: number) =>
+  Effect.gen(function* () {
+    const { child, output } = yield* Effect.try({
+      try: () => {
+        const spawned = Bun.spawn([...command], {
           cwd: repositoryRoot,
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-        },
-      )
-      const [stdout, stderr, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ])
-      return { stdout, stderr, code }
-    },
-    catch: (error) => new DesktopError({ message: "patcher did not start: " + String(error) }),
+        })
+        // Read while waiting, so that a full pipe never blocks the command.
+        const read = Promise.all([
+          new Response(spawned.stdout).text(),
+          new Response(spawned.stderr).text(),
+        ])
+        return { child: spawned, output: read }
+      },
+      catch: (error) => new DesktopError({ message: "patcher did not start: " + String(error) }),
+    })
+    const exited = Effect.promise(() => child.exited)
+    const stopAfter = (ms: number, signal: NodeJS.Signals) =>
+      Effect.timeoutOrElse({
+        duration: Duration.millis(ms),
+        orElse: () =>
+          Effect.sync(() => {
+            child.kill(signal)
+          }).pipe(Effect.as(true)),
+      })
+    const timedOut = yield* exited.pipe(Effect.as(false), stopAfter(timeoutMs, "SIGTERM"))
+    if (timedOut) yield* exited.pipe(Effect.as(false), stopAfter(10_000, "SIGKILL"), Effect.ignore)
+    const code = yield* exited
+    const [stdout, stderr] = yield* Effect.promise(() => output)
+    return { stdout, stderr, code, timedOut }
   })
 
-/** Launches a disposable copy through the patcher, the only component allowed to start it. */
-export const launchCopy = (options: {
-  readonly port: number
-  readonly seed: string
-  readonly examples: boolean
-}) =>
+const patcher = (args: ReadonlyArray<string>, timeoutMs: number) =>
+  runCommand([Bun.which("bun") ?? "bun", "run", "apps/patcher/src/main.ts", ...args], timeoutMs)
+
+const outputOf = (result: { readonly stdout: string; readonly stderr: string }) =>
+  (result.stderr || result.stdout).trim()
+
+const launchCopy = (options: LaunchOptions) =>
   Effect.gen(function* () {
     const args = [
       "launch",
@@ -67,23 +108,36 @@ export const launchCopy = (options: {
       options.seed,
       ...(options.examples ? ["--examples"] : []),
     ]
-    const { stdout, stderr, code } = yield* patcher(args)
-    const decoded = Schema.decodeUnknownOption(LaunchOutput)(lastJsonObject(stdout))
-    if (code !== 0 || decoded._tag === "None")
+    const result = yield* patcher(args, LAUNCH_TIMEOUT_MS)
+    if (result.timedOut)
       return yield* new DesktopError({
-        message: "launch failed (" + String(code) + ")\n" + (stderr || stdout).trim(),
+        message:
+          "launch did not finish within " +
+          String(LAUNCH_TIMEOUT_MS / 1000) +
+          " s and was interrupted. If bun run codex-mod status still lists a disposable run, stop it with stop --run <id>.\n" +
+          outputOf(result),
+      })
+    const decoded = Schema.decodeUnknownOption(LaunchOutput)(lastJsonObject(result.stdout))
+    if (result.code !== 0 || decoded._tag === "None")
+      return yield* new DesktopError({
+        message: "launch failed (" + String(result.code) + ")\n" + outputOf(result),
       })
     return decoded.value
   })
 
-/** Stops this run only. Other copies, including a developer's own, stay open. */
-export const stopCopy = (run: string) =>
+const stopCopy = (run: string) =>
   Effect.gen(function* () {
-    const { stdout, stderr, code } = yield* patcher(["stop", "--run", run])
-    if (code !== 0)
+    const result = yield* patcher(["stop", "--run", run], STOP_TIMEOUT_MS)
+    if (result.code !== 0 || result.timedOut)
       return yield* new DesktopError({
         message:
-          "stop --run " + run + " failed (" + String(code) + ")\n" + (stderr || stdout).trim(),
+          "stop --run " +
+          run +
+          (result.timedOut ? " timed out" : " failed (" + String(result.code) + ")") +
+          "\n" +
+          outputOf(result),
       })
-    return lastJsonObject(stdout)
   })
+
+/** The real patcher, run from the repository with the current Bun. */
+export const PatcherLive = Layer.succeed(Patcher, { launch: launchCopy, stop: stopCopy })

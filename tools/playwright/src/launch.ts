@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path } from "effect"
 
 import { DesktopError } from "./errors.ts"
 import { ONBOARDED_STATE } from "./onboarding.ts"
-import { launchCopy, stopCopy } from "./patcher.ts"
+import { type LaunchOutput, Patcher } from "./patcher.ts"
 
 const freePort = Effect.sync(() => {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null) })
@@ -45,8 +45,20 @@ const seedFolder = (files: Readonly<Record<string, string>>) =>
   )
 
 /**
+ * Logs the run of a launch and hands it to `onLaunch`. Never fails, so that the stop of the run
+ * is always registered.
+ */
+const announce = (launched: LaunchOutput, onLaunch?: (launched: LaunchOutput) => void) =>
+  Effect.logInfo("desktop run " + launched.run + " launched, log " + launched.log).pipe(
+    Effect.andThen(Effect.try(() => onLaunch?.(launched))),
+    Effect.catch((error) => Effect.logWarning("onLaunch failed: " + String(error))),
+  )
+
+/**
  * Launches a disposable copy whose Codex home routes the model to `url`, and stops this run
- * only when the scope closes.
+ * only when the scope closes. A launch in progress is not interrupted: once the patcher
+ * reports it, the run is announced, then stopped with the scope, even if the start was
+ * cancelled meanwhile.
  */
 export const launchRun = (
   options: {
@@ -55,17 +67,19 @@ export const launchRun = (
     readonly onboarding?: boolean | undefined
   },
   url: string,
+  onLaunch?: (launched: LaunchOutput) => void,
 ) =>
   Effect.gen(function* () {
+    const patcher = yield* Patcher
     const onboarded = options.onboarding === true ? {} : ONBOARDED_STATE
     const seed = yield* seedFolder({ ...onboarded, ...options.seed, ...codexHomeSeed(url) })
     const port = yield* freePort
+    // The acquisition cannot be interrupted, and nothing in it fails after the launch.
     return yield* Effect.acquireRelease(
-      launchCopy({ port, seed, examples: options.examples === true }),
-      (output) =>
-        stopCopy(output.run).pipe(
-          Effect.catch((error) => Effect.logWarning(error.message)),
-          Effect.asVoid,
-        ),
+      patcher
+        .launch({ port, seed, examples: options.examples === true })
+        .pipe(Effect.tap((launched) => announce(launched, onLaunch))),
+      (launched) =>
+        patcher.stop(launched.run).pipe(Effect.catch((error) => Effect.logWarning(error.message))),
     )
   })

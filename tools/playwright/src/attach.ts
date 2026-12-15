@@ -1,0 +1,94 @@
+import { type Browser, chromium, type Page } from "@playwright/test"
+import { Effect, FileSystem, Path } from "effect"
+
+import { DesktopError } from "./errors.ts"
+import { hostLocates, SETTLED } from "./host.ts"
+import type { LaunchOutput } from "./patcher.ts"
+import { registerSurfaceEngine } from "./surface.ts"
+
+/** A Promise step of the harness, failing with a DesktopError that names it. */
+export const promise = <A>(message: string, run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (error) => new DesktopError({ message: message + ": " + String(error) }),
+  })
+
+/** A name usable as a file name in the outputs. */
+export const slug = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .replaceAll(/[^a-zA-Z0-9._-]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "")
+    .toLowerCase() || "run"
+
+const mainPage = (browser: Browser) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const page = browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .find((candidate) => candidate.url().startsWith("app://-/index.html"))
+      if (page !== undefined) return page
+      yield* Effect.sleep("500 millis")
+    }
+    return yield* new DesktopError({ message: "no app:// page on the debug port" })
+  })
+
+/** Waits for the plugins to settle, then checks that the host resolves surfaces. */
+const readyHost = (page: Page) =>
+  Effect.gen(function* () {
+    // A plugin waiting for a service that never comes stays pending: go on after the delay.
+    yield* promise("host", () =>
+      page.waitForFunction(SETTLED, undefined, { timeout: 20_000 }),
+    ).pipe(Effect.ignore)
+    if (!(yield* promise("host", () => hostLocates(page))))
+      return yield* new DesktopError({
+        message: "host without locate: the loader in dist/ is older, run bun run build",
+      })
+  })
+
+export interface AttachOptions {
+  readonly theme?: "dark" | "light" | undefined
+  readonly viewport?: { readonly width: number; readonly height: number } | undefined
+  /** Folder of the trace file, and its name without extension. */
+  readonly traces: string
+  readonly trace: string
+}
+
+/** Connects Playwright to the copy, settles the page and records a trace of the run. */
+export const attach = (launched: LaunchOutput, options: AttachOptions) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* promise("selector engine", registerSurfaceEngine)
+    const browser = yield* Effect.acquireRelease(
+      promise("connectOverCDP", () =>
+        chromium.connectOverCDP("http://127.0.0.1:" + String(launched.port)),
+      ),
+      // Disconnects only: the patcher stops the copy.
+      (connected) => Effect.promise(() => connected.close()).pipe(Effect.ignore),
+    )
+    const page = yield* mainPage(browser)
+    yield* readyHost(page)
+    yield* promise("emulation", async () => {
+      await page.emulateMedia({ colorScheme: options.theme ?? "dark", reducedMotion: "reduce" })
+      await page.setViewportSize(options.viewport ?? { width: 1280, height: 800 })
+    })
+    yield* fs.makeDirectory(options.traces, { recursive: true })
+    const context = page.context()
+    // Playwright UI mode may already trace this context: then its own trace is kept.
+    const tracing = yield* promise("tracing", () =>
+      context.tracing.start({ screenshots: true, snapshots: true, title: options.trace }),
+    ).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    )
+    if (tracing)
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(() =>
+          context.tracing.stop({ path: path.join(options.traces, slug(options.trace) + ".zip") }),
+        ).pipe(Effect.ignore),
+      )
+    return page
+  })

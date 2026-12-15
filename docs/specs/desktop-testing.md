@@ -64,6 +64,8 @@ test("le réglage du plugin est monté sur Nouveau chat", async () => {
 
 `useDesktop(options)`, appelé une fois en tête de fichier, lance une copie avant le premier test et l’arrête après le dernier. Les tests du fichier s’exécutent dans l’ordre et partagent la fenêtre et son état. Chaque fichier commence sur un profil neuf. La fonction renvoyée donne le run courant à partir du premier test.
 
+Dès que le patcher confirme le lancement, l’identifiant du run apparaît dans la sortie du test (`desktop run <id> launched`) et dans l’annotation `desktop run` de chaque test du fichier. Un démarrage qui dépasse le délai du `beforeAll` est interrompu à la fin du fichier. Un lancement encore en cours se termine d’abord, puis son run est arrêté avec le reste. L’appel au patcher est lui-même borné à 150 secondes pour `launch` et 60 secondes pour `stop`.
+
 | Option       | Effet                                                                                                                                                                                                                             |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `respond`    | Règles du [modèle scripté](#modèle-scripté). Par défaut, chaque requête reçoit un court texte fixe.                                                                                                                               |
@@ -134,6 +136,7 @@ Une référence absente fait échouer le test. `bun run playwright:update` écri
 | Message                                        | Cause et correction                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `launch failed` avec la sortie du patcher      | Copie absente, build manquant ou démarrage refusé. Lire le journal indiqué, puis `install` ou `build`. |
+| `launch did not finish within 150 s`           | Le patcher n’a pas répondu et a été interrompu. Vérifier `status`, puis arrêter le run resté ouvert.   |
 | `Run chatgpt-mod install for this build first` | ChatGPT a changé de build depuis l’installation de la copie. Relancer `bun run codex-mod install`.     |
 | `no app:// page on the debug port`             | La fenêtre principale n’est pas apparue sur le port. Lire le journal de lancement du run.              |
 | `host without locate`                          | Le chargeur de `dist/` est antérieur à cette fonction. Relancer `bun run build`.                       |

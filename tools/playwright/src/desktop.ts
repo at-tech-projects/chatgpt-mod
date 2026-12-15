@@ -1,11 +1,13 @@
 import { test } from "@playwright/test"
 
 import { STYLED_SNAPSHOTS } from "./host.ts"
+import { LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
 import { skipReason } from "./platform.ts"
-import { type DesktopOptions, type DesktopRun, type DesktopSession, startDesktop } from "./run.ts"
+import { type DesktopOptions, type DesktopRun, type DesktopSession, openDesktop } from "./run.ts"
 
 const START_TIMEOUT = 240_000
-const STOP_TIMEOUT = 60_000
+// Covers a launch still in progress when beforeAll gave up, then the stop of its run.
+const END_TIMEOUT = LAUNCH_TIMEOUT_MS + STOP_TIMEOUT_MS + 30_000
 
 /**
  * Declares, for the calling test file, one disposable copy shared by its tests in order. The copy
@@ -17,11 +19,24 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
   test.describe.configure({ mode: "serial" })
   test.skip(reason !== undefined, reason)
   let session: DesktopSession | undefined
+  let starting: Promise<DesktopSession> | undefined
+  const cancel = new AbortController()
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
   test.beforeAll(async ({}, info) => {
     info.setTimeout(START_TIMEOUT)
     const name = info.file.split(/[\\/]/u).at(-1) ?? "desktop"
-    session = await startDesktop({ trace: name.replace(/\.desktop\.pw\.ts$/u, ""), ...options })
+    const start = openDesktop(
+      { trace: name.replace(/\.desktop\.pw\.ts$/u, ""), ...options },
+      {
+        signal: cancel.signal,
+        // Shown on every test of the file, and in the logs if this hook times out.
+        onLaunch: (launched) => {
+          info.annotations.push({ type: "desktop run", description: launched.run })
+        },
+      },
+    )
+    starting = start
+    session = await start
   })
   // The trace of each test starts before this hook: from here its snapshots keep the copy's styles.
   test.beforeEach(async () => {
@@ -29,8 +44,12 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
   })
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
   test.afterAll(async ({}, info) => {
-    info.setTimeout(STOP_TIMEOUT)
-    await session?.stop()
+    info.setTimeout(END_TIMEOUT)
+    // A start that outlived the beforeAll timeout is interrupted. What it acquired is released,
+    // and a run the patcher already reported is stopped.
+    cancel.abort()
+    const [started] = await Promise.allSettled(starting === undefined ? [] : [starting])
+    if (started?.status === "fulfilled") await started.value.stop()
   })
   return () => {
     if (session === undefined) throw new Error("desktop run not started")
