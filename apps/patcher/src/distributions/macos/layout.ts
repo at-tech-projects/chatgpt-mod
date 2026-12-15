@@ -10,6 +10,19 @@ export class MacCopyError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MacCopyError", { message: Schema.String }) {}
 
+/**
+ * A disposable launch whose start was not confirmed. Its copy may still run. `run` names its
+ * folder and `loaderLog` the loader log kept inside it.
+ */
+export class UnconfirmedRunError extends Schema.TaggedError<
+  UnconfirmedRunError,
+  { readonly brand: unique symbol }
+>()("UnconfirmedRunError", {
+  message: Schema.String,
+  run: Schema.String,
+  loaderLog: Schema.String,
+}) {}
+
 export const macId = "local.chatgpt-mod.desktop"
 export const bundleName = "ChatGPT Mods.app"
 

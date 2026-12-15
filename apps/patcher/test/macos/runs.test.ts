@@ -7,6 +7,7 @@ import {
   runOfProfile,
   usesProfile,
 } from "../../src/distributions/macos/automation.ts"
+import { UnconfirmedRunError } from "../../src/distributions/macos/layout.ts"
 import { stopMac } from "../../src/distributions/macos/processes.ts"
 import { pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
 import {
@@ -15,6 +16,7 @@ import {
   retireAfterLaunch,
   runningMacRuns,
   stopMacRun,
+  stopUnconfirmedRun,
 } from "../../src/distributions/macos/runs.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
 import { copyArgs, macScenario, makeRun, type MacWorld } from "./fake-mac.ts"
@@ -198,6 +200,38 @@ test.skipIf(!isMacOS)(
         expect(world.killed).toEqual([501])
         expect(world.processes.map((p) => p.id)).toEqual([500, 502])
         expect(yield* exists(a)).toBe(false)
+        expect(yield* exists(b)).toBe(true)
+      }),
+    )
+  },
+)
+
+test.skipIf(!isMacOS)(
+  "a run whose start is not confirmed is stopped and keeps its folder and loader log",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const { a, b } = yield* crowded(world)
+        world.processes.push(helper(803, a + "/home/.codex/computer-use/service"))
+        const loaderLog = a + "/loader.log"
+        yield* (yield* FileSystem.FileSystem).writeFileString(loaderLog, "loader started\n")
+        const error = new UnconfirmedRunError({
+          message: "No injection in the main window",
+          run: runA,
+          loaderLog,
+        })
+        expect(yield* failure(stopUnconfirmedRun(error))).toBe(
+          "No injection in the main window. Stopped run " +
+            runA +
+            ". Its folder stays so that " +
+            loaderLog +
+            " can be read. Remove it with stop --run " +
+            runA,
+        )
+        // Only the run's own copy and helper stop. The other copies keep running.
+        expect(world.killed).toEqual([501, 803])
+        expect(world.processes.map((p) => p.id)).toEqual([500, 502])
+        expect(yield* exists(loaderLog)).toBe(true)
         expect(yield* exists(b)).toBe(true)
       }),
     )

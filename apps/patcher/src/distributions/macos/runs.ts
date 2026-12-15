@@ -5,7 +5,7 @@ import { checkDirectory, fileType } from "../../filesystem/paths.ts"
 import { Layout } from "../../layout.ts"
 import { automationMarker, automationRun, automationTemp, runPattern } from "./automation.ts"
 import { stopHelpers, stopOrphanHelpers, stopRunHelpers } from "./helpers.ts"
-import { MacCopyError } from "./layout.ts"
+import { MacCopyError, type UnconfirmedRunError } from "./layout.ts"
 import { copyProcesses, macCommand, requireStopped, stopMac } from "./processes.ts"
 import {
   pruneIdleAutomation,
@@ -13,6 +13,7 @@ import {
   pruneMacBundles,
   removeAutomationFolder,
 } from "./prune.ts"
+import { type MacLaunch, startMac } from "./start.ts"
 
 /** Command lines by process id, from `ps -ww -axo pid=,args=`. */
 const commandLines = (listing: string) =>
@@ -111,11 +112,8 @@ const resolveRun = (run: string) =>
 const runCopies = (run: string) =>
   runningMacRuns.pipe(Effect.map((copies) => copies.filter((copy) => copy.run === run)))
 
-/**
- * Stops only the copies of one disposable run, then removes its folder. Other copies,
- * including another run or a persistent development copy, keep running.
- */
-export const stopMacRun = (run: string) =>
+/** Stops the copies of one disposable run, then its helpers, and returns its folder. */
+const endRun = (run: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const dir = yield* resolveRun(run)
@@ -135,8 +133,41 @@ export const stopMacRun = (run: string) =>
     )
     if (stopped.length > 0) yield* Effect.sleep("1 second")
     const helpers = yield* stopRunHelpers(run)
+    return { dir, stopped, helpers }
+  })
+
+/**
+ * Stops only the copies of one disposable run, then removes its folder. Other copies,
+ * including another run or a persistent development copy, keep running.
+ */
+export const stopMacRun = (run: string) =>
+  Effect.gen(function* () {
+    const { dir, stopped, helpers } = yield* endRun(run)
     return { run, stopped, helpers, automation: [yield* removeAutomationFolder(dir)] }
   })
+
+/**
+ * Stops a disposable run whose start was not confirmed, like stop --run, and keeps its folder
+ * so that its loader log stays readable. Fails with a message naming the run and that log.
+ */
+export const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
+  endRun(run).pipe(
+    Effect.as(
+      "Stopped run " + run + ". Its folder stays so that " + loaderLog + " can be read. Remove it",
+    ),
+    Effect.catch((error) =>
+      Effect.succeed(
+        "Could not stop run " + run + " (" + error.message + "). See " + loaderLog + ". Stop it",
+      ),
+    ),
+    Effect.flatMap((outcome) =>
+      Effect.fail(refuse(message + ". " + outcome + " with stop --run " + run)),
+    ),
+  )
+
+/** Starts a copy. A disposable run whose start is not confirmed is stopped before failing. */
+export const launchMac = (launch: MacLaunch) =>
+  startMac(launch).pipe(Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun))
 
 /** Plain stop: every copy, the helpers they left and every unused disposable profile. */
 export const stopEveryCopy = Effect.gen(function* () {

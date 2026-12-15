@@ -11,9 +11,10 @@ import {
   verifyInstalledMac,
 } from "./copy.ts"
 import { MacCopyError } from "./layout.ts"
-import { requireStopped, setupDevKeychain, startMac } from "./processes.ts"
+import { requireStopped, setupDevKeychain } from "./processes.ts"
 import { pruneMacReport } from "./prune.ts"
 import {
+  launchMac,
   prepareLaunch,
   retireAfterLaunch,
   runningMacRuns,
@@ -76,7 +77,7 @@ const launch = Command.make(
       const plan = yield* prepareMac
       yield* requireDisabledUpdater(plan)
       yield* verifyInstalledMac(plan)
-      const started = yield* startMac({
+      const started = yield* launchMac({
         bundle: plan.bundle,
         official: plan.source.location,
         examples,
