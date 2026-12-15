@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { Effect, FileSystem } from "effect"
+import { Clock, Effect, FileSystem } from "effect"
 
 import {
   automationRun,
@@ -224,6 +224,41 @@ test.skipIf(!isMacOS)("stop --run keeps the folder of a run whose copy survives 
       expect(world.killed).toEqual([])
       expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502])
       expect(yield* exists(a)).toBe(true)
+    }),
+  )
+})
+
+/** Runs `effect` and returns its outcome with the clock time it took, in seconds. */
+const timed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const start = yield* Clock.currentTimeMillis
+    const outcome = yield* Effect.result(effect)
+    return { outcome, seconds: ((yield* Clock.currentTimeMillis) - start) / 1000 }
+  })
+
+test.skipIf(!isMacOS)("stop --run waits a bounded time, however slowly ps answers", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const { a } = yield* crowded(world)
+      world.listingTime = 300
+      // Copy 501 survives TERM. After a few checks of two listings each, eight seconds of
+      // waiting and a last check, the stop refuses. Counting 40 checks would take 34 seconds.
+      const copies = world.processes.map((p) => (p.id === 501 ? { ...p, ignoresTerm: true } : p))
+      world.processes.splice(0, copies.length, ...copies)
+      const survivor = yield* onTestClock(timed(stopMacRun(runA)))
+      expect(survivor.outcome._tag).toBe("Failure")
+      expect(survivor.seconds).toBeGreaterThanOrEqual(8)
+      expect(survivor.seconds).toBeLessThan(12)
+      // Copy 501 exits on TERM and its helper survives TERM. After the copy checks, one second,
+      // then four seconds of waiting and a last listing before KILL.
+      const exiting = world.processes.map((p) => (p.id === 501 ? { ...p, ignoresTerm: false } : p))
+      world.processes.splice(0, exiting.length, ...exiting)
+      world.processes.push(helper(803, a + "/home/.codex/computer-use/service", true))
+      const lingering = yield* onTestClock(timed(stopMacRun(runA)))
+      expect(lingering.outcome._tag).toBe("Success")
+      expect(world.killed).toEqual([501, 803])
+      expect(lingering.seconds).toBeGreaterThanOrEqual(5)
+      expect(lingering.seconds).toBeLessThan(11)
     }),
   )
 })

@@ -1,4 +1,4 @@
-import { Console, Effect, Exit, FileSystem, Schedule } from "effect"
+import { Console, Effect, Exit, FileSystem } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -6,7 +6,7 @@ import { Layout } from "../../layout.ts"
 import { automationMarker, automationRun, automationTemp, runPattern } from "./automation.ts"
 import { stopHelpers, stopOrphanHelpers, stopRunHelpers } from "./helpers.ts"
 import { MacCopyError, type UnconfirmedRunError } from "./layout.ts"
-import { copyProcesses, macCommand, requireStopped, stopMac } from "./processes.ts"
+import { copyProcesses, macCommand, pollFor, requireStopped, stopMac } from "./processes.ts"
 import {
   pruneIdleAutomation,
   pruneMacAutomation,
@@ -119,7 +119,11 @@ const resolveRun = (run: string) =>
 const runCopies = (run: string) =>
   runningMacRuns.pipe(Effect.map((copies) => copies.filter((copy) => copy.run === run)))
 
-/** Stops the copies of one disposable run, then its helpers, and returns its folder. */
+/**
+ * Stops the copies of one disposable run, then its helpers, and returns its folder. It waits
+ * up to eight seconds for the copies, one second after they exit, then up to four seconds for
+ * the helpers (docs/specs/patcher.md).
+ */
 const endRun = (run: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -136,7 +140,7 @@ const endRun = (run: string) =>
       Effect.flatMap((left) =>
         left.length > 0 ? Effect.fail(refuse("The run is still running")) : Effect.void,
       ),
-      Effect.retry({ times: 40, schedule: Schedule.spaced("200 millis") }),
+      Effect.retry({ schedule: pollFor("8 seconds") }),
     )
     if (stopped.length > 0) yield* Effect.sleep("1 second")
     const helpers = yield* stopRunHelpers(run)

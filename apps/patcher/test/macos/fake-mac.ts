@@ -34,6 +34,8 @@ export interface MacWorld {
   readonly commands: Array<string>
   /** Lines written to stderr through Console.error. */
   readonly stderr: Array<string>
+  /** Clock time each `ps` listing takes, in milliseconds. 0 by default. */
+  listingTime: number
 }
 
 const encoder = new TextEncoder()
@@ -95,7 +97,9 @@ const fakeSpawner = (world: MacWorld) =>
         const { args } = command
         world.commands.push([command.command, ...args].join(" "))
         if (command.command === "/bin/ps")
-          return Effect.succeed(listProcesses(world, args, listings++))
+          return Effect.sleep(world.listingTime).pipe(
+            Effect.andThen(Effect.sync(() => listProcesses(world, args, listings++))),
+          )
         const [signal = "", ...ids] = args
         if (command.command === "/bin/kill" && ["-TERM", "-KILL"].includes(signal))
           return Effect.succeed(killProcesses(world, signal, ids.map(Number)))
@@ -159,6 +163,7 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
         killed: [],
         commands: [],
         stderr: [],
+        listingTime: 0,
       }
       yield* fs.makeDirectory(temp, { recursive: true })
       for (const exe of [world.exe, world.oldExe]) {

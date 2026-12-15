@@ -8,6 +8,7 @@ import {
   PRIVATE_CODEX_HOME_ENV,
 } from "@chatgpt-mod/protocol"
 import { Config, Effect, FileSystem, Path, Schedule } from "effect"
+import type { Duration } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory } from "../../filesystem/paths.ts"
@@ -51,6 +52,14 @@ export const requireStopped = Effect.gen(function* () {
     return yield* new MacCopyError({ message: "Run chatgpt-mod stop first" })
 })
 
+/**
+ * Checks every 200 ms until `limit` has elapsed since the first retry. Bounded by time, whatever
+ * the time a check takes, so that a caller can size the grace it gives a stop
+ * (docs/specs/patcher.md). The last check may end up to one spacing and one check later.
+ */
+export const pollFor = (limit: Duration.Input) =>
+  Schedule.spaced("200 millis").pipe(Schedule.upTo({ duration: limit }))
+
 export const stopMac = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const stopped: number[] = []
@@ -61,7 +70,7 @@ export const stopMac = Effect.gen(function* () {
     yield* macCommand("/bin/kill", ["-TERM", String(id)])
     stopped.push(id)
   }
-  yield* requireStopped.pipe(Effect.retry({ times: 40, schedule: Schedule.spaced("200 millis") }))
+  yield* requireStopped.pipe(Effect.retry({ schedule: pollFor("8 seconds") }))
   return { stopped }
 })
 

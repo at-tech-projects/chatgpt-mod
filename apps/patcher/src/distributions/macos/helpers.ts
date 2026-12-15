@@ -1,4 +1,4 @@
-import { Effect, Schedule } from "effect"
+import { Effect } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { fileType } from "../../filesystem/paths.ts"
@@ -10,6 +10,7 @@ import {
   markedRecently,
   runPattern,
 } from "./automation.ts"
+import { pollFor } from "./processes.ts"
 
 /**
  * Helpers started by a copy (the computer-use service, runtimes) are reparented to launchd and
@@ -110,11 +111,7 @@ const stopSelected = <E, R>(select: Select<E, R>) =>
     const signalled = (p: Helper) => found.some((f) => f.id === p.id && f.exe === p.exe)
     const left = yield* listHelpers(select).pipe(
       Effect.map((now) => now.filter(signalled)),
-      Effect.repeat({
-        schedule: Schedule.spaced("200 millis"),
-        until: (now) => now.length === 0,
-        times: 20,
-      }),
+      Effect.repeat({ schedule: pollFor("4 seconds"), until: (now) => now.length === 0 }),
     )
     yield* signal(
       "KILL",
