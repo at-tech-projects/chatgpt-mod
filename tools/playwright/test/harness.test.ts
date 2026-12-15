@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { devtoolsEndpoint } from "../src/attach.ts"
 import { lastJsonObject } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
-import { surfaceSelector } from "../src/surface.ts"
+import { surfaceEngine, surfaceSelector } from "../src/surface.ts"
 
 describe("launch output", () => {
   test("reads the last indented JSON object after log lines", () => {
@@ -68,5 +68,46 @@ describe("surface selector", () => {
   test("refuses a CSS selector or an unknown kind", () => {
     expect(() => surfaceSelector(".composer textarea")).toThrow("invalid surface target")
     expect(() => surfaceSelector("button:Send")).toThrow("invalid surface target")
+  })
+})
+
+/** Runs `run` with a fake host under the global name the engine below reads. */
+const withHost = (host: unknown, run: () => void) => {
+  Reflect.set(globalThis, "__surfaceTestHost", host)
+  try {
+    run()
+  } finally {
+    Reflect.deleteProperty(globalThis, "__surfaceTestHost")
+  }
+}
+
+const texts = (found: ReadonlyArray<Element>) => found.map((element) => element.textContent)
+
+describe("surface engine", () => {
+  const page = { ownerDocument: null, contains: () => true }
+  const inside = { textContent: "inside" } as const
+  const outside = { textContent: "outside" } as const
+  const engine = surfaceEngine("__surfaceTestHost")
+
+  test("waits while the loader has not booted", () => {
+    expect(engine.queryAll(page, "anchor:new-chat.setup")).toEqual([])
+  })
+
+  test("fails at once with the stale loader diagnostic when the host has no locate", () => {
+    withHost({ status: () => [] }, () => {
+      expect(() => engine.queryAll(page, "anchor:new-chat.setup")).toThrow("host without locate")
+    })
+  })
+
+  test("returns what the host resolves, limited to the searched subtree", () => {
+    withHost({ locate: () => [inside, outside] }, () => {
+      expect(texts(engine.queryAll(page, "anchor:new-chat.setup"))).toEqual(["inside", "outside"])
+      const subtree = {
+        ownerDocument: { documentElement: {} },
+        contains: (element: unknown) => element === inside,
+      }
+      expect(texts(engine.queryAll(subtree, "anchor:new-chat.setup"))).toEqual(["inside"])
+      expect(engine.query(subtree, "anchor:new-chat.setup")?.textContent).toBe("inside")
+    })
   })
 })

@@ -104,7 +104,7 @@ Une cible a la forme `<type>:<identifiant>`. Le harnais la transmet à `__chatgp
 | `tab:<plugin>/<id>`   | Le contenu d’un onglet de plugin dans la barre de Codex.             |
 | `section:<plugin>`    | La page du plugin dans les réglages Mods, quand elle est ouverte.    |
 
-Une cible inconnue ou une surface absente donne une liste vide. Le localisateur attend alors l’apparition de la surface jusqu’au délai de Playwright. Les éléments natifs de Codex ne sont pas des surfaces. Un scénario les atteint seulement par le clavier ou par un texte visible, jamais par un sélecteur CSS ([règle d’or](../adr/0006-regle-d-or.md)). Hors ligne, `testCore().locate(cible)` applique la même grammaire ([tests sans IA](testing-plugins.md)).
+Une cible mal formée ou d’un type inconnu, comme `button:Envoyer`, lève `invalid surface target` dès l’appel de `surface(cible)`. Un identifiant inconnu ou une surface absente donne une liste vide. Le localisateur attend alors l’apparition de la surface jusqu’au délai de Playwright. Il attend de même tant que le chargeur n’a pas démarré dans la fenêtre, après un rechargement par exemple. Un hôte sans `locate` fait au contraire échouer la recherche aussitôt avec `host without locate`. Les éléments natifs de Codex ne sont pas des surfaces. Un scénario les atteint seulement par le clavier ou par un texte visible, jamais par un sélecteur CSS ([règle d’or](../adr/0006-regle-d-or.md)). Hors ligne, `testCore().locate(cible)` applique la même grammaire ([tests sans IA](testing-plugins.md)).
 
 ### Modèle scripté
 
@@ -166,15 +166,15 @@ Une référence absente fait échouer le test, et l’image obtenue est écrite 
 
 ## Erreurs
 
-| Message                                        | Cause et correction                                                                                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `launch failed` avec la sortie du patcher      | Copie absente, build manquant ou démarrage refusé. Lire le journal indiqué, puis `install` ou `build`. |
-| `launch did not finish within 150 s`           | Le patcher n’a pas répondu et a été interrompu. Vérifier `status`, puis arrêter le run resté ouvert.   |
-| `Run chatgpt-mod install for this build first` | ChatGPT a changé de build depuis l’installation de la copie. Relancer `bun run codex-mod install`.     |
-| `no app:// page on the debug port`             | La fenêtre principale n’est pas apparue sur le port. Lire le journal de lancement du run.              |
-| `the copy did not open its debug port`         | Un autre programme a pris le port choisi pour le run. Relancer le test, qui choisit un autre port.     |
-| `host without locate`                          | Le chargeur de `dist/` est antérieur à cette fonction. Relancer `bun run build`.                       |
-| Capture différente ou absente                  | Le rendu a changé ou la référence manque. Corriger, ou relancer `playwright:update` puis relire.       |
+| Message                                        | Cause et correction                                                                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `launch failed` avec la sortie du patcher      | Copie absente, build manquant ou démarrage refusé. Lire le journal indiqué, puis `install` ou `build`.                                              |
+| `launch did not finish within 150 s`           | Le patcher n’a pas répondu et a été interrompu. Vérifier `status`, puis arrêter le run resté ouvert.                                                |
+| `Run chatgpt-mod install for this build first` | ChatGPT a changé de build depuis l’installation de la copie. Relancer `bun run codex-mod install`.                                                  |
+| `no app:// page on the debug port`             | La fenêtre principale n’est pas apparue sur le port. Lire le journal de lancement du run.                                                           |
+| `the copy did not open its debug port`         | Un autre programme a pris le port choisi pour le run. Relancer le test, qui choisit un autre port.                                                  |
+| `host without locate`                          | Le chargeur de `dist/` est antérieur à cette fonction. Le démarrage du run ou la recherche d’une surface échoue aussitôt. Relancer `bun run build`. |
+| Capture différente ou absente                  | Le rendu a changé ou la référence manque. Corriger, ou relancer `playwright:update` puis relire.                                                    |
 
 ## Intégration continue
 
