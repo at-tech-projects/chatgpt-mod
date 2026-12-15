@@ -1,4 +1,4 @@
-import { Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 
 import { readFixture, scenePage } from "./page.ts"
 import { listScenes, sceneIndex } from "./scenes.ts"
@@ -15,6 +15,8 @@ const headers = (type: string) => ({
 })
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: headers("text/plain; charset=utf-8") })
+// A malformed escape cannot name a scene, so it answers like an unknown one.
+const decodeId = Option.liftThrowable(decodeURIComponent)
 
 /**
  * Each request lists and bundles again: a reused server never serves a stale scene, and an
@@ -25,10 +27,11 @@ export const respondScene = (root: string, repo: string, url: URL) =>
     const scenes = yield* listScenes(repo)
     if (url.pathname === "/scenes.json")
       return Response.json(sceneIndex(scenes), { headers: headers("application/json") })
-    const id = decodeURIComponent(url.pathname.replace(/^\/scenes\//u, ""))
-    const scene = url.pathname.startsWith("/scenes/")
-      ? scenes.find((item) => item.id === id)
-      : undefined
+    const id = decodeId(url.pathname.replace(/^\/scenes\//u, ""))
+    const scene =
+      url.pathname.startsWith("/scenes/") && Option.isSome(id)
+        ? scenes.find((item) => item.id === id.value)
+        : undefined
     if (scene === undefined) return text(`unknown scene: ${url.pathname}`, 404)
     if (scene.tab !== undefined && url.searchParams.get("tab") !== scene.tab) {
       const target = new URL(url)

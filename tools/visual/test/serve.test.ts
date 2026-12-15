@@ -83,6 +83,13 @@ test("adds the gallery tab to the address and rejects an unknown scene", () =>
         new URL("http://127.0.0.1/scenes/alpha/none"),
       )
       expect(missing.status).toBe(404)
+      const malformed = yield* respondScene(
+        visualRoot,
+        repo,
+        new URL("http://127.0.0.1/scenes/%E0%A4%A"),
+      )
+      expect(malformed.status).toBe(404)
+      expect(yield* Effect.promise(() => malformed.text())).toBe("unknown scene: /scenes/%E0%A4%A")
       const index = yield* respondScene(visualRoot, repo, new URL("http://127.0.0.1/scenes.json"))
       expect(yield* Effect.promise(() => index.json())).toHaveLength(9)
     }),
