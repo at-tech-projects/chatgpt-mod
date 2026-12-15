@@ -6,7 +6,7 @@ import {
 } from "@chatgpt-mod/playwright"
 import { defineConfig } from "@playwright/test"
 
-// Without a local Chromium, Playwright uses its own: `bunx playwright install chromium`.
+// Without a local Chromium, Playwright uses its own: `bunx --bun playwright install chromium`.
 const browser = sceneBrowser()
 
 /**
