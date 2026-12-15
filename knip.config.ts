@@ -60,8 +60,12 @@ const config: KnipConfig = ({ production }) => ({
     "packages/ui": workspace([], { publicApi: true }),
     "plugins/**": {
       ...workspace([]),
-      // A *.pw.ts file without one of the two Playwright suffixes runs nowhere: Knip reports it.
-      entry: ["test/**/*.{test.ts,test.tsx,visual.ts,component.pw.ts,desktop.pw.ts}"],
+      // Playwright runs the scenarios of test/playwright only (playwright.config.ts). A *.pw.ts
+      // file elsewhere or without one of the two suffixes runs nowhere: Knip reports it. A single
+      // pattern, since a separate one for scenarios would match nothing in most plugins.
+      entry: [
+        "{test/**/*.{test.ts,test.tsx,visual.ts},test/playwright/**/*.{component,desktop}.pw.ts}",
+      ],
     },
     "tools/playwright": {
       // Exception to docs/adr/0001, explained in docs/adr/0042: the harness serves the *.pw.ts

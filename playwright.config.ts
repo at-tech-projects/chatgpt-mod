@@ -11,6 +11,13 @@ import { defineConfig } from "@playwright/test"
 const components = selectsComponents()
 const browser = components ? sceneBrowser() : undefined
 
+// Scenarios live where Knip and lint accept them: the test/playwright folder of a plugin and the
+// tests of the harness. A *.pw.ts file elsewhere runs nowhere, and Knip reports it as unused.
+const scenarios = (suffix: string) => [
+  `plugins/**/test/playwright/**/*.${suffix}`,
+  `tools/playwright/test/**/*.${suffix}`,
+]
+
 /**
  * Playwright families of the repository (docs/specs/desktop-testing.md, docs/adr/0042).
  * - components: plugin views rendered with the SDK fakes in a headless Chromium.
@@ -47,7 +54,7 @@ export default defineConfig({
   projects: [
     {
       name: "components",
-      testMatch: ["{plugins,tools,apps,packages}/**/*.component.pw.ts"],
+      testMatch: scenarios("component.pw.ts"),
       // Same frame as the visual suite: 960 px wide, scale 1, the frozen theme of tools/visual.
       use: {
         baseURL: scenesOrigin,
@@ -58,7 +65,7 @@ export default defineConfig({
     },
     {
       name: "desktop",
-      testMatch: ["{plugins,tools,apps,packages}/**/*.desktop.pw.ts"],
+      testMatch: scenarios("desktop.pw.ts"),
       // Each file launches its own disposable copy: keep files apart, two copies at most.
       fullyParallel: false,
       workers: 2,
