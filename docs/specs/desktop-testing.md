@@ -199,6 +199,8 @@ La condition de déclenchement manuel ne protège que ce job. Le dépôt est pub
 - Dans les réglages Actions du dépôt, exiger une approbation avant l’exécution des workflows de tous les collaborateurs extérieurs.
 - Placer le runner dans un groupe de runners de l’organisation réservé à ce dépôt et limité au workflow `playwright.yml` de la branche par défaut. Des runners éphémères créés pour une seule exécution déclenchée (runners « just-in-time ») offrent la même garantie.
 
+Le groupe limité au workflow de la branche par défaut restreint aussi le job `desktop` à cette branche. Une exécution déclenchée sur la branche d’une pull request lit le fichier de workflow de cette branche, et aucun runner du groupe ne la prend en charge. Pour vérifier une branche sur la copie réelle, il faut donc des runners éphémères « just-in-time », créés pour cette exécution.
+
 ## Ce que la suite ne prouve pas
 
 - La reproductibilité d’un vrai modèle. Toutes les réponses viennent des règles du test.
