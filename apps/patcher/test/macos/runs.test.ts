@@ -89,6 +89,7 @@ test.skipIf(!isMacOS)(
         // The helpers of the persistent copy and of run A stay. The orphans get TERM, then KILL.
         expect(world.killed).toEqual([803, 804])
         expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502, 801, 802])
+        // The orphans ran from that profile. They stop before it is checked for open files.
         expect(yield* exists(orphan)).toBe(false)
         for (const dir of [a, b, starting]) expect(yield* exists(dir)).toBe(true)
         expect((yield* runningMacRuns).map((copy) => copy.run)).toEqual([

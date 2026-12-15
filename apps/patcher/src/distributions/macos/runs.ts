@@ -77,10 +77,11 @@ export const prepareLaunch = (automation: boolean) =>
       return { shared: false }
     }
     const running = yield* runningMacRuns
-    yield* pruneIdleAutomation(running, Date.now())
     // The other copies, including those started since `running`, keep their helpers (computer
-    // use, runtimes). Only orphans stop.
+    // use, runtimes). Only orphans stop, before pruning, since they may run from the profiles
+    // it removes. Both steps spare the same runs.
     yield* stopOrphanHelpers(runningMacRuns)
+    yield* pruneIdleAutomation(running, Date.now())
     return { shared: running.length > 0 }
   })
 

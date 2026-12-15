@@ -19,7 +19,10 @@ interface FakeCopy {
   readonly ppid?: number
 }
 
-/** A fake macOS session: real temporary folders, faked `ps`, `kill`, `lsof` and codesign. */
+/**
+ * A fake macOS session: real temporary folders, faked `ps`, `kill`, `lsof` and codesign. A
+ * process holds a file in a folder when its executable lives there.
+ */
 export interface MacWorld {
   readonly root: string
   readonly temp: string
@@ -84,6 +87,14 @@ const killProcesses = (world: MacWorld, signal: string, ids: readonly number[]) 
   return handle("", missing ? 1 : 0)
 }
 
+/** `lsof -nP -Fp +D folder` lists the processes that hold a file in the folder. */
+const openFiles = (world: MacWorld, args: readonly string[]) => {
+  const folder = args.at(-1) + "/"
+  const holders = world.processes.filter((p) => p.exe.startsWith(folder))
+  // lsof exits with 1 when no process holds a file in the folder.
+  return handle(holders.map((p) => "p" + p.id + "\nftxt\n").join(""), holders.length > 0 ? 0 : 1)
+}
+
 /** `rmdir` stays real so removals act on the temporary folders. The rest is answered here. */
 const fakeSpawner = (world: MacWorld) =>
   Layer.effect(
@@ -103,8 +114,7 @@ const fakeSpawner = (world: MacWorld) =>
         const [signal = "", ...ids] = args
         if (command.command === "/bin/kill" && ["-TERM", "-KILL"].includes(signal))
           return Effect.succeed(killProcesses(world, signal, ids.map(Number)))
-        // lsof exits with 1 when no process holds a file in the folder.
-        if (command.command === "/usr/sbin/lsof") return Effect.succeed(handle("", 1))
+        if (command.command === "/usr/sbin/lsof") return Effect.succeed(openFiles(world, args))
         return Effect.succeed(handle("", 127))
       })
     }),
