@@ -408,6 +408,7 @@
       "name": "@chatgpt-mod/playwright",
       "version": "0.0.0",
       "dependencies": {
+        "@chatgpt-mod/codex-adapter": "workspace:*",
         "@chatgpt-mod/protocol": "workspace:*",
         "@chatgpt-mod/scripted-model": "workspace:*",
         "@chatgpt-mod/shared": "workspace:*",

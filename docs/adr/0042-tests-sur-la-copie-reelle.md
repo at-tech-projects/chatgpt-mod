@@ -22,6 +22,8 @@ Trois faits limitent les solutions.
 
 **Un modèle scripté remplace l’IA.** `packages/scripted-model` sert l’API Responses sur la boucle locale à partir de règles écrites par le test. Le dossier de départ du profil contient un `config.toml` qui pointe vers ce serveur et une clé locale de test. Le même module sert les contrats `test:session-live`.
 
+**L’état d’accueil vient de l’adaptateur.** Le dossier de départ contient aussi un `.codex-global-state.json` qui marque le questionnaire de premier lancement comme terminé. Ses clés sont propres au build. Le profil d’une famille connue les porte dans son champ `onboarding`, et la fixture `test/fixtures/<build>/onboarded-state.json` les vérifie. Un build inconnu reçoit le profil de repli, qui n’en fournit pas, et le questionnaire s’affiche. Le harnais lit cet état par le sous-chemin `@chatgpt-mod/codex-adapter/onboarding`, seule partie de l’adaptateur qu’il peut importer. Il ne connaît pas encore la version de la copie avant le lancement et prend l’état de la famille la plus récente.
+
 **Playwright Test sous Bun, avec son interface.** Les fichiers `*.pw.ts` sont exécutés par `bunx --bun playwright test`. Le lanceur de Playwright apporte ce que `bun:test` n’a pas, une interface qui liste les scénarios, les rejoue et montre chaque étape avec le DOM et l’image de la fenêtre, ainsi que `toHaveScreenshot`. Le runtime reste Bun, les workers aussi. Deux projets se partagent la [configuration](../../playwright.config.ts). `components` rend les vues des plugins avec les doubles du SDK dans Chromium. `desktop` pilote la copie réelle, local et limité aux plateformes qui ont un lancement jetable. Le harnais `tools/playwright` fournit `useDesktop`, le moteur `surface=` et l’accès au modèle scripté. Les références sont rangées par projet, plateforme et, pour la copie, profil de l’adaptateur. `bun test` ignore les fichiers `*.pw.ts`.
 
 **Graphe.**
@@ -29,10 +31,11 @@ Trois faits limitent les solutions.
 | Arête                                                            | Motif                                       |
 | ---------------------------------------------------------------- | ------------------------------------------- |
 | `tools/playwright` vers `protocol`, `shared`, `scripted-model`   | Nom du global, grammaire des cibles, modèle |
+| `tools/playwright` vers `codex-adapter/onboarding`               | État d’accueil du dossier de départ         |
 | `packages/codex-adapter` (tests seulement) vers `scripted-model` | Contrats `test:session-live`                |
 | `plugins/*/test/playwright/` vers `tools/playwright`             | Scénarios d’un plugin sur la copie          |
 
-`packages/scripted-model` ne dépend d’aucun workspace. La dernière arête ne concerne que les fichiers de test d’un plugin sous `test/playwright/`. Le code livré d’un plugin reste limité au SDK et au kit.
+`packages/scripted-model` ne dépend d’aucun workspace. Le lint refuse au harnais l’entrée principale de l’adaptateur et ses autres chemins. Les plugins n’atteignent ce sous-chemin qu’à travers le harnais. La dernière arête ne concerne que les fichiers de test d’un plugin sous `test/playwright/`. Le code livré d’un plugin reste limité au SDK et au kit.
 
 ## Conséquences
 

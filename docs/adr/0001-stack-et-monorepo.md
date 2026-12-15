@@ -13,24 +13,24 @@ Monorepo Bun (workspaces, `linker = "isolated"`, versions exactes, `bun.lock` co
 
 Les bibliothèques exposent leurs entrées par `exports`. Les exécutables et les bundles du loader ont aussi des manifestes de workspace, sans entrée importable. Le tableau indique les dépendances internes et inclut les exemples sous `plugins/examples/*`. Dans `.oxlintrc.json`, les règles `no-restricted-imports` imposent le graphe acyclique et interdisent les imports profonds (`@chatgpt-mod/x/src/...`). La règle [d’isolation](0034-partage-et-isolation.md) vérifie que les chemins relatifs restent dans leur workspace sous `apps/`, `packages/` et `plugins/`.
 
-| Workspace                 | Rôle                                                               | Peut importer                                       |
-| ------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| `packages/protocol`       | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                                   |
-| `packages/shared`         | Règles internes pures ([ADR 0034](0034-partage-et-isolation.md))   | —                                                   |
-| `packages/runtime`        | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                                   |
-| `packages/sdk`            | API publique des plugins (ADR 0006)                                | runtime, shared                                     |
-| `packages/ui`             | Kit UI React public                                                | —                                                   |
-| `packages/codex-adapter`  | Connaissance du build Codex (ADR 0006), interne                    | sdk, shared, ui (runtime et scripted-model en test) |
-| `packages/cdp`            | Client CDP partagé (ADR 0017)                                      | —                                                   |
-| `packages/scripted-model` | Modèle scripté sur la boucle locale (ADR 0042)                     | —                                                   |
-| `packages/loader`         | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter, shared   |
-| `apps/patcher`            | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp, shared                               |
-| `apps/docs`               | Portail et lecture du catalogue JSON                               | —                                                   |
-| `apps/preview`            | Plugin de preview du design system                                 | sdk, ui                                             |
-| `plugins/*`               | Plugins                                                            | sdk, ui (playwright dans `test/playwright/`)        |
-| `tools/devtools`          | Build Bun.build et commandes CDP de dev                            | protocol, cdp                                       |
-| `tools/visual`            | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)                |
-| `tools/playwright`        | Tests Playwright et copie réelle (ADR 0042)                        | protocol, shared, scripted-model                    |
+| Workspace                 | Rôle                                                               | Peut importer                                                                |
+| ------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `packages/protocol`       | Contrat entre patcher, loader, hôte et build (constantes, schémas) | —                                                                            |
+| `packages/shared`         | Règles internes pures ([ADR 0034](0034-partage-et-isolation.md))   | —                                                                            |
+| `packages/runtime`        | Noyau de plugins (ADR 0003), sans connaissance de Codex            | —                                                                            |
+| `packages/sdk`            | API publique des plugins (ADR 0006)                                | runtime, shared                                                              |
+| `packages/ui`             | Kit UI React public                                                | —                                                                            |
+| `packages/codex-adapter`  | Connaissance du build Codex (ADR 0006), interne                    | sdk, shared, ui (runtime et scripted-model en test)                          |
+| `packages/cdp`            | Client CDP partagé (ADR 0017)                                      | —                                                                            |
+| `packages/scripted-model` | Modèle scripté sur la boucle locale (ADR 0042)                     | —                                                                            |
+| `packages/loader`         | Loader main process + hôte renderer (ADR 0004, 0005)               | protocol, runtime, sdk, ui, codex-adapter, shared                            |
+| `apps/patcher`            | CLI `chatgpt-mod` (ADR 0002, 0015)                                 | protocol, cdp, shared                                                        |
+| `apps/docs`               | Portail et lecture du catalogue JSON                               | —                                                                            |
+| `apps/preview`            | Plugin de preview du design system                                 | sdk, ui                                                                      |
+| `plugins/*`               | Plugins                                                            | sdk, ui (playwright dans `test/playwright/`)                                 |
+| `tools/devtools`          | Build Bun.build et commandes CDP de dev                            | protocol, cdp                                                                |
+| `tools/visual`            | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)                                         |
+| `tools/playwright`        | Tests Playwright et copie réelle (ADR 0042)                        | protocol, shared, scripted-model, codex-adapter (`codex-adapter/onboarding`) |
 
 Une flèche pleine va du consommateur vers sa dépendance de production. La flèche pointillée désigne une dépendance de test. Le portail lit le catalogue généré sans importer les plugins.
 
@@ -64,6 +64,7 @@ graph TD
   playwright[tools/playwright] --> protocol
   playwright --> shared
   playwright --> model[packages/scripted-model]
+  playwright -->|onboarding| adapter
   adapter -. tests .-> model
   plugins -. tests .-> playwright
 ```
