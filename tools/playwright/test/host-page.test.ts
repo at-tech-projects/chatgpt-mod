@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 
-import { type Browser, chromium, type Page } from "@playwright/test"
+import { type Browser, type BrowserServer, chromium, type Page } from "@playwright/test"
+import { Effect } from "effect"
 
 import { sceneBrowser } from "../src/components.ts"
 import { freezePage, keepStyledSnapshots, STYLED_SNAPSHOTS } from "../src/host.ts"
@@ -13,6 +14,12 @@ const executable = sceneBrowser()
 // hook gets by default. The launch has the bound of the tests, and its hook a margin over it so
 // that a launch that gives up reports its own error.
 const BROWSER_START_TIMEOUT = 30_000
+// Connecting to the launched browser on loopback.
+const BROWSER_CONNECT_TIMEOUT = 5_000
+// Closing that browser can take more than 5 s as well. Past this bound, it is killed.
+const BROWSER_CLOSE_TIMEOUT = 10_000
+// Margin of a hook over the bounds it waits on.
+const HOOK_MARGIN = 10_000
 
 // A small site on loopback: one page per test and the stylesheets it links.
 const files: Record<string, { readonly type: string; readonly body: string }> = {
@@ -62,27 +69,47 @@ const files: Record<string, { readonly type: string; readonly body: string }> = 
 }
 
 let server: ReturnType<typeof Bun.serve> | undefined
+// Launched as a server, which can be killed when closing it takes too long.
+let browserServer: BrowserServer | undefined
 let browser: Browser | undefined
 
-beforeAll(async () => {
-  if (executable === undefined) return
-  server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    fetch: (request) => {
-      const file = files[new URL(request.url).pathname]
-      return file === undefined
-        ? new Response("not found", { status: 404 })
-        : new Response(file.body, { headers: { "content-type": file.type } })
-    },
-  })
-  browser = await chromium.launch({ executablePath: executable, timeout: BROWSER_START_TIMEOUT })
-}, BROWSER_START_TIMEOUT + 10_000)
+beforeAll(
+  async () => {
+    if (executable === undefined) return
+    server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: (request) => {
+        const file = files[new URL(request.url).pathname]
+        return file === undefined
+          ? new Response("not found", { status: 404 })
+          : new Response(file.body, { headers: { "content-type": file.type } })
+      },
+    })
+    browserServer = await chromium.launchServer({
+      executablePath: executable,
+      timeout: BROWSER_START_TIMEOUT,
+    })
+    browser = await chromium.connect(browserServer.wsEndpoint(), {
+      timeout: BROWSER_CONNECT_TIMEOUT,
+    })
+  },
+  BROWSER_START_TIMEOUT + BROWSER_CONNECT_TIMEOUT + HOOK_MARGIN,
+)
+
+// Closes the browser, or kills it when the close fails or takes BROWSER_CLOSE_TIMEOUT.
+const closeOrKill = (launched: BrowserServer) =>
+  Effect.runPromise(
+    Effect.tryPromise(() => launched.close()).pipe(
+      Effect.timeout(BROWSER_CLOSE_TIMEOUT),
+      Effect.catch(() => Effect.promise(() => launched.kill())),
+    ),
+  )
 
 afterAll(async () => {
-  await browser?.close()
+  if (browserServer !== undefined) await closeOrKill(browserServer)
   await server?.stop(true)
-})
+}, BROWSER_CLOSE_TIMEOUT + HOOK_MARGIN)
 
 // A fresh page on one file of the site, at scale 1.
 const open = async (file: string): Promise<Page> => {
