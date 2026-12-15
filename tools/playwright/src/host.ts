@@ -63,7 +63,8 @@ export const freezePage = async (page: Page) => {
  * copy's stylesheets, served from app://, so its DOM snapshots would be unstyled. Each linked
  * sheet gets a copy of its rules in a <style> placed right after it, which snapshots keep. The
  * rules are identical and at the same place in the cascade, so the window renders the same.
- * Relative url() values are made absolute first.
+ * Relative url() values are made absolute first. data: values and fragment-only values such as
+ * url(#id), which point into the document, stay as they are.
  *
  * Each copy follows its link: it is removed with the link, refreshed when the link loads another
  * sheet or changes media, and removed while the link is disabled or no longer a stylesheet.
@@ -82,7 +83,9 @@ export const STYLED_SNAPSHOTS = `(() => {
       return undefined
     }
     return text.replace(/url\\(\\s*(["']?)([^"')]+)\\1\\s*\\)/g, (match, quote, value) =>
-      value.startsWith("data:") ? match : 'url("' + new URL(value, sheet.href).href + '")')
+      value.startsWith("data:") || value.startsWith("#")
+        ? match
+        : 'url("' + new URL(value, sheet.href).href + '")')
   }
   const sync = (link) => {
     const active = link.isConnected && link.rel === "stylesheet" && !link.disabled
