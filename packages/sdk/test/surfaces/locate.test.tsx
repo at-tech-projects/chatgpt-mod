@@ -74,6 +74,7 @@ test("locate finds what plugins mounted with the same targets as the window", as
     expect(core.locate("panel:demo/notes")[0]).toBe(core.panel("demo/notes") ?? undefined)
     await act(() => Effect.runPromise(service(tabs).open("demo", "board")))
     expect(texts("tab:demo/board")).toEqual(["Tableau"])
+    expect(core.locate("tab:demo/board")[0]).toBe(core.tabs.tab("demo/board") ?? undefined)
     for (const target of ["demo", "anchor:", "panel:notes", "button:demo", "section:other"])
       expect(core.locate(target)).toEqual([])
   } finally {

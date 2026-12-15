@@ -1,20 +1,10 @@
-import { parseSurfaceTarget, type SurfaceKind } from "@chatgpt-mod/shared"
+import { parseSurfaceTarget } from "@chatgpt-mod/shared"
 import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 
 import { Anchors, type AnchorProps, type Owner, type Slots } from "../../index.ts"
-
-/**
- * Attributes of the elements the doubles render, by surface kind: anchors and settings sections
- * (elementSlots), panels (elementPanels), plugin tabs (fakeTabs).
- */
-const SURFACE_ATTRIBUTES = {
-  anchor: "data-anchor",
-  panel: "data-panel",
-  tab: "data-tab",
-  section: "data-section",
-} as const satisfies Readonly<Record<SurfaceKind, string>>
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 
 export interface SlotOptions {
   readonly unsupported?: ReadonlyArray<string>
@@ -74,28 +64,28 @@ export const elementSlots = (root: HTMLElement, options: SlotOptions): Slots["Se
   }
 }
 
+/** Elements of `root` whose `attribute` is `value`, compared without building a selector. */
+const withAttribute = (root: HTMLElement, attribute: string, value: string) =>
+  [...root.querySelectorAll<HTMLElement>(`[${attribute}]`)].filter(
+    (element) => element.getAttribute(attribute) === value,
+  )
+
 /** Same grammar as the window's __chatgptMod.locate, on the test core's elements. */
 const locateIn = (root: HTMLElement, target: string): ReadonlyArray<HTMLElement> => {
   const parsed = parseSurfaceTarget(target)
-  if (parsed === undefined) return []
-  const attribute = SURFACE_ATTRIBUTES[parsed.kind]
-  return [...root.querySelectorAll<HTMLElement>(`[${attribute}]`)].filter(
-    (element) => element.getAttribute(attribute) === parsed.id,
-  )
+  return parsed === undefined ? [] : withAttribute(root, SURFACE_ATTRIBUTES[parsed.kind], parsed.id)
 }
 
 /** Test accessors of what plugins mounted under `root`. */
 export const surfaceAccess = (root: HTMLElement) => {
-  const query = (selector: string) => root.querySelector<HTMLElement>(selector)
+  const anchors = (anchorId: string) => withAttribute(root, SURFACE_ATTRIBUTES.anchor, anchorId)
   return {
     /** Element hosting what is mounted on `anchorId`, or null. */
-    anchor: (anchorId: string) => query(`[data-anchor="${anchorId}"]`),
+    anchor: (anchorId: string) => anchors(anchorId)[0] ?? null,
     /** Every instance mounted on `anchorId` (one per entry of `instances`). */
-    anchors: (anchorId: string) => [
-      ...root.querySelectorAll<HTMLElement>(`[data-anchor="${anchorId}"]`),
-    ],
+    anchors,
     /** Element of an open panel ("<plugin>/<panel>"), or null. */
-    panel: (key: string) => query(`[data-panel="${key}"]`),
+    panel: (key: string) => withAttribute(root, SURFACE_ATTRIBUTES.panel, key)[0] ?? null,
     /**
      * Elements matching a surface target ("anchor:<id>", "panel:<plugin>/<panel>",
      * "tab:<plugin>/<tab>", "section:<plugin>"), in document order; [] when the target is

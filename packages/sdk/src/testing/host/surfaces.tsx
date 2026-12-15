@@ -16,6 +16,7 @@ import {
   type Tabs,
   writable,
 } from "../../index.ts"
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 
 export const fakeConversation = () =>
   writable<ConversationSnapshot>({ chatId: null, running: false, lastTurn: null, items: [] })
@@ -49,7 +50,7 @@ interface PanelTabs {
 /** Renders a panel into a new element of `root`; returns what removes it. */
 const showPanel = (root: HTMLElement, key: string, panel: RegisteredPanel) => {
   const element = document.createElement("aside")
-  element.dataset["panel"] = key
+  element.setAttribute(SURFACE_ATTRIBUTES.panel, key)
   root.append(element)
   const reactRoot = createRoot(element)
   reactRoot.render(createElement(panel.component, {}))
@@ -60,8 +61,8 @@ const showPanel = (root: HTMLElement, key: string, panel: RegisteredPanel) => {
 }
 
 /**
- * Panels rendered into elements of `root` (data-panel="<plugin>/<panel>"); the "tab" placement
- * goes to the tabs double. `registry` is shared with it.
+ * Panels rendered into elements of `root` (SURFACE_ATTRIBUTES.panel = "<plugin>/<panel>"); the
+ * "tab" placement goes to the tabs double. `registry` is shared with it.
  */
 export const elementPanels = (
   root: HTMLElement,

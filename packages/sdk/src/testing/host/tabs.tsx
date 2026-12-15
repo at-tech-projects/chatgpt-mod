@@ -13,6 +13,7 @@ import {
   type TabsView,
   writable,
 } from "../../index.ts"
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 
 const SUPPORTED: Support = { _tag: "Supported" }
 const UNSUPPORTED: Support = { _tag: "Unsupported", reason: "unsupported in this test" }
@@ -39,7 +40,7 @@ const makeStrip = (root: HTMLElement, options: FakeTabsOptions) => {
   }
   const render = (key: string, panel: RegisteredPanel) => {
     const element = document.createElement("section")
-    element.dataset["tab"] = key
+    element.setAttribute(SURFACE_ATTRIBUTES.tab, key)
     root.append(element)
     const reactRoot = createRoot(element)
     reactRoot.render(createElement(panel.component, {}))
@@ -90,8 +91,9 @@ const onTab = (strip: Strip, id: string, action: () => void) =>
   })
 
 /**
- * Tabs double: plugin tabs render into elements of `root` (data-tab="<plugin>/<tab>"), the app's
- * tabs are plain entries, navigation entries are recorded and can be clicked by the test.
+ * Tabs double: plugin tabs render into elements of `root` (SURFACE_ATTRIBUTES.tab =
+ * "<plugin>/<tab>"), the app's tabs are plain entries, navigation entries are recorded and can be
+ * clicked by the test.
  */
 export const fakeTabs = (
   root: HTMLElement,
