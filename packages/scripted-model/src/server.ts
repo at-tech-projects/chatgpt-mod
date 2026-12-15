@@ -26,7 +26,8 @@ export interface ScriptedModel {
   readonly requests: () => ReadonlyArray<ModelRequest>
   /**
    * Première requête, passée ou à venir, qui satisfait le prédicat. Échoue avec
-   * `ScriptedModelError` après `timeoutMs` (10 secondes par défaut) ou à la fermeture.
+   * `ScriptedModelError` après `timeoutMs` (10 secondes par défaut), à la fermeture, ou quand le
+   * prédicat lève une erreur. Cette erreur ne touche ni la réponse envoyée ni les autres attentes.
    */
   readonly waitFor: (
     predicate: (request: ModelRequest) => boolean,

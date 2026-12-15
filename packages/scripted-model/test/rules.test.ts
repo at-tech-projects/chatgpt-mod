@@ -78,6 +78,32 @@ test("waitFor fails after its timeout, and when the server closes", async () => 
   })
 })
 
+test("a throwing waitFor predicate fails only its own wait", async () => {
+  const model = startScriptedModel(() => reply.text("still answered"))
+  open.push(model)
+  const broken = new TypeError("bad predicate")
+  const failing = model
+    .waitFor(() => {
+      throw broken
+    })
+    .catch((error: unknown) => error)
+  const other = model.waitFor(asks("hello"))
+  expect(await answer(model, "hello")).toContain(says("still answered").slice(1, -1))
+  const failed = await failing
+  expect(failed).toBeInstanceOf(ScriptedModelError)
+  expect(failed).toMatchObject({
+    message: "The waitFor predicate failed: TypeError: bad predicate",
+    cause: broken,
+  })
+  expect((await other).text).toBe("hello")
+  const past = await model
+    .waitFor(() => {
+      throw broken
+    })
+    .catch((error: unknown) => error)
+  expect(past).toMatchObject({ _tag: "ScriptedModelError", cause: broken })
+})
+
 test("codexHomeSeed routes the built-in provider to the loopback server", () => {
   const seed = codexHomeSeed("http://127.0.0.1:4100/v1")
   expect(seed["config.toml"]).toBe(
