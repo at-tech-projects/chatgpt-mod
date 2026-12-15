@@ -1,13 +1,14 @@
 import { test } from "@playwright/test"
 
 import { STYLED_SNAPSHOTS } from "./host.ts"
-import { LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
+import { commandBound, LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
 import { repositoryPath, skipReason } from "./platform.ts"
 import { type DesktopOptions, type DesktopRun, type DesktopSession, openDesktop } from "./run.ts"
 
 const START_TIMEOUT = 240_000
-// Covers a launch still in progress when beforeAll gave up, then the stop of its run.
-const END_TIMEOUT = LAUNCH_TIMEOUT_MS + STOP_TIMEOUT_MS + 30_000
+// Covers a launch still in progress when beforeAll gave up, then the stop of its run, each with
+// the grace of a command interrupted at its timeout.
+const END_TIMEOUT = commandBound(LAUNCH_TIMEOUT_MS) + commandBound(STOP_TIMEOUT_MS) + 30_000
 
 /**
  * The start and the end of the copy of one test file, apart from the Playwright hooks. `finish`
