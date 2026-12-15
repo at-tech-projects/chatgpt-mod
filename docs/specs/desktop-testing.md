@@ -77,16 +77,16 @@ Dès que le patcher confirme le lancement, l’identifiant du run apparaît dans
 
 Le run expose les éléments suivants.
 
-| Membre                      | Comportement                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `page`                      | Page Playwright de la fenêtre principale (`app://-/index.html`).                                                        |
-| `model`                     | Modèle scripté du run. `requests()` liste les requêtes reçues et `waitFor(prédicat)` attend la suivante qui correspond. |
-| `surface(cible)`            | Localisateur Playwright de la surface. Les recherches par rôle se font ensuite à l’intérieur.                           |
-| `freeze()`                  | Coupe animations, transitions et curseur clignotant avant une capture.                                                  |
-| `snapshot(nom)`             | Nom à passer à `toHaveScreenshot`. Il range la référence sous le profil d’adaptateur du build.                          |
-| `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/` et la joint au rapport du test.       |
-| `diagnostics()`             | Résultat de `__chatgptMod.diagnostics()`, dont le profil d’adaptateur choisi et l’état de chaque ancre.                 |
-| `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux avant l’arrêt.                                              |
+| Membre                      | Comportement                                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`                      | Page Playwright de la fenêtre principale (`app://-/index.html`).                                                                                                                            |
+| `model`                     | Modèle scripté du run. `requests()` liste les requêtes reçues et `waitFor(prédicat, options)` renvoie la première qui correspond, déjà reçue ou à venir ([attente](#attendre-une-requête)). |
+| `surface(cible)`            | Localisateur Playwright de la surface. Les recherches par rôle se font ensuite à l’intérieur.                                                                                               |
+| `freeze()`                  | Coupe animations, transitions et curseur clignotant avant une capture.                                                                                                                      |
+| `snapshot(nom)`             | Nom à passer à `toHaveScreenshot`. Il range la référence sous le profil d’adaptateur du build.                                                                                              |
+| `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/` et la joint au rapport du test.                                                                           |
+| `diagnostics()`             | Résultat de `__chatgptMod.diagnostics()`, dont le profil d’adaptateur choisi et l’état de chaque ancre.                                                                                     |
+| `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux avant l’arrêt.                                                                                                                  |
 
 `startDesktop(options)` fournit le même run hors de `useDesktop`, avec `stop()` à appeler soi-même.
 
@@ -105,7 +105,18 @@ Une cible inconnue ou une surface absente donne une liste vide. Le localisateur 
 
 ### Modèle scripté
 
-`packages/scripted-model` sert l’API Responses sur `127.0.0.1` avec un port libre. Chaque requête de Codex est décrite par `model`, `items` (entrées aplaties avec rôle et texte), `text` (tous les textes joints) et `tools` (outils proposés). La fonction `respond` renvoie l’une des réponses suivantes.
+`packages/scripted-model` sert l’API Responses sur `127.0.0.1` avec un port libre. La fonction `respond` reçoit chaque requête de Codex sous la forme suivante.
+
+| Champ   | Contenu                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------- |
+| `model` | Modèle demandé par Codex.                                                                    |
+| `body`  | Corps JSON tel que reçu.                                                                     |
+| `input` | Champ `input` du corps, sans transformation.                                                 |
+| `items` | Entrée aplatie dans l’ordre reçu, chaque élément avec son `type`, son `role` et son `text`.  |
+| `text`  | Textes de tous les éléments, séparés par un saut de ligne.                                   |
+| `tools` | Outils proposés, avec `name` et `namespace` pour un outil d’espace de noms, espaces dépliés. |
+
+`respond` renvoie, directement ou par une promesse, l’une des réponses suivantes.
 
 | Réponse                                      | Effet dans Codex                                                     |
 | -------------------------------------------- | -------------------------------------------------------------------- |
@@ -115,7 +126,26 @@ Une cible inconnue ou une surface absente donne une liste vide. Le localisateur 
 | `reply.reject(statut, message)`              | Une erreur du fournisseur au format OpenAI.                          |
 | `reply.delay(ms, réponse)`                   | La réponse indiquée, après le délai.                                 |
 
-`rules({ when, reply }, …)` compose des règles, la première qui correspond répond. Une requête sans règle reçoit une erreur 400, d’où une dernière règle de repli `{ when: () => true, reply: … }` dans la plupart des scénarios. Écrire les règles d’après le texte de la requête ou les outils proposés, jamais d’après le rang de la requête. Codex peut envoyer des requêtes de service, par exemple pour nommer une conversation.
+`rules({ when, reply }, …)` compose des règles, la première qui correspond répond. `reply` est une réponse fixe ou une fonction qui reçoit la requête et renvoie une réponse, directement ou par une promesse. Une requête sans règle reçoit une erreur 400, d’où une dernière règle de repli `{ when: () => true, reply: … }` dans la plupart des scénarios. Écrire les règles d’après le texte de la requête ou les outils proposés, jamais d’après le rang de la requête. Codex peut envoyer des requêtes de service, par exemple pour nommer une conversation.
+
+#### Attendre une requête
+
+`run.model.requests()` renvoie les requêtes valides reçues, dans l’ordre d’arrivée. `run.model.waitFor(prédicat, { since, timeoutMs })` renvoie la première requête qui satisfait le prédicat parmi celles de rang `since` ou plus, qu’elle soit déjà reçue ou à venir.
+
+| Option      | Effet                                                                                |
+| ----------- | ------------------------------------------------------------------------------------ |
+| `since`     | Rang de la première requête examinée. `0` par défaut, donc tout l’historique du run. |
+| `timeoutMs` | Délai d’attente en millisecondes, `10000` par défaut.                                |
+
+Sans `since`, une requête plus ancienne qui correspond répond aussitôt. Pour attendre la requête provoquée par un geste, relever le nombre de requêtes avant ce geste.
+
+```ts
+const since = run.model.requests().length
+await run.page.keyboard.press("Enter")
+const request = await run.model.waitFor((request) => request.text.includes("Bonjour"), { since })
+```
+
+L’attente échoue avec `ScriptedModelError` quand le délai expire sans requête correspondante, et quand le modèle est fermé à la fin du run.
 
 ### Captures et références
 
