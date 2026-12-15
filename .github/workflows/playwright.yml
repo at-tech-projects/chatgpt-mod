@@ -98,8 +98,8 @@ jobs:
   # it: approval required for every outside collaborator before their workflows run, and a
   # runner group limited to this workflow on the default branch (or ephemeral just-in-time
   # runners created for a dispatched run). Such a group only takes runs of the default branch:
-  # a run dispatched on a pull request branch uses that branch's workflow file and waits for a
-  # runner forever. Testing a branch needs a just-in-time runner created for that run.
+  # a run dispatched on a pull request branch uses that branch's workflow file and stays queued
+  # until GitHub drops it. Testing a branch needs a just-in-time runner created for that run.
   # docs/specs/desktop-testing.md lists these conditions.
   # Each test file launches its own disposable copy and stops only that run. Other copies and
   # the official app keep running.
