@@ -1,5 +1,18 @@
 import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Console, Effect, Fiber, FileSystem, Layer, Sink, Stream } from "effect"
+import {
+  Clock,
+  ConfigProvider,
+  Console,
+  Context,
+  Duration,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Scheduler,
+  Sink,
+  Stream,
+} from "effect"
 import type { Scope } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
@@ -40,6 +53,36 @@ export interface MacWorld {
   /** Clock time each `ps` listing takes, in milliseconds. 0 by default. */
   listingTime: number
 }
+
+/**
+ * Real work in flight in a fake session: file system calls and the real `rmdir` processes.
+ * onTestClock keeps the test clock still while it is not 0.
+ */
+class RealWork extends Context.Service<RealWork, { inFlight: number }>()(
+  "@chatgpt-mod/patcher/test/RealWork",
+) {}
+
+/** Runs `effect` while `work` counts it in flight. */
+const counted = <A, E, R>(work: RealWork["Service"], effect: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => work.inFlight++),
+    () => effect,
+    () => Effect.sync(() => work.inFlight--),
+  )
+
+/** `fs` whose calls returning an effect count as real work. */
+const countedFileSystem = (work: RealWork["Service"], fs: FileSystem.FileSystem) =>
+  new Proxy(fs, {
+    get: (target, key) => {
+      const method: unknown = Reflect.get(target, key)
+      if (typeof method !== "function") return method
+      return (...args: unknown[]) => {
+        const result: unknown = Reflect.apply(method, target, args)
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- counts every call, whatever its types
+        return Effect.isEffect(result) ? counted(work, result) : result
+      }
+    },
+  })
 
 const encoder = new TextEncoder()
 
@@ -97,16 +140,26 @@ const openFiles = (world: MacWorld, args: readonly string[]) => {
   return handle(holders.map((p) => "p" + p.id + "\nftxt\n").join(""), 1)
 }
 
-/** `rmdir` stays real so removals act on the temporary folders. The rest is answered here. */
-const fakeSpawner = (world: MacWorld) =>
+/**
+ * `rmdir` stays real so removals act on the temporary folders. It counts as real work until it
+ * exits. The rest is answered here.
+ */
+const fakeSpawner = (world: MacWorld, work: RealWork["Service"]) =>
   Layer.effect(
     ChildProcessSpawner.ChildProcessSpawner,
     Effect.gen(function* () {
       const real = yield* ChildProcessSpawner.ChildProcessSpawner
       let listings = 0
       return ChildProcessSpawner.make((command) => {
-        if (command._tag !== "StandardCommand" || command.command === "/bin/rmdir")
-          return real.spawn(command)
+        if (command._tag !== "StandardCommand") return real.spawn(command)
+        if (command.command === "/bin/rmdir")
+          return counted(
+            work,
+            real.spawn(command).pipe(
+              Effect.flatMap((child) => child.exitCode),
+              Effect.map((code) => handle("", code)),
+            ),
+          )
         const { args } = command
         world.commands.push([command.command, ...args].join(" "))
         if (command.command === "/bin/ps")
@@ -150,7 +203,7 @@ export const makeRun = (
     return dir
   })
 
-type Services = BunServices.BunServices | Layout | Scope.Scope
+type Services = BunServices.BunServices | Layout | RealWork | Scope.Scope
 
 /** Runs `body` in a fresh fake macOS session whose user home and TMPDIR are temporary. */
 export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E, Services>) =>
@@ -182,12 +235,13 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
         yield* fs.makeDirectory(exe.slice(0, exe.lastIndexOf("/")), { recursive: true })
         yield* fs.writeFileString(exe, "")
       }
+      const work = { inFlight: 0 }
       const config = ConfigProvider.layer(
         ConfigProvider.fromUnknown({ HOME: home, TMPDIR: temp, USER: "demo" }),
       )
       const services = Layer.mergeAll(
         MacLayoutLive.pipe(Layer.provideMerge(config)),
-        fakeSpawner(world),
+        fakeSpawner(world, work),
       )
       const console: Console.Console = {
         ...globalThis.console,
@@ -197,6 +251,8 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
       }
       return yield* body(world).pipe(
         Effect.provide(services),
+        Effect.provideService(FileSystem.FileSystem, countedFileSystem(work, fs)),
+        Effect.provideService(RealWork, work),
         Effect.provideService(Console.Console, console),
       )
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
@@ -218,18 +274,72 @@ export const exists = (path: string) =>
   })
 
 /**
- * Runs `effect` on a test clock, advanced in steps while it waits between retries and signals.
- * The real file system answers between two steps.
+ * `parent`, counting the tasks it has queued and not yet run: fibers just forked, resumed or
+ * yielding.
+ */
+const countTasks = (parent: Scheduler.Scheduler) => {
+  let queued = 0
+  const scheduler: Scheduler.Scheduler = {
+    executionMode: parent.executionMode,
+    shouldYield: (fiber) => parent.shouldYield(fiber),
+    makeDispatcher: () => {
+      const dispatcher = parent.makeDispatcher()
+      return {
+        scheduleTask: (task, priority) => {
+          queued++
+          dispatcher.scheduleTask(() => {
+            queued--
+            task()
+          }, priority)
+        },
+        flush: () => {
+          dispatcher.flush()
+        },
+      }
+    },
+  }
+  return { scheduler, queued: () => queued }
+}
+
+/**
+ * Runs `effect` on a test clock. Once every fiber waits, no real work is in flight and a sleep is
+ * pending, the clock moves to the end of the next sleep. The clock time `effect` takes is thus
+ * the time it waits, however long the real file system and `rmdir` take to answer.
  */
 export const onTestClock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const fiber = yield* Effect.forkChild(effect)
-    while (fiber.pollUnsafe() === undefined) {
-      yield* TestClock.adjust("200 millis")
-      yield* TestClock.withLive(Effect.sleep("1 millis"))
-    }
-    return yield* Fiber.join(fiber)
-  }).pipe(Effect.provide(TestClock.layer()))
+    const work = yield* RealWork
+    const tasks = countTasks(yield* Scheduler.Scheduler)
+    return yield* Effect.gen(function* () {
+      const clock = yield* TestClock.testClockWith(Effect.succeed)
+      // End time of each pending sleep.
+      const wakes: number[] = []
+      const tracked: TestClock.TestClock = {
+        ...clock,
+        sleep: (duration) =>
+          Effect.suspend(() => {
+            const end = clock.currentTimeMillisUnsafe() + Duration.toMillis(duration)
+            wakes.push(end)
+            return clock
+              .sleep(duration)
+              .pipe(Effect.ensuring(Effect.sync(() => wakes.splice(wakes.indexOf(end), 1))))
+          }),
+      }
+      const fiber = yield* Effect.forkChild(
+        effect.pipe(Effect.provideService(Clock.Clock, tracked)),
+      )
+      while (fiber.pollUnsafe() === undefined) {
+        if (tasks.queued() > 0) yield* Effect.yieldNow
+        else if (work.inFlight === 0 && wakes.length > 0)
+          yield* clock.adjust(Math.min(...wakes) - clock.currentTimeMillisUnsafe())
+        else yield* clock.withLive(Effect.sleep("1 millis"))
+      }
+      return yield* Fiber.join(fiber)
+    }).pipe(
+      Effect.provide(TestClock.layer()),
+      Effect.provideService(Scheduler.Scheduler, tasks.scheduler),
+    )
+  })
 
 /** Run id of the first disposable run of `crowded`. */
 export const runA = "chatgpt-mod-automation-Ab1_x"

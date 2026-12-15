@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 
 import { Clock, Effect, FileSystem } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import {
   automationRun,
@@ -255,6 +256,38 @@ const timed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     const outcome = yield* Effect.result(effect)
     return { outcome, seconds: ((yield* Clock.currentTimeMillis) - start) / 1000 }
   })
+
+test.skipIf(!isMacOS)(
+  "clock time counts only the waits, however slowly real work answers",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        // Each round waits 100 ms, then runs a real rmdir and a real file system call.
+        const rounds = Effect.gen(function* () {
+          for (let round = 0; round < 20; round++) {
+            yield* Effect.sleep("100 millis")
+            yield* spawner.exitCode(ChildProcess.make("/bin/rmdir", [world.temp + "/missing"]))
+            yield* fs.exists(world.temp)
+          }
+        })
+        expect((yield* onTestClock(timed(rounds))).seconds).toBe(2)
+        // A fiber forked beside a longer wait ends its rounds before that wait does.
+        const beside = Effect.gen(function* () {
+          let ended = false
+          const end = Effect.sync(() => {
+            ended = true
+          })
+          yield* Effect.forkChild(rounds.pipe(Effect.andThen(end)))
+          yield* Effect.sleep("3 seconds")
+          return ended
+        })
+        expect(yield* onTestClock(beside)).toBe(true)
+      }),
+    )
+  },
+)
 
 test.skipIf(!isMacOS)("stop --run waits a bounded time, however slowly ps answers", async () => {
   await macScenario((world) =>
