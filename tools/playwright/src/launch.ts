@@ -13,21 +13,25 @@ const freePort = Effect.sync(() => {
   return port
 })
 
+const plainName = (name: string) =>
+  name !== "" && name !== "." && name !== ".." && !/[\\/]/u.test(name)
+
 /** A disposable seed folder: removed file by file, then the folder (no recursive removal). */
 const seedFolder = (files: Readonly<Record<string, string>>) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
+      // Checked before the folder exists, so that a refused name leaves nothing behind.
+      const refused = Object.keys(files).find((name) => !plainName(name))
+      if (refused !== undefined)
+        return yield* new DesktopError({ message: "seed files must be plain names: " + refused })
       // The patcher refuses links in the path: macOS /var points to /private/var.
       const dir = yield* fs.realPath(
         yield* fs.makeTempDirectory({ prefix: "chatgpt-mod-desktop-seed-" }),
       )
-      for (const [name, text] of Object.entries(files)) {
-        if (name.includes("/") || name === "." || name === "..")
-          return yield* new DesktopError({ message: "seed files must be plain names: " + name })
+      for (const [name, text] of Object.entries(files))
         yield* fs.writeFileString(path.join(dir, name), text, { mode: 0o600 })
-      }
       return dir
     }),
     (dir) =>

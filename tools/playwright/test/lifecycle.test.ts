@@ -26,8 +26,10 @@ interface FakeOptions {
   /** Folder of the logs the fake launch writes. */
   readonly dir: string
   readonly launchDelay?: number
+  /** Called with the seed folder the harness gave to the launch. */
+  readonly onLaunch?: (seed: string) => Promise<void>
   /** Called when the harness stops the run. */
-  readonly onStop?: () => void
+  readonly onStop?: () => Promise<void> | void
 }
 
 /** A patcher that records its calls and launches nothing. Nothing listens on its port. */
@@ -36,6 +38,7 @@ const fakePatcher = (events: Array<string>, options: FakeOptions) =>
     launch: (launch) =>
       Effect.gen(function* () {
         events.push("launch")
+        yield* Effect.promise(() => options.onLaunch?.(launch.seed) ?? Promise.resolve())
         yield* Effect.sleep(options.launchDelay ?? 0)
         const launched: LaunchOutput = {
           pid: 1,
@@ -59,8 +62,8 @@ const fakePatcher = (events: Array<string>, options: FakeOptions) =>
         return launched
       }),
     stop: (run) =>
-      Effect.sync(() => {
-        options.onStop?.()
+      Effect.promise(async () => {
+        await options.onStop?.()
         events.push("stop " + run)
       }),
   })
@@ -69,6 +72,21 @@ const outcome = (start: Promise<unknown>) =>
   start.then(
     () => "started",
     () => "failed",
+  )
+
+const present = (path: string) =>
+  Bun.file(path)
+    .stat()
+    .then(
+      () => true,
+      () => false,
+    )
+
+/** True while the scripted model at `url` still answers. */
+const answers = (url: string) =>
+  fetch(url + "/responses").then(
+    () => true,
+    () => false,
   )
 
 describe("desktop start", () => {
@@ -115,6 +133,61 @@ describe("desktop start", () => {
       expect(keptBeforeStop).toBe(true)
       expect(await kept()).toBe(true)
       expect(await Bun.file(logs + "/loader.log").text()).toContain("injected")
+    }))
+})
+
+describe("desktop release", () => {
+  test("stops the run, then removes the seed folder and closes the model", () =>
+    withTemp(async (dir) => {
+      const events: Array<string> = []
+      let seed = ""
+      let model = ""
+      const start = openDesktop(
+        { seed: { "notes.txt": "seeded" } },
+        {
+          patcher: fakePatcher(events, {
+            dir,
+            onLaunch: async (folder) => {
+              seed = folder
+              const config = await Bun.file(folder + "/config.toml").text()
+              model = /openai_base_url = "(.+)"/u.exec(config)?.[1] ?? ""
+            },
+            onStop: async () => {
+              const seeded = await present(seed + "/notes.txt")
+              events.push("seed " + String(seeded), "model " + String(await answers(model)))
+            },
+          }),
+          outputs: dir + "/outputs",
+        },
+      )
+      // Nothing listens on the port of the fake launch: attaching fails.
+      expect(await outcome(start)).toBe("failed")
+      expect(events).toEqual(["launch", "seed true", "model true", "stop " + RUN])
+      expect(await present(seed)).toBe(false)
+      expect(await answers(model)).toBe(false)
+    }))
+
+  test("refuses a seed file name with a path before creating or launching anything", () =>
+    withTemp(async (dir) => {
+      const events: Array<string> = []
+      const seedFolders = () =>
+        [
+          ...new Bun.Glob("chatgpt-mod-desktop-seed-*").scanSync({
+            cwd: dir + "/..",
+            onlyFiles: false,
+          }),
+        ].length
+      const before = seedFolders()
+      const failure = await openDesktop(
+        { seed: { "../config.toml": "model = 'other'" } },
+        { patcher: fakePatcher(events, { dir }), outputs: dir + "/outputs" },
+      ).then(
+        () => "",
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      )
+      expect(failure).toBe("seed files must be plain names: ../config.toml")
+      expect(events).toEqual([])
+      expect(seedFolders()).toBe(before)
     }))
 })
 
