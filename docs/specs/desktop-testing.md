@@ -154,7 +154,7 @@ L’attente échoue avec `ScriptedModelError` quand le délai expire sans requê
 
 `toHaveScreenshot` compare la capture d’un localisateur à sa référence. La configuration coupe les animations et le curseur, capture en pixels CSS et tolère 0,1 % de pixels différents. Les références sont rangées à côté du fichier de test, sous `__screenshots__/<projet>/<plateforme>/`. Pour la copie réelle, `run.snapshot(nom)` ajoute le profil que l’adaptateur choisit pour le build, par exemple `26.1209.22210`. Une version sans profil exact reçoit le profil de repli, qui a ses propres références. Un nouveau build demande donc de nouvelles images, relues comme le reste du profil.
 
-Une référence absente fait échouer le test. `bun run playwright:update` écrit les références manquantes ou modifiées. Relire les images, puis les committer avec le changement. Dans l’interface, l’onglet de la capture montre l’attendu, l’obtenu et la différence.
+Une référence absente fait échouer le test, et l’image obtenue est écrite dans `tools/playwright/.output/results/`. La configuration fixe `updateSnapshots: "none"`, si bien qu’un lancement ordinaire n’écrit jamais de référence. Seule une option `--update-snapshots` explicite le fait. `bun run playwright:update` écrit ainsi les références manquantes ou modifiées. Relire les images, puis les committer avec le changement. Dans l’interface, l’onglet de la capture montre l’attendu, l’obtenu et la différence.
 
 ## Isolation et sécurité
 

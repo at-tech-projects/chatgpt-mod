@@ -29,6 +29,9 @@ export default defineConfig({
   // References live next to their test file, per project and platform. A desktop test adds the
   // adapter profile of the build to the name: toHaveScreenshot([run.profile, "title-bar.png"]).
   snapshotPathTemplate: "{testFileDir}/__screenshots__/{projectName}/{platform}/{arg}{ext}",
+  // A missing reference fails the test and its capture goes to outputDir. Only an explicit
+  // --update-snapshots (bun run playwright:update, the CI flag) writes references.
+  updateSnapshots: "none",
   expect: {
     toHaveScreenshot: {
       animations: "disabled",

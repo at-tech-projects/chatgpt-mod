@@ -104,7 +104,7 @@ La page conserve aussi `globalThis.__visualReady`, le signal de la régression v
 
 Une scène plus haute que la fenêtre se capture avec `{ fullPage: true }`. Après un clic, une infobulle peut rester affichée sous le pointeur. Déplacer la souris avec `page.mouse.move(0, 0)`, puis attendre `expect(page.getByRole("tooltip")).toHaveCount(0)` avant la capture.
 
-Une capture absente fait échouer le test et écrit l’image obtenue dans `tools/playwright/.output/results/`. Créer ou remplacer les références avec `--update-snapshots`, examiner les images, puis les commiter avec le changement qui les justifie.
+Une capture absente fait échouer le test et écrit l’image obtenue dans `tools/playwright/.output/results/`. La configuration fixe `updateSnapshots: "none"`, si bien qu’aucune référence n’est écrite sans demande explicite. Créer ou remplacer les références avec `--update-snapshots` ou `bun run playwright:update`, examiner les images, puis les commiter avec le changement qui les justifie.
 
 ## Déclarer un test par scène
 
