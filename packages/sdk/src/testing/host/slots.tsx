@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 
-import { Anchors, type AnchorProps, type Slots } from "../../index.ts"
+import { Anchors, type AnchorProps, type Owner, type Slots } from "../../index.ts"
 
 /**
  * Attributes of the elements the doubles render, by surface kind: anchors and settings sections
@@ -21,36 +21,60 @@ export interface SlotOptions {
   readonly instances?: Readonly<Record<string, ReadonlyArray<AnchorProps>>>
 }
 
-/** Anchors rendered into elements of `root`, one per entry of `instances` (one by default). */
-export const elementSlots = (root: HTMLElement, options: SlotOptions): Slots["Service"] => ({
-  mount: (anchorId, component, owner) =>
-    (options.unsupported ?? []).includes(anchorId)
-      ? Effect.succeed({ _tag: "Unsupported", reason: "unsupported in this test" })
-      : Effect.acquireRelease(
-          Effect.sync(() =>
-            (options.instances?.[anchorId] ?? [{}]).map((props) => {
-              const container = document.createElement("section")
-              container.setAttribute(SURFACE_ATTRIBUTES.anchor, anchorId)
-              // The settings page of each plugin, as "section:<plugin>" finds it in the window.
-              if (anchorId === Anchors.Settings.Section.id)
-                container.setAttribute(SURFACE_ATTRIBUTES.section, owner.id)
-              root.append(container)
-              const reactRoot = createRoot(container)
-              reactRoot.render(createElement(component, props))
-              return { container, reactRoot }
-            }),
-          ),
-          (mounted) =>
-            Effect.sync(() => {
-              for (const { container, reactRoot } of mounted) {
-                reactRoot.unmount()
-                container.remove()
-              }
-            }),
-        ).pipe(Effect.as({ _tag: "Mounted" } as const)),
-})
+/** Element of one plugin in an anchor host; on the settings page, the plugin's section. */
+const ownElement = (anchorId: string, owner: Owner) => {
+  if (anchorId !== Anchors.Settings.Section.id) return document.createElement("div")
+  const section = document.createElement("section")
+  section.setAttribute(SURFACE_ATTRIBUTES.section, owner.id)
+  return section
+}
 
-/** Same grammar and result as the window's __chatgptMod.locate, on the test core's elements. */
+/**
+ * Anchors rendered into elements of `root`: as in the window, one host per entry of `instances`
+ * (one by default), shared by every plugin mounted there, each with its own element inside.
+ */
+export const elementSlots = (root: HTMLElement, options: SlotOptions): Slots["Service"] => {
+  const hosts = new Map<string, HTMLElement>()
+  const hostOf = (anchorId: string, index: number) => {
+    const key = `${anchorId}#${index}`
+    const existing = hosts.get(key)
+    if (existing !== undefined) return { key, host: existing }
+    const host = document.createElement("div")
+    host.setAttribute(SURFACE_ATTRIBUTES.anchor, anchorId)
+    root.append(host)
+    hosts.set(key, host)
+    return { key, host }
+  }
+  return {
+    mount: (anchorId, component, owner) =>
+      (options.unsupported ?? []).includes(anchorId)
+        ? Effect.succeed({ _tag: "Unsupported", reason: "unsupported in this test" })
+        : Effect.acquireRelease(
+            Effect.sync(() =>
+              (options.instances?.[anchorId] ?? [{}]).map((props, index) => {
+                const { key, host } = hostOf(anchorId, index)
+                const element = ownElement(anchorId, owner)
+                host.append(element)
+                const reactRoot = createRoot(element)
+                reactRoot.render(createElement(component, props))
+                return { key, host, element, reactRoot }
+              }),
+            ),
+            (mounted) =>
+              Effect.sync(() => {
+                for (const { key, host, element, reactRoot } of mounted) {
+                  reactRoot.unmount()
+                  element.remove()
+                  if (host.childElementCount > 0) continue
+                  host.remove()
+                  hosts.delete(key)
+                }
+              }),
+          ).pipe(Effect.as({ _tag: "Mounted" } as const)),
+  }
+}
+
+/** Same grammar as the window's __chatgptMod.locate, on the test core's elements. */
 const locateIn = (root: HTMLElement, target: string): ReadonlyArray<HTMLElement> => {
   const parsed = parseSurfaceTarget(target)
   if (parsed === undefined) return []

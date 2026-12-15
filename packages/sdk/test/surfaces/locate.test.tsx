@@ -82,3 +82,34 @@ test("locate finds what plugins mounted with the same targets as the window", as
   }
   expect(core.locate("anchor:message.actions")).toEqual([])
 })
+
+test("plugins mounted on the same anchor share one element per instance, as in the window", async () => {
+  const quote = definePlugin({
+    id: "quote",
+    inject: [Slots, Settings],
+    config: Schema.Struct({}),
+    setup: () =>
+      Effect.gen(function* () {
+        yield* mount(Anchors.Message.Actions, () => <button type="button">Citer</button>)
+        yield* settingsSection([defineSetting("prefix", Schema.String, ">")])
+      }),
+  })
+  const message = { messageId: "m", chatId: "c", turnId: null, role: "assistant" } as const
+  const core = testCore({
+    instances: { [Anchors.Message.Actions.id]: [message, { ...message, messageId: "n" }] },
+  })
+  const host = await core.start(demo, quote)
+  try {
+    const actions = core.locate("anchor:message.actions")
+    expect(actions.map((node) => node.textContent)).toEqual(["CopierCiter", "CopierCiter"])
+    expect(core.locate("anchor:settings.section")).toHaveLength(1)
+    const [settings] = core.locate("anchor:settings.section")
+    for (const plugin of ["demo", "quote"]) {
+      const [section] = core.locate(`section:${plugin}`)
+      expect(section?.parentElement).toBe(settings)
+    }
+  } finally {
+    await host.close()
+    core.dispose()
+  }
+})

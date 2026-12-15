@@ -111,7 +111,9 @@ test("a component that crashes renders nothing and does not break the plugin", a
   const core = testCore()
   const { statuses, close } = await core.start(broken, widget)
   expect(statuses.map((status) => status.state)).toEqual(["active", "active"])
-  const mounted = [...document.querySelectorAll('[data-anchor="sidebar.projects-header"]')]
+  const [shared, ...others] = core.anchors("sidebar.projects-header")
+  expect(others).toEqual([])
+  const mounted = [...(shared?.children ?? [])]
   expect(mounted.map((element) => element.textContent)).toEqual(["", "count 0"])
   await close()
 })
