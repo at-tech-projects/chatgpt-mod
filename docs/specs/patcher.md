@@ -89,7 +89,7 @@ Les [tests des lancements jetables](../../apps/patcher/test/macos/runs.test.ts) 
 - Échec de la confirmation d’un démarrage, à partir du processus lancé ([tests du démarrage](../../apps/patcher/test/macos/start.test.ts)). Le message nomme les deux journaux du lancement. Un run jetable est alors arrêté avec son dossier et son journal du chargeur conservés. Un lancement persistant n’arrête rien.
 - Interruption d’un lancement jetable après le démarrage de sa copie, qui nomme le run sur la sortie d’erreur, l’arrête et garde son dossier (mêmes tests). Une interruption après la confirmation, pendant le retrait des anciens bundles et avant le résultat, arrête aussi le run. Un résultat écrit le laisse ouvert.
 - Identifiants invalides, dossier absent ou lié, marqueur absent ou étranger.
-- `stop` sans option, qui arrête toujours toutes les copies.
+- `stop` sans option, qui arrête toujours toutes les copies puis tous les processus d’assistance, par KILL pour celui qui survit à TERM, et les liste dans `helpers`. Il retire ensuite tous les profils jetables, y compris celui d’où s’exécutait un processus d’assistance.
 
 ### Nettoyage sur Mac
 

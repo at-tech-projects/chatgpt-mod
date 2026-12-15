@@ -8,13 +8,13 @@ import {
   runOfProfile,
   usesProfile,
 } from "../../src/distributions/macos/automation.ts"
-import { stopMac } from "../../src/distributions/macos/processes.ts"
-import { pruneIdleAutomation, pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
+import { pruneIdleAutomation } from "../../src/distributions/macos/prune.ts"
 import {
   copyCommands,
   prepareLaunch,
   retireAfterLaunch,
   runningMacRuns,
+  stopEveryCopy,
   stopMacRun,
 } from "../../src/distributions/macos/runs.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
@@ -360,16 +360,32 @@ test.skipIf(!isMacOS)("stop --run refuses ids, folders and markers it cannot tru
   )
 })
 
-test.skipIf(!isMacOS)("plain stop still stops every copy and cleans every profile", async () => {
-  await macScenario((world) =>
-    Effect.gen(function* () {
-      const { a, b } = yield* crowded(world)
-      expect(yield* onTestClock(stopMac)).toEqual({ stopped: [500, 501, 502] })
-      const automation = yield* onTestClock(pruneMacAutomation(true))
-      expect(automation.map((item) => item.removed)).toEqual([true, true])
-      expect(world.processes).toEqual([])
-      expect(yield* exists(a)).toBe(false)
-      expect(yield* exists(b)).toBe(false)
-    }),
-  )
-})
+test.skipIf(!isMacOS)(
+  "plain stop still stops every copy and helper, then cleans every profile",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const { a, b } = yield* crowded(world)
+        world.processes.push(
+          helper(801, world.root + service),
+          // This helper survives TERM and keeps a file open in the profile of run A.
+          helper(802, a + service, true),
+          helper(803, b + "/home/.cache/runtime/node"),
+          helper(804, world.temp + "/chatgpt-mod-automation-gone" + service),
+        )
+        const result = yield* onTestClock(stopEveryCopy)
+        expect(result).toMatchObject({
+          stopped: [500, 501, 502],
+          helpers: [801, 802, 803, 804],
+        })
+        // The copies and the helpers get TERM. Only the helper that survives it gets KILL.
+        expect(world.killed).toEqual([500, 501, 502, 801, 803, 804, 802])
+        expect(world.processes).toEqual([])
+        // The helpers stop before the profiles are checked for open files.
+        expect(result.automation.map((item) => item.removed)).toEqual([true, true])
+        expect(yield* exists(a)).toBe(false)
+        expect(yield* exists(b)).toBe(false)
+      }),
+    )
+  },
+)
