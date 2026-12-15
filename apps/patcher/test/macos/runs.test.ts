@@ -336,6 +336,34 @@ test.skipIf(!isMacOS)(
   },
 )
 
+test.skipIf(!isMacOS)("every failed confirmation names both logs of the launch", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const { a } = yield* crowded(world)
+      const injected = "level=INFO message=3 plugin(s) injected into app://-/index.html\n"
+      const run = prepared(world, a)
+      yield* fs.writeFileString(run.loaderLog, injected)
+      // The window appeared, then the supervising shell lost its copy.
+      const shell = Effect.succeed({ pid: 400, exitCode: null })
+      expect(yield* failure(onTestClock(superviseStart(run, shell)))).toStartWith(
+        "Automation child exited at startup. See " +
+          run.loaderLog +
+          " and " +
+          run.log +
+          ". Stopped run " +
+          runA,
+      )
+      const persistent = prepared(world)
+      yield* fs.writeFileString(persistent.loaderLog, injected)
+      const gone = Effect.succeed({ pid: 999, exitCode: null })
+      expect(yield* failure(onTestClock(superviseStart(persistent, gone)))).toBe(
+        "Copy exited at startup. See " + persistent.loaderLog + " and " + persistent.log,
+      )
+    }),
+  )
+})
+
 test.skipIf(!isMacOS)("stop --run refuses ids, folders and markers it cannot trust", async () => {
   await macScenario((world) =>
     Effect.gen(function* () {

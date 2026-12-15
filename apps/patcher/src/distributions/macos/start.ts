@@ -100,7 +100,10 @@ export interface PreparedCopy {
   readonly port: number | undefined
 }
 
-/** Waits for the injection in this launch's loader log, then checks the expected process. */
+/**
+ * Waits for the injection in this launch's loader log, then checks the expected process. Every
+ * failure names both logs of the launch.
+ */
 const confirmStart = (
   child: SpawnedChild,
   exe: string,
@@ -109,7 +112,7 @@ const confirmStart = (
   log: string,
 ) =>
   Effect.gen(function* () {
-    const injected = yield* waitForWindow(loaderLog, log).pipe(
+    const injected = yield* waitForWindow(loaderLog).pipe(
       Effect.retry({
         times: 60,
         schedule: Schedule.spaced("500 millis"),
@@ -119,9 +122,14 @@ const confirmStart = (
     yield* Effect.sleep("1 second")
     const pid = automation ? yield* automationPid(child.pid, exe) : child.pid
     if (!(yield* runningMac).some((p) => p.id === pid && p.exe === exe))
-      return yield* new MacCopyError({ message: "Copy exited at startup. See " + log })
+      return yield* new MacCopyError({ message: "Copy exited at startup" })
     return { injected, pid }
-  })
+  }).pipe(
+    Effect.mapError(
+      ({ message }) =>
+        new MacCopyError({ message: message + ". See " + loaderLog + " and " + log }),
+    ),
+  )
 
 /**
  * Prepares the profile and the logs of a launch. `spawn` then starts its copy, without waiting

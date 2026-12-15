@@ -82,13 +82,11 @@ test.skipIf(!isMacOS)("two launches never confirm their start from each other's 
       yield* createLoaderLog(b.loaderLog)
       // Copy B reloads its main window while launch A waits for its own copy.
       yield* fs.writeFileString(b.loaderLog, injection(15), { flag: "a" })
-      expect(yield* failure(waitForWindow(a.loaderLog, a.log))).toBe(
-        "No injection in the main window. See " + a.loaderLog + " and " + a.log,
-      )
-      expect(yield* waitForWindow(b.loaderLog, b.log)).toBe(15)
+      expect(yield* failure(waitForWindow(a.loaderLog))).toBe("No injection in the main window")
+      expect(yield* waitForWindow(b.loaderLog)).toBe(15)
       yield* fs.writeFileString(a.loaderLog, injection(3), { flag: "a" })
-      expect(yield* waitForWindow(a.loaderLog, a.log)).toBe(3)
-      expect(yield* waitForWindow(b.loaderLog, b.log)).toBe(15)
+      expect(yield* waitForWindow(a.loaderLog)).toBe(3)
+      expect(yield* waitForWindow(b.loaderLog)).toBe(15)
     }),
   )
 })

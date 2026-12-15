@@ -82,7 +82,7 @@ Les [tests des lancements jetables](../../apps/patcher/test/macos/runs.test.ts) 
 - Conservation des processus d’assistance des copies en cours, d’une copie démarrée pendant le lancement et d’un run récent. Les processus orphelins reçoivent TERM, puis KILL s’ils survivent.
 - Absence de retrait de bundle à côté d’autres copies.
 - `stop --run` qui n’envoie le signal qu’au processus du lancement. Il refuse avec `The run is still running` et garde le dossier quand la copie survit à TERM.
-- Échec de la confirmation d’un démarrage, à partir du processus lancé. Un run jetable est alors arrêté avec son dossier et son journal du chargeur conservés. Un lancement persistant n’arrête rien.
+- Échec de la confirmation d’un démarrage, à partir du processus lancé. Le message nomme les deux journaux du lancement. Un run jetable est alors arrêté avec son dossier et son journal du chargeur conservés. Un lancement persistant n’arrête rien.
 - Identifiants invalides, dossier absent ou lié, marqueur absent ou étranger.
 - `stop` sans option, qui arrête toujours toutes les copies.
 

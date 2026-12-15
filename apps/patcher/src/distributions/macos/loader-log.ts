@@ -33,16 +33,14 @@ export const injectedCount = (log: string) => {
 
 /**
  * Startup proof read from the launch's own loader log, created empty before the copy starts.
- * Lines written by another copy never reach this file.
+ * Lines written by another copy never reach this file. The caller names the logs on failure.
  */
-export const waitForWindow = (loaderLog: string, log: string) =>
+export const waitForWindow = (loaderLog: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const text = yield* fs.readFileString(loaderLog).pipe(Effect.orElseSucceed(() => ""))
     const count = injectedCount(text)
     if (count === undefined)
-      return yield* new MacCopyError({
-        message: "No injection in the main window. See " + loaderLog + " and " + log,
-      })
+      return yield* new MacCopyError({ message: "No injection in the main window" })
     return count
   })
