@@ -314,14 +314,19 @@ describe("patcher command", () => {
     expect(result).toMatchObject({ stdout: "ready\n", code: 0, timedOut: false })
   })
 
-  test("keeps the report of a command that ends within the grace after SIGTERM", async () => {
-    const script =
-      "process.on('SIGTERM', () => setTimeout(() => { console.log('stopped'); process.exit(0) }, 300)); setTimeout(() => {}, 20000)"
-    const result = await Effect.runPromise(
-      runCommand([Bun.which("bun") ?? "bun", "-e", script], 200, 10_000),
-    )
-    expect(result).toMatchObject({ stdout: "stopped\n", code: 0, timedOut: true })
-  })
+  // Windows has no SIGTERM handler: Bun ends the command at once. The harness relies on this
+  // grace only on macOS, the one platform with disposable launches.
+  test.skipIf(navigator.platform.startsWith("Win"))(
+    "keeps the report of a command that ends within the grace after SIGTERM",
+    async () => {
+      const script =
+        "process.on('SIGTERM', () => setTimeout(() => { console.log('stopped'); process.exit(0) }, 300)); setTimeout(() => {}, 20000)"
+      const result = await Effect.runPromise(
+        runCommand([Bun.which("bun") ?? "bun", "-e", script], 200, 10_000),
+      )
+      expect(result).toMatchObject({ stdout: "stopped\n", code: 0, timedOut: true })
+    },
+  )
 
   test("kills a command that ignores SIGTERM once the grace is over", async () => {
     const started = Date.now()
