@@ -16,7 +16,7 @@ Un comportement qui dépend d’une panne, d’une notification perdue ou d’un
 
 ## Lancer les tests et l’interface
 
-Playwright Test exécute les fichiers `*.pw.ts` sous Bun (`bunx --bun playwright`). La [configuration](../../playwright.config.ts) déclare les projets `components` (`*.component.pw.ts`) et `desktop` (`*.desktop.pw.ts`).
+Playwright Test exécute les scénarios sous Bun (`bunx --bun playwright`). La [configuration](../../playwright.config.ts) déclare les projets `components` (`*.component.pw.ts`) et `desktop` (`*.desktop.pw.ts`). Seuls ces deux suffixes comptent. Un fichier `*.pw.ts` sans l’un d’eux n’est exécuté par aucun projet, et Knip le signale comme inutilisé.
 
 | Commande                      | Effet                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

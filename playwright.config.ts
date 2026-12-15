@@ -20,7 +20,7 @@ const browser = components ? sceneBrowser() : undefined
  */
 export default defineConfig({
   testDir: ".",
-  testMatch: ["{plugins,tools,apps,packages}/**/*.pw.ts"],
+  // Each project names its files: only *.component.pw.ts and *.desktop.pw.ts are scenarios.
   testIgnore: ["**/node_modules/**", "**/dist/**"],
   outputDir: "tools/playwright/.output/results",
   reporter: [

@@ -58,12 +58,16 @@ const config: KnipConfig = ({ production }) => ({
     "packages/sdk": workspace([], { publicApi: true }),
     "packages/shared": workspace([]),
     "packages/ui": workspace([], { publicApi: true }),
-    "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts,pw.ts}"] },
+    "plugins/**": {
+      ...workspace([]),
+      // A *.pw.ts file without one of the two Playwright suffixes runs nowhere: Knip reports it.
+      entry: ["test/**/*.{test.ts,test.tsx,visual.ts,component.pw.ts,desktop.pw.ts}"],
+    },
     "tools/playwright": {
       // Exception to docs/adr/0001, explained in docs/adr/0042: the harness serves the *.pw.ts
       // scenarios of the plugins, and the repository has none yet.
       ...workspace([], { publicApi: true }),
-      entry: ["test/**/*.{test.ts,pw.ts}"],
+      entry: ["test/**/*.{test.ts,component.pw.ts,desktop.pw.ts}"],
     },
     "tools/devtools": workspace(["src/main.ts"]),
     // page.tsx is bundled by build.ts for the headless browser.
