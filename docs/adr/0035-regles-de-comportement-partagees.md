@@ -10,7 +10,7 @@ Le double et l’adaptateur appliquent l’exclusivité de la prise d’envoi su
 
 ## Décision
 
-`packages/sdk` et `packages/codex-adapter` dépendent de l’entrée de `@chatgpt-mod/shared`. Le module `new-chat.ts` possède l’exclusivité de la prise et de l’envoi en cours. `agent-creation.ts` reconnaît l’appel de création terminé et son unique destinataire à partir d’éléments normalisés et d’un prédicat de requête fourni par l’appelant. Le SDK conserve ses contrats et ses doubles génériques. L’adaptateur conserve l’interception de la page, la restauration du compositeur et la traduction des événements du build.
+`packages/sdk` et `packages/codex-adapter` dépendent de l’entrée de `@chatgpt-mod/shared`. Le module `new-chat.ts` possède l’exclusivité de la prise et de l’envoi en cours. `agent-creation.ts` reconnaît l’appel de création terminé et son unique destinataire à partir d’éléments normalisés et d’un prédicat de requête fourni par l’appelant. `surface.ts` définit la grammaire des cibles que lisent `testCore().locate` et `__chatgptMod.locate` ([ADR 0042](0042-tests-sur-la-copie-reelle.md)). Le SDK conserve ses contrats et ses doubles génériques. L’adaptateur conserve l’interception de la page, la restauration du compositeur et la traduction des événements du build.
 
 ## Conséquences
 
