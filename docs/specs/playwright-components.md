@@ -154,14 +154,16 @@ En intégration continue, le job macOS installe cette version de référence et 
 
 ## Commandes
 
-| Commande                                                             | Effet                                                                                     |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `bun run test:components`                                            | Tous les tests de composants, scènes comprises, avec le serveur démarré si besoin.        |
-| `bunx --bun playwright test --project=components --update-snapshots` | Même parcours, et les captures obtenues remplacent les références.                        |
-| `bunx --bun playwright test --project=components plugins/<id>`       | Les tests d’un seul plugin.                                                               |
-| `bun run test:ui`                                                    | Interface Playwright sur tous les projets, avec la liste des scènes.                      |
-| `bun run tools/visual/src/main.ts serve --port 4174`                 | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais. |
-| `bun run tools/visual/src/main.ts scenes`                            | Index des scènes en JSON.                                                                 |
+| Commande                                                                                  | Effet                                                                                     |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `bun run test:components`                                                                 | Tous les tests de composants, scènes comprises, avec le serveur démarré si besoin.        |
+| `bunx --bun playwright test --pass-with-no-tests --project=components --update-snapshots` | Même parcours, et les captures obtenues remplacent les références.                        |
+| `bunx --bun playwright test --pass-with-no-tests --project=components plugins/<id>`       | Les tests d’un seul plugin.                                                               |
+| `bun run test:ui`                                                                         | Interface Playwright sur tous les projets, avec la liste des scènes.                      |
+| `bun run tools/visual/src/main.ts serve --port 4174`                                      | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais. |
+| `bun run tools/visual/src/main.ts scenes`                                                 | Index des scènes en JSON.                                                                 |
+
+Sans `--pass-with-no-tests`, Playwright échoue avec `No tests found` quand aucun fichier ne correspond, par exemple avant le premier `*.component.pw.ts` du dépôt ou pour un plugin qui n’en a pas. Les scripts de `package.json` portent déjà cette option.
 
 Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/.output/`, ignoré par Git. Une trace s’ouvre avec `bunx --bun playwright show-trace <fichier>`.
 
