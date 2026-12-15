@@ -105,8 +105,9 @@ export const runCommand = (
     return { stdout, stderr, code, timedOut }
   })
 
+/** Runs the patcher CLI with the Bun executable of this process, like the tools/visual commands. */
 const patcher = (args: ReadonlyArray<string>, timeoutMs: number) =>
-  runCommand([Bun.which("bun") ?? "bun", "run", "apps/patcher/src/main.ts", ...args], timeoutMs)
+  runCommand([Bun.argv[0] ?? "bun", "run", "apps/patcher/src/main.ts", ...args], timeoutMs)
 
 const outputOf = (result: { readonly stdout: string; readonly stderr: string }) =>
   (result.stderr || result.stdout).trim()
