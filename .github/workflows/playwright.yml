@@ -125,6 +125,8 @@ jobs:
       # Builds dist/, which the disposable copy loads, then runs the desktop project.
       - run: bun run test:desktop
       - name: Upload the report, results, traces, captures and logs
+        # traces/ holds the harness trace of each test file: the desktop project turns
+        # Playwright's own per-test trace off so that the harness can record it.
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:

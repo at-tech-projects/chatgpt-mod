@@ -22,6 +22,15 @@ export const attachToReport = async (name: string, path: string, contentType: st
   }
 }
 
+/** Shows a note on the running test or hook, and on the tests of its file from beforeAll. */
+export const annotate = (type: string, description: string) => {
+  try {
+    test.info().annotations.push({ type, description })
+  } catch {
+    // Outside a test (startDesktop used from a script): the log is enough.
+  }
+}
+
 const mainPage = (browser: Browser) =>
   Effect.gen(function* () {
     for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -96,6 +105,52 @@ export interface AttachOptions {
   readonly traceFile: string
 }
 
+/** The part of a Playwright context that records a trace. */
+interface TracedContext {
+  readonly tracing: {
+    readonly start: (options: {
+      screenshots: boolean
+      snapshots: boolean
+      title: string
+    }) => Promise<unknown>
+    readonly stop: (options: { path: string }) => Promise<unknown>
+  }
+}
+
+/**
+ * Traces the context from now until the scope closes, into `traceFile`. Playwright refuses a
+ * second trace on a context it already traces: UI mode and `--trace` trace each test, and so
+ * would a trace option of the desktop project, which playwright.config.ts turns off. Its per-test
+ * traces are then the only ones, and a warning and the `trace` annotation say so.
+ */
+export const recordTrace = (
+  context: TracedContext,
+  options: Pick<AttachOptions, "title" | "traceFile">,
+) =>
+  promise("tracing", () =>
+    context.tracing.start({ screenshots: true, snapshots: true, title: options.title }),
+  ).pipe(
+    Effect.andThen(
+      Effect.addFinalizer(() =>
+        Effect.promise(() => context.tracing.stop({ path: options.traceFile })).pipe(Effect.ignore),
+      ),
+    ),
+    Effect.catch((error) => {
+      const note =
+        "no trace of the whole file, Playwright already traces the window and keeps its own " +
+        "trace of each test (" +
+        (error.message.split("\n")[0] ?? "") +
+        ")"
+      return Effect.logWarning(note).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            annotate("trace", note)
+          }),
+        ),
+      )
+    }),
+  )
+
 /** Connects Playwright to the copy, settles the page and records a trace of the run. */
 export const attach = (launched: LaunchOutput, options: AttachOptions) =>
   Effect.gen(function* () {
@@ -115,17 +170,6 @@ export const attach = (launched: LaunchOutput, options: AttachOptions) =>
       await page.setViewportSize(options.viewport ?? { width: 1280, height: 800 })
     })
     yield* fs.makeDirectory(path.dirname(options.traceFile), { recursive: true })
-    const context = page.context()
-    // Playwright UI mode may already trace this context: then its own trace is kept.
-    const tracing = yield* promise("tracing", () =>
-      context.tracing.start({ screenshots: true, snapshots: true, title: options.title }),
-    ).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    )
-    if (tracing)
-      yield* Effect.addFinalizer(() =>
-        Effect.promise(() => context.tracing.stop({ path: options.traceFile })).pipe(Effect.ignore),
-      )
+    yield* recordTrace(page.context(), options)
     return page
   })

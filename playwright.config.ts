@@ -62,6 +62,10 @@ export default defineConfig({
       fullyParallel: false,
       workers: 2,
       timeout: 120_000,
+      // The harness traces the whole file (traces/<file>.zip). Playwright traces the context of
+      // connectOverCDP as soon as it attaches, and a second trace is refused: its own stays off.
+      // UI mode and --trace still force it, and the harness then says it has no trace.
+      use: { trace: "off" },
     },
   ],
 })

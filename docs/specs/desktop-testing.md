@@ -32,6 +32,8 @@ Le rapport HTML, les traces et les captures d’échec sont écrits sous `tools/
 
 Sur la copie réelle, chaque fichier de test a aussi sa trace complète, ses captures de revue et les journaux de son run. Leur nom reprend le chemin du fichier depuis la racine du dépôt, sans le suffixe `.desktop.pw.ts`. Deux plugins qui ont un fichier du même nom gardent ainsi des sorties distinctes. Pour `plugins/demo/test/playwright/panneau.desktop.pw.ts`, la trace est `traces/plugins-demo-test-playwright-panneau.zip` et les captures vont sous `captures/plugins-demo-test-playwright-panneau/<plateforme>-<profil>/`. Avant l’arrêt du run, qui supprime son dossier, le journal de lancement et le journal du chargeur sont copiés sous `logs/plugins-demo-test-playwright-panneau/` (`launch.log` et `loader.log`) et joints au rapport.
 
+Le projet `desktop` désactive la trace par test de Playwright (`trace: "off"` dans la configuration). Playwright trace sinon la fenêtre dès que le harnais s’y attache et refuse la trace du fichier. L’interface (`test:ui`) et l’option `--trace` imposent malgré tout leur trace par test. Le harnais n’écrit alors pas la trace du fichier et le signale dans la sortie du test et par l’annotation `trace` sur chaque test du fichier. Chaque test garde sa propre trace dans l’interface ou dans le rapport.
+
 ## Prérequis de la copie réelle
 
 - macOS, avec la copie installée par `bun run codex-mod install` pour le build de ChatGPT présent. Windows n’a pas encore de lancement jetable. Ailleurs, les fichiers `*.desktop.pw.ts` sont ignorés avec le motif affiché. `CHATGPT_MOD_DESKTOP_SKIP=1` les ignore aussi sur macOS.

@@ -61,7 +61,8 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
       ),
     )
   })
-  // The trace of each test starts before this hook: from here its snapshots keep the copy's styles.
+  // The trace of the file started in beforeAll, and the per-test trace of UI mode before this hook:
+  // from here the snapshots of the test keep the copy's styles.
   test.beforeEach(async () => {
     await session?.page.evaluate(STYLED_SNAPSHOTS)
   })

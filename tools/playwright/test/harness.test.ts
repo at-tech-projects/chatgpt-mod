@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 
-import { devtoolsEndpoint, hostFailure } from "../src/attach.ts"
+import { Effect, Logger, type Scope } from "effect"
+
+import { devtoolsEndpoint, hostFailure, recordTrace } from "../src/attach.ts"
 import { hostStateIn } from "../src/host.ts"
 import { lastJsonObject, launchTimeoutError } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
@@ -155,5 +157,58 @@ describe("host check at start", () => {
     expect(hostFailure("none")?.message).toStartWith("no host in the window")
     expect(hostFailure("none")?.message).toContain("loader.log")
     expect(hostFailure("without locate")?.message).toContain("run bun run build")
+  })
+})
+
+/** Runs `effect` in a scope and returns the warnings it logged. */
+const warnings = (effect: Effect.Effect<unknown, never, Scope.Scope>) => {
+  const logged: Array<unknown> = []
+  const capture = Logger.make(({ logLevel, message }) => {
+    if (logLevel === "Warn") logged.push(message)
+  })
+  return Effect.runPromise(
+    Effect.scoped(effect).pipe(Effect.provide(Logger.layer([capture])), Effect.as(logged)),
+  )
+}
+
+describe("trace of a test file", () => {
+  test("is written to its file when the scope closes", async () => {
+    const calls: Array<string> = []
+    const tracing = {
+      start: (options: { title?: string }) => {
+        calls.push("start " + String(options.title))
+        return Promise.resolve()
+      },
+      stop: (options: { path?: string }) => {
+        calls.push("stop " + String(options.path))
+        return Promise.resolve()
+      },
+    }
+    const logged = await warnings(
+      recordTrace({ tracing }, { title: "smoke", traceFile: "/out/traces/smoke.zip" }).pipe(
+        Effect.andThen(Effect.sync(() => calls.push("test"))),
+      ),
+    )
+    expect(calls).toEqual(["start smoke", "test", "stop /out/traces/smoke.zip"])
+    expect(logged).toEqual([])
+  })
+
+  test("says so when Playwright already traces the window", async () => {
+    let stopped = false
+    const tracing = {
+      start: () => Promise.reject(new Error("Tracing has been already started\nCall log:")),
+      stop: () => {
+        stopped = true
+        return Promise.resolve()
+      },
+    }
+    const logged = await warnings(
+      recordTrace({ tracing }, { title: "smoke", traceFile: "/out/traces/smoke.zip" }),
+    )
+    expect(stopped).toBe(false)
+    expect(logged).toHaveLength(1)
+    expect(String(logged[0])).toContain("no trace of the whole file")
+    expect(String(logged[0])).toContain("Tracing has been already started)")
+    expect(String(logged[0])).not.toContain("Call log")
   })
 })

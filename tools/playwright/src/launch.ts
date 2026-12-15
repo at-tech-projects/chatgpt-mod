@@ -1,9 +1,8 @@
 import { NEWEST_ONBOARDED_SEED } from "@chatgpt-mod/codex-adapter/onboarding"
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
-import { test } from "@playwright/test"
 import { Effect, FileSystem, Path } from "effect"
 
-import { attachToReport } from "./attach.ts"
+import { annotate, attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
 import { type HostBuild, onboardingWarning } from "./onboarding.ts"
 import { type LaunchOutput, Patcher } from "./patcher.ts"
@@ -134,11 +133,7 @@ export const warnOnboarding = (build: HostBuild | undefined) => {
   return Effect.logWarning(warning).pipe(
     Effect.andThen(
       Effect.sync(() => {
-        try {
-          test.info().annotations.push({ type: "onboarding", description: warning })
-        } catch {
-          // Outside a test (startDesktop used from a script): the log is enough.
-        }
+        annotate("onboarding", warning)
       }),
     ),
   )
