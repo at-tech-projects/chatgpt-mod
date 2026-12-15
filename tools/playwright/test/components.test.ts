@@ -2,14 +2,23 @@ import { expect, test } from "bun:test"
 
 import { listScenes, sceneBrowser, selectsComponents } from "../src/components.ts"
 
+// A fresh environment each time: nothing inherited from a runner.
+const selects = (argv: ReadonlyArray<string>) => selectsComponents(argv, {})
+
 test("a desktop-only command line does not start the scene server", () => {
   const cli = ["bun", "playwright", "test"]
-  expect(selectsComponents(cli)).toBe(true)
-  expect(selectsComponents([...cli, "--ui"])).toBe(true)
-  expect(selectsComponents([...cli, "--project=components"])).toBe(true)
-  expect(selectsComponents([...cli, "--project=desktop", "--project", "comp*"])).toBe(true)
-  expect(selectsComponents([...cli, "--project=desktop"])).toBe(false)
-  expect(selectsComponents([...cli, "--project", "desktop"])).toBe(false)
+  expect(selects(cli)).toBe(true)
+  expect(selects([...cli, "--ui"])).toBe(true)
+  expect(selects([...cli, "--project=components"])).toBe(true)
+  expect(selects([...cli, "--project=desktop", "--project", "comp*"])).toBe(true)
+  expect(selects([...cli, "--project=desktop"])).toBe(false)
+  expect(selects([...cli, "--project", "desktop"])).toBe(false)
+})
+
+test("the workers keep the answer of the runner, whose command line they do not see", () => {
+  const env: Record<string, string | undefined> = {}
+  expect(selectsComponents(["bun", "playwright", "test", "--project=desktop"], env)).toBe(false)
+  expect(selectsComponents(["bun", "worker"], env)).toBe(false)
 })
 
 test("the components project uses the Chromium chosen by tools/visual", () => {

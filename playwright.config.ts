@@ -6,8 +6,10 @@ import {
 } from "@chatgpt-mod/playwright"
 import { defineConfig } from "@playwright/test"
 
-// Without a local Chromium, Playwright uses its own: `bunx --bun playwright install chromium`.
-const browser = sceneBrowser()
+// The scene server and the Chromium of the visual suite, only when the components project may
+// run. Without a local Chromium, Playwright uses its own: `bunx --bun playwright install chromium`.
+const components = selectsComponents()
+const browser = components ? sceneBrowser() : undefined
 
 /**
  * Playwright families of the repository (docs/specs/desktop-testing.md, docs/adr/0042).
@@ -40,8 +42,7 @@ export default defineConfig({
     },
   },
   use: { trace: "retain-on-failure", screenshot: "only-on-failure" },
-  // The scene server of tools/visual, only when the components project may run.
-  ...(selectsComponents() ? { webServer: scenesServer } : {}),
+  ...(components ? { webServer: scenesServer } : {}),
   projects: [
     {
       name: "components",

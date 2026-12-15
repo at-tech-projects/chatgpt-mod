@@ -65,11 +65,21 @@ export const scenesServer = {
   timeout: 60_000,
 } as const
 
+// The workers of the runner load the configuration without its --project filters: they inherit
+// the answer of the runner.
+const SELECTED = "CHATGPT_MOD_COMPONENTS_SELECTED"
+
 /**
  * False only when every --project filter of the command line names the desktop project, so a
- * desktop run does not start the scene server. A pattern or another name keeps it.
+ * desktop run neither starts the scene server nor looks for its Chromium. A pattern or another
+ * name keeps them.
  */
-export const selectsComponents = (argv: ReadonlyArray<string> = Bun.argv) => {
+export const selectsComponents = (
+  argv: ReadonlyArray<string> = Bun.argv,
+  env: Record<string, string | undefined> = Bun.env,
+) => {
+  const inherited = env[SELECTED]
+  if (inherited !== undefined) return inherited === "1"
   const projects = argv.flatMap((arg, at) =>
     arg === "--project"
       ? [argv[at + 1] ?? ""]
@@ -77,7 +87,9 @@ export const selectsComponents = (argv: ReadonlyArray<string> = Bun.argv) => {
         ? [arg.slice("--project=".length)]
         : [],
   )
-  return projects.length === 0 || projects.some((name) => name !== "desktop")
+  const selected = projects.length === 0 || projects.some((name) => name !== "desktop")
+  env[SELECTED] = selected ? "1" : "0"
+  return selected
 }
 
 const Browser = Schema.Struct({ executable: Schema.NullOr(Schema.String) })
