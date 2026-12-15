@@ -48,6 +48,25 @@ test("lists the gallery tabs, then one scene per plugin entry in both themes", (
     }),
   ))
 
+// Windows can require additional privileges to create symbolic links.
+test.skipIf(navigator.platform.startsWith("Win"))(
+  "lists the same scene ids through a linked repository path",
+  () =>
+    run(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const repo = yield* repository
+        const links = yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-scenes-link-" })
+        const linked = path.join(links, "repo")
+        yield* fs.symlink(repo, linked)
+        const throughLink = (yield* listScenes(linked)).map(({ id }) => id)
+        expect(throughLink).toEqual((yield* listScenes(repo)).map(({ id }) => id))
+        expect(throughLink).toContain("alpha/board")
+      }),
+    ),
+)
+
 test("serves a scene page with the page API and its exported actions", () =>
   run(
     Effect.gen(function* () {

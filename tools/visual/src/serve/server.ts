@@ -1,4 +1,4 @@
-import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
+import { Console, Effect, type FileSystem, Option, Path, Schema } from "effect"
 
 import { readFixture, scenePage } from "./page.ts"
 import { listScenes, sceneIndex } from "./scenes.ts"
@@ -47,7 +47,7 @@ export const serveScenes = (root: string, port: number) =>
   Effect.scoped(
     Effect.gen(function* () {
       const path = yield* Path.Path
-      const repo = yield* (yield* FileSystem.FileSystem).realPath(path.resolve(root, "../.."))
+      const repo = path.resolve(root, "../..")
       const run = Effect.runPromiseWith(yield* Effect.context<FileSystem.FileSystem | Path.Path>())
       const server = yield* Effect.acquireRelease(
         Effect.try({
