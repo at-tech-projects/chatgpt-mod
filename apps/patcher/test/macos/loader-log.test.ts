@@ -13,19 +13,13 @@ import { launchEnvironment } from "../../src/distributions/macos/processes.ts"
 import { stopMacRun } from "../../src/distributions/macos/runs.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
 import { Layout } from "../../src/layout.ts"
-import { macScenario, makeRun } from "./fake-mac.ts"
+import { failure, macScenario, makeRun } from "./fake-mac.ts"
 
 const root = "/Users/demo/Library/Application Support/chatgpt-mod"
 const temp = "/private/var/folders/xy/T"
 const official = "/Applications/ChatGPT.app"
 const injection = (count: number) =>
   "level=INFO message=" + String(count) + " plugin(s) injected into app://-/index.html\n"
-
-const failure = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.flip,
-    Effect.map((error) => error.message),
-  )
 
 test("every launch names its own loader log, never the shared one of dist/", () => {
   const runA = temp + "/chatgpt-mod-automation-A"
