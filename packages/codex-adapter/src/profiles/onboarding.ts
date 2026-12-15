@@ -1,4 +1,4 @@
-import { newestProfile } from "../profiles.ts"
+import { onboarding26_1209 } from "./26-1209/onboarding.ts"
 
 /**
  * Public subpath `@chatgpt-mod/codex-adapter/onboarding`, for the Playwright harness only
@@ -6,6 +6,10 @@ import { newestProfile } from "../profiles.ts"
  * questionnaire. The harness writes them before the copy runs, so it cannot pick them by the
  * version of the copy: it always seeds those of the newest build family the adapter knows. On
  * another build the keys may differ, and the questionnaire may show.
+ *
+ * The Playwright runner loads this module: it imports the onboarding data of one family and never
+ * profiles.ts, which would bring every profile, the SDK, the UI kit and React. The adapter test
+ * checks that it matches the profile of that family.
  */
 
 export interface OnboardedSeed {
@@ -17,6 +21,6 @@ export interface OnboardedSeed {
 
 /** Onboarding state of the newest build family the adapter knows, seeded for every build. */
 export const NEWEST_ONBOARDED_SEED: OnboardedSeed = {
-  profile: newestProfile.name,
-  files: newestProfile.onboarding?.files ?? {},
+  profile: "26.1209.22210",
+  files: onboarding26_1209.files,
 }

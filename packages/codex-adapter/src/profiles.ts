@@ -291,15 +291,13 @@ export interface BuildProfile {
 
 /**
  * Newest family first. Keep the historical fallback for unknown builds, with exclusive surfaces
- * disabled.
+ * disabled. A newer family that knows its onboarding state also becomes the seed of
+ * profiles/onboarding.ts (docs/adr/0042).
  */
 const PROFILES: readonly [BuildProfile, ...ReadonlyArray<BuildProfile>] = [
   codex26_1209,
   codex26_1201,
 ]
-
-/** The newest build family the adapter knows. */
-export const newestProfile: BuildProfile = PROFILES[0]
 
 export const selectProfile = (appVersion: string) => {
   const exact = PROFILES.find((profile) => profile.matches(appVersion))
