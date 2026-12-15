@@ -45,10 +45,20 @@ const choose = async (respond: Respond, request: ModelRequest) => {
   }
 }
 
+// A reply the server cannot send, such as an invalid status, gets the same JSON error.
+const build = async (chosen: ModelReply, held: HeldStreams) => {
+  try {
+    return await render(chosen, held)
+  } catch (cause) {
+    return errorResponse(500, `Scripted model reply failed: ${String(cause)}`, "server_error")
+  }
+}
+
 /**
  * Démarre un serveur de l'API Responses sur `127.0.0.1`, port libre. Seul `POST /v1/responses`
  * répond (404 sinon). Une demande WebSocket reçoit 426 pour que Codex passe à HTTP. Un corps
- * invalide reçoit 400 et n'est pas enregistré. Une règle qui lève une erreur produit un 500.
+ * invalide reçoit 400 et n'est pas enregistré. Une règle qui lève une erreur, ou une réponse
+ * impossible à envoyer, produit un 500 JSON qui nomme la cause.
  */
 export const startScriptedModel = (
   respond: Respond,
@@ -69,7 +79,7 @@ export const startScriptedModel = (
       if (Option.isNone(parsed))
         return errorResponse(400, "Invalid Responses request body", "invalid_request_error")
       journal.record(parsed.value)
-      return render(await choose(respond, parsed.value), held)
+      return build(await choose(respond, parsed.value), held)
     },
   })
   let closing: Promise<void> | undefined

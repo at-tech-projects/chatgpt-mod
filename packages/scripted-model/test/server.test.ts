@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import {
   reply,
@@ -20,6 +20,10 @@ const start = (respond: Respond) => {
 afterEach(async () => {
   await Promise.all(open.splice(0).map((model) => model.close()))
 })
+
+const errorBody = Schema.decodeUnknownSync(
+  Schema.Struct({ error: Schema.Struct({ message: Schema.String, type: Schema.String }) }),
+)
 
 test("listens on loopback and streams a text reply as three SSE frames", async () => {
   const model = start(() => reply.text("hello back"))
@@ -147,6 +151,30 @@ test("rejects with an OpenAI error body, and turns a failing rule into a 500", a
     error: { message: "Scripted model rule failed: Error: broken rule", type: "server_error" },
   })
   expect(failing.requests()).toHaveLength(1)
+})
+
+test("turns a reply that cannot be sent into the same JSON 500", async () => {
+  const unsendable = [
+    reply.reject(99, "bad status"),
+    reply.tool({ name: "f", arguments: { n: 1n } }),
+    reply.delay(10, reply.reject(99, "late")),
+  ]
+  const answers = await Promise.all(
+    unsendable.map(async (chosen) => {
+      const response = await post(
+        start(() => chosen),
+        turn("x"),
+      )
+      const { error } = errorBody(await response.json())
+      // Keep the error class, which names the cause. Its own message varies with the runtime.
+      return [response.status, error.type, error.message.split(":", 2).join(":")]
+    }),
+  )
+  expect(answers).toEqual([
+    [500, "server_error", "Scripted model reply failed: RangeError"],
+    [500, "server_error", "Scripted model reply failed: TypeError"],
+    [500, "server_error", "Scripted model reply failed: RangeError"],
+  ])
 })
 
 test("a held reply keeps the stream open until the server closes", async () => {
