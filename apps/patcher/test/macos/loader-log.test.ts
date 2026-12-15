@@ -11,6 +11,7 @@ import {
 } from "../../src/distributions/macos/loader-log.ts"
 import { launchEnvironment } from "../../src/distributions/macos/processes.ts"
 import { stopMacRun } from "../../src/distributions/macos/runs.ts"
+import { isMacOS } from "../../src/distributions/macos/source.ts"
 import { Layout } from "../../src/layout.ts"
 import { macScenario, makeRun } from "./fake-mac.ts"
 
@@ -52,7 +53,8 @@ test("startup requires a main page injection even when the graphics prewarmer is
   expect(injectedCount("0 plugin(s) injected into app://-/index.html")).toBe(0)
 })
 
-test("the copy receives the loader log of its launch", async () => {
+// The macOS layout refuses the home of other systems, like the other macOS fakes.
+test.skipIf(!isMacOS)("the copy receives the loader log of its launch", async () => {
   await macScenario((world) =>
     Effect.gen(function* () {
       const run = yield* makeRun(world, "chatgpt-mod-automation-A")
@@ -67,7 +69,8 @@ test("the copy receives the loader log of its launch", async () => {
   )
 })
 
-test("two launches never confirm their start from each other's log", async () => {
+// The macOS layout refuses the home of other systems, like the other macOS fakes.
+test.skipIf(!isMacOS)("two launches never confirm their start from each other's log", async () => {
   await macScenario((world) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -90,33 +93,38 @@ test("two launches never confirm their start from each other's log", async () =>
   )
 })
 
-test("a loader log is created empty and never over an entry or through a link", async () => {
-  await macScenario((world) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      yield* fs.makeDirectory(world.root, { recursive: true })
-      const fresh = world.root + "/loader-fresh.log"
-      yield* createLoaderLog(fresh)
-      expect(yield* fs.readFileString(fresh)).toBe("")
-      expect(yield* failure(createLoaderLog(fresh))).toBe("Unsafe path: " + fresh)
+// The macOS layout refuses the home of other systems, like the other macOS fakes.
+test.skipIf(!isMacOS)(
+  "a loader log is created empty and never over an entry or through a link",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.makeDirectory(world.root, { recursive: true })
+        const fresh = world.root + "/loader-fresh.log"
+        yield* createLoaderLog(fresh)
+        expect(yield* fs.readFileString(fresh)).toBe("")
+        expect(yield* failure(createLoaderLog(fresh))).toBe("Unsafe path: " + fresh)
 
-      const target = world.temp + "/elsewhere.log"
-      yield* fs.writeFileString(target, "kept")
-      const link = world.root + "/loader-link.log"
-      yield* fs.symlink(target, link)
-      expect(yield* failure(createLoaderLog(link))).toBe("Unsafe path: " + link)
-      expect(yield* fs.readFileString(target)).toBe("kept")
+        const target = world.temp + "/elsewhere.log"
+        yield* fs.writeFileString(target, "kept")
+        const link = world.root + "/loader-link.log"
+        yield* fs.symlink(target, link)
+        expect(yield* failure(createLoaderLog(link))).toBe("Unsafe path: " + link)
+        expect(yield* fs.readFileString(target)).toBe("kept")
 
-      yield* fs.makeDirectory(world.temp + "/real", { recursive: true })
-      yield* fs.symlink(world.temp + "/real", world.temp + "/linked")
-      const redirected = world.temp + "/linked/loader.log"
-      expect(yield* failure(createLoaderLog(redirected))).toBe("Unsafe path: " + redirected)
-      expect(yield* fs.exists(world.temp + "/real/loader.log")).toBe(false)
-    }),
-  )
-})
+        yield* fs.makeDirectory(world.temp + "/real", { recursive: true })
+        yield* fs.symlink(world.temp + "/real", world.temp + "/linked")
+        const redirected = world.temp + "/linked/loader.log"
+        expect(yield* failure(createLoaderLog(redirected))).toBe("Unsafe path: " + redirected)
+        expect(yield* fs.exists(world.temp + "/real/loader.log")).toBe(false)
+      }),
+    )
+  },
+)
 
-test("stop --run removes the run folder with its loader log", async () => {
+// The macOS layout refuses the home of other systems, like the other macOS fakes.
+test.skipIf(!isMacOS)("stop --run removes the run folder with its loader log", async () => {
   await macScenario((world) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem

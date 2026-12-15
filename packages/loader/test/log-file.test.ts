@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { dirname, join } from "node:path"
 
 import { LOADER_LOG_ENV } from "@chatgpt-mod/protocol"
 import { ConfigProvider, Effect } from "effect"
@@ -22,7 +23,8 @@ test("each launch writes to the log file the patcher names for it", () => {
 })
 
 test("without a usable path the log stays next to the loader", () => {
-  const shared = "/repo/dist/loader/loader.log"
+  // Joined like the loader does, with the separator of the system.
+  const shared = join(dirname(loaderFile), "loader.log")
   expect(logFile({})).toBe(shared)
   expect(logFile({ [LOADER_LOG_ENV]: "" })).toBe(shared)
   expect(logFile({ [LOADER_LOG_ENV]: "relative/loader.log" })).toBe(shared)
