@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { devtoolsEndpoint } from "../src/attach.ts"
-import { lastJsonObject } from "../src/patcher.ts"
+import { lastJsonObject, launchTimeoutError } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
 import { surfaceEngine, surfaceSelector } from "../src/surface.ts"
 
@@ -15,6 +15,16 @@ describe("launch output", () => {
   test("returns undefined without a complete object", () => {
     expect(lastJsonObject("Run chatgpt-mod stop first")).toBeUndefined()
     expect(lastJsonObject('{\n  "pid": ')).toBeUndefined()
+  })
+
+  test("an interrupted launch names the run the patcher printed on stderr", () => {
+    const error = launchTimeoutError({
+      stderr: "desktop run chatgpt-mod-automation-a1 spawned\n",
+      stdout: 'level=INFO message="waiting for the window"\n',
+    })
+    expect(error.message).toContain("stop --run <id>")
+    expect(error.message).toContain("chatgpt-mod-automation-a1")
+    expect(error.message).toContain("waiting for the window")
   })
 })
 

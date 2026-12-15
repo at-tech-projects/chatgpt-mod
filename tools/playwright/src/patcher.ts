@@ -54,7 +54,8 @@ export const lastJsonObject = (stdout: string): unknown => {
 
 /**
  * Runs a command to its end, or stops it with SIGTERM after `timeoutMs` (SIGKILL 10 s later).
- * The patcher then releases what it holds, as on Ctrl+C.
+ * Interrupted this way, a disposable launch stops the run it spawned, whose id it printed on
+ * stderr as soon as the copy started (docs/specs/patcher.md).
  */
 export const runCommand = (command: ReadonlyArray<string>, timeoutMs: number) =>
   Effect.gen(function* () {
@@ -97,6 +98,19 @@ const patcher = (args: ReadonlyArray<string>, timeoutMs: number) =>
 const outputOf = (result: { readonly stdout: string; readonly stderr: string }) =>
   (result.stderr || result.stdout).trim()
 
+/**
+ * The failure of a launch interrupted after its timeout. It keeps both outputs: stderr names the
+ * run the patcher spawned, which may still be open if stopping it failed too.
+ */
+export const launchTimeoutError = (result: { readonly stdout: string; readonly stderr: string }) =>
+  new DesktopError({
+    message:
+      "launch did not finish within " +
+      String(LAUNCH_TIMEOUT_MS / 1000) +
+      " s and was interrupted, which stops the run it spawned. If bun run codex-mod status still lists that run, stop it with stop --run <id>.\n" +
+      [result.stderr.trim(), result.stdout.trim()].filter((text) => text !== "").join("\n"),
+  })
+
 const launchCopy = (options: LaunchOptions) =>
   Effect.gen(function* () {
     const args = [
@@ -110,14 +124,7 @@ const launchCopy = (options: LaunchOptions) =>
       ...(options.examples ? ["--examples"] : []),
     ]
     const result = yield* patcher(args, LAUNCH_TIMEOUT_MS)
-    if (result.timedOut)
-      return yield* new DesktopError({
-        message:
-          "launch did not finish within " +
-          String(LAUNCH_TIMEOUT_MS / 1000) +
-          " s and was interrupted. If bun run codex-mod status still lists a disposable run, stop it with stop --run <id>.\n" +
-          outputOf(result),
-      })
+    if (result.timedOut) return yield* launchTimeoutError(result)
     const decoded = Schema.decodeUnknownOption(LaunchOutput)(lastJsonObject(result.stdout))
     if (result.code !== 0 || decoded._tag === "None")
       return yield* new DesktopError({
