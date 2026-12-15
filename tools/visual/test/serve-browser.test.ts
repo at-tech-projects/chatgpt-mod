@@ -9,6 +9,9 @@ import { findBrowser, launchBrowser } from "../src/capture/browser.ts"
 import { answerRequest } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
+// The browser profile, kept between runs like the one of the visual suite. On Windows, the
+// processes of the browser can still hold its files after it stops, so the test never removes it.
+const profile = visualRoot + "/.output/serve-browser-profile"
 
 // The Chromium of the visual suite. Without one, this page test is skipped.
 const browser = await Effect.runPromise(
@@ -83,9 +86,7 @@ test.skipIf(Option.isNone(browser))(
   () =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
         const base = yield* serveRepository
-        const profile = yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-browser-" })
         const session = yield* launchBrowser(Option.getOrThrow(browser), profile)
 
         const board = yield* openScene(session, `${base}scenes/alpha/board?theme=light`)
