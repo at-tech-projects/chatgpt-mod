@@ -23,6 +23,29 @@ const withTemp = <A>(body: (dir: string) => Promise<A>) =>
     ).pipe(Effect.provide(BunServices.layer)),
   )
 
+const TEMP_VARIABLES = ["TMPDIR", "TMP", "TEMP"] as const
+
+/**
+ * Runs `body` with `dir` as the temp folder of this process, where the harness creates the seed
+ * folder, then restores the variables. A seed folder created there belongs to this test only.
+ */
+const withTempRoot = async <A>(dir: string, body: () => Promise<A>) => {
+  const saved = TEMP_VARIABLES.map((name) => [name, Bun.env[name]] as const)
+  for (const name of TEMP_VARIABLES) Bun.env[name] = dir
+  try {
+    return await body()
+  } finally {
+    for (const [name, value] of saved)
+      if (value === undefined) Reflect.deleteProperty(Bun.env, name)
+      else Bun.env[name] = value
+  }
+}
+
+/** The entries of a folder, hidden ones included. */
+const entries = (dir: string) => [
+  ...new Bun.Glob("*").scanSync({ cwd: dir, onlyFiles: false, dot: true }),
+]
+
 interface FakeOptions {
   /** Folder of the logs the fake launch writes. */
   readonly dir: string
@@ -188,24 +211,19 @@ describe("desktop release", () => {
   test("refuses a seed file name with a path before creating or launching anything", () =>
     withTemp(async (dir) => {
       const events: Array<string> = []
-      const seedFolders = () =>
-        [
-          ...new Bun.Glob("chatgpt-mod-desktop-seed-*").scanSync({
-            cwd: dir + "/..",
-            onlyFiles: false,
-          }),
-        ].length
-      const before = seedFolders()
-      const failure = await openDesktop(
-        { seed: { "../config.toml": "model = 'other'" } },
-        { patcher: fakePatcher(events, { dir }), outputs: dir + "/outputs" },
-      ).then(
-        () => "",
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      // A seed folder would be created in `dir`, which only this test uses.
+      const failure = await withTempRoot(dir, () =>
+        openDesktop(
+          { seed: { "../config.toml": "model = 'other'" } },
+          { patcher: fakePatcher(events, { dir }), outputs: dir + "/outputs" },
+        ).then(
+          () => "",
+          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        ),
       )
       expect(failure).toBe("seed files must be plain names: ../config.toml")
       expect(events).toEqual([])
-      expect(seedFolders()).toBe(before)
+      expect(entries(dir)).toEqual([])
     }))
 
   test.each(["config.toml", "auth.json"])(
