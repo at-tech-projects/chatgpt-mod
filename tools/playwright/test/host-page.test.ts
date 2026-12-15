@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { type Browser, chromium, type Page } from "@playwright/test"
 
 import { sceneBrowser } from "../src/components.ts"
-import { STYLED_SNAPSHOTS } from "../src/host.ts"
+import { freezePage, STYLED_SNAPSHOTS } from "../src/host.ts"
 
 // The Chromium of the visual suite, chosen by tools/visual. Without one, these page tests are
 // skipped.
@@ -34,6 +34,26 @@ const files: Record<string, { readonly type: string; readonly body: string }> = 
     type: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="8" fill="crimson"/></svg>',
   },
+  "/animated.html": {
+    type: "text/html",
+    body: [
+      "<!doctype html><html><head><style>",
+      "@keyframes spin { to { transform: rotate(1turn) } }",
+      ".spinner { animation: spin 2s infinite; transition: color 1s }",
+      '</style></head><body><div class="spinner">Spinner</div></body></html>',
+    ].join(""),
+  },
+  "/linked.html": {
+    type: "text/html",
+    body: [
+      "<!doctype html><html><head>",
+      '<link id="theme" rel="stylesheet" href="/css/first.css">',
+      '</head><body><div class="box">Box</div></body></html>',
+    ].join(""),
+  },
+  "/css/first.css": { type: "text/css", body: ".box { color: rgb(1, 2, 3) }" },
+  "/css/second.css": { type: "text/css", body: ".box { color: rgb(4, 5, 6) }" },
+  "/css/extra.css": { type: "text/css", body: ".box { background-color: rgb(7, 8, 9) }" },
 }
 
 let server: ReturnType<typeof Bun.serve> | undefined
@@ -70,7 +90,9 @@ const open = async (file: string): Promise<Page> => {
   return page
 }
 
-test.skipIf(executable === undefined)(
+const skip = executable === undefined
+
+test.skipIf(skip)(
   "the trace copy of the stylesheets leaves the window unchanged, url(#id) included",
   async () => {
     const page = await open("/styled.html")
@@ -82,6 +104,128 @@ test.skipIf(executable === undefined)(
     expect(rules).toContain('url("' + new URL("/css/dot.svg", server?.url).href + '")')
     expect(rules).toContain('url("#blur")')
     expect((await page.screenshot()).equals(before)).toBe(true)
+    await page.close()
+  },
+  30_000,
+)
+
+const FROZEN = "style[data-chatgpt-mod-freeze]"
+
+test.skipIf(skip)(
+  "the freeze is added once per document and again after a reload",
+  async () => {
+    const page = await open("/animated.html")
+    const spinner = page.locator(".spinner")
+    await freezePage(page)
+    await freezePage(page)
+    expect(await page.locator(FROZEN).count()).toBe(1)
+    expect(
+      await spinner.evaluate((node) => {
+        const style = getComputedStyle(node)
+        return [style.animationDuration, style.transitionProperty]
+      }),
+    ).toEqual(["0s", "none"])
+
+    await page.reload()
+    expect(await page.locator(FROZEN).count()).toBe(0)
+    expect(await spinner.evaluate((node) => getComputedStyle(node).animationDuration)).toBe("2s")
+    await freezePage(page)
+    expect(await page.locator(FROZEN).count()).toBe(1)
+    expect(await spinner.evaluate((node) => getComputedStyle(node).animationDuration)).toBe("0s")
+    await page.close()
+  },
+  30_000,
+)
+
+/** A trace copy: the sheet it copies, its media, its rules and whether it follows its link. */
+interface Copy {
+  readonly sheet: string
+  readonly media: string
+  readonly rules: string
+  readonly afterLink: boolean
+}
+
+const copiesIn = (page: Page): Promise<Array<Copy>> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("style")].flatMap((style) => {
+      const href = style.dataset["chatgptModTraceCopy"]
+      if (href === undefined) return []
+      const link = style.previousElementSibling
+      return [
+        {
+          sheet: new URL(href).pathname,
+          media: style.media,
+          rules: style.textContent.trim(),
+          afterLink: link instanceof HTMLLinkElement && link.href === href,
+        },
+      ]
+    }),
+  )
+
+// Waits about two seconds for the copies of the page to be the expected ones.
+const copiesBecome = async (
+  page: Page,
+  expected: ReadonlyArray<Copy>,
+  attempts = 100,
+): Promise<void> => {
+  const copies = await copiesIn(page)
+  if (attempts === 0 || Bun.deepEquals(copies, expected)) {
+    expect(copies).toEqual([...expected])
+    return
+  }
+  await Bun.sleep(20)
+  return copiesBecome(page, expected, attempts - 1)
+}
+
+const copyOf = (sheet: string, rules: string, media = ""): Copy => ({
+  sheet,
+  media,
+  rules,
+  afterLink: true,
+})
+
+test.skipIf(skip)(
+  "each trace copy follows its link: new address, media, disabled, removed or added later",
+  async () => {
+    const page = await open("/linked.html")
+    const first = copyOf("/css/first.css", ".box { color: rgb(1, 2, 3); }")
+    const second = copyOf("/css/second.css", ".box { color: rgb(4, 5, 6); }")
+    const extra = copyOf("/css/extra.css", ".box { background-color: rgb(7, 8, 9); }")
+    // The script runs at the start of each test: running it again keeps one copy per link.
+    await page.evaluate(STYLED_SNAPSHOTS)
+    await page.evaluate(STYLED_SNAPSHOTS)
+    expect(await copiesIn(page)).toEqual([first])
+    const color = () => page.locator(".box").evaluate((node) => getComputedStyle(node).color)
+
+    await page.evaluate(() =>
+      document.querySelector("#theme")?.setAttribute("href", "/css/second.css"),
+    )
+    await copiesBecome(page, [second])
+    expect(await color()).toBe("rgb(4, 5, 6)")
+
+    await page.evaluate(() => document.querySelector("#theme")?.setAttribute("media", "print"))
+    await copiesBecome(page, [{ ...second, media: "print" }])
+    expect(await color()).toBe("rgb(0, 0, 0)")
+    await page.evaluate(() => document.querySelector("#theme")?.removeAttribute("media"))
+    await copiesBecome(page, [second])
+
+    await page.evaluate(() => document.querySelector("#theme")?.setAttribute("disabled", ""))
+    await copiesBecome(page, [])
+    expect(await color()).toBe("rgb(0, 0, 0)")
+    await page.evaluate(() => document.querySelector("#theme")?.removeAttribute("disabled"))
+    await copiesBecome(page, [second])
+
+    await page.evaluate(() => {
+      const link = document.createElement("link")
+      link.rel = "stylesheet"
+      link.href = "/css/extra.css"
+      document.head.append(link)
+    })
+    await copiesBecome(page, [second, extra])
+
+    await page.evaluate(() => document.querySelector("#theme")?.remove())
+    await copiesBecome(page, [extra])
+    expect(await color()).toBe("rgb(0, 0, 0)")
     await page.close()
   },
   30_000,
