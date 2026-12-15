@@ -13,7 +13,14 @@ export type Scenario = {
   readonly theme: (typeof themes)[number]
 } & (
   | { readonly tab: string; readonly action?: string; readonly plugin?: never }
-  | { readonly plugin: { readonly name: string; readonly entry: string } }
+  | {
+      readonly plugin: {
+        readonly name: string
+        readonly entry: string
+        /** Folder of the plugin under `plugins/` or `plugins/examples/`. */
+        readonly folder: string
+      }
+    }
 )
 
 /** Every gallery tab in both themes, plus the open states of the floating layers. */
@@ -88,7 +95,7 @@ export const selectScenarios = (repo: string, only?: string) =>
         return yield* new VisualRegression({ message: `duplicate visual scenario: ${name}` })
       }
       names.add(name.toLowerCase())
-      const plugin = { name, entry }
+      const plugin = { name, entry, folder }
       for (const theme of themes) scenarios.push({ name: `${name}-${theme}`, theme, plugin })
     }
     if (only === undefined) return scenarios
