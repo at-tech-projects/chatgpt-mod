@@ -10,7 +10,6 @@ import { privateKeychainSelected } from "../../src/distributions/macos/keychain.
 import { macBootstrap } from "../../src/distributions/macos/layout.ts"
 import {
   copyProcesses,
-  injectedCount,
   macEnvironment,
   macUserEnvironment,
 } from "../../src/distributions/macos/processes.ts"
@@ -193,16 +192,6 @@ test("refuses ambiguous or unsupported integrity sections", () => {
   expect(digestOffset(section + section)).toBeUndefined()
   expect(digestOffset(section.replace("42", "41"))).toBeUndefined()
   expect(digestOffset("")).toBeUndefined()
-})
-
-test("startup requires a new main page injection even when the graphics prewarmer is ready", () => {
-  const prewarm = "15 plugin(s) injected into app://-/graphics-prewarmer.html"
-  expect(injectedCount(prewarm)).toBeUndefined()
-  expect(injectedCount("loader started")).toBeUndefined()
-  expect(
-    injectedCount(prewarm + "\n15 plugin(s) injected into app://-/index.html?restoreLastRoute=1"),
-  ).toBe(15)
-  expect(injectedCount("0 plugin(s) injected into app://-/index.html")).toBe(0)
 })
 
 test("normal macOS layout uses the session environment, not the development home", () => {

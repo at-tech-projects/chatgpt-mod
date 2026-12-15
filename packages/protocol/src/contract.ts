@@ -30,6 +30,12 @@ export const PLUGINS_ENV = "CHATGPT_MOD_PLUGINS"
 export const EXAMPLES_ENV = "CHATGPT_MOD_EXAMPLES"
 /** Overrides the user configuration file (default: %APPDATA%/chatgpt-mod/config.json). */
 export const CONFIG_ENV = "CHATGPT_MOD_CONFIG"
+/**
+ * Absolute path of the main-process loader log for this launch (default: loader.log next to the
+ * loader file). The patcher names a fresh file per launch so it confirms a start from that
+ * launch's own lines only. An older loader ignores it and keeps the default file.
+ */
+export const LOADER_LOG_ENV = "CHATGPT_MOD_LOADER_LOG"
 /** App folder of the official Store install, given by the patcher to the copy it starts. */
 export const OFFICIAL_APP_ENV = "CHATGPT_MOD_OFFICIAL_APP"
 /**

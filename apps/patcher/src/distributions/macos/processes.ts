@@ -3,6 +3,7 @@ import {
   EXAMPLES_ENV,
   LOADER_ENV,
   LOADER_FILE,
+  LOADER_LOG_ENV,
   OFFICIAL_APP_ENV,
   PLUGINS_ENV,
   PRIVATE_CODEX_HOME_ENV,
@@ -15,6 +16,7 @@ import { Layout } from "../../layout.ts"
 import { automationCommand, automationPid, automationRoot, seedFor } from "./automation.ts"
 import { devKeychain, removeFailedAutomationKeychain } from "./keychain.ts"
 import { bundleName, MacCopyError } from "./layout.ts"
+import { createLoaderLog, launchLogs, waitForWindow } from "./loader-log.ts"
 
 export const macCommand = (file: string, args: string[]) =>
   Effect.gen(function* () {
@@ -40,7 +42,7 @@ export const copyProcesses = (root: string, listing: string) =>
     return Number.isSafeInteger(id) && id > 1 ? [{ id, exe }] : []
   })
 
-export const runningMac = Effect.gen(function* () {
+const runningMac = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const { root } = yield* Layout
   const listing = yield* spawner.string(ChildProcess.make("/bin/ps", ["-ww", "-axo", "pid=,comm="]))
@@ -108,17 +110,22 @@ export const setupDevKeychain = Effect.gen(function* () {
   return yield* devKeychain(root, env, "create")
 })
 
-const launchEnvironment = (dev: boolean, official: string, automation: boolean) =>
+export const launchEnvironment = (
+  dev: boolean,
+  official: string,
+  devRoot: string,
+  loaderLog: string,
+) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
     const { root, codexConfigFile, loaderDir, distLoaderDir, distPluginsDir } = yield* Layout
     const user = yield* Config.String("USER")
-    const devRoot = automation ? yield* automationRoot(root) : root
     const env = dev
       ? {
           ...macEnvironment(devRoot, user),
           [LOADER_ENV]: distLoaderDir + "/" + LOADER_FILE,
           [PLUGINS_ENV]: distPluginsDir,
+          [LOADER_LOG_ENV]: loaderLog,
         }
       : {
           ...macUserEnvironment(
@@ -133,15 +140,18 @@ const launchEnvironment = (dev: boolean, official: string, automation: boolean) 
           TMPDIR: yield* Config.String("TMPDIR").pipe(Config.withDefault("/tmp/")),
           SHELL: yield* Config.String("SHELL").pipe(Config.withDefault("/bin/zsh")),
           LANG: yield* Config.String("LANG").pipe(Config.withDefault("en_US.UTF-8")),
+          [LOADER_LOG_ENV]: loaderLog,
         }
-    return { env, devRoot, loader: dev ? distLoaderDir : loaderDir }
+    return { env, loader: dev ? distLoaderDir : loaderDir }
   })
 
 const prepareEnvironment = (dev: boolean, official: string, automation: boolean) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const { env, devRoot, loader } = yield* launchEnvironment(dev, official, automation)
-    const loaderLog = loader + "/loader.log"
+    const { root } = yield* Layout
+    const devRoot = automation ? yield* automationRoot(root) : root
+    const logs = launchLogs(root, devRoot, automation, crypto.randomUUID())
+    const { env, loader } = yield* launchEnvironment(dev, official, devRoot, logs.loaderLog)
     const profileDir = env.CODEX_ELECTRON_USER_DATA_PATH
     for (const dir of [profileDir, ...(dev ? [env.CODEX_HOME, env.TMPDIR] : [])]) {
       yield* checkDirectory(dir)
@@ -151,38 +161,17 @@ const prepareEnvironment = (dev: boolean, official: string, automation: boolean)
     yield* checkDirectory(loader)
     if ((yield* fileType(loader + "/" + LOADER_FILE)) !== "File")
       return yield* new MacCopyError({ message: "Loader missing. Run bun run build and install" })
-    for (const file of [
-      env[CONFIG_ENV],
-      loaderLog,
-      ...(dev ? [env.CODEX_HOME + "/config.toml"] : []),
-    ]) {
+    for (const file of [env[CONFIG_ENV], ...(dev ? [env.CODEX_HOME + "/config.toml"] : [])]) {
       const type = yield* fileType(file)
       if (type !== undefined && type !== "File")
         return yield* new MacCopyError({ message: "Unsafe path: " + file })
     }
+    yield* createLoaderLog(logs.loaderLog)
     if (dev)
       yield* devKeychain(devRoot, env, automation ? "automation" : "verify").pipe(
         Effect.onError(() => (automation ? removeFailedAutomationKeychain(env.HOME) : Effect.void)),
       )
-    return { env, loaderLog, profileDir }
-  })
-
-/** The graphics prewarmer is also an app:// page. Only the main window proves startup. */
-export const injectedCount = (freshLog: string) => {
-  const count = /\b(\d+) plugin\(s\) injected into app:\/\/-\/index\.html(?=[?#"\s]|$)/u.exec(
-    freshLog,
-  )?.[1]
-  return count === undefined ? undefined : Number(count)
-}
-
-const waitForWindow = (file: string, previous: string, log: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""))
-    const count = injectedCount(text.slice(previous.length))
-    if (count === undefined)
-      return yield* new MacCopyError({ message: "No new injection in the main window. See " + log })
-    return count
+    return { env, ...logs, profileDir }
   })
 
 const spawnMac = (
@@ -224,25 +213,22 @@ export const startMac = ({ bundle, official, dev, port, automation, examples, se
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const { root } = yield* Layout
     const exe = path.join(bundle, "Contents/MacOS/ChatGPT")
     if ((yield* fs.realPath(exe)) !== exe)
       return yield* new MacCopyError({ message: "Refusing a redirected executable" })
     if (automation && !dev) return yield* new MacCopyError({ message: "Automation requires --dev" })
-    const { env, loaderLog, profileDir } = yield* prepareEnvironment(dev, official, automation)
+    const { env, log, loaderLog, profileDir } = yield* prepareEnvironment(dev, official, automation)
     const seeded = yield* seedFor(seed, automation, env.CODEX_HOME)
     const args = [exe, "--user-data-dir=" + profileDir]
     if (port !== undefined)
       args.push("--remote-debugging-address=127.0.0.1", "--remote-debugging-port=" + String(port))
-    const log = root + "/launch-" + crypto.randomUUID() + ".log"
-    const previous = yield* fs.readFileString(loaderLog).pipe(Effect.orElseSucceed(() => ""))
     const child = yield* spawnMac(
       args,
       { ...env, [EXAMPLES_ENV]: examples ? "1" : "0" },
       log,
       automation,
     )
-    const injected = yield* waitForWindow(loaderLog, previous, log).pipe(
+    const injected = yield* waitForWindow(loaderLog, log).pipe(
       Effect.retry({
         times: 60,
         schedule: Schedule.spaced("500 millis"),
@@ -262,6 +248,7 @@ export const startMac = ({ bundle, official, dev, port, automation, examples, se
       seeded,
       injected,
       log,
+      loaderLog,
       port,
     }
   })

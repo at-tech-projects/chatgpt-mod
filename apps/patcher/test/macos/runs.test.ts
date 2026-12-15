@@ -1,0 +1,216 @@
+import { expect, test } from "bun:test"
+
+import { Effect, FileSystem } from "effect"
+
+import {
+  automationRun,
+  runOfProfile,
+  usesProfile,
+} from "../../src/distributions/macos/automation.ts"
+import { stopMac } from "../../src/distributions/macos/processes.ts"
+import { pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
+import {
+  copyCommands,
+  prepareLaunch,
+  retireAfterLaunch,
+  runningMacRuns,
+  stopMacRun,
+} from "../../src/distributions/macos/runs.ts"
+import { isMacOS } from "../../src/distributions/macos/source.ts"
+import { copyArgs, macScenario, makeRun, type MacWorld } from "./fake-mac.ts"
+
+const temp = "/private/var/folders/xy/T"
+const root = "/Users/demo/Library/Application Support/chatgpt-mod"
+const exe = root + "/app-" + "a".repeat(64) + "/ChatGPT Mods.app/Contents/MacOS/ChatGPT"
+const runA = "chatgpt-mod-automation-Ab1_x"
+
+test("a run owns a copy only through its single --user-data-dir argument", () => {
+  const profile = (name: string) => temp + "/" + name + "/home/profile"
+  // launch prints this id. stop --run and status recover it from the command line.
+  expect(runOfProfile(profile(runA))).toBe(runA)
+  expect(automationRun(temp, copyArgs(exe, profile(runA), 9333))).toBe(runA)
+  expect(automationRun(temp, copyArgs(exe, profile(runA)))).toBe(runA)
+  // The persistent development copy and foreign locations own no run.
+  expect(automationRun(temp, copyArgs(exe, root + "/home/profile"))).toBeUndefined()
+  expect(automationRun("/tmp", copyArgs(exe, profile(runA)))).toBeUndefined()
+  expect(automationRun(temp, copyArgs(exe, temp + "/other-run/home/profile"))).toBeUndefined()
+  expect(automationRun(temp, copyArgs(exe, profile(runA) + "-x"))).toBeUndefined()
+  expect(automationRun(temp, copyArgs(exe, temp + "/" + runA))).toBeUndefined()
+  expect(
+    automationRun(temp, copyArgs(exe, profile(runA)) + " --user-data-dir=" + profile("b")),
+  ).toBeUndefined()
+  expect(automationRun(temp, exe)).toBeUndefined()
+
+  const args = copyArgs(exe, profile(runA + "d"), 9333)
+  expect(usesProfile(args, temp + "/" + runA + "d")).toBe(true)
+  expect(usesProfile(args, temp + "/" + runA)).toBe(false)
+  expect(usesProfile(copyArgs(exe, root + "/home/profile"), root)).toBe(true)
+})
+
+test("command lines join the copies selected by executable, helpers stay out", () => {
+  const helper = exe.replace("/MacOS/ChatGPT", "/Frameworks/ChatGPT Helper")
+  const comm = ["  41 " + exe, "  42 " + helper, "  43 " + exe].join("\n")
+  const args = ["  41 " + copyArgs(exe, temp + "/" + runA + "/home/profile"), "  42 " + helper]
+  expect(copyCommands(root, comm, args.join("\n"))).toEqual([
+    { id: 41, exe, args: copyArgs(exe, temp + "/" + runA + "/home/profile") },
+    { id: 43, exe, args: undefined },
+  ])
+})
+
+const failure = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.flip,
+    Effect.map((error) => error.message),
+  )
+
+const exists = (path: string) =>
+  Effect.gen(function* () {
+    return yield* (yield* FileSystem.FileSystem).exists(path)
+  })
+
+/** A persistent development copy, plus two disposable runs, A and B, both running. */
+const crowded = (world: MacWorld) =>
+  Effect.gen(function* () {
+    const a = yield* makeRun(world, runA)
+    const b = yield* makeRun(world, "chatgpt-mod-automation-B")
+    world.processes.push(
+      { id: 500, exe: world.exe, args: copyArgs(world.exe, world.root + "/home/profile", 9333) },
+      { id: 501, exe: world.exe, args: copyArgs(world.exe, a + "/home/profile", 9401) },
+      { id: 502, exe: world.oldExe, args: copyArgs(world.oldExe, b + "/home/profile", 9402) },
+    )
+    return { a, b }
+  })
+
+test.skipIf(!isMacOS)(
+  "only a disposable launch may start next to other copies, and it spares their profiles",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const { a, b } = yield* crowded(world)
+        const orphan = yield* makeRun(world, "chatgpt-mod-automation-orphan")
+        const starting = yield* makeRun(world, "chatgpt-mod-automation-starting", { age: 5000 })
+
+        expect(yield* failure(prepareLaunch(false))).toBe("Run chatgpt-mod stop first")
+        expect(yield* prepareLaunch(true)).toEqual({ shared: true })
+
+        expect(world.killed).toEqual([])
+        expect(yield* exists(orphan)).toBe(false)
+        for (const dir of [a, b, starting]) expect(yield* exists(dir)).toBe(true)
+        expect((yield* runningMacRuns).map((copy) => copy.run)).toEqual([
+          undefined,
+          runA,
+          "chatgpt-mod-automation-B",
+        ])
+      }),
+    )
+  },
+)
+
+test.skipIf(!isMacOS)(
+  "a launch next to other copies keeps the older bundles they may execute",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        yield* crowded(world)
+        const bundle = world.exe.replace("/Contents/MacOS/ChatGPT", "")
+        world.processes.push({ id: 600, exe: world.exe, args: copyArgs(world.exe, "/x") })
+        expect(yield* retireAfterLaunch(bundle, 600, true)).toEqual([])
+        // Copies that appeared after the start also keep retirement off.
+        expect(yield* retireAfterLaunch(bundle, 600, false)).toEqual([])
+        expect(world.commands.some((c) => c.startsWith("/usr/bin/codesign"))).toBe(false)
+        expect(yield* exists(world.oldExe)).toBe(true)
+      }),
+    )
+  },
+)
+
+test.skipIf(!isMacOS)("a disposable launch alone still cleans every marked profile", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const old = yield* makeRun(world, "chatgpt-mod-automation-old")
+      const recent = yield* makeRun(world, "chatgpt-mod-automation-recent", { age: 5000 })
+      expect(yield* prepareLaunch(true)).toEqual({ shared: false })
+      expect(yield* exists(old)).toBe(false)
+      expect(yield* exists(recent)).toBe(false)
+    }),
+  )
+})
+
+test.skipIf(!isMacOS)(
+  "stop --run stops only the copies of that run and removes its profile",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const { a, b } = yield* crowded(world)
+        const result = yield* stopMacRun(runA)
+        expect(result).toMatchObject({
+          run: runA,
+          stopped: [501],
+          automation: [{ kind: "automation", path: a, removed: true }],
+        })
+        expect(world.killed).toEqual([501])
+        expect(world.processes.map((p) => p.id)).toEqual([500, 502])
+        expect(yield* exists(a)).toBe(false)
+        expect(yield* exists(b)).toBe(true)
+      }),
+    )
+  },
+)
+
+test.skipIf(!isMacOS)("stop --run refuses ids, folders and markers it cannot trust", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      yield* crowded(world)
+      for (const id of [
+        "",
+        "other",
+        "chatgpt-mod-automation-",
+        "chatgpt-mod-automation-a/b",
+        "../chatgpt-mod-automation-a",
+        "chatgpt-mod-automation-a b",
+      ])
+        expect(yield* failure(stopMacRun(id))).toBe("Invalid run id")
+      expect(yield* failure(stopMacRun("chatgpt-mod-automation-missing"))).toBe("Unknown run")
+
+      const foreign = yield* makeRun(world, "chatgpt-mod-automation-foreign", {
+        owner: world.root + "-other",
+      })
+      world.processes.push({
+        id: 700,
+        exe: world.exe,
+        args: copyArgs(world.exe, foreign + "/home/profile"),
+      })
+      expect(yield* failure(stopMacRun("chatgpt-mod-automation-foreign"))).toBe(
+        "Run not owned by this installation",
+      )
+
+      const unmarked = world.temp + "/chatgpt-mod-automation-unmarked"
+      yield* fs.makeDirectory(unmarked + "/home", { recursive: true })
+      expect(yield* failure(stopMacRun("chatgpt-mod-automation-unmarked"))).toBe(
+        "Run not owned by this installation",
+      )
+
+      yield* fs.symlink(world.temp + "/" + runA, world.temp + "/chatgpt-mod-automation-link")
+      expect(yield* failure(stopMacRun("chatgpt-mod-automation-link"))).toBe("Unsafe run folder")
+
+      expect(world.killed).toEqual([])
+      expect(yield* exists(foreign)).toBe(true)
+      expect(yield* exists(world.temp + "/" + runA)).toBe(true)
+    }),
+  )
+})
+
+test.skipIf(!isMacOS)("plain stop still stops every copy and cleans every profile", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const { a, b } = yield* crowded(world)
+      expect(yield* stopMac).toEqual({ stopped: [500, 501, 502] })
+      const automation = yield* pruneMacAutomation(true)
+      expect(automation.map((item) => item.removed)).toEqual([true, true])
+      expect(world.processes).toEqual([])
+      expect(yield* exists(a)).toBe(false)
+      expect(yield* exists(b)).toBe(false)
+    }),
+  )
+})

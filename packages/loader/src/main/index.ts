@@ -21,9 +21,12 @@ import {
   officialAppDirOf,
   privateCodexHomeOf,
 } from "./persistence/shared-config.ts"
-import { resolveSettings } from "./settings.ts"
+import { resolveLogFile, resolveSettings } from "./settings.ts"
 
-/** The main process has no visible console: logs go to loader.log next to the loader. */
+/**
+ * The main process has no visible console: logs go to the file named by the patcher for this
+ * launch, else to loader.log next to the loader (see resolveLogFile).
+ */
 const fileLogger = (file: string) =>
   Logger.make((options) => {
     try {
@@ -41,7 +44,8 @@ const fileLogger = (file: string) =>
  * @public consumed by the bootstrap stub, not by repository code
  */
 export const start = (options: { readonly loaderFile: string }) => {
-  const logs = Logger.layer([fileLogger(join(dirname(options.loaderFile), "loader.log"))], {
+  const logFile = Effect.runSync(resolveLogFile(options.loaderFile))
+  const logs = Logger.layer([fileLogger(logFile)], {
     mergeWithExisting: true,
   })
   const run = (effect: Effect.Effect<void>) =>

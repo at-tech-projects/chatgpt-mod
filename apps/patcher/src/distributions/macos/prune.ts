@@ -1,9 +1,15 @@
-import { Config, Effect, FileSystem, Schedule } from "effect"
+import { Effect, FileSystem, Option, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
 import { Layout } from "../../layout.ts"
-import { automationMarker as marker } from "./automation.ts"
+import {
+  automationTemp,
+  automationMarker as marker,
+  automationLoaderLog,
+  runPattern,
+  usesProfile,
+} from "./automation.ts"
 import { macInventory, removeInventory } from "./files.ts"
 import { bundleName, MacCopyError, macId } from "./layout.ts"
 import { macCommand, requireStopped } from "./processes.ts"
@@ -18,7 +24,7 @@ const verifyCandidate = ({ path, kind }: Candidate, root: string) =>
     const names = yield* fs.readDirectory(path)
     if (kind === "automation") {
       if (
-        names.some((n) => !["home", "tmp", marker.slice(1)].includes(n)) ||
+        names.some((n) => !["home", "tmp", automationLoaderLog, marker.slice(1)].includes(n)) ||
         (yield* fileType(path + marker)) !== "File" ||
         (yield* fs.readFileString(path + marker)) !== root
       )
@@ -88,25 +94,77 @@ export const pruneMacBundles = (keep: string, apply: boolean) =>
     )
   })
 
+const automationCandidates = Effect.gen(function* () {
+  const { root } = yield* Layout
+  const fs = yield* FileSystem.FileSystem
+  const temp = yield* automationTemp
+  const candidates: Candidate[] = []
+  for (const base of [root, temp]) {
+    const pattern = base === root ? /^automation-[a-zA-Z0-9_-]+$/u : runPattern
+    for (const name of yield* fs.readDirectory(base)) {
+      if (!pattern.test(name)) continue
+      const path = base + "/" + name
+      if ((yield* fileType(path)) === "Directory" && (yield* fileType(path + marker)) === "File")
+        candidates.push({ kind: "automation", path })
+    }
+  }
+  return candidates
+})
+
 export const pruneMacAutomation = (apply: boolean) =>
   Effect.gen(function* () {
     yield* requireStopped
     const { root } = yield* Layout
-    const fs = yield* FileSystem.FileSystem
-    const temp = yield* fs.realPath(yield* Config.String("TMPDIR").pipe(Config.withDefault("/tmp")))
-    const candidates: Candidate[] = []
-    for (const base of [root, temp]) {
-      const pattern =
-        base === root ? /^automation-[a-zA-Z0-9_-]+$/u : /^chatgpt-mod-automation-[a-zA-Z0-9_-]+$/u
-      for (const name of yield* fs.readDirectory(base)) {
-        if (!pattern.test(name)) continue
-        const path = base + "/" + name
-        if ((yield* fileType(path)) === "Directory" && (yield* fileType(path + marker)) === "File")
-          candidates.push({ kind: "automation", path })
-      }
-    }
+    const candidates = yield* automationCandidates
     if (apply && candidates.length > 0) yield* Effect.sleep("1 second")
     return yield* Effect.forEach(candidates, (item) => inspect(item, root, apply))
+  })
+
+/**
+ * A launch that is still preparing has a marked folder and no process yet. A concurrent
+ * launch leaves such recent folders alone.
+ */
+const recentRun = 10 * 60 * 1000
+
+const kept = (item: Candidate, keptBecause: string) => ({
+  ...item,
+  keptBecause,
+  removed: false,
+  bytes: 0,
+})
+
+/**
+ * Removes the disposable profiles that no running copy uses, while other copies run.
+ * A profile is in use when a copy's command line names its `home/profile`. A profile
+ * marked less than `recentRun` ago may belong to a launch in progress and stays. An
+ * unreadable command line keeps every profile.
+ */
+export const pruneIdleAutomation = (
+  running: ReadonlyArray<{ readonly args: string | undefined }>,
+  now: number,
+) =>
+  Effect.gen(function* () {
+    const { root } = yield* Layout
+    const fs = yield* FileSystem.FileSystem
+    const unknown = running.some((copy) => copy.args === undefined)
+    return yield* Effect.forEach(yield* automationCandidates, (item) =>
+      Effect.gen(function* () {
+        if (unknown) return kept(item, "a running copy has no readable command line")
+        if (running.some((copy) => usesProfile(copy.args ?? "", item.path)))
+          return kept(item, "used by a running copy")
+        const marked = Option.getOrUndefined((yield* fs.stat(item.path + marker)).mtime)
+        if (marked === undefined || now - marked.getTime() < recentRun)
+          return kept(item, "recent, may belong to a launch in progress")
+        return yield* inspect(item, root, true)
+      }).pipe(Effect.catch((error) => Effect.succeed(kept(item, error.message)))),
+    )
+  })
+
+/** Removes one disposable profile once its copies have stopped. */
+export const removeAutomationFolder = (path: string) =>
+  Effect.gen(function* () {
+    const { root } = yield* Layout
+    return yield* inspect({ kind: "automation", path }, root, true)
   })
 
 type Outcome = { removed: boolean; bytes: number; keptBecause?: string }
