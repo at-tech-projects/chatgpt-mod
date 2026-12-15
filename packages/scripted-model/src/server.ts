@@ -1,14 +1,7 @@
 import { Effect, Option } from "effect"
 
 import { makeJournal, type WaitOptions } from "./journal.ts"
-import {
-  errorResponse,
-  type HeldStreams,
-  type ModelReply,
-  releaseHeld,
-  render,
-  reply,
-} from "./reply.ts"
+import { errorResponse, type ModelReply, render, reply } from "./reply.ts"
 import { type ModelRequest, parseRequest } from "./request.ts"
 
 /** Fonction du test qui choisit la réponse à chaque requête. */
@@ -33,7 +26,10 @@ export interface ScriptedModel {
     predicate: (request: ModelRequest) => boolean,
     options?: WaitOptions,
   ) => Promise<ModelRequest>
-  /** Ferme les flux retenus, rejette les attentes et arrête le serveur. */
+  /**
+   * Rejette les attentes et arrête le serveur. Les connexions encore ouvertes, dont les flux de
+   * `reply.hold()`, sont réinitialisées.
+   */
   readonly close: () => Promise<void>
 }
 
@@ -46,9 +42,9 @@ const choose = async (respond: Respond, request: ModelRequest) => {
 }
 
 // A reply the server cannot send, such as an invalid status, gets the same JSON error.
-const build = async (chosen: ModelReply, held: HeldStreams) => {
+const build = async (chosen: ModelReply) => {
   try {
-    return await render(chosen, held)
+    return await render(chosen)
   } catch (cause) {
     return errorResponse(500, `Scripted model reply failed: ${String(cause)}`, "server_error")
   }
@@ -65,7 +61,6 @@ export const startScriptedModel = (
   options: ScriptedModelOptions = {},
 ): ScriptedModel => {
   const journal = makeJournal()
-  const held: HeldStreams = new Set()
   const server = Bun.serve({
     hostname: options.hostname ?? "127.0.0.1",
     port: 0,
@@ -79,13 +74,12 @@ export const startScriptedModel = (
       if (Option.isNone(parsed))
         return errorResponse(400, "Invalid Responses request body", "invalid_request_error")
       journal.record(parsed.value)
-      return build(await choose(respond, parsed.value), held)
+      return build(await choose(respond, parsed.value))
     },
   })
   let closing: Promise<void> | undefined
   const close = () => {
     closing ??= (async () => {
-      releaseHeld(held)
       journal.abort()
       await server.stop(true)
     })()

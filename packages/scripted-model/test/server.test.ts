@@ -177,7 +177,7 @@ test("turns a reply that cannot be sent into the same JSON 500", async () => {
   ])
 })
 
-test("a held reply keeps the stream open until the server closes", async () => {
+test("a held reply keeps the stream open until closing the server resets it", async () => {
   const model = start(() => reply.hold())
   const response = await post(model, turn("wait"))
   expect(response.headers.get("content-type")).toBe("text/event-stream")
@@ -186,13 +186,13 @@ test("a held reply keeps the stream open until the server closes", async () => {
   const first = await reader.read()
   expect(new TextDecoder().decode(first.value)).toBe(": waiting\n\n")
   const next = reader.read().then(
-    (chunk) => chunk.done,
-    () => true,
+    () => "ended",
+    () => "reset",
   )
   const pending = await Promise.race([next, Bun.sleep(200).then(() => "open")])
   expect(pending).toBe("open")
   await model.close()
-  expect(await next).toBe(true)
+  expect(await next).toBe("reset")
 })
 
 test("a delayed reply waits before it answers", async () => {

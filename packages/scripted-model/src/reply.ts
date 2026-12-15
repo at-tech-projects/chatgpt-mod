@@ -22,8 +22,9 @@ export type ModelReply =
 
 /**
  * Constructeurs de réponses. `text` termine le tour par un message, `tool` par un appel de
- * fonction. `hold` ouvre un flux qui reste ouvert jusqu'à la fermeture du serveur. `reject`
- * renvoie une erreur JSON au format OpenAI. `delay` attend avant d'envoyer une autre réponse.
+ * fonction. `hold` ouvre un flux qui reste ouvert jusqu'à la fermeture du serveur, qui
+ * réinitialise alors sa connexion. `reject` renvoie une erreur JSON au format OpenAI. `delay`
+ * attend avant d'envoyer une autre réponse.
  */
 export const reply = {
   text: (text: string): ModelReply => ({ _tag: "Text", text }),
@@ -36,9 +37,6 @@ export const reply = {
   ): ModelReply => ({ _tag: "Reject", status, message, type }),
   delay: (ms: number, next: ModelReply): ModelReply => ({ _tag: "Delay", ms, reply: next }),
 }
-
-/** Open streams of held replies, closed by the server on shutdown. */
-export type HeldStreams = Set<ReadableStreamDefaultController<Uint8Array>>
 
 const headers = { "Content-Type": "text/event-stream" }
 const usage = { input_tokens: 10, output_tokens: 2, total_tokens: 12 }
@@ -82,47 +80,31 @@ export const errorResponse = (status: number, message: string, type: string) =>
     headers: { "Content-Type": "application/json" },
   })
 
-// Keep the model step active: a comment frame, then nothing until the server closes.
-const hold = (held: HeldStreams) => {
-  let own: ReadableStreamDefaultController<Uint8Array> | undefined
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      own = controller
-      held.add(controller)
-      controller.enqueue(new TextEncoder().encode(": waiting\n\n"))
-    },
-    cancel() {
-      if (own !== undefined) held.delete(own)
-    },
-  })
-  return new Response(stream, { headers })
-}
-
-/** Ends every held stream so its client sees the end of the response. */
-export const releaseHeld = (held: HeldStreams) => {
-  for (const controller of held) {
-    try {
-      controller.close()
-    } catch {
-      // The client already went away.
-    }
-  }
-  held.clear()
-}
+// Keep the model step active: a comment frame, then nothing. Stopping the server resets the
+// connection, so the client sees a network error.
+const hold = () =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(": waiting\n\n"))
+      },
+    }),
+    { headers },
+  )
 
 /** Turns a scripted reply into the HTTP response sent to the client. */
-export const render = async (chosen: ModelReply, held: HeldStreams): Promise<Response> => {
+export const render = async (chosen: ModelReply): Promise<Response> => {
   switch (chosen._tag) {
     case "Text":
       return say(chosen.text)
     case "Tool":
       return call(chosen.call)
     case "Hold":
-      return hold(held)
+      return hold()
     case "Reject":
       return errorResponse(chosen.status, chosen.message, chosen.type)
     case "Delay":
       await Bun.sleep(chosen.ms)
-      return render(chosen.reply, held)
+      return render(chosen.reply)
   }
 }
