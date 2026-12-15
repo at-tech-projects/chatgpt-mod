@@ -1,9 +1,15 @@
-import { Config, Effect, FileSystem, Schedule } from "effect"
+import { Effect, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { fileType } from "../../filesystem/paths.ts"
 import { Layout } from "../../layout.ts"
-import { automationMarker, markedRecently } from "./automation.ts"
+import {
+  automationMarker,
+  automationTemp,
+  legacyRunPattern,
+  markedRecently,
+  runPattern,
+} from "./automation.ts"
 
 /**
  * Helpers started by a copy (the computer-use service, runtimes) are reparented to launchd and
@@ -20,8 +26,8 @@ const under = (exe: string, base: string, folder: RegExp) => {
 export const copyHelpers = (root: string, temp: string, listing: string) => {
   const inHome = (exe: string) =>
     exe.startsWith(root + "/home/") ||
-    under(exe, root, /^automation-[A-Za-z0-9_-]+$/u) ||
-    under(exe, temp, /^chatgpt-mod-automation-[A-Za-z0-9_-]+$/u)
+    under(exe, root, legacyRunPattern) ||
+    under(exe, temp, runPattern)
   return listing.split("\n").flatMap((line) => {
     const match = /^\s*(\d+)\s+(.+)$/u.exec(line)
     const exe = match?.[2]
@@ -75,14 +81,12 @@ type Select<E, R> = (
 const listHelpers = <E, R>(select: Select<E, R>) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const fs = yield* FileSystem.FileSystem
     const { root } = yield* Layout
-    const temp = yield* fs.realPath(yield* Config.String("TMPDIR").pipe(Config.withDefault("/tmp")))
+    const temp = yield* automationTemp
     const listing = yield* spawner.string(
       ChildProcess.make("/bin/ps", ["-ww", "-axo", "pid=,comm="]),
     )
-    const base = temp.replace(/\/$/u, "")
-    return yield* select(root, base, copyHelpers(root, base, listing))
+    return yield* select(root, temp, copyHelpers(root, temp, listing))
   })
 
 const signal = (name: "TERM" | "KILL", ids: readonly number[]) =>

@@ -7,6 +7,7 @@ import {
   automationTemp,
   automationMarker as marker,
   automationLoaderLog,
+  legacyRunPattern,
   markedRecently,
   runPattern,
   usesProfile,
@@ -101,7 +102,7 @@ const automationCandidates = Effect.gen(function* () {
   const temp = yield* automationTemp
   const candidates: Candidate[] = []
   for (const base of [root, temp]) {
-    const pattern = base === root ? /^automation-[a-zA-Z0-9_-]+$/u : runPattern
+    const pattern = base === root ? legacyRunPattern : runPattern
     for (const name of yield* fs.readDirectory(base)) {
       if (!pattern.test(name)) continue
       const path = base + "/" + name

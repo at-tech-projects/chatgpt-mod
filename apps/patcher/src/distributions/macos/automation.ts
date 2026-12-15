@@ -13,6 +13,9 @@ export const automationLoaderLog = "loader.log"
 /** Basename of a disposable profile folder, also the run id printed by launch. */
 export const runPattern = /^chatgpt-mod-automation-[A-Za-z0-9_-]+$/u
 
+/** Basename of a disposable profile folder from older launches, directly under the mod root. */
+export const legacyRunPattern = /^automation-[A-Za-z0-9_-]+$/u
+
 /** Run id of a disposable Chromium profile, `<temp>/<run>/home/profile`. */
 export const runOfProfile = (profileDir: string) => profileDir.split("/").at(-3)
 
