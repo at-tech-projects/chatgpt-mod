@@ -186,12 +186,13 @@ const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
  * copy, for instance to retire older bundles and print the result. Once its copy is spawned, a
  * disposable run is named on stderr. If its start is not confirmed, or if the launch is
  * interrupted (SIGINT, SIGTERM) before `report` ends, the run is stopped and keeps its folder.
- * A caller that got no report is thus never left with a running disposable copy.
+ * `report` cannot fail, so once the start is confirmed only an interruption keeps it from
+ * ending. A caller that got no report is thus never left with a running disposable copy.
  */
-export const superviseStart = <A, E, R, R2>(
+export const superviseStart = <A, R, R2>(
   copy: PreparedCopy,
   spawn: Effect.Effect<SpawnedChild, MacCopyError, R>,
-  report: (started: StartedCopy) => Effect.Effect<A, E, R2>,
+  report: (started: StartedCopy) => Effect.Effect<A, never, R2>,
 ) => {
   const { run, loaderLog } = copy
   return Effect.acquireUseRelease(
@@ -213,9 +214,9 @@ export const superviseStart = <A, E, R, R2>(
 }
 
 /** Starts a copy, confirms its start and reports it while the launch still supervises it. */
-export const launchMac = <A, E, R>(
+export const launchMac = <A, R>(
   launch: MacLaunch,
-  report: (started: StartedCopy) => Effect.Effect<A, E, R>,
+  report: (started: StartedCopy) => Effect.Effect<A, never, R>,
 ) =>
   prepareCopy(launch).pipe(Effect.flatMap(({ copy, spawn }) => superviseStart(copy, spawn, report)))
 
