@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect"
 
+import { SurfaceAttributes } from "../surfaces/attributes.ts"
 import { pageStorage } from "./memory.ts"
 
 export const INSPECTOR_WIDTH = 336
@@ -24,19 +25,21 @@ const saveWidth = (storage: Storage | undefined, key: string, value: number) => 
   }
 }
 
+const GRIP = `[${SurfaceAttributes.panel}] > [role="separator"]`
+
 export const GRIP_STYLE = `
-[data-chatgpt-mod-panel] > [role="separator"] {
+${GRIP} {
   position:absolute; inset:12px auto 12px 0; width:12px; z-index:1;
   cursor:ew-resize; touch-action:none; user-select:none; -webkit-app-region:no-drag;
   display:grid; place-items:center;
 }
-[data-chatgpt-mod-panel] > [role="separator"]::after {
+${GRIP}::after {
   content:""; width:3px; height:36px; border-radius:3px; background:currentColor; opacity:.35;
 }
-[data-chatgpt-mod-panel] > [role="separator"]:is(:hover,:focus-visible,:active)::after {
+${GRIP}:is(:hover,:focus-visible,:active)::after {
   opacity:1;
 }
-[data-chatgpt-mod-panel] > [role="separator"]:focus-visible {
+${GRIP}:focus-visible {
   outline:2px solid currentColor; outline-offset:-2px;
 }`
 

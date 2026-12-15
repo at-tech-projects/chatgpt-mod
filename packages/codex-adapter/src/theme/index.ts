@@ -2,6 +2,7 @@ import { tokenDefault, tokenNames, tokenProperty } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 
 import { addStyle } from "../page/dom.ts"
+import { SurfaceAttributes } from "../surfaces/attributes.ts"
 import type { ThemeProfile } from "./profile.ts"
 
 /**
@@ -9,7 +10,7 @@ import type { ThemeProfile } from "./profile.ts"
  * anchor hosts may sit in a subtree that overrides them (the sidebar does): declaring there too
  * makes the kit resolve Codex variables in the same context as the surrounding UI.
  */
-const SCOPE = ":where(:root, [data-theme], [data-chatgpt-mod-anchor])"
+const SCOPE = `:where(:root, [data-theme], [${SurfaceAttributes.anchor}])`
 
 /** The profile as a stylesheet; Codex variables fall back to the kit default when missing. */
 const themeCss = (theme: ThemeProfile) => {

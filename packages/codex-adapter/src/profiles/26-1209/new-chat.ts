@@ -2,6 +2,7 @@ import { fiberOf } from "../../codex-react/fiber.ts"
 import { isObject, prop } from "../../codex-react/reflect.ts"
 import type { AnchorResolver, NewChatProfile } from "../../profiles.ts"
 import { localFolder } from "../../sessions/protection.ts"
+import { SurfaceAttributes } from "../../surfaces/attributes.ts"
 
 /** Codex 26.1209 new-chat screen (inspected on 2026-12-13). Thread composers stay mounted, hidden. */
 const ROOT = '[data-codex-composer-root][data-composer-placement="home"]'
@@ -13,7 +14,7 @@ const TRAILING = '[data-composer-trailing-controls="true"]'
 const MODEL = "[data-selected-reasoning-effort]"
 const OTHER_BUTTONS =
   "[data-composer-voice-start], [data-dictation-button], [data-composer-navigation-target]"
-const HOST = "[data-chatgpt-mod-anchor]"
+const HOST = `[${SurfaceAttributes.anchor}]`
 
 const visible = (node: HTMLElement) =>
   node.closest("[hidden]") === null && node.checkVisibility({ visibilityProperty: true })

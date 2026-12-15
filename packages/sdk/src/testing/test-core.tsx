@@ -6,8 +6,7 @@ import {
   provide,
 } from "@chatgpt-mod/runtime"
 import { Effect, Exit, Schema, Scope } from "effect"
-import { act, createElement } from "react"
-import { createRoot } from "react-dom/client"
+import { act } from "react"
 
 import {
   AgentSettings,
@@ -46,6 +45,7 @@ import {
   testApprovals,
 } from "./chat/index.ts"
 import { fakeAppWindow, fakeContextMenu, fakeShortcuts } from "./host/native.ts"
+import { elementSlots, surfaceAccess } from "./host/slots.tsx"
 import { elementPanels, fakeAppServer, fakeNotifications, fakeWorkspace } from "./host/surfaces.tsx"
 import { fakeSessions, type TestSessionOptions } from "./sessions/session-services.ts"
 
@@ -82,31 +82,6 @@ const memorySettings = (stored: Map<string, string>): Settings["Service"] => {
     },
   }
 }
-
-const elementSlots = (root: HTMLElement, options: TestCoreOptions): Slots["Service"] => ({
-  mount: (anchorId, component) =>
-    (options.unsupported ?? []).includes(anchorId)
-      ? Effect.succeed({ _tag: "Unsupported", reason: "unsupported in this test" })
-      : Effect.acquireRelease(
-          Effect.sync(() =>
-            (options.instances?.[anchorId] ?? [{}]).map((props) => {
-              const container = document.createElement("section")
-              container.dataset["anchor"] = anchorId
-              root.append(container)
-              const reactRoot = createRoot(container)
-              reactRoot.render(createElement(component, props))
-              return { container, reactRoot }
-            }),
-          ),
-          (mounted) =>
-            Effect.sync(() => {
-              for (const { container, reactRoot } of mounted) {
-                reactRoot.unmount()
-                container.remove()
-              }
-            }),
-        ).pipe(Effect.as({ _tag: "Mounted" } as const)),
-})
 
 /** Loads `plugins` in order in a fresh host; `close` disposes everything. */
 const startHost = async (plugins: ReadonlyArray<Plugin>) => {
@@ -227,7 +202,6 @@ export const testCore = (options: TestCoreOptions = {}) => {
   document.body.append(root)
   const state = makeState(root, options)
   const core = corePlugin(root, options, state)
-  const query = (selector: string) => root.querySelector<HTMLElement>(selector)
   const emit = emitter(state.events)
   return {
     /** Loads the test core then `plugins`; statuses are those of `plugins`. */
@@ -236,14 +210,8 @@ export const testCore = (options: TestCoreOptions = {}) => {
       return { statuses: started.statuses.slice(1), close: started.close }
     },
     dispose: root.remove.bind(root),
-    /** Element hosting what is mounted on `anchorId`, or null. */
-    anchor: (anchorId: string) => query(`[data-anchor="${anchorId}"]`),
-    /** Every instance mounted on `anchorId` (one per entry of `instances`). */
-    anchors: (anchorId: string) => [
-      ...root.querySelectorAll<HTMLElement>(`[data-anchor="${anchorId}"]`),
-    ],
-    /** Element of an open panel ("<plugin>/<panel>"), or null. */
-    panel: (key: string) => query(`[data-panel="${key}"]`),
+    /** anchor(id), anchors(id), panel("<plugin>/<panel>") and locate(target). */
+    ...surfaceAccess(root),
     /** The tab strip: `view()`, `tab(key)`, `destinations()`, `navigate(label)`. */
     tabs: state.tabs.handle,
     /** Emits an event (a Codex event such as Conversation.TurnCompleted, or a plugin event). */

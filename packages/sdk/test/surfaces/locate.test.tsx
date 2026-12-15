@@ -1,0 +1,84 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+
+import {
+  Anchors,
+  definePanel,
+  definePlugin,
+  defineSetting,
+  defineTab,
+  mount,
+  Panels,
+  registerPanel,
+  registerTab,
+  Settings,
+  settingsSection,
+  Slots,
+  Tabs,
+} from "@chatgpt-mod/sdk"
+import { testCore } from "@chatgpt-mod/sdk/testing"
+import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { act } from "@testing-library/react"
+import { Effect, Schema } from "effect"
+
+beforeAll(() => {
+  GlobalRegistrator.register()
+})
+afterEach(() => {
+  document.body.replaceChildren()
+})
+afterAll(async () => {
+  await GlobalRegistrator.unregister()
+})
+
+let panels: Panels["Service"] | undefined
+let tabs: Tabs["Service"] | undefined
+const demo = definePlugin({
+  id: "demo",
+  inject: [Slots, Settings, Panels, Tabs],
+  config: Schema.Struct({}),
+  setup: () =>
+    Effect.gen(function* () {
+      panels = yield* Panels
+      tabs = yield* Tabs
+      yield* mount(Anchors.Message.Actions, () => <button type="button">Copier</button>)
+      yield* registerPanel(
+        definePanel({ id: "notes", title: "Notes", component: () => <p>Brouillon</p> }),
+      )
+      yield* registerTab(
+        defineTab({ id: "board", title: "Board", component: () => <p>Tableau</p> }),
+      )
+      yield* settingsSection([defineSetting("greeting", Schema.String, "Bonjour")])
+    }),
+})
+
+const service = <A,>(value: A | undefined) => {
+  if (value === undefined) throw new Error("the plugin did not start")
+  return value
+}
+
+test("locate finds what plugins mounted with the same targets as the window", async () => {
+  const message = { messageId: "m", chatId: "c", turnId: null, role: "assistant" } as const
+  const core = testCore({
+    instances: { [Anchors.Message.Actions.id]: [message, { ...message, messageId: "n" }] },
+  })
+  const host = await core.start(demo)
+  try {
+    const texts = (target: string) => core.locate(target).map((node) => node.textContent)
+    expect(texts("anchor:message.actions")).toEqual(["Copier", "Copier"])
+    expect(core.locate("anchor:message.actions")).toEqual(core.anchors("message.actions"))
+    expect(core.locate("section:demo")).toHaveLength(1)
+    expect(core.locate("section:demo")[0]?.querySelector("input")).not.toBeNull()
+    expect(texts("panel:demo/notes")).toEqual([])
+    await act(() => Effect.runPromise(service(panels).open("demo", "notes", "side")))
+    expect(texts("panel:demo/notes")).toEqual(["Brouillon"])
+    expect(core.locate("panel:demo/notes")[0]).toBe(core.panel("demo/notes") ?? undefined)
+    await act(() => Effect.runPromise(service(tabs).open("demo", "board")))
+    expect(texts("tab:demo/board")).toEqual(["Tableau"])
+    for (const target of ["demo", "anchor:", "panel:notes", "button:demo", "section:other"])
+      expect(core.locate(target)).toEqual([])
+  } finally {
+    await host.close()
+    core.dispose()
+  }
+  expect(core.locate("anchor:message.actions")).toEqual([])
+})
