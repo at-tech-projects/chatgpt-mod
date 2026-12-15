@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem, Layer } from "effect"
@@ -206,6 +206,37 @@ describe("desktop release", () => {
       expect(events).toEqual(["launch", "seed true", "model true", "stop " + RUN])
       expect(await present(seed)).toBe(false)
       expect(await answers(model)).toBe(false)
+    }))
+
+  test("removes only the seeded files of a seed folder that gained an entry, and keeps it", () =>
+    withTemp(async (dir) => {
+      let seed = ""
+      // The default logger of Effect writes through console.log.
+      const log = spyOn(console, "log")
+      const start = withTempRoot(dir, () =>
+        openDesktop(
+          { seed: { "notes.txt": "seeded" } },
+          {
+            patcher: fakePatcher([], {
+              dir,
+              onLaunch: async (folder) => {
+                seed = folder
+                await Bun.write(folder + "/added.txt", "added")
+              },
+            }),
+            outputs: dir + "/outputs",
+          },
+        ),
+      )
+      // Nothing listens on the port of the fake launch: attaching fails.
+      const result = await outcome(start)
+      const logged = log.mock.calls.map((args) => args.map(String).join(" "))
+      log.mockRestore()
+      expect(result).toBe("failed")
+      // In the temp folder of this test, which withTemp removes with what the release kept.
+      expect(seed.startsWith(dir)).toBe(true)
+      expect(entries(seed)).toEqual(["added.txt"])
+      expect(logged.some((line) => line.includes("seed folder kept: " + seed))).toBe(true)
     }))
 
   test("refuses a seed file name with a path before creating or launching anything", () =>

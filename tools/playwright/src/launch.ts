@@ -1,3 +1,8 @@
+// Effect's FileSystem removes a directory only recursively. rmdir removes an empty one and nothing
+// else, as AGENTS.md requires.
+// oxlint-disable-next-line import/no-nodejs-modules
+import { rmdir } from "node:fs/promises"
+
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
 import { Effect, FileSystem, Path } from "effect"
 
@@ -44,9 +49,11 @@ const seedFolder = (files: Readonly<Record<string, string>>) =>
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         for (const name of Object.keys(files)) yield* fs.remove(path.join(dir, name))
-        // Bun refuses to remove a directory without the flag. The folder was just emptied of the
-        // files written above, and a new entry keeps it: the flag removes this folder only.
-        if ((yield* fs.readDirectory(dir)).length === 0) yield* fs.remove(dir, { recursive: true })
+        // rmdir refuses a folder that gained an entry: it is kept, and the warning names it.
+        yield* Effect.tryPromise({
+          try: () => rmdir(dir),
+          catch: (error) => new DesktopError({ message: String(error) }),
+        })
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning("seed folder kept: " + dir + " (" + error.message + ")"),
