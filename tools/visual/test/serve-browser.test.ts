@@ -1,0 +1,110 @@
+import { expect, test } from "bun:test"
+
+import { type CdpSession, evaluateOn } from "@chatgpt-mod/cdp"
+import { BunServices } from "@effect/platform-bun"
+import { Effect, FileSystem, Layer, Option, Path, Schedule, Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
+
+import { findBrowser, launchBrowser } from "../src/capture/browser.ts"
+import { respondScene } from "../src/serve/server.ts"
+
+const visualRoot = import.meta.dir + "/.."
+
+// The Chromium of the visual suite. Without one, this page test is skipped.
+const browser = await Effect.runPromise(
+  findBrowser.pipe(Effect.option, Effect.provide(BunServices.layer)),
+)
+
+const scenes = {
+  "plugins/alpha/test/visual/board.visual.ts": [
+    'document.body.textContent = "Alpha"',
+    'export const ping = () => "pong"',
+    "export const later = async (value: number) => value * 2",
+    'export const label = "not an action"',
+  ].join("\n"),
+  "plugins/beta/test/visual/broken.visual.ts": 'throw new Error("scene failed to load")\n',
+}
+
+// Serves the scenes of a temporary repository on loopback, as the scene server does.
+const serveRepository = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const repo = yield* fs.realPath(
+    yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-page-" }),
+  )
+  for (const [file, content] of Object.entries(scenes)) {
+    yield* fs.makeDirectory(path.dirname(path.join(repo, file)), { recursive: true })
+    yield* fs.writeFileString(path.join(repo, file), content)
+  }
+  const run = Effect.runPromiseWith(yield* Effect.context<FileSystem.FileSystem | Path.Path>())
+  const server = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: (request) => run(respondScene(visualRoot, repo, new URL(request.url))),
+      }),
+    ),
+    (running) => Effect.promise(() => running.stop(true)),
+  )
+  return String(server.url)
+})
+
+const SceneState = Schema.Struct({
+  id: Schema.String,
+  theme: Schema.String,
+  ready: Schema.Boolean,
+  error: Schema.NullOr(Schema.String),
+  actions: Schema.Array(Schema.String),
+})
+
+// Opens a scene and waits until it is ready or has failed, then reads its page API.
+const openScene = (session: CdpSession, url: string) =>
+  Effect.gen(function* () {
+    yield* session.send("Page.navigate", { url })
+    yield* evaluateOn(
+      session,
+      `location.href === ${JSON.stringify(url)} &&
+        (globalThis.__scene?.ready === true || globalThis.__scene?.error != null)`,
+    ).pipe(
+      Effect.repeat({ schedule: Schedule.spaced("50 millis"), until: (done) => done === true }),
+      Effect.timeout("10 seconds"),
+    )
+    const state = yield* evaluateOn(
+      session,
+      `({ ...globalThis.__scene, actions: Object.keys(globalThis.__scene.actions) })`,
+    )
+    return yield* Schema.decodeUnknownEffect(SceneState)(state)
+  })
+
+test.skipIf(Option.isNone(browser))(
+  "a served scene exposes its actions, then reports ready or its load error",
+  () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const base = yield* serveRepository
+        const profile = yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-browser-" })
+        const session = yield* launchBrowser(Option.getOrThrow(browser), profile)
+
+        const board = yield* openScene(session, `${base}scenes/alpha/board?theme=light`)
+        expect(board).toEqual({
+          id: "alpha/board",
+          theme: "light",
+          ready: true,
+          error: null,
+          actions: ["later", "ping"],
+        })
+        expect(yield* evaluateOn(session, "globalThis.__scene.actions.ping()")).toBe("pong")
+        expect(yield* evaluateOn(session, "globalThis.__scene.actions.later(21)")).toBe(42)
+
+        const broken = yield* openScene(session, `${base}scenes/beta/broken`)
+        expect(broken).toMatchObject({ id: "beta/broken", theme: "dark", ready: false })
+        expect(broken.error).toContain("scene failed to load")
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)),
+      ),
+    ),
+  30_000,
+)
