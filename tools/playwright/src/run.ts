@@ -94,13 +94,8 @@ const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): Deskt
   const { model, launched, page, profile } = acquired
   const captures =
     acquired.outputs + "/captures/" + slug(acquired.name) + "/" + platformName() + "-" + profile
-  let frozen = false
   const surface = (target: SurfaceTarget) => page.locator(surfaceSelector(target))
-  const freeze = async () => {
-    if (frozen) return
-    await freezePage(page)
-    frozen = true
-  }
+  const freeze = () => freezePage(page)
   return {
     page,
     model,

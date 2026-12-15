@@ -29,13 +29,26 @@ export const hostDiagnostics = (page: Page): Promise<unknown> =>
 const FREEZE_STYLE =
   "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}"
 
+/**
+ * Adds the frozen style to the current document, unless it is already there. A navigation or a
+ * reload drops it, so each call checks the document. True when the style was added.
+ */
+const FREEZE = `(() => {
+  if (document.querySelector("style[data-chatgpt-mod-freeze]")) return false
+  const style = document.createElement("style")
+  style.dataset.chatgptModFreeze = ""
+  style.textContent = ${JSON.stringify(FREEZE_STYLE)}
+  ;(document.head ?? document.documentElement).append(style)
+  return true
+})()`
+
 // Two frames so that the frozen styles are painted.
 const TWO_FRAMES =
   "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
 
+/** Freezes the document shown in the page, until its next navigation or reload. */
 export const freezePage = async (page: Page) => {
-  await page.addStyleTag({ content: FREEZE_STYLE })
-  await page.evaluate(TWO_FRAMES)
+  if ((await page.evaluate(FREEZE)) === true) await page.evaluate(TWO_FRAMES)
 }
 
 /**
