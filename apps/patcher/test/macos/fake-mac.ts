@@ -1,7 +1,8 @@
 import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Effect, FileSystem, Layer, Sink, Stream } from "effect"
+import { ConfigProvider, Console, Effect, Fiber, FileSystem, Layer, Sink, Stream } from "effect"
 import type { Scope } from "effect"
 import { ChildProcessSpawner } from "effect/process"
+import { TestClock } from "effect/testing"
 
 import { automationMarker } from "../../src/distributions/macos/automation.ts"
 import { bundleName, MacLayoutLive } from "../../src/distributions/macos/layout.ts"
@@ -29,6 +30,8 @@ export interface MacWorld {
   readonly killed: Array<number>
   /** Every faked command, as `command args...`. */
   readonly commands: Array<string>
+  /** Lines written to stderr through Console.error. */
+  readonly stderr: Array<string>
 }
 
 const encoder = new TextEncoder()
@@ -152,6 +155,7 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
         arrivals: [],
         killed: [],
         commands: [],
+        stderr: [],
       }
       yield* fs.makeDirectory(temp, { recursive: true })
       for (const exe of [world.exe, world.oldExe]) {
@@ -165,6 +169,68 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
         MacLayoutLive.pipe(Layer.provideMerge(config)),
         fakeSpawner(world),
       )
-      return yield* body(world).pipe(Effect.provide(services))
+      const console: Console.Console = {
+        ...globalThis.console,
+        error: (...args) => {
+          world.stderr.push(args.join(" "))
+        },
+      }
+      return yield* body(world).pipe(
+        Effect.provide(services),
+        Effect.provideService(Console.Console, console),
+      )
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   )
+
+/** The message of the error `effect` fails with. */
+export const failure = <A, E extends { readonly message: string }, R>(
+  effect: Effect.Effect<A, E, R>,
+) =>
+  effect.pipe(
+    Effect.flip,
+    Effect.map((error) => error.message),
+  )
+
+/** Whether `path` exists on the real file system. */
+export const exists = (path: string) =>
+  Effect.gen(function* () {
+    return yield* (yield* FileSystem.FileSystem).exists(path)
+  })
+
+/**
+ * Runs `effect` on a test clock, advanced in steps while it waits between retries and signals.
+ * The real file system answers between two steps.
+ */
+export const onTestClock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(effect)
+    while (fiber.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("200 millis")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+    return yield* Fiber.join(fiber)
+  }).pipe(Effect.provide(TestClock.layer()))
+
+/** Run id of the first disposable run of `crowded`. */
+export const runA = "chatgpt-mod-automation-Ab1_x"
+
+/** A persistent development copy, plus two disposable runs, A and B, both running. */
+export const crowded = (world: MacWorld) =>
+  Effect.gen(function* () {
+    const a = yield* makeRun(world, runA)
+    const b = yield* makeRun(world, "chatgpt-mod-automation-B")
+    world.processes.push(
+      { id: 500, exe: world.exe, args: copyArgs(world.exe, world.root + "/home/profile", 9333) },
+      { id: 501, exe: world.exe, args: copyArgs(world.exe, a + "/home/profile", 9401) },
+      { id: 502, exe: world.oldExe, args: copyArgs(world.oldExe, b + "/home/profile", 9402) },
+    )
+    return { a, b }
+  })
+
+/** A helper process left or started by a copy, as `ps` lists it. */
+export const helper = (id: number, path: string, ignoresTerm = false) => ({
+  id,
+  exe: path,
+  args: path,
+  ignoresTerm,
+})

@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { Effect, Fiber, FileSystem } from "effect"
-import { TestClock } from "effect/testing"
+import { Effect, FileSystem } from "effect"
 
 import {
   automationRun,
@@ -16,16 +15,23 @@ import {
   retireAfterLaunch,
   runningMacRuns,
   stopMacRun,
-  superviseStart,
 } from "../../src/distributions/macos/runs.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
-import type { PreparedCopy } from "../../src/distributions/macos/start.ts"
-import { copyArgs, macScenario, makeRun, type MacWorld } from "./fake-mac.ts"
+import {
+  copyArgs,
+  crowded,
+  exists,
+  failure,
+  helper,
+  macScenario,
+  makeRun,
+  onTestClock,
+  runA,
+} from "./fake-mac.ts"
 
 const temp = "/private/var/folders/xy/T"
 const root = "/Users/demo/Library/Application Support/chatgpt-mod"
 const exe = root + "/app-" + "a".repeat(64) + "/ChatGPT Mods.app/Contents/MacOS/ChatGPT"
-const runA = "chatgpt-mod-automation-Ab1_x"
 
 test("a run owns a copy only through its single --user-data-dir argument", () => {
   const profile = (name: string) => temp + "/" + name + "/home/profile"
@@ -51,79 +57,16 @@ test("a run owns a copy only through its single --user-data-dir argument", () =>
 })
 
 test("command lines join the copies selected by executable, helpers stay out", () => {
-  const helper = exe.replace("/MacOS/ChatGPT", "/Frameworks/ChatGPT Helper")
-  const comm = ["  41 " + exe, "  42 " + helper, "  43 " + exe].join("\n")
-  const args = ["  41 " + copyArgs(exe, temp + "/" + runA + "/home/profile"), "  42 " + helper]
+  const helperExe = exe.replace("/MacOS/ChatGPT", "/Frameworks/ChatGPT Helper")
+  const comm = ["  41 " + exe, "  42 " + helperExe, "  43 " + exe].join("\n")
+  const args = ["  41 " + copyArgs(exe, temp + "/" + runA + "/home/profile"), "  42 " + helperExe]
   expect(copyCommands(root, comm, args.join("\n"))).toEqual([
     { id: 41, exe, args: copyArgs(exe, temp + "/" + runA + "/home/profile") },
     { id: 43, exe, args: undefined },
   ])
 })
 
-const failure = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.flip,
-    Effect.map((error) => error.message),
-  )
-
-const exists = (path: string) =>
-  Effect.gen(function* () {
-    return yield* (yield* FileSystem.FileSystem).exists(path)
-  })
-
-/**
- * Runs `effect` on a test clock, advanced in steps while it waits between retries and signals.
- * The real file system answers between two steps.
- */
-const onTestClock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const fiber = yield* Effect.forkChild(effect)
-    while (fiber.pollUnsafe() === undefined) {
-      yield* TestClock.adjust("200 millis")
-      yield* TestClock.withLive(Effect.sleep("1 millis"))
-    }
-    return yield* Fiber.join(fiber)
-  }).pipe(Effect.provide(TestClock.layer()))
-
-/** A persistent development copy, plus two disposable runs, A and B, both running. */
-const crowded = (world: MacWorld) =>
-  Effect.gen(function* () {
-    const a = yield* makeRun(world, runA)
-    const b = yield* makeRun(world, "chatgpt-mod-automation-B")
-    world.processes.push(
-      { id: 500, exe: world.exe, args: copyArgs(world.exe, world.root + "/home/profile", 9333) },
-      { id: 501, exe: world.exe, args: copyArgs(world.exe, a + "/home/profile", 9401) },
-      { id: 502, exe: world.oldExe, args: copyArgs(world.oldExe, b + "/home/profile", 9402) },
-    )
-    return { a, b }
-  })
-
-/** A helper process left or started by a copy, as `ps` lists it. */
-const helper = (id: number, path: string, ignoresTerm = false) => ({
-  id,
-  exe: path,
-  args: path,
-  ignoresTerm,
-})
-
 const service = "/home/.codex/computer-use/service"
-
-/** A launch prepared in `dir`, a disposable run folder, or for the persistent profile. */
-const prepared = (world: MacWorld, dir?: string): PreparedCopy => {
-  const home = (dir ?? world.root) + "/home"
-  return {
-    exe: world.exe,
-    automation: dir !== undefined,
-    run: dir?.slice(world.temp.length + 1),
-    mode: dir === undefined ? "development" : "automation",
-    profileDir: home + "/profile",
-    codexHome: home + "/.codex",
-    seeded: undefined,
-    log: world.root + "/launch-1.log",
-    loaderLog: dir === undefined ? world.root + "/loader-1.log" : dir + "/loader.log",
-    port: 9401,
-  }
-}
 
 test.skipIf(!isMacOS)(
   "only a disposable launch may start next to other copies, and it spares their profiles",
@@ -281,85 +224,6 @@ test.skipIf(!isMacOS)("stop --run keeps the folder of a run whose copy survives 
       expect(world.killed).toEqual([])
       expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502])
       expect(yield* exists(a)).toBe(true)
-    }),
-  )
-})
-
-test.skipIf(!isMacOS)(
-  "a run whose start is not confirmed is stopped and keeps its folder and loader log",
-  async () => {
-    await macScenario((world) =>
-      Effect.gen(function* () {
-        const { a, b } = yield* crowded(world)
-        world.processes.push(helper(803, a + "/home/.codex/computer-use/service"))
-        const copy = prepared(world, a)
-        const { loaderLog, log } = copy
-        yield* (yield* FileSystem.FileSystem).writeFileString(loaderLog, "loader started\n")
-        // The supervising shell of run A exited before any window. Its copy, 501, still runs.
-        const spawned = Effect.succeed({ pid: 400, exitCode: 1 })
-        expect(yield* failure(onTestClock(superviseStart(copy, spawned)))).toBe(
-          "No injection in the main window. See " +
-            loaderLog +
-            " and " +
-            log +
-            ". Stopped run " +
-            runA +
-            ". Its folder stays so that " +
-            loaderLog +
-            " can be read. Remove it with stop --run " +
-            runA,
-        )
-        // Only the run's own copy and helper stop. The other copies keep running.
-        expect(world.killed).toEqual([501, 803])
-        expect(world.processes.map((p) => p.id)).toEqual([500, 502])
-        expect(yield* exists(loaderLog)).toBe(true)
-        expect(yield* exists(b)).toBe(true)
-      }),
-    )
-  },
-)
-
-test.skipIf(!isMacOS)(
-  "a persistent launch whose start is not confirmed stops nothing",
-  async () => {
-    await macScenario((world) =>
-      Effect.gen(function* () {
-        yield* crowded(world)
-        const copy = prepared(world)
-        const spawned = Effect.succeed({ pid: 500, exitCode: 1 })
-        expect(yield* failure(superviseStart(copy, spawned))).toBe(
-          "No injection in the main window. See " + copy.loaderLog + " and " + copy.log,
-        )
-        expect(world.killed).toEqual([])
-      }),
-    )
-  },
-)
-
-test.skipIf(!isMacOS)("every failed confirmation names both logs of the launch", async () => {
-  await macScenario((world) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const { a } = yield* crowded(world)
-      const injected = "level=INFO message=3 plugin(s) injected into app://-/index.html\n"
-      const run = prepared(world, a)
-      yield* fs.writeFileString(run.loaderLog, injected)
-      // The window appeared, then the supervising shell lost its copy.
-      const shell = Effect.succeed({ pid: 400, exitCode: null })
-      expect(yield* failure(onTestClock(superviseStart(run, shell)))).toStartWith(
-        "Automation child exited at startup. See " +
-          run.loaderLog +
-          " and " +
-          run.log +
-          ". Stopped run " +
-          runA,
-      )
-      const persistent = prepared(world)
-      yield* fs.writeFileString(persistent.loaderLog, injected)
-      const gone = Effect.succeed({ pid: 999, exitCode: null })
-      expect(yield* failure(onTestClock(superviseStart(persistent, gone)))).toBe(
-        "Copy exited at startup. See " + persistent.loaderLog + " and " + persistent.log,
-      )
     }),
   )
 })

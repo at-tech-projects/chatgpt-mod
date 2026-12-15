@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Schedule } from "effect"
+import { Console, Effect, Exit, FileSystem, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -154,9 +154,9 @@ export const stopMacRun = (run: string) =>
 
 /**
  * Stops a disposable run whose start was not confirmed, like stop --run, and keeps its folder
- * so that its loader log stays readable. Fails with a message naming the run and that log.
+ * so that its loader log stays readable. Returns the outcome, naming the run and that log.
  */
-const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
+const endUnconfirmedRun = (run: string, loaderLog: string) =>
   endRun(run).pipe(
     Effect.as(
       "Stopped run " + run + ". Its folder stays so that " + loaderLog + " can be read. Remove it",
@@ -166,23 +166,41 @@ const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
         "Could not stop run " + run + " (" + error.message + "). See " + loaderLog + ". Stop it",
       ),
     ),
-    Effect.flatMap((outcome) =>
-      Effect.fail(refuse(message + ". " + outcome + " with stop --run " + run)),
-    ),
+    Effect.map((outcome) => outcome + " with stop --run " + run),
+  )
+
+const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
+  endUnconfirmedRun(run, loaderLog).pipe(
+    Effect.flatMap((outcome) => Effect.fail(refuse(message + ". " + outcome))),
   )
 
 /**
- * Spawns the copy of a prepared launch and confirms its start. A disposable run whose start is
- * not confirmed is stopped before failing.
+ * Spawns the copy of a prepared launch and confirms its start. Once its copy is spawned, a
+ * disposable run is named on stderr. If its start is not confirmed, or if the launch is
+ * interrupted (SIGINT, SIGTERM), the run is stopped and keeps its folder.
  */
 export const superviseStart = <R>(
   copy: PreparedCopy,
   spawn: Effect.Effect<SpawnedChild, MacCopyError, R>,
-) =>
-  spawn.pipe(
-    Effect.flatMap((child) => confirmCopy(copy, child)),
-    Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun),
+) => {
+  const { run, loaderLog } = copy
+  return Effect.acquireUseRelease(
+    spawn,
+    (child) =>
+      (run === undefined
+        ? confirmCopy(copy, child)
+        : Console.error("Run " + run + " started, waiting for its window").pipe(
+            Effect.andThen(confirmCopy(copy, child)),
+          )
+      ).pipe(Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun)),
+    (_child, exit) =>
+      run !== undefined && Exit.hasInterrupts(exit)
+        ? endUnconfirmedRun(run, loaderLog).pipe(
+            Effect.flatMap((outcome) => Console.error("Launch interrupted. " + outcome)),
+          )
+        : Effect.void,
   )
+}
 
 /** Starts a copy and confirms its start. */
 export const launchMac = (launch: MacLaunch) =>
