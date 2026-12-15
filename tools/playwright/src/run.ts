@@ -11,7 +11,7 @@ import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
 import { attach, attachToReport, promise } from "./attach.ts"
 import { freezePage, hostDiagnostics } from "./host.ts"
-import { launchRun, warnOnboarding } from "./launch.ts"
+import { launchRun, startNotStoppedError, warnOnboarding } from "./launch.ts"
 import { type LaunchOutput, type Patcher, PatcherLive } from "./patcher.ts"
 import { outputDir, platformName, slug } from "./platform.ts"
 import { surfaceSelector, type SurfaceTarget } from "./surface.ts"
@@ -59,6 +59,10 @@ export interface DesktopRun {
 }
 
 export interface DesktopSession extends DesktopRun {
+  /**
+   * Releases the run. Rejects when its stop --run failed, once the other resources are released,
+   * with an error that names the run and how to stop it.
+   */
   readonly stop: () => Promise<void>
 }
 
@@ -164,14 +168,17 @@ export const openDesktop = async (
     )
     return { ...surfaceRun(acquired), stop: close }
   } catch (error) {
-    await close()
+    await close().catch((notStopped: unknown) => {
+      throw startNotStoppedError(notStopped, error)
+    })
     throw error
   }
 }
 
 /**
  * Starts a scripted model, launches a disposable copy through the patcher and attaches
- * Playwright to it. `stop` releases everything in reverse order and stops this run only.
+ * Playwright to it. `stop` releases everything in reverse order and stops this run only. A start
+ * that fails, or a `stop`, rejects when the run did not stop, once everything else is released.
  */
 export const startDesktop = (options: DesktopOptions = {}): Promise<DesktopSession> =>
   openDesktop(options)

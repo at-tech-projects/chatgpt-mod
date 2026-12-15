@@ -100,11 +100,36 @@ export interface LaunchControl {
   readonly logs: (launched: LaunchOutput) => string
 }
 
+/** The failure of a run whose stop --run failed: its copy may still be open with its debug port. */
+const notStoppedError = (run: string, error: DesktopError) =>
+  new DesktopError({
+    message:
+      "desktop run " +
+      run +
+      " not stopped, its copy may still be open with its debug port. If bun run codex-mod status" +
+      " still lists it, stop it with bun run codex-mod stop --run " +
+      run +
+      ".\n" +
+      error.message,
+  })
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/**
+ * The failure of a start whose run then did not stop. The run left open comes first, as it needs
+ * action, then the failure of the start.
+ */
+export const startNotStoppedError = (notStopped: unknown, failure: unknown) =>
+  new DesktopError({
+    message: messageOf(notStopped) + "\nThe start had failed first: " + messageOf(failure),
+  })
+
 /**
  * Launches a disposable copy whose Codex home routes the model to `url`, and stops this run
  * only when the scope closes, after keeping its logs. A launch in progress is not interrupted:
  * once the patcher reports it, the run is announced, then stopped with the scope, even if the
- * start was cancelled meanwhile.
+ * start was cancelled meanwhile. When the stop fails, the other releases of the scope still run,
+ * then its close fails with notStoppedError.
  */
 export const launchRun = (
   options: {
@@ -136,7 +161,8 @@ export const launchRun = (
       (launched) =>
         keepLogs(launched, control.logs(launched)).pipe(
           Effect.andThen(patcher.stop(launched.run)),
-          Effect.catch((error) => Effect.logWarning(error.message)),
+          // A release may only die. The scope still runs its other releases, then fails with it.
+          Effect.catch((error) => Effect.die(notStoppedError(launched.run, error))),
         ),
     )
   })

@@ -1,27 +1,9 @@
 import { describe, expect, spyOn, test } from "bun:test"
 
-import { BunServices } from "@effect/platform-bun"
-import { Effect, FileSystem, Layer } from "effect"
-
 import { desktopLifecycle } from "../src/desktop.ts"
-import { type LaunchOutput, Patcher, runCommand } from "../src/patcher.ts"
+import { DesktopError } from "../src/errors.ts"
 import { type DesktopSession, openDesktop } from "../src/run.ts"
-
-const RUN = "chatgpt-mod-automation-test"
-
-/** Runs `body` with a temporary folder removed afterwards. */
-const withTemp = <A>(body: (dir: string) => Promise<A>) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const dir = yield* fs.realPath(
-          yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-harness-" }),
-        )
-        return yield* Effect.promise(() => body(dir))
-      }),
-    ).pipe(Effect.provide(BunServices.layer)),
-  )
+import { fakePatcher, RUN, withTemp } from "./fake-patcher.ts"
 
 const TEMP_VARIABLES = ["TMPDIR", "TMP", "TEMP"] as const
 
@@ -46,63 +28,34 @@ const entries = (dir: string) => [
   ...new Bun.Glob("*").scanSync({ cwd: dir, onlyFiles: false, dot: true }),
 ]
 
-interface FakeOptions {
-  /** Folder of the logs the fake launch writes. */
-  readonly dir: string
-  readonly launchDelay?: number
-  /**
-   * Writes the DevTools line of the copy in the launch log. Without it, the harness polls the log
-   * for 5 s before it gives up attaching. Default: true.
-   */
-  readonly announce?: boolean
-  /** Called once the launch has begun, with the seed folder the harness gave to it. */
-  readonly onLaunch?: (seed: string) => Promise<void> | void
-  /** Called when the harness stops the run. */
-  readonly onStop?: () => Promise<void> | void
-}
-
-/** A patcher that records its calls and launches nothing. Nothing listens on its port. */
-const fakePatcher = (events: Array<string>, options: FakeOptions) =>
-  Layer.succeed(Patcher, {
-    launch: (launch) =>
-      Effect.gen(function* () {
-        events.push("launch")
-        yield* Effect.promise(async () => {
-          await options.onLaunch?.(launch.seed)
-        })
-        yield* Effect.sleep(options.launchDelay ?? 0)
-        const launched: LaunchOutput = {
-          pid: 1,
-          run: RUN,
-          port: launch.port,
-          profileDir: options.dir + "/" + RUN + "/home/profile",
-          log: options.dir + "/launch.log",
-          loaderLog: options.dir + "/loader.log",
-          injected: 1,
-        }
-        yield* Effect.promise(async () => {
-          // When announced, nothing listens on the endpoint all the same.
-          const devtools =
-            "DevTools listening on ws://127.0.0.1:" +
-            String(launch.port) +
-            "/devtools/browser/fake\n"
-          await Bun.write(launched.log, options.announce === false ? "starting\n" : devtools)
-          await Bun.write(launched.loaderLog, "injected in app://-/index.html\n")
-        })
-        return launched
-      }),
-    stop: (run) =>
-      Effect.promise(async () => {
-        await options.onStop?.()
-        events.push("stop " + run)
-      }),
-  })
-
 const outcome = (start: Promise<unknown>) =>
   start.then(
     () => "started",
     () => "failed",
   )
+
+/** The error a promise rejects with, or "resolved". */
+const rejection = (promise: Promise<unknown>) =>
+  promise.then(
+    () => "resolved",
+    (error: unknown) => error,
+  )
+
+const STILL_RUNNING = "stop --run " + RUN + " failed (1)\nThe run is still running"
+
+/** Checks that `error` names the run left open, how to stop it and the output of the patcher. */
+const expectNotStopped = (error: unknown) => {
+  expect(error).toBeInstanceOf(DesktopError)
+  expect(error instanceof Error ? error.message : "").toStartWith(
+    "desktop run " +
+      RUN +
+      " not stopped, its copy may still be open with its debug port. If bun run codex-mod status" +
+      " still lists it, stop it with bun run codex-mod stop --run " +
+      RUN +
+      ".\n" +
+      STILL_RUNNING,
+  )
+}
 
 const present = (path: string) =>
   Bun.file(path)
@@ -204,6 +157,36 @@ describe("desktop release", () => {
       // Nothing listens on the port of the fake launch: attaching fails.
       expect(await outcome(start)).toBe("failed")
       expect(events).toEqual(["launch", "seed true", "model true", "stop " + RUN])
+      expect(await present(seed)).toBe(false)
+      expect(await answers(model)).toBe(false)
+    }))
+
+  test("fails once the logs, the seed folder and the model are released when the run does not stop", () =>
+    withTemp(async (dir) => {
+      const events: Array<string> = []
+      let seed = ""
+      let model = ""
+      const start = openDesktop(
+        { name: "kept" },
+        {
+          patcher: fakePatcher(events, {
+            dir,
+            onLaunch: async (folder) => {
+              seed = folder
+              const config = await Bun.file(folder + "/config.toml").text()
+              model = /openai_base_url = "(.+)"/u.exec(config)?.[1] ?? ""
+            },
+            stopFailure: STILL_RUNNING,
+          }),
+          outputs: dir + "/outputs",
+        },
+      )
+      // Nothing listens on the port of the fake launch: attaching fails, then the stop fails.
+      const error = await rejection(start)
+      expect(events).toEqual(["launch", "stop " + RUN])
+      expectNotStopped(error)
+      expect(error instanceof Error ? error.message : "").toContain("The start had failed first: ")
+      expect(await Bun.file(dir + "/outputs/logs/kept/loader.log").exists()).toBe(true)
       expect(await present(seed)).toBe(false)
       expect(await answers(model)).toBe(false)
     }))
@@ -347,6 +330,46 @@ describe("end of a test file", () => {
     expect(events).toEqual(["stop"])
   })
 
+  test("after a start, fails with the error of a run that does not stop", async () => {
+    const failure = new DesktopError({ message: "desktop run " + RUN + " not stopped" })
+    const lifecycle = desktopLifecycle()
+    await lifecycle.start(() => Promise.resolve({ stop: () => Promise.reject(failure) }))
+    expect(await rejection(lifecycle.finish())).toBe(failure)
+  })
+
+  test("during the start, fails when the run it launched does not stop", () =>
+    withTemp(async (dir) => {
+      const events: Array<string> = []
+      const lifecycle = desktopLifecycle<DesktopSession>()
+      const launching = Promise.withResolvers<void>()
+      const start = rejection(
+        lifecycle.start((signal) =>
+          openDesktop(
+            {},
+            {
+              signal,
+              // Never attaches: a start left running would poll the launch log for 5 s.
+              patcher: fakePatcher(events, {
+                dir,
+                launchDelay: 300,
+                announce: false,
+                onLaunch: () => {
+                  launching.resolve()
+                },
+                stopFailure: STILL_RUNNING,
+              }),
+              outputs: dir + "/outputs",
+            },
+          ),
+        ),
+      )
+      await launching.promise
+      const error = await rejection(lifecycle.finish())
+      expect(events).toEqual(["launch", "stop " + RUN])
+      expectNotStopped(error)
+      expect(await start).toBe(error)
+    }))
+
   test("after a failed start or without a start, stops nothing more", () =>
     withTemp(async (dir) => {
       await desktopLifecycle().finish()
@@ -363,64 +386,4 @@ describe("end of a test file", () => {
       await lifecycle.finish()
       expect(events).toEqual(["launch", "stop " + RUN])
     }))
-})
-
-// Each test starts a Bun process, which a loaded runner can take seconds to start. The tests allow
-// it 15 s, more than the 5 s a Bun test gets by default.
-const COMMAND_TEST_TIMEOUT = 15_000
-
-describe("patcher command", () => {
-  test(
-    "is stopped after its timeout",
-    async () => {
-      const started = Date.now()
-      const result = await Effect.runPromise(
-        runCommand([Bun.argv[0] ?? "bun", "-e", "setTimeout(() => {}, 20000)"], 200),
-      )
-      expect(result.timedOut).toBe(true)
-      expect(Date.now() - started).toBeLessThan(10_000)
-    },
-    COMMAND_TEST_TIMEOUT,
-  )
-
-  test(
-    "returns the output of a command that ends in time",
-    async () => {
-      const result = await Effect.runPromise(
-        runCommand([Bun.argv[0] ?? "bun", "-e", "console.log('ready')"], 10_000),
-      )
-      expect(result).toMatchObject({ stdout: "ready\n", code: 0, timedOut: false })
-    },
-    COMMAND_TEST_TIMEOUT,
-  )
-
-  // Windows has no SIGTERM handler: Bun ends the command at once. The harness relies on this
-  // grace only on macOS, the one platform with disposable launches.
-  test.skipIf(navigator.platform.startsWith("Win"))(
-    "keeps the report of a command that ends within the grace after SIGTERM",
-    async () => {
-      const script =
-        "process.on('SIGTERM', () => setTimeout(() => { console.log('stopped'); process.exit(0) }, 300)); setTimeout(() => {}, 20000)"
-      const result = await Effect.runPromise(
-        runCommand([Bun.argv[0] ?? "bun", "-e", script], 200, 10_000),
-      )
-      expect(result).toMatchObject({ stdout: "stopped\n", code: 0, timedOut: true })
-    },
-    COMMAND_TEST_TIMEOUT,
-  )
-
-  test(
-    "kills a command that ignores SIGTERM once the grace is over",
-    async () => {
-      const started = Date.now()
-      const script = "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20000)"
-      const result = await Effect.runPromise(
-        runCommand([Bun.argv[0] ?? "bun", "-e", script], 200, 300),
-      )
-      expect(result.timedOut).toBe(true)
-      expect(result.code).not.toBe(0)
-      expect(Date.now() - started).toBeLessThan(10_000)
-    },
-    COMMAND_TEST_TIMEOUT,
-  )
 })

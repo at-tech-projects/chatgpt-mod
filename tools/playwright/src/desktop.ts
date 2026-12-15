@@ -1,5 +1,6 @@
 import { test } from "@playwright/test"
 
+import { DesktopError } from "./errors.ts"
 import { keepStyledSnapshots } from "./host.ts"
 import { commandBound, LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
 import { desktopRunName, skipReason } from "./platform.ts"
@@ -13,21 +14,33 @@ const END_TIMEOUT = commandBound(LAUNCH_TIMEOUT_MS) + commandBound(STOP_TIMEOUT_
 /**
  * The start and the end of the copy of one test file, apart from the Playwright hooks. `finish`
  * interrupts a start still in progress, waits for it, and stops a run that started. A failed
- * start has already released what it acquired, so nothing is left to stop.
+ * start has already released what it acquired, so nothing is left to stop. `finish` rejects when
+ * the run did not stop, and when a start it waited for failed with a DesktopError, such as a run
+ * it launched that did not stop: no hook reported that failure.
  */
 export const desktopLifecycle = <S extends { readonly stop: () => Promise<void> }>() => {
   const cancel = new AbortController()
   let starting: Promise<S> | undefined
+  let running = false
+  const settle = () => {
+    running = false
+  }
   return {
     start: (open: (signal: AbortSignal) => Promise<S>) => {
       const start = open(cancel.signal)
       starting = start
+      running = true
+      start.then(settle, settle)
       return start
     },
     finish: async () => {
+      // The hook that awaited a settled start already reported its failure.
+      const unreported = running
       cancel.abort()
       const [started] = await Promise.allSettled(starting === undefined ? [] : [starting])
       if (started?.status === "fulfilled") await started.value.stop()
+      // Its interruption is expected. A DesktopError is a failure nobody saw.
+      else if (unreported && started?.reason instanceof DesktopError) throw started.reason
     },
   }
 }
@@ -70,7 +83,7 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
   test.afterAll(async ({}, info) => {
     info.setTimeout(END_TIMEOUT)
     // A start that outlived the beforeAll timeout is interrupted. What it acquired is released,
-    // and a run the patcher already reported is stopped.
+    // and a run the patcher already reported is stopped. A run that does not stop fails this hook.
     await lifecycle.finish()
   })
   return () => {
