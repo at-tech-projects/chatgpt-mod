@@ -2,7 +2,7 @@ import { type ModelReply, reply } from "./reply.ts"
 import type { ModelRequest } from "./request.ts"
 import type { Respond } from "./server.ts"
 
-/** Règle de script. `reply` est une réponse fixe ou une fonction de la requête. */
+/** A script rule. `reply` is a fixed reply or a function of the request. */
 interface Rule {
   readonly when: (request: ModelRequest) => boolean
   readonly reply: ModelReply | Respond
@@ -11,9 +11,9 @@ interface Rule {
 const noMatch = reply.reject(400, "No scripted rule matches this request")
 
 /**
- * Compose des règles en une fonction `Respond`. La première règle dont `when` est vrai répond.
- * Une dernière règle `{ when: () => true, reply }` sert de repli. Sans correspondance, la
- * requête reçoit une erreur 400 qui fait échouer le tour.
+ * Composes rules into a `Respond` function. The first rule whose `when` is true answers. A last
+ * rule `{ when: () => true, reply }` acts as a fallback. Without a match, the request gets a 400
+ * error that fails the turn.
  */
 export const rules =
   (...entries: ReadonlyArray<Rule>): Respond =>

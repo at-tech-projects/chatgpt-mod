@@ -1,32 +1,32 @@
 import { Option, Schema } from "effect"
 
-/** Élément de l'entrée réduit à son type, son rôle et son texte. */
+/** An input item reduced to its type, its role and its text. */
 interface ModelItem {
   readonly type?: string
   readonly role?: string
-  /** Texte des parties d'un message, sortie d'un outil ou arguments d'un appel. */
+  /** Text of a message's parts, a tool's output or a call's arguments. */
   readonly text: string
 }
 
-/** Outil proposé au modèle. Un outil d'espace de noms porte le nom de son espace. */
+/** A tool offered to the model. A tool from a namespace carries the namespace's name. */
 interface ModelTool {
   readonly namespace?: string
   readonly name: string
   readonly parameters?: unknown
 }
 
-/** Requête reçue sur `POST /v1/responses`, avec des vues prêtes pour les règles d'un test. */
+/** A request received on `POST /v1/responses`, with views ready for a test's rules. */
 export interface ModelRequest {
   readonly model: string
-  /** Corps JSON tel que reçu. */
+  /** The JSON body as received. */
   readonly body: unknown
-  /** Champ `input` du corps, sans transformation. */
+  /** The body's `input` field, unchanged. */
   readonly input: ReadonlyArray<unknown>
-  /** Entrée aplatie dans l'ordre reçu. */
+  /** The input flattened in the order received. */
   readonly items: ReadonlyArray<ModelItem>
-  /** Textes de tous les éléments, séparés par un saut de ligne. */
+  /** The texts of all items, separated by a line break. */
   readonly text: string
-  /** Outils proposés, espaces de noms dépliés. */
+  /** The tools offered, with namespaces unfolded. */
   readonly tools: ReadonlyArray<ModelTool>
 }
 

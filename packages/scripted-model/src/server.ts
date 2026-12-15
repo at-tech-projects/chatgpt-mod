@@ -4,26 +4,26 @@ import { makeJournal, type WaitOptions } from "./journal.ts"
 import { errorResponse, type ModelReply, render, reply } from "./reply.ts"
 import { type ModelRequest, parseRequest } from "./request.ts"
 
-/** Fonction du test qui choisit la réponse à chaque requête. */
+/** The test's function that chooses the reply to each request. */
 export type Respond = (request: ModelRequest) => ModelReply | Promise<ModelReply>
 
-/** Serveur démarré. `url` se termine par `/v1`, comme une base d'API OpenAI. */
+/** A started server. `url` ends with `/v1`, like an OpenAI API base. */
 export interface ScriptedModel {
   readonly url: string
-  /** Requêtes valides reçues, dans l'ordre d'arrivée. */
+  /** The valid requests received, in order of arrival. */
   readonly requests: () => ReadonlyArray<ModelRequest>
   /**
-   * Première requête, passée ou à venir, qui satisfait le prédicat. Échoue avec
-   * `ScriptedModelError` après `timeoutMs` (10 secondes par défaut), à la fermeture, ou quand le
-   * prédicat lève une erreur. Cette erreur ne touche ni la réponse envoyée ni les autres attentes.
+   * The first request, past or future, that satisfies the predicate. Fails with
+   * `ScriptedModelError` after `timeoutMs` (10 seconds by default), on close, or when the predicate
+   * throws. That error affects neither the reply sent nor the other waits.
    */
   readonly waitFor: (
     predicate: (request: ModelRequest) => boolean,
     options?: WaitOptions,
   ) => Promise<ModelRequest>
   /**
-   * Rejette les attentes et arrête le serveur. Les connexions encore ouvertes, dont les flux de
-   * `reply.hold()`, sont réinitialisées.
+   * Rejects the waits and stops the server. The connections still open, including the
+   * `reply.hold()` streams, are reset.
    */
   readonly close: () => Promise<void>
 }
@@ -46,10 +46,10 @@ const build = async (chosen: ModelReply) => {
 }
 
 /**
- * Démarre un serveur de l'API Responses sur `127.0.0.1`, port libre. Seul `POST /v1/responses`
- * répond (404 sinon). Une demande WebSocket reçoit 426 pour que Codex passe à HTTP. Un corps
- * invalide reçoit 400 et n'est pas enregistré. Une règle qui lève une erreur, ou une réponse
- * impossible à envoyer, produit un 500 JSON qui nomme la cause.
+ * Starts a Responses API server on `127.0.0.1`, on a free port. Only `POST /v1/responses` answers
+ * (404 otherwise). A WebSocket request gets 426 so that Codex falls back to HTTP. An invalid body
+ * gets 400 and is not recorded. A rule that throws, or a reply that cannot be sent, produces a
+ * JSON 500 that names the cause.
  */
 export const startScriptedModel = (respond: Respond): ScriptedModel => {
   const journal = makeJournal()
@@ -85,7 +85,7 @@ export const startScriptedModel = (respond: Respond): ScriptedModel => {
   }
 }
 
-/** Version Effect de `startScriptedModel`, fermée avec la portée. */
+/** Effect version of `startScriptedModel`, closed with the scope. */
 export const scriptedModel = (respond: Respond) =>
   Effect.acquireRelease(
     Effect.sync(() => startScriptedModel(respond)),

@@ -1,13 +1,13 @@
-/** Appel d'outil émis par le modèle. `arguments` est sérialisé en JSON s'il n'est pas une chaîne. */
+/** A tool call emitted by the model. `arguments` is serialized to JSON unless it is a string. */
 interface ToolCall {
   readonly name: string
   readonly namespace?: string
   readonly arguments: unknown
-  /** Base des identifiants `resp_`, `fc_` et `call_`. Aléatoire par défaut. */
+  /** Base of the `resp_`, `fc_` and `call_` ids. Random by default. */
   readonly id?: string
 }
 
-/** Réponse décidée par le script pour une requête. Construite avec `reply`. */
+/** The reply the script chooses for a request. Built with `reply`. */
 export type ModelReply =
   | { readonly _tag: "Text"; readonly text: string }
   | { readonly _tag: "Tool"; readonly call: ToolCall }
@@ -21,10 +21,10 @@ export type ModelReply =
   | { readonly _tag: "Delay"; readonly ms: number; readonly reply: ModelReply }
 
 /**
- * Constructeurs de réponses. `text` termine le tour par un message, `tool` par un appel de
- * fonction. `hold` ouvre un flux qui reste ouvert jusqu'à la fermeture du serveur, qui
- * réinitialise alors sa connexion. `reject` renvoie une erreur JSON au format OpenAI. `delay`
- * attend avant d'envoyer une autre réponse.
+ * Reply constructors. `text` ends the turn with a message, `tool` with a function call. `hold`
+ * opens a stream that stays open until the server closes, which then resets its connection.
+ * `reject` returns a JSON error shaped like the OpenAI API. `delay` waits before it sends another
+ * reply.
  */
 export const reply = {
   text: (text: string): ModelReply => ({ _tag: "Text", text }),

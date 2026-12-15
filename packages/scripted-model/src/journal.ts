@@ -2,15 +2,15 @@ import { Array as Arr, Effect, Option, Result, Schema } from "effect"
 
 import type { ModelRequest } from "./request.ts"
 
-/** Options de `waitFor`. `since` ignore les requêtes d'indice inférieur. */
+/** Options of `waitFor`. `since` skips the requests with a lower index. */
 export interface WaitOptions {
   readonly timeoutMs?: number
   readonly since?: number
 }
 
 /**
- * Échec d'attente d'une requête, par délai dépassé, fermeture du serveur ou prédicat qui lève une
- * erreur. Dans ce dernier cas, `cause` porte l'erreur du prédicat.
+ * A wait for a request failed, because the timeout elapsed, the server closed or the predicate threw.
+ * In the last case, `cause` holds the predicate's error.
  */
 export class ScriptedModelError extends Schema.TaggedError<
   ScriptedModelError,

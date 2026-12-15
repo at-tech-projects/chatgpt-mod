@@ -1,4 +1,4 @@
-/** Fichiers d'un dossier Codex jetable relié au modèle scripté. */
+/** Files of a disposable Codex home wired to the scripted model. */
 interface CodexHomeSeed {
   readonly "config.toml": string
   readonly "auth.json": string
@@ -8,11 +8,11 @@ const loopback = new Set(["127.0.0.1", "localhost", "[::1]"])
 const tomlString = (value: string) => JSON.stringify(value)
 
 /**
- * Contenu d'un dossier Codex neuf qui envoie le fournisseur OpenAI intégré vers `url`.
- * `config.toml` choisit le modèle (`gpt-5.5` par défaut, présent dans le catalogue intégré),
- * fixe `openai_base_url` et coupe la recherche de mise à jour, l'analytique et les retours.
- * `auth.json` contient la clé de test `sk-local-test`. Cette clé ne part que vers le serveur de la
- * boucle locale, car une adresse hors de la boucle locale est refusée avec une erreur.
+ * Contents of a fresh Codex home that sends the built-in OpenAI provider to `url`. `config.toml`
+ * picks the model (`gpt-5.5` by default, which the built-in catalog lists), sets
+ * `openai_base_url` and turns off the update check, analytics and feedback. `auth.json` holds the
+ * test key `sk-local-test`. That key only goes to the loopback server, because an address off
+ * loopback is refused with an error.
  */
 export const codexHomeSeed = (url: string, options: { readonly model?: string } = {}) => {
   const target = new URL(url)
