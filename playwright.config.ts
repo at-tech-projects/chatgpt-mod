@@ -57,6 +57,7 @@ export default defineConfig({
       testMatch: ["{plugins,tools,apps,packages}/**/*.desktop.pw.ts"],
       // Each file launches its own disposable copy: keep files apart, two copies at most.
       fullyParallel: false,
+      workers: 2,
       timeout: 120_000,
     },
   ],
