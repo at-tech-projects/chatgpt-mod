@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 
+import { GALLERY_TAB_IDS } from "@chatgpt-mod/preview/gallery"
 import { BunServices } from "@effect/platform-bun"
-import { Effect, FileSystem, Path, type Scope } from "effect"
+import { Effect, FileSystem, Path, Schema, type Scope } from "effect"
 
 import { listScenes, sceneIndex } from "../src/serve/scenes.ts"
 import { respondScene } from "../src/serve/server.ts"
@@ -124,7 +125,14 @@ test("adds the gallery tab to the address and rejects an unknown scene", () =>
       expect(malformed.status).toBe(404)
       expect(yield* Effect.promise(() => malformed.text())).toBe("unknown scene: /scenes/%E0%A4%A")
       const index = yield* respondScene(visualRoot, repo, new URL("http://127.0.0.1/scenes.json"))
-      expect(yield* Effect.promise(() => index.json())).toHaveLength(9)
+      const listed = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String })),
+      )(yield* Effect.promise(() => index.json()))
+      expect(listed.map(({ id }) => id)).toEqual([
+        ...GALLERY_TAB_IDS.map((tab) => `gallery/${tab}`),
+        "alpha/board",
+        "demo/panel",
+      ])
     }),
   ))
 
