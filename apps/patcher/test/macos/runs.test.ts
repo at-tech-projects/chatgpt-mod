@@ -9,7 +9,7 @@ import {
 } from "../../src/distributions/macos/automation.ts"
 import { UnconfirmedRunError } from "../../src/distributions/macos/layout.ts"
 import { stopMac } from "../../src/distributions/macos/processes.ts"
-import { pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
+import { pruneIdleAutomation, pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
 import {
   copyCommands,
   prepareLaunch,
@@ -83,6 +83,16 @@ const crowded = (world: MacWorld) =>
     return { a, b }
   })
 
+/** A helper process left or started by a copy, as `ps` lists it. */
+const helper = (id: number, path: string, ignoresTerm = false) => ({
+  id,
+  exe: path,
+  args: path,
+  ignoresTerm,
+})
+
+const service = "/home/.codex/computer-use/service"
+
 test.skipIf(!isMacOS)(
   "only a disposable launch may start next to other copies, and it spares their profiles",
   async () => {
@@ -91,11 +101,19 @@ test.skipIf(!isMacOS)(
         const { a, b } = yield* crowded(world)
         const orphan = yield* makeRun(world, "chatgpt-mod-automation-orphan")
         const starting = yield* makeRun(world, "chatgpt-mod-automation-starting", { age: 5000 })
+        world.processes.push(
+          helper(801, world.root + service),
+          helper(802, a + service),
+          helper(803, orphan + service),
+          helper(804, orphan + "/home/.cache/runtime/node", true),
+        )
 
         expect(yield* failure(prepareLaunch(false))).toBe("Run chatgpt-mod stop first")
         expect(yield* prepareLaunch(true)).toEqual({ shared: true })
 
-        expect(world.killed).toEqual([])
+        // The helpers of the persistent copy and of run A stay. The orphans get TERM, then KILL.
+        expect(world.killed).toEqual([803, 804])
+        expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502, 801, 802])
         expect(yield* exists(orphan)).toBe(false)
         for (const dir of [a, b, starting]) expect(yield* exists(dir)).toBe(true)
         expect((yield* runningMacRuns).map((copy) => copy.run)).toEqual([
@@ -103,6 +121,26 @@ test.skipIf(!isMacOS)(
           runA,
           "chatgpt-mod-automation-B",
         ])
+      }),
+    )
+  },
+  15_000,
+)
+
+test.skipIf(!isMacOS)(
+  "a copy without a readable command line keeps every disposable profile",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const old = yield* makeRun(world, "chatgpt-mod-automation-old")
+        // This copy left ps between the executable and the command line listings.
+        world.processes.push({ id: 500, exe: world.exe })
+        const running = yield* runningMacRuns
+        expect(running).toEqual([{ id: 500, exe: world.exe, args: undefined, run: undefined }])
+        expect(yield* pruneIdleAutomation(running, Date.now())).toMatchObject([
+          { path: old, removed: false, keptBecause: "a running copy has no readable command line" },
+        ])
+        expect(yield* exists(old)).toBe(true)
       }),
     )
   },
@@ -142,16 +180,12 @@ test.skipIf(!isMacOS)(
   },
 )
 
-/** A helper process left or started by a copy, as `ps` lists it. */
-const helper = (id: number, path: string) => ({ id, exe: path, args: path })
-
 test.skipIf(!isMacOS)(
   "helpers stay with copies started during the launch and with runs in progress",
   async () => {
     await macScenario((world) =>
       Effect.gen(function* () {
         const starting = yield* makeRun(world, "chatgpt-mod-automation-starting", { age: 5000 })
-        const service = "/home/.codex/computer-use/service"
         world.processes.push(
           helper(801, world.root + service),
           helper(802, starting + service),
@@ -204,6 +238,24 @@ test.skipIf(!isMacOS)(
       }),
     )
   },
+)
+
+test.skipIf(!isMacOS)(
+  "stop --run keeps the folder of a run whose copy survives TERM",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const { a } = yield* crowded(world)
+        const copies = world.processes.map((p) => (p.id === 501 ? { ...p, ignoresTerm: true } : p))
+        world.processes.splice(0, copies.length, ...copies)
+        expect(yield* failure(stopMacRun(runA))).toBe("The run is still running")
+        expect(world.killed).toEqual([])
+        expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502])
+        expect(yield* exists(a)).toBe(true)
+      }),
+    )
+  },
+  20_000,
 )
 
 test.skipIf(!isMacOS)(

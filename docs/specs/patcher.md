@@ -74,7 +74,17 @@ Une copie est visée quand son exécutable est celui d’un bundle `app-<emprein
 
 Windows n’a pas encore de lancement jetable.
 
-Les [tests des lancements jetables](../../apps/patcher/test/macos/runs.test.ts) protègent ces garanties avec une liste de processus simulée et de vrais dossiers temporaires. Ils couvrent la lecture du `--user-data-dir` et le rattachement d’une copie à son lancement, le refus d’un lancement persistant et l’acceptation d’un lancement jetable à côté d’une copie ouverte, la conservation des profils utilisés ou récents, celle des processus d’assistance d’une copie démarrée pendant le lancement ou d’un run récent, l’absence de retrait de bundle dans ce cas, un `stop --run` qui n’envoie le signal qu’au processus du lancement, l’arrêt d’un run dont le démarrage n’est pas confirmé avec son dossier conservé, les identifiants invalides, le dossier absent ou lié, le marqueur absent ou étranger, et le `stop` sans option qui arrête toujours toutes les copies.
+Les [tests des lancements jetables](../../apps/patcher/test/macos/runs.test.ts) protègent ces garanties avec une liste de processus simulée et de vrais dossiers temporaires. Ils couvrent les cas suivants.
+
+- Lecture du `--user-data-dir` et rattachement d’une copie à son lancement.
+- Refus d’un lancement persistant et acceptation d’un lancement jetable à côté d’une copie ouverte.
+- Conservation des profils utilisés ou récents, et de tous les profils quand la ligne de commande d’une copie est illisible.
+- Conservation des processus d’assistance des copies en cours, d’une copie démarrée pendant le lancement et d’un run récent. Les processus orphelins reçoivent TERM, puis KILL s’ils survivent.
+- Absence de retrait de bundle à côté d’autres copies.
+- `stop --run` qui n’envoie le signal qu’au processus du lancement. Il refuse avec `The run is still running` et garde le dossier quand la copie survit à TERM.
+- Arrêt d’un run dont le démarrage n’est pas confirmé, avec son dossier et son journal du chargeur conservés.
+- Identifiants invalides, dossier absent ou lié, marqueur absent ou étranger.
+- `stop` sans option, qui arrête toujours toutes les copies.
 
 ### Nettoyage sur Mac
 

@@ -10,7 +10,10 @@ import type { Layout } from "../../src/layout.ts"
 interface FakeCopy {
   readonly id: number
   readonly exe: string
-  readonly args: string
+  /** Command line. Absent when the process left `ps` between both listings. */
+  readonly args?: string
+  /** Survives TERM. Only KILL ends it. */
+  readonly ignoresTerm?: boolean
 }
 
 /** A fake macOS session: real temporary folders, faked `ps`, `kill`, `lsof` and codesign. */
@@ -52,16 +55,20 @@ const listProcesses = (world: MacWorld, args: readonly string[], answered: numbe
     world.processes.push(arrival.process)
   }
   const column = args.at(-1) === "pid=,args=" ? "args" : "exe"
-  return handle(world.processes.map((p) => "  " + p.id + " " + p[column]).join("\n"), 0)
+  const lines = world.processes.flatMap((p) => {
+    const value = p[column]
+    return value === undefined ? [] : ["  " + p.id + " " + value]
+  })
+  return handle(lines.join("\n"), 0)
 }
 
-/** `kill -TERM|-KILL ids...` ends each listed process and fails if one was missing. */
-const killProcesses = (world: MacWorld, ids: readonly number[]) => {
+/** `kill -TERM|-KILL ids...` signals each listed process and fails if one was missing. */
+const killProcesses = (world: MacWorld, signal: string, ids: readonly number[]) => {
   let missing = false
   for (const id of ids) {
     const at = world.processes.findIndex((p) => p.id === id)
     if (at === -1) missing = true
-    else {
+    else if (signal === "-KILL" || world.processes[at]?.ignoresTerm !== true) {
       world.processes.splice(at, 1)
       world.killed.push(id)
     }
@@ -83,8 +90,9 @@ const fakeSpawner = (world: MacWorld) =>
         world.commands.push([command.command, ...args].join(" "))
         if (command.command === "/bin/ps")
           return Effect.succeed(listProcesses(world, args, listings++))
-        if (command.command === "/bin/kill" && ["-TERM", "-KILL"].includes(args[0] ?? ""))
-          return Effect.succeed(killProcesses(world, args.slice(1).map(Number)))
+        const [signal = "", ...ids] = args
+        if (command.command === "/bin/kill" && ["-TERM", "-KILL"].includes(signal))
+          return Effect.succeed(killProcesses(world, signal, ids.map(Number)))
         // lsof exits with 1 when no process holds a file in the folder.
         if (command.command === "/usr/sbin/lsof") return Effect.succeed(handle("", 1))
         return Effect.succeed(handle("", 127))
