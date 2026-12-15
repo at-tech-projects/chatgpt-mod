@@ -23,10 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      # Playwright Test runs under Bun (bun --bun). 1.4.5 is the version it was verified with.
+      # Playwright Test runs under Bun (bun --bun), the version of packageManager.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       # The macOS references are rendered with the reference headless shell of tools/visual. The
       # runner image ships a Google Chrome whose version changes with the image: it must not be
@@ -116,7 +116,7 @@ jobs:
           node-version: "24"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       # Playwright attaches to the copy over CDP: no browser to install.
       # Builds dist/, which the disposable copy loads, then runs the desktop project.
