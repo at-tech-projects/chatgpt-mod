@@ -50,6 +50,7 @@ const service = <A,>(value: A | undefined) => {
   return value
 }
 const texts = (target: string) => locateSurfaces(document, target).map((node) => node.textContent)
+const hidden = (target: string) => locateSurfaces(document, target).map((node) => node.hidden)
 
 test("anchors, panels and tabs mounted for a plugin are found by their target", async () => {
   startApp()
@@ -71,6 +72,32 @@ test("anchors, panels and tabs mounted for a plugin are found by their target", 
   }
   expect(locateSurfaces(document, "anchor:app.overlay")).toEqual([])
   expect(locateSurfaces(document, "panel:demo/notes")).toEqual([])
+})
+
+test("every open plugin tab is found, hidden ones included, and stays after unload", async () => {
+  const scope = startApp()
+  const core = await startCore([demo])
+  try {
+    await act(() => Effect.runPromise(service(tabs).open("demo", "board", { fullView: true })))
+    await act(() => Effect.runPromise(service(panels).open("demo", "notes", "tab")))
+    await waitFor(() => {
+      expect(texts("tab:demo/board")).toEqual(["Tableau"])
+      expect(texts("tab:demo/notes")).toEqual(["Brouillon"])
+    })
+    expect(texts("panel:demo/notes")).toEqual([])
+    act(() => {
+      scope.setVisible(false)
+    })
+    await waitFor(() => {
+      expect(hidden("tab:demo/board")).toEqual([true])
+      expect(hidden("tab:demo/notes")).toEqual([true])
+    })
+  } finally {
+    await core.close()
+  }
+  // Codex keeps plugin tabs open (docs/adr/0023): their content says the plugin is gone.
+  await act(() => Effect.runPromise(Effect.sleep("150 millis")))
+  expect(texts("tab:demo/board")).toEqual(["Contenu indisponible : demo/board n'est pas actif."])
 })
 
 test.each([
