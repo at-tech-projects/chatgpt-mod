@@ -7,7 +7,7 @@
  * - "tab:<plugin id>/<tab id>",
  * - "section:<plugin id>" (the plugin's page of the Mods settings).
  */
-export const SURFACE_KINDS = ["anchor", "panel", "tab", "section"] as const
+const SURFACE_KINDS = ["anchor", "panel", "tab", "section"] as const
 
 export type SurfaceKind = (typeof SURFACE_KINDS)[number]
 
@@ -35,6 +35,3 @@ export const parseSurfaceTarget = (value: string): ParsedSurfaceTarget | undefin
   const id = value.slice(separator + 1)
   return isKind(kind) && validId(kind, id) ? { kind, id } : undefined
 }
-
-/** Builds a target, for example surfaceTarget("panel", "notes/editor"). */
-export const surfaceTarget = (kind: SurfaceKind, id: string): SurfaceTarget => `${kind}:${id}`

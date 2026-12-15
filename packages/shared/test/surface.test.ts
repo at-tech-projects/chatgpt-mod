@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test"
 
-import {
-  type ParsedSurfaceTarget,
-  parseSurfaceTarget,
-  SURFACE_KINDS,
-  surfaceTarget,
-} from "@chatgpt-mod/shared"
+import { type ParsedSurfaceTarget, parseSurfaceTarget } from "@chatgpt-mod/shared"
 
 test.each<[string, ParsedSurfaceTarget]>([
   ["anchor:new-chat.setup", { kind: "anchor", id: "new-chat.setup" }],
@@ -14,6 +9,7 @@ test.each<[string, ParsedSurfaceTarget]>([
   ["section:notes", { kind: "section", id: "notes" }],
 ])("%s names one kind of surface and its id", (value, parsed) => {
   expect(parseSurfaceTarget(value)).toEqual(parsed)
+  expect(`${parsed.kind}:${parsed.id}`).toBe(value)
 })
 
 test.each([
@@ -29,13 +25,4 @@ test.each([
   ["kind in another case", "Anchor:app.overlay"],
 ])("a target with %s is refused", (_, value) => {
   expect(parseSurfaceTarget(value)).toBeUndefined()
-})
-
-test("a built target parses back to its kind and id", () => {
-  const ids = { anchor: "app.overlay", panel: "notes/editor", tab: "board/list", section: "notes" }
-  for (const kind of SURFACE_KINDS) {
-    const target = surfaceTarget(kind, ids[kind])
-    expect(target).toBe(`${kind}:${ids[kind]}`)
-    expect(parseSurfaceTarget(target)).toEqual({ kind, id: ids[kind] })
-  }
 })
