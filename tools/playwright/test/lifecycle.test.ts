@@ -3,8 +3,9 @@ import { describe, expect, test } from "bun:test"
 import { BunServices } from "@effect/platform-bun"
 import { Effect, FileSystem, Layer } from "effect"
 
+import { desktopLifecycle } from "../src/desktop.ts"
 import { type LaunchOutput, Patcher, runCommand } from "../src/patcher.ts"
-import { openDesktop } from "../src/run.ts"
+import { type DesktopSession, openDesktop } from "../src/run.ts"
 
 const RUN = "chatgpt-mod-automation-test"
 
@@ -195,6 +196,65 @@ describe("desktop release", () => {
       expect(failure).toBe("seed files must be plain names: ../config.toml")
       expect(events).toEqual([])
       expect(seedFolders()).toBe(before)
+    }))
+})
+
+describe("end of a test file", () => {
+  test("during the start, interrupts it and stops the run once the patcher reports it", () =>
+    withTemp(async (dir) => {
+      const events: Array<string> = []
+      const lifecycle = desktopLifecycle<DesktopSession>()
+      const started = Date.now()
+      const start = outcome(
+        lifecycle.start((signal) =>
+          openDesktop(
+            {},
+            {
+              signal,
+              // Never attaches: a start left running would poll the launch log for 5 s.
+              patcher: fakePatcher(events, { dir, launchDelay: 300, announce: false }),
+              outputs: dir + "/outputs",
+            },
+          ),
+        ),
+      )
+      await Bun.sleep(50)
+      await lifecycle.finish()
+      expect(events).toEqual(["launch", "stop " + RUN])
+      expect(await start).toBe("failed")
+      expect(Date.now() - started).toBeLessThan(2500)
+    }))
+
+  test("after a start, stops its run", async () => {
+    // The fake patcher cannot give a started session: nothing answers on its debug port.
+    const events: Array<string> = []
+    const lifecycle = desktopLifecycle()
+    const session = {
+      stop: () => {
+        events.push("stop")
+        return Promise.resolve()
+      },
+    }
+    await lifecycle.start(() => Promise.resolve(session))
+    await lifecycle.finish()
+    expect(events).toEqual(["stop"])
+  })
+
+  test("after a failed start or without a start, stops nothing more", () =>
+    withTemp(async (dir) => {
+      await desktopLifecycle().finish()
+      const events: Array<string> = []
+      const lifecycle = desktopLifecycle<DesktopSession>()
+      const start = lifecycle.start((signal) =>
+        openDesktop(
+          {},
+          { signal, patcher: fakePatcher(events, { dir }), outputs: dir + "/outputs" },
+        ),
+      )
+      expect(await outcome(start)).toBe("failed")
+      expect(events).toEqual(["launch", "stop " + RUN])
+      await lifecycle.finish()
+      expect(events).toEqual(["launch", "stop " + RUN])
     }))
 })
 
