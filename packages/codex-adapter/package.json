@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./onboarding": "./src/onboarding.ts"
   },
   "dependencies": {
     "@chatgpt-mod/sdk": "workspace:*",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@chatgpt-mod/runtime": "workspace:*",
+    "@chatgpt-mod/scripted-model": "workspace:*",
     "@happy-dom/global-registrator": "21.0.4",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

@@ -2,7 +2,11 @@ import { HOST_GLOBAL, HostBoot, PROTOCOL_VERSION, type SharedModule } from "@cha
 import { makeHost, type Plugin, type PluginStatus } from "@chatgpt-mod/runtime"
 import { Effect, Exit, Schema, Scope } from "effect"
 
-/** Shape of globalThis.__chatgptMod in app pages (also handy from the DevTools console). */
+/**
+ * Shape of globalThis.__chatgptMod in app pages (also handy from the DevTools console and for
+ * tests that drive the real copy over CDP). Members are only added: a page served by an older
+ * host simply lacks the new ones, which is why adding one keeps PROTOCOL_VERSION.
+ */
 export interface HostApi {
   readonly protocol: number
   readonly modules: Readonly<Record<SharedModule, unknown>>
@@ -14,6 +18,12 @@ export interface HostApi {
   readonly diagnostics: () => unknown
   /** Runs an on-demand check of the core ("conformance", "fidelity"; docs/specs/fidelity.md). */
   readonly probe: (name: string) => Promise<unknown>
+  /**
+   * Elements mounted for plugins that match a surface target ("anchor:<id>",
+   * "panel:<plugin>/<panel>", "tab:<plugin>/<tab>", "section:<plugin>"), in document order.
+   * Never a native element of Codex; an invalid target or nothing mounted gives [].
+   */
+  readonly locate: (target: string) => ReadonlyArray<HTMLElement>
   readonly dispose: () => void
 }
 
@@ -24,6 +34,7 @@ export interface HostCore {
   ) => ReadonlyArray<{ readonly plugin: Plugin; readonly config: unknown }>
   readonly diagnose: (appVersion: string) => unknown
   readonly probe: (name: string) => Promise<unknown>
+  readonly locate: (target: string) => ReadonlyArray<HTMLElement>
 }
 
 const isHostApi = (value: unknown): value is HostApi =>
@@ -65,6 +76,7 @@ export const createHostApi = (
     status: () => Effect.runSync(host.status),
     diagnostics: () => core.diagnose(boot.appVersion),
     probe: (name) => core.probe(name),
+    locate: (target) => core.locate(target),
     dispose: () => {
       Effect.runFork(Scope.close(scope, Exit.void))
     },

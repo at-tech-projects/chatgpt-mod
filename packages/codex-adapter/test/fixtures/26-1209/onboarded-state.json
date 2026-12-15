@@ -1,0 +1,27 @@
+{
+  "electron-persisted-atom-state": {
+    "electron:onboarding-projectless-completed": true,
+    "last_completed_onboarding": 1797277766
+  },
+  "electron-owner-atoms:signed-out": {
+    "electron:conversational-onboarding-workflow": {
+      "declinedTasks": [],
+      "phase": "role",
+      "selectedRole": null,
+      "selectedTask": null,
+      "permissionStatus": "not-requested"
+    },
+    "electron:onboarding-hide-first-new-thread-promos": true,
+    "electron:onboarding-primary-runtime-install-ready": true,
+    "electron:onboarding-welcome-v2-role-state": {
+      "completedConversationalOnboarding": true,
+      "completedConversationalOnboardingTaskId": null,
+      "completedConversationalOnboardingTaskSnapshot": null,
+      "conversationalOnboardingSkipped": true,
+      "onboardingCreditRewardWarningShown": false,
+      "roles": ["engineering"],
+      "personalizedSuggestionsEnabled": true,
+      "workMode": "coding"
+    }
+  }
+}

@@ -8,7 +8,7 @@ La commande d’autorisation du patcher et le dialogue natif du loader examinent
 
 ## Décision
 
-`@chatgpt-mod/shared` regroupe des règles pures identiques dans plusieurs workspaces du cœur. Ce workspace privé ne déclare aucune dépendance et ne lit ni le disque ni le DOM. Chaque règle porte le nom de la capacité concernée. Le patcher et le loader l’utilisent pour les métadonnées Git. Le [SDK et l’adaptateur](0035-regles-de-comportement-partagees.md) l’utilisent pour Nouveau chat et la preuve de création d’un agent.
+`@chatgpt-mod/shared` regroupe des règles pures identiques dans plusieurs workspaces du cœur. Ce workspace privé ne déclare aucune dépendance et ne lit ni le disque ni le DOM. Chaque règle porte le nom de la capacité concernée. Le patcher et le loader l’utilisent pour les métadonnées Git. Le [SDK et l’adaptateur](0035-regles-de-comportement-partagees.md) l’utilisent pour Nouveau chat et la preuve de création d’un agent. Ils partagent aussi avec le harnais Playwright la grammaire des cibles de surface ([ADR 0042](0042-tests-sur-la-copie-reelle.md)).
 
 Le module de [métadonnées Git](../../packages/shared/src/repository-metadata.ts) désigne les dossiers attendus, les entrées interdites et les configurations refusées. La CLI garde l’inspection de HEAD sans exécuter Git. Le loader garde la confirmation native, le contrôle d’identité et la vérification du commit après accord, conformément à [l’ADR 0030](0030-acces-depot.md).
 

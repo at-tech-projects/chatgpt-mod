@@ -9,6 +9,7 @@ import { sharedModules } from "../src/renderer/modules.ts"
 class Clock extends Context.Service<Clock, { readonly version: string }>()("test/Clock") {}
 
 const events: Array<string> = []
+const located: Array<string> = []
 
 const fakeCore: HostCore = {
   plugins: ({ appVersion }) => [
@@ -23,6 +24,10 @@ const fakeCore: HostCore = {
   ],
   diagnose: (appVersion) => ({ appVersion }),
   probe: (name) => Promise.resolve({ probe: name }),
+  locate: (target) => {
+    located.push(target)
+    return []
+  },
 }
 
 const counter = (version: string) =>
@@ -62,6 +67,15 @@ test("an invalid boot payload is ignored and logged", () => {
   const api = createHostApi(sharedModules, fakeCore)
   api.configure({ protocol: "one" })
   expect(api.status()).toEqual([])
+})
+
+test("the host resolves surface targets through the core, before and after boot", () => {
+  located.length = 0
+  const api = createHostApi(sharedModules, fakeCore)
+  expect(api.locate("anchor:new-chat.setup")).toEqual([])
+  api.configure(boot)
+  expect(api.locate("panel:notes/editor")).toEqual([])
+  expect(located).toEqual(["anchor:new-chat.setup", "panel:notes/editor"])
 })
 
 test("installing the host again disposes the previous one", async () => {

@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from "effect"
+import { Config, Effect, FileSystem, Option, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -6,6 +6,74 @@ import { Layout } from "../../layout.ts"
 import { MacCopyError } from "./layout.ts"
 
 export const automationMarker = "/.chatgpt-mod-automation"
+
+/** Loader log of a disposable run, at the top of its folder next to the marker. */
+export const automationLoaderLog = "loader.log"
+
+/** Basename of a disposable profile folder, also the run id printed by launch. */
+export const runPattern = /^chatgpt-mod-automation-[A-Za-z0-9_-]+$/u
+
+/** Basename of a disposable profile folder from older launches, directly under the mod root. */
+export const legacyRunPattern = /^automation-[A-Za-z0-9_-]+$/u
+
+/** Run id of a disposable Chromium profile, `<temp>/<run>/home/profile`. */
+export const runOfProfile = (profileDir: string) => profileDir.split("/").at(-3)
+
+/**
+ * A launch that is still preparing has a marked folder and no process yet. Another
+ * disposable launch leaves such recent runs alone, their folder as well as their helpers.
+ */
+const recentRun = 10 * 60 * 1000
+
+/** Whether a date is less than `recentRun` old. No date counts as recent. */
+export const isRecent = (date: Date | undefined, now: number) =>
+  date === undefined || now - date.getTime() < recentRun
+
+/** Whether the marker of this run folder is less than `recentRun` old. No date counts as recent. */
+export const markedRecently = (dir: string, now: number) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    return isRecent(Option.getOrUndefined((yield* fs.stat(dir + automationMarker)).mtime), now)
+  })
+
+/** Canonical folder where automationRoot creates disposable profiles. */
+export const automationTemp = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.realPath(yield* Config.String("TMPDIR").pipe(Config.withDefault("/tmp")))
+})
+
+const profileFlag = " --user-data-dir="
+
+/**
+ * Whether a `ps` command line passes `--user-data-dir=<dir>/home/profile` as a whole argument.
+ * Arguments are joined by spaces, so the value must end the line or be followed by a space.
+ */
+export const usesProfile = (args: string, dir: string) => {
+  const needle = profileFlag + dir + "/home/profile"
+  for (let at = args.indexOf(needle); at !== -1; at = args.indexOf(needle, at + 1)) {
+    const next = args[at + needle.length]
+    if (next === undefined || next === " ") return true
+  }
+  return false
+}
+
+/**
+ * The run that owns a copy's command line: its only `--user-data-dir` argument names
+ * `<temp>/<run>/home/profile`. Any other shape, including several such arguments, owns no run.
+ */
+export const automationRun = (temp: string, args: string) => {
+  const first = args.indexOf(profileFlag)
+  if (first === -1 || args.includes(profileFlag, first + 1)) return
+  const prefix = profileFlag + temp + "/"
+  if (!args.startsWith(prefix, first)) return
+  const rest = args.slice(first + prefix.length)
+  const end = rest.indexOf("/")
+  if (end === -1) return
+  const run = rest.slice(0, end)
+  if (!runPattern.test(run) || !usesProfile(args, temp + "/" + run)) return
+  return run
+}
+
 export const automationRoot = (root: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem

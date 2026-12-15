@@ -2,6 +2,7 @@ import { Console, Effect, Option } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { addCommand } from "../../registry/index.ts"
+import { runOfProfile } from "./automation.ts"
 import {
   installMac,
   macStatus,
@@ -9,10 +10,17 @@ import {
   requireDisabledUpdater,
   verifyInstalledMac,
 } from "./copy.ts"
-import { stopHelpers } from "./helpers.ts"
 import { MacCopyError } from "./layout.ts"
-import { requireStopped, runningMac, setupDevKeychain, startMac, stopMac } from "./processes.ts"
-import { pruneMacAutomation, pruneMacBundles, pruneMacReport } from "./prune.ts"
+import { requireStopped, setupDevKeychain } from "./processes.ts"
+import { pruneMacReport } from "./prune.ts"
+import {
+  launchMac,
+  prepareLaunch,
+  retireAfterLaunch,
+  runningMacRuns,
+  stopEveryCopy,
+  stopMacRun,
+} from "./runs.ts"
 import { detectMac } from "./source.ts"
 
 const print = (value: unknown) => Console.log(JSON.stringify(value, null, 2))
@@ -65,29 +73,37 @@ const launch = Command.make(
           message:
             "This experimental macOS copy still uses the Codex Storage Key identity. Use launch --dev --automation or launch --dev with a private keychain.",
         })
-      yield* requireStopped
-      // A helper left by an earlier copy could still hold the debug port.
-      yield* stopHelpers
+      const { shared } = yield* prepareLaunch(automation)
       const plan = yield* prepareMac
       yield* requireDisabledUpdater(plan)
       yield* verifyInstalledMac(plan)
-      if (automation) yield* pruneMacAutomation(true)
-      const started = yield* startMac({
-        bundle: plan.bundle,
-        official: plan.source.location,
-        examples,
-        dev,
-        port,
-        automation,
-        ...(seedDir !== undefined && { seed: seedDir }),
-      })
-      const retired =
-        started.injected > 0
-          ? yield* pruneMacBundles(plan.bundle, true).pipe(
-              Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as([]))),
-            )
-          : []
-      yield* print({ ...started, retired })
+      // Retirement and the result stay supervised, so an interrupted disposable launch that
+      // printed no result stops its run.
+      yield* launchMac(
+        {
+          bundle: plan.bundle,
+          official: plan.source.location,
+          examples,
+          dev,
+          port,
+          automation,
+          ...(seedDir !== undefined && { seed: seedDir }),
+        },
+        (started) =>
+          Effect.gen(function* () {
+            const retired =
+              started.injected > 0
+                ? yield* retireAfterLaunch(plan.bundle, started.pid, shared).pipe(
+                    Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as([]))),
+                  )
+                : []
+            yield* print({
+              ...started,
+              ...(automation && { run: runOfProfile(started.profileDir) }),
+              retired,
+            })
+          }),
+      )
     }),
 )
 
@@ -97,7 +113,8 @@ export const macCli = Command.make("codex-mod").pipe(
     Command.make("detect", {}, () => detectMac.pipe(Effect.flatMap(print))),
     Command.make("status", {}, () =>
       Effect.gen(function* () {
-        yield* print({ ...(yield* macStatus), running: yield* runningMac })
+        const running = (yield* runningMacRuns).map(({ args: _args, ...copy }) => copy)
+        yield* print({ ...(yield* macStatus), running })
       }),
     ),
     Command.make("install", {}, () => installMac.pipe(Effect.flatMap(print))),
@@ -109,12 +126,19 @@ export const macCli = Command.make("codex-mod").pipe(
     ).pipe(Command.withDescription("Create or verify the development keychain via macOS")),
     addCommand,
     launch,
-    Command.make("stop", {}, () =>
-      Effect.gen(function* () {
-        const result = yield* stopMac
-        const helpers = yield* stopHelpers
-        yield* print({ ...result, helpers, automation: yield* pruneMacAutomation(true) })
-      }),
+    Command.make(
+      "stop",
+      {
+        run: Flag.String("run").pipe(
+          Flag.withDescription("Stop only this disposable run and remove its profile"),
+          Flag.optional,
+        ),
+      },
+      ({ run }) =>
+        Effect.gen(function* () {
+          if (Option.isSome(run)) return yield* print(yield* stopMacRun(run.value))
+          yield* print(yield* stopEveryCopy)
+        }),
     ),
     Command.make("prune", { yes: Flag.Boolean("yes").pipe(Flag.withDefault(false)) }, ({ yes }) =>
       Effect.gen(function* () {
@@ -125,7 +149,7 @@ export const macCli = Command.make("codex-mod").pipe(
       }),
     ).pipe(
       Command.withDescription(
-        "List retired bundles and disposable profiles. --yes removes only the disposable profiles. Retired bundles stay until launch confirms a verified start.",
+        "List retired bundles, disposable profiles and old launch logs. --yes removes the disposable profiles and old logs. Retired bundles stay until launch confirms a verified start.",
       ),
     ),
   ]),

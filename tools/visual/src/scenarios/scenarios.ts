@@ -13,7 +13,14 @@ export type Scenario = {
   readonly theme: (typeof themes)[number]
 } & (
   | { readonly tab: string; readonly action?: string; readonly plugin?: never }
-  | { readonly plugin: { readonly name: string; readonly entry: string } }
+  | {
+      readonly plugin: {
+        readonly name: string
+        readonly entry: string
+        /** Folder of the plugin under `plugins/` or `plugins/examples/`. */
+        readonly folder: string
+      }
+    }
 )
 
 /** Every gallery tab in both themes, plus the open states of the floating layers. */
@@ -52,7 +59,7 @@ const patterns = [
 const legacyPath = (file: string) => file.replace(/([/\\]test)[/\\]visual([/\\][^/\\]+)$/u, "$1$2")
 
 /** Only repository test entries, never the plugins installed on the user's machine. */
-export const selectScenarios = (repo: string, only: string | undefined) =>
+export const selectScenarios = (repo: string, only?: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
     const fs = yield* FileSystem.FileSystem
@@ -88,7 +95,7 @@ export const selectScenarios = (repo: string, only: string | undefined) =>
         return yield* new VisualRegression({ message: `duplicate visual scenario: ${name}` })
       }
       names.add(name.toLowerCase())
-      const plugin = { name, entry }
+      const plugin = { name, entry, folder }
       for (const theme of themes) scenarios.push({ name: `${name}-${theme}`, theme, plugin })
     }
     if (only === undefined) return scenarios

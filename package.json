@@ -36,6 +36,10 @@
     "test:live": "CHATGPT_MOD_LIVE=1 bun test apps/patcher/test/windows/live.test.ts apps/patcher/test/macos/live.test.ts",
     "test:session-live": "CHATGPT_MOD_SESSION_LIVE=1 bun test packages/codex-adapter/test/sessions/live/session-live.test.ts packages/codex-adapter/test/sessions/live/places-live.test.ts packages/codex-adapter/test/sessions/live/coordination-live.test.ts packages/codex-adapter/test/sessions/live/proxy-live.test.ts",
     "test:e2e": "bun test packages/sdk/test/codex-simulator.test.ts ./plugins/orchestrator/test/e2e/",
+    "test:components": "bunx --bun playwright test --pass-with-no-tests --project=components",
+    "test:desktop": "bun run build && bunx --bun playwright test --pass-with-no-tests --project=desktop",
+    "test:ui": "bun run build && bunx --bun playwright test --ui",
+    "playwright:update": "bun run build && bunx --bun playwright test --pass-with-no-tests --update-snapshots",
     "test:session-store": "bun test apps/patcher/test/windows/live.test.ts",
     "test:visual": "bun run tools/visual/src/main.ts check",
     "visual:update": "bun run tools/visual/src/main.ts update",
@@ -46,8 +50,10 @@
     "hooks:install": "lefthook install"
   },
   "devDependencies": {
+    "@chatgpt-mod/playwright": "workspace:*",
     "@effect/language-service": "0.87.5",
     "@effect/tsgo": "0.56.0",
+    "@playwright/test": "1.66.0",
     "@types/bun": "1.4.4",
     "knip": "6.43.0",
     "lefthook": "2.2.2",

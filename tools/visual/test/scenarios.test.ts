@@ -26,13 +26,13 @@ test("discovers both layouts for official and example plugins in the original sc
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const entries = [
-        ["plugin-alpha-a", "plugins/alpha/test/visual/a.visual.ts"],
-        ["plugin-alpha-z", "plugins/alpha/test/z.visual.ts"],
-        ["plugin-demo-a", "plugins/examples/demo/test/a.visual.ts"],
-        ["plugin-demo-z", "plugins/examples/demo/test/visual/z.visual.ts"],
+        ["plugin-alpha-a", "alpha", "plugins/alpha/test/visual/a.visual.ts"],
+        ["plugin-alpha-z", "alpha", "plugins/alpha/test/z.visual.ts"],
+        ["plugin-demo-a", "demo", "plugins/examples/demo/test/a.visual.ts"],
+        ["plugin-demo-z", "demo", "plugins/examples/demo/test/visual/z.visual.ts"],
       ] as const
       const repo = yield* repository([
-        ...entries.map(([, entry]) => entry).toReversed(),
+        ...entries.map(([, , entry]) => entry).toReversed(),
         "plugins/alpha/test/visual/deeper/ignored.visual.ts",
         "plugins/examples/demo/test/other/ignored.visual.ts",
         "plugins/alpha/test/visual/ignored.ts",
@@ -41,11 +41,11 @@ test("discovers both layouts for official and example plugins in the original sc
 
       const selected = yield* selectScenarios(repo, "plugin-")
       expect(selected).toEqual(
-        entries.flatMap(([name, entry]) =>
+        entries.flatMap(([name, folder, entry]) =>
           (["dark", "light"] as const).map((theme) => ({
             name: `${name}-${theme}`,
             theme,
-            plugin: { name, entry: path.join(repo, entry) },
+            plugin: { name, entry: path.join(repo, entry), folder },
           })),
         ),
       )

@@ -1,0 +1,110 @@
+/** A tool call emitted by the model. `arguments` is serialized to JSON unless it is a string. */
+interface ToolCall {
+  readonly name: string
+  readonly namespace?: string
+  readonly arguments: unknown
+  /** Base of the `resp_`, `fc_` and `call_` ids. Random by default. */
+  readonly id?: string
+}
+
+/** The reply the script chooses for a request. Built with `reply`. */
+export type ModelReply =
+  | { readonly _tag: "Text"; readonly text: string }
+  | { readonly _tag: "Tool"; readonly call: ToolCall }
+  | { readonly _tag: "Hold" }
+  | {
+      readonly _tag: "Reject"
+      readonly status: number
+      readonly message: string
+      readonly type: string
+    }
+  | { readonly _tag: "Delay"; readonly ms: number; readonly reply: ModelReply }
+
+/**
+ * Reply constructors. `text` ends the turn with a message, `tool` with a function call. `hold`
+ * opens a stream that stays open until the server closes, which then resets its connection.
+ * `reject` returns a JSON error shaped like the OpenAI API. `delay` waits before it sends another
+ * reply.
+ */
+export const reply = {
+  text: (text: string): ModelReply => ({ _tag: "Text", text }),
+  tool: (call: ToolCall): ModelReply => ({ _tag: "Tool", call }),
+  hold: (): ModelReply => ({ _tag: "Hold" }),
+  reject: (
+    status: number,
+    message: string,
+    type = status >= 500 ? "server_error" : "invalid_request_error",
+  ): ModelReply => ({ _tag: "Reject", status, message, type }),
+  delay: (ms: number, next: ModelReply): ModelReply => ({ _tag: "Delay", ms, reply: next }),
+}
+
+const headers = { "Content-Type": "text/event-stream" }
+const usage = { input_tokens: 10, output_tokens: 2, total_tokens: 12 }
+
+const complete = (id: string, item: object) => {
+  const frames = [
+    { type: "response.created", response: { id } },
+    { type: "response.output_item.done", output_index: 0, item },
+    { type: "response.completed", response: { id, status: "completed", output: [item], usage } },
+  ]
+  return new Response(
+    frames.map((frame) => `event: ${frame.type}\ndata: ${JSON.stringify(frame)}\n\n`).join(""),
+    { headers },
+  )
+}
+
+const say = (text: string) => {
+  const id = crypto.randomUUID()
+  return complete(`resp_${id}`, {
+    type: "message",
+    id: `msg_${id}`,
+    role: "assistant",
+    content: [{ type: "output_text", text }],
+  })
+}
+
+const call = ({ name, namespace, arguments: args, id = crypto.randomUUID() }: ToolCall) =>
+  complete(`resp_${id}`, {
+    type: "function_call",
+    id: `fc_${id}`,
+    ...(namespace === undefined ? {} : { namespace }),
+    name,
+    call_id: `call_${id}`,
+    arguments: typeof args === "string" ? args : JSON.stringify(args),
+  })
+
+/** JSON error body shaped like the OpenAI API. */
+export const errorResponse = (status: number, message: string, type: string) =>
+  new Response(JSON.stringify({ error: { message, type } }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  })
+
+// Keep the model step active: a comment frame, then nothing. Stopping the server resets the
+// connection, so the client sees a network error.
+const hold = () =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(": waiting\n\n"))
+      },
+    }),
+    { headers },
+  )
+
+/** Turns a scripted reply into the HTTP response sent to the client. */
+export const render = async (chosen: ModelReply): Promise<Response> => {
+  switch (chosen._tag) {
+    case "Text":
+      return say(chosen.text)
+    case "Tool":
+      return call(chosen.call)
+    case "Hold":
+      return hold()
+    case "Reject":
+      return errorResponse(chosen.status, chosen.message, chosen.type)
+    case "Delay":
+      await Bun.sleep(chosen.ms)
+      return render(chosen.reply)
+  }
+}

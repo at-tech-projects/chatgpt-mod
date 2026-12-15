@@ -11,6 +11,7 @@ import {
   type BuildProfile,
   selectProfile,
 } from "../profiles.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import { addStyle, type DomWatcher } from "./dom.ts"
 
 /**
@@ -21,12 +22,13 @@ const FRAMED = new Set(["settings.section"])
 
 // An empty React root must not create even a flex gap in the native footer.
 const ABOVE = "composer.above"
+const ABOVE_HOST = `[${SURFACE_ATTRIBUTES.anchor}="${ABOVE}"]`
 const ABOVE_STYLE = `
-[data-chatgpt-mod-anchor="${ABOVE}"] { display:contents }
-[data-chatgpt-mod-anchor="${ABOVE}"] > div {
+${ABOVE_HOST} { display:contents }
+${ABOVE_HOST} > div {
   display:block; box-sizing:border-box; width:100%; min-width:0; pointer-events:auto;
 }
-[data-chatgpt-mod-anchor="${ABOVE}"] > div:empty { display:none }`
+${ABOVE_HOST} > div:empty { display:none }`
 
 interface Mount {
   readonly component: ComponentType<AnchorProps>
@@ -54,7 +56,7 @@ const placeHost = (host: HTMLElement, target: AnchorTarget) => {
 /** The page titles the open plugin: the section only names it for assistive technologies. */
 const frame = (doc: Document, owner: Owner) => {
   const section = doc.createElement("section")
-  section.dataset["chatgptModSection"] = owner.id
+  section.setAttribute(SURFACE_ATTRIBUTES.section, owner.id)
   section.setAttribute("aria-label", owner.name)
   return section
 }
@@ -122,7 +124,7 @@ const sync = (
   for (const target of targets) {
     const host = state.hosts.get(target.key) ?? doc.createElement("div")
     if (!state.hosts.has(target.key)) {
-      host.dataset["chatgptModAnchor"] = anchorId
+      host.setAttribute(SURFACE_ATTRIBUTES.anchor, anchorId)
       host.setAttribute("style", profile.hostStyles[anchorId] ?? "")
       state.hosts.set(target.key, host)
     }

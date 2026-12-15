@@ -16,6 +16,7 @@ import {
   type Tabs,
   writable,
 } from "../../index.ts"
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 
 export const fakeConversation = () =>
   writable<ConversationSnapshot>({ chatId: null, running: false, lastTurn: null, items: [] })
@@ -40,16 +41,17 @@ export const fakeAppServer = (
   interceptRequests: () => Effect.succeed({ _tag: "Supported" } as const),
 })
 
-/** What panels need from the tabs double: opening the "tab" placement, closing on unregister. */
+/** What panels need from the tabs double: opening the "tab" placement, updating open tabs. */
 interface PanelTabs {
   readonly service: Tabs["Service"]
-  readonly forget: (key: string) => void
+  /** Shows the registered content of the open tab `key` again, or the notice after unregister. */
+  readonly refresh: (key: string) => void
 }
 
 /** Renders a panel into a new element of `root`; returns what removes it. */
 const showPanel = (root: HTMLElement, key: string, panel: RegisteredPanel) => {
   const element = document.createElement("aside")
-  element.dataset["panel"] = key
+  element.setAttribute(SURFACE_ATTRIBUTES.panel, key)
   root.append(element)
   const reactRoot = createRoot(element)
   reactRoot.render(createElement(panel.component, {}))
@@ -60,8 +62,9 @@ const showPanel = (root: HTMLElement, key: string, panel: RegisteredPanel) => {
 }
 
 /**
- * Panels rendered into elements of `root` (data-panel="<plugin>/<panel>"); the "tab" placement
- * goes to the tabs double. `registry` is shared with it.
+ * Panels rendered into elements of `root` (SURFACE_ATTRIBUTES.panel = "<plugin>/<panel>"); the
+ * "tab" placement goes to the tabs double. `registry` is shared with it. Unregistering closes the
+ * side panel and leaves an open tab in place, as Codex does (docs/adr/0023).
  */
 export const elementPanels = (
   root: HTMLElement,
@@ -81,13 +84,14 @@ export const elementPanels = (
         Effect.sync(() => {
           const key = `${panel.owner.id}/${panel.id}`
           registry.set(key, panel)
+          tabs.refresh(key)
           return key
         }),
         (key) =>
           Effect.sync(() => {
             registry.delete(key)
             close(key)
-            tabs.forget(key)
+            tabs.refresh(key)
           }),
       ).pipe(Effect.asVoid),
     open: (plugin, id, placement) => {

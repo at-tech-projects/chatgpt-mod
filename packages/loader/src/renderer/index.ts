@@ -1,4 +1,4 @@
-import { diagnoseAnchors, makeCodexAdapter } from "@chatgpt-mod/codex-adapter"
+import { diagnoseAnchors, locateSurfaces, makeCodexAdapter } from "@chatgpt-mod/codex-adapter"
 import { Anchors } from "@chatgpt-mod/sdk"
 
 import { readBridge, windowPanelOf } from "./bridge.ts"
@@ -41,4 +41,5 @@ installHost(sharedModules, {
     ...reported,
   }),
   probe: (name) => probes.get(name)?.() ?? Promise.reject(new Error(`unknown probe ${name}`)),
+  locate: (target) => locateSurfaces(document, target),
 })

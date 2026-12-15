@@ -1,6 +1,12 @@
-import { dirname, join } from "node:path"
+import { dirname, isAbsolute, join } from "node:path"
 
-import { CONFIG_ENV, EXAMPLES_ENV, PLUGINS_ENV, RENDERER_HOST_FILE } from "@chatgpt-mod/protocol"
+import {
+  CONFIG_ENV,
+  EXAMPLES_ENV,
+  LOADER_LOG_ENV,
+  PLUGINS_ENV,
+  RENDERER_HOST_FILE,
+} from "@chatgpt-mod/protocol"
 import { Config, Effect } from "effect"
 
 // Compiled from workspaces, including for previously installed v1 manifests.
@@ -36,4 +42,15 @@ export const resolveSettings = (loaderFile: string, appData: string, appVersion:
       pluginsDir,
       configFile,
     } satisfies LoaderSettings
+  }).pipe(Effect.orDie)
+
+/**
+ * File that receives the main-process log. The patcher names one file per launch with
+ * LOADER_LOG_ENV. Without it, or with a value that is not an absolute path, the log stays in
+ * loader.log next to the loader, shared by every copy that runs this loader.
+ */
+export const resolveLogFile = (loaderFile: string) =>
+  Effect.gen(function* () {
+    const named = yield* Config.String(LOADER_LOG_ENV).pipe(Config.withDefault(""))
+    return isAbsolute(named) ? named : join(dirname(loaderFile), "loader.log")
   }).pipe(Effect.orDie)

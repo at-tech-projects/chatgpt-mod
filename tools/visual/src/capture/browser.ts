@@ -7,12 +7,20 @@ class BrowserError extends Schema.TaggedError<BrowserError, { readonly brand: un
   { message: Schema.String },
 ) {}
 
+/**
+ * The reference Chromium of the visual suites on Apple Silicon, as installed by
+ * `@puppeteer/browsers install <referenceBrowser> --path tools/visual/.output/browser`.
+ */
+export const referenceBrowser = "chrome-headless-shell@159.0.8154.59"
+
 /** Prefer the reference Chromium build on Apple Silicon. CHATGPT_MOD_BROWSER wins everywhere. */
 const candidates = (localAppData: string) => [
   ...(navigator.platform === "MacIntel"
     ? [
         import.meta.dir +
-          "/../../.output/browser/chrome-headless-shell/mac_arm-159.0.8154.59/chrome-headless-shell-mac-arm64/chrome-headless-shell",
+          "/../../.output/browser/chrome-headless-shell/mac_arm-" +
+          referenceBrowser.split("@")[1] +
+          "/chrome-headless-shell-mac-arm64/chrome-headless-shell",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
@@ -25,18 +33,27 @@ const candidates = (localAppData: string) => [
   `${localAppData}/Google/Chrome/Application/chrome.exe`,
 ]
 
-export const findBrowser = Effect.gen(function* () {
+/** The Chromium the visual suites use, or None when only a downloaded one would do. */
+export const chooseBrowser = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const configured = yield* Config.option(Config.String("CHATGPT_MOD_BROWSER"))
-  if (Option.isSome(configured)) return configured.value
+  if (Option.isSome(configured) && configured.value !== "") return configured
   const localAppData = yield* Config.String("LOCALAPPDATA").pipe(Config.withDefault(""))
   for (const candidate of candidates(localAppData)) {
-    if (yield* fs.exists(candidate)) return candidate
+    if (yield* fs.exists(candidate)) return Option.some(candidate)
   }
-  return yield* new BrowserError({
-    message: "no Edge or Chrome found: set CHATGPT_MOD_BROWSER to a Chromium executable",
-  })
+  return Option.none<string>()
 })
+
+export const findBrowser = chooseBrowser.pipe(
+  Effect.flatMap(Effect.fromOption),
+  Effect.mapError(
+    () =>
+      new BrowserError({
+        message: "no Edge or Chrome found: set CHATGPT_MOD_BROWSER to a Chromium executable",
+      }),
+  ),
+)
 
 const ARGS = [
   "--headless=new",

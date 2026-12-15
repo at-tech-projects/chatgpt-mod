@@ -72,6 +72,12 @@ export interface NewChatProfile {
   readonly isSendButton: (button: Element, root: HTMLElement) => boolean
 }
 
+/** First-run state of a fresh Codex home: seed files that skip the onboarding questionnaire. */
+export interface OnboardingProfile {
+  /** File name in the Codex home → content. */
+  readonly files: Readonly<Record<string, string>>
+}
+
 interface RpcProfile {
   readonly prompts: ReadonlyArray<PromptCall>
   /** Call carrying app-server requests: args = [method, params, options]. */
@@ -260,6 +266,11 @@ export interface BuildProfile {
   readonly composer: { readonly editor: string }
   /** Builds whose new-chat screen is known: plugins can hold its send (Composer.claimNewChat). */
   readonly newChat?: NewChatProfile
+  /**
+   * Onboarding state recorded for this build family. Only the newest family's state, exposed by
+   * src/onboarding.ts, is written to a disposable test profile, whatever the installed build.
+   */
+  readonly onboarding?: OnboardingProfile
   /** Exclusive targets must prove their identity independently of the active chat signal. */
   readonly sessionSurfaces: Readonly<
     Partial<Record<SessionSurfaceName, (doc: Document, chatId: string) => HTMLElement | null>>
@@ -281,7 +292,11 @@ export interface BuildProfile {
   readonly menus: MenuProfile
 }
 
-/** Keep the historical fallback for unknown builds, with exclusive surfaces disabled. */
+/**
+ * Newest family first. Keep the historical fallback for unknown builds, with exclusive surfaces
+ * disabled. A newer family that knows its onboarding state also becomes the seed of
+ * src/onboarding.ts (docs/adr/0042).
+ */
 const PROFILES: ReadonlyArray<BuildProfile> = [codex26_1209, codex26_1201]
 
 export const selectProfile = (appVersion: string) => {

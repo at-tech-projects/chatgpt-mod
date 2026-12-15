@@ -2,6 +2,7 @@ import type { BuildProfile } from "../../profiles.ts"
 import { localGuards } from "../../sessions/guard-config.ts"
 import { codex26_1201 } from "../26-1201/index.ts"
 import { newChat26_1209, newChatSetup } from "./new-chat.ts"
+import { onboarding26_1209 } from "./onboarding.ts"
 import { codex26_1209Theme } from "./theme.ts"
 
 // Electron reports "MacIntel" on Apple Silicon too. Each guard was verified on this build's CLI.
@@ -154,6 +155,7 @@ export const codex26_1209: BuildProfile = {
     "new-chat.setup": "display:inline-flex;align-items:center;flex:none",
   },
   newChat: newChat26_1209,
+  onboarding: onboarding26_1209,
   conformance: {
     ...codex26_1201.conformance,
     home: [...codex26_1201.conformance.home, "new-chat.setup"],

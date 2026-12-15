@@ -41,7 +41,7 @@ const config: KnipConfig = ({ production }) => ({
   treatConfigHintsAsErrors: true,
   treatTagHintsAsErrors: true,
   workspaces: {
-    ".": { entry: [], project: ["*.config.ts"] },
+    ".": { entry: ["playwright.config.ts"], project: ["*.config.ts"] },
     "apps/docs": workspace(["src/main.ts", "src/client.ts"]),
     "apps/patcher": workspace([]),
     "apps/preview": workspace([]),
@@ -54,10 +54,25 @@ const config: KnipConfig = ({ production }) => ({
     ]),
     "packages/protocol": workspace([]),
     "packages/runtime": workspace([]),
+    "packages/scripted-model": workspace([]),
     "packages/sdk": workspace([], { publicApi: true }),
     "packages/shared": workspace([]),
     "packages/ui": workspace([], { publicApi: true }),
-    "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts}"] },
+    "plugins/**": {
+      ...workspace([]),
+      // Playwright runs the scenarios of test/playwright only (playwright.config.ts). A *.pw.ts
+      // file elsewhere or without one of the two suffixes runs nowhere: Knip reports it. A single
+      // pattern, since a separate one for scenarios would match nothing in most plugins.
+      entry: [
+        "{test/**/*.{test.ts,test.tsx,visual.ts},test/playwright/**/*.{component,desktop}.pw.ts}",
+      ],
+    },
+    "tools/playwright": {
+      // Exception to docs/adr/0001, explained in docs/adr/0042: the harness serves the *.pw.ts
+      // scenarios of the plugins, and the repository has none yet.
+      ...workspace([], { publicApi: true }),
+      entry: ["test/**/*.{test.ts,component.pw.ts,desktop.pw.ts}"],
+    },
     "tools/devtools": workspace(["src/main.ts"]),
     // page.tsx is bundled by build.ts for the headless browser.
     "tools/visual": workspace(["src/main.ts", "src/page.tsx"]),
