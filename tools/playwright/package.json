@@ -1,0 +1,17 @@
+{
+  "name": "@chatgpt-mod/playwright",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@chatgpt-mod/protocol": "workspace:*",
+    "@chatgpt-mod/scripted-model": "workspace:*",
+    "@chatgpt-mod/shared": "workspace:*",
+    "@effect/platform-bun": "4.0.6",
+    "@playwright/test": "1.66.0",
+    "effect": "4.0.6"
+  }
+}

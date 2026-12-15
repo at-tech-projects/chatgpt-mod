@@ -29,11 +29,17 @@ const themeCss = (fixture: ThemeFixture) =>
     })
     .join("\n")
 
-const bundlePage = (entry: string, development: boolean) =>
+/** Bundles one entry. `files` adds in-memory modules, such as a generated entry next to a scene. */
+export const bundlePage = (
+  entry: string,
+  development: boolean,
+  files?: Readonly<Record<string, string>>,
+) =>
   Effect.tryPromise({
     try: () =>
       Bun.build({
         entrypoints: [entry],
+        ...(files === undefined ? {} : { files: { ...files } }),
         target: "browser",
         format: "esm",
         minify: !development,
@@ -60,22 +66,42 @@ const READY = `
 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 globalThis.__visualReady = true`
 
+export interface PageShell {
+  /** Adds the `#root` container the gallery renders into. Plugin scenes mount under body. */
+  readonly root: boolean
+  /** Classic script run after the theme is chosen and before any module. */
+  readonly head?: string
+  /** Statements appended after the readiness epilogue, in the same module. */
+  readonly ready?: string
+}
+
+/** The standalone page around a bundled script: frozen theme, fixed layout, readiness flag. */
+export const pageHtml = (fixture: ThemeFixture, script: string, shell: PageShell) =>
+  [
+    '<!doctype html><html lang="fr"><head><meta charset="utf-8">',
+    `<style>${themeCss(fixture)}\n${BASE}\n${FREEZE}</style>`,
+    `<script>${THEME}</script>`,
+    shell.head === undefined ? "" : `<script>${shell.head}</script>`,
+    "</head><body>",
+    shell.root ? '<div id="root"></div>' : "",
+    '<script type="module">',
+    `${script.replaceAll(/<\/script/giu, "<\\/script")}${READY}${shell.ready ?? ""}</script></body></html>`,
+  ].join("")
+
+export const galleryEntry = Path.Path.pipe(
+  Effect.map((path) => path.join(import.meta.dir, "../page.tsx")),
+)
+
 /** One standalone browser page per entry, reused in both themes. */
 export const buildPage = (fixture: ThemeFixture, outDir: string, pluginEntry?: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const script = yield* bundlePage(
-      pluginEntry ?? path.join(import.meta.dir, "../page.tsx"),
+      pluginEntry ?? (yield* galleryEntry),
       pluginEntry !== undefined,
     )
-    const html = [
-      '<!doctype html><html lang="fr"><head><meta charset="utf-8">',
-      `<style>${themeCss(fixture)}\n${BASE}\n${FREEZE}</style>`,
-      `<script>${THEME}</script></head><body>`,
-      pluginEntry === undefined ? '<div id="root"></div>' : "",
-      `<script type="module">${script.replaceAll(/<\/script/giu, "<\\/script")}${READY}</script></body></html>`,
-    ].join("")
+    const html = pageHtml(fixture, script, { root: pluginEntry === undefined })
     yield* fs.makeDirectory(outDir, { recursive: true })
     const file = path.join(outDir, "index.html")
     yield* fs.writeFileString(file, html)

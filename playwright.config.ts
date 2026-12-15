@@ -1,0 +1,63 @@
+import { defineConfig } from "@playwright/test"
+
+import {
+  sceneBrowser,
+  scenesOrigin,
+  scenesServer,
+  selectsComponents,
+} from "./tools/playwright/src/components.ts"
+
+// Without a local Chromium, Playwright uses its own: `bunx playwright install chromium`.
+const browser = sceneBrowser()
+
+/**
+ * Playwright families of the repository (docs/specs/desktop-testing.md, docs/adr/0042).
+ * - components: plugin views rendered with the SDK fakes in a headless Chromium.
+ * - desktop: the real patched copy, launched by the patcher and attached over CDP.
+ * `bun run test:ui` opens the Playwright interface on every project.
+ * @public Read by the Playwright runner.
+ */
+export default defineConfig({
+  testDir: ".",
+  testMatch: ["{plugins,tools,apps,packages}/**/*.pw.ts"],
+  testIgnore: ["**/node_modules/**", "**/dist/**"],
+  outputDir: "tools/playwright/.output/results",
+  reporter: [
+    ["list"],
+    ["html", { outputFolder: "tools/playwright/.output/report", open: "never" }],
+  ],
+  // References live next to their test file, per project and platform. A desktop test adds the
+  // adapter profile of the build to the name: toHaveScreenshot([run.profile, "title-bar.png"]).
+  snapshotPathTemplate: "{testFileDir}/__screenshots__/{projectName}/{platform}/{arg}{ext}",
+  expect: {
+    toHaveScreenshot: {
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+      maxDiffPixelRatio: 0.001,
+    },
+  },
+  use: { trace: "retain-on-failure", screenshot: "only-on-failure" },
+  // The scene server of tools/visual, only when the components project may run.
+  ...(selectsComponents() ? { webServer: scenesServer } : {}),
+  projects: [
+    {
+      name: "components",
+      testMatch: ["{plugins,tools,apps,packages}/**/*.component.pw.ts"],
+      // Same frame as the visual suite: 960 px wide, scale 1, the frozen theme of tools/visual.
+      use: {
+        baseURL: scenesOrigin,
+        viewport: { width: 960, height: 800 },
+        deviceScaleFactor: 1,
+        ...(browser === undefined ? {} : { launchOptions: { executablePath: browser } }),
+      },
+    },
+    {
+      name: "desktop",
+      testMatch: ["{plugins,tools,apps,packages}/**/*.desktop.pw.ts"],
+      // Each file launches its own disposable copy: keep files apart, two copies at most.
+      fullyParallel: false,
+      timeout: 120_000,
+    },
+  ],
+})

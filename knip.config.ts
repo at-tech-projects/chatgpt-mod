@@ -41,7 +41,7 @@ const config: KnipConfig = ({ production }) => ({
   treatConfigHintsAsErrors: true,
   treatTagHintsAsErrors: true,
   workspaces: {
-    ".": { entry: [], project: ["*.config.ts"] },
+    ".": { entry: ["playwright.config.ts"], project: ["*.config.ts"] },
     "apps/docs": workspace(["src/main.ts", "src/client.ts"]),
     "apps/patcher": workspace([]),
     "apps/preview": workspace([]),
@@ -54,10 +54,16 @@ const config: KnipConfig = ({ production }) => ({
     ]),
     "packages/protocol": workspace([]),
     "packages/runtime": workspace([]),
+    "packages/scripted-model": workspace([]),
     "packages/sdk": workspace([], { publicApi: true }),
     "packages/shared": workspace([]),
     "packages/ui": workspace([], { publicApi: true }),
-    "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts}"] },
+    "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts,pw.ts}"] },
+    // Library of the Playwright scenarios written in plugins (docs/adr/0042): a public API too.
+    "tools/playwright": {
+      ...workspace([], { publicApi: true }),
+      entry: ["test/**/*.{test.ts,pw.ts}"],
+    },
     "tools/devtools": workspace(["src/main.ts"]),
     // page.tsx is bundled by build.ts for the headless browser.
     "tools/visual": workspace(["src/main.ts", "src/page.tsx"]),

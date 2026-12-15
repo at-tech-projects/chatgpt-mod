@@ -52,7 +52,7 @@ const patterns = [
 const legacyPath = (file: string) => file.replace(/([/\\]test)[/\\]visual([/\\][^/\\]+)$/u, "$1$2")
 
 /** Only repository test entries, never the plugins installed on the user's machine. */
-export const selectScenarios = (repo: string, only: string | undefined) =>
+export const selectScenarios = (repo: string, only?: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path
     const fs = yield* FileSystem.FileSystem

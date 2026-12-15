@@ -1,0 +1,121 @@
+name: Playwright
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  # Plugin views and UI scenes rendered with the SDK fakes in a headless Chromium. No Codex app,
+  # account or secret.
+  components:
+    name: components (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # Playwright Test runs under Bun (bun --bun). 1.4.5 is the version it was verified with.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Install Chromium
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            bun --bun x playwright install --with-deps chromium
+          else
+            bun --bun x playwright install chromium
+          fi
+      # References are stored per platform (__screenshots__/components/<linux|darwin>/). An
+      # existing reference must match. A missing one is written instead of failing, so that a new
+      # platform or a new scene does not block the pull request. The next step reports every
+      # written file and uploads it for review. A maintainer commits it from that artifact or
+      # from bun run playwright:update on the same platform.
+      - run: bun run test:components --update-snapshots=missing
+      - name: Report references written by this run
+        id: references
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          written=$(git status --porcelain --untracked-files=all -- ':(glob)**/__screenshots__/**' | sed 's/^...//')
+          if [ -z "$written" ]; then exit 0; fi
+          {
+            echo "files<<REFERENCES"
+            echo "$written"
+            echo "REFERENCES"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Missing Playwright references written on $RUNNER_OS"
+            echo
+            echo "These scenes had no reference for this platform. Review the artifact, then commit it."
+            echo
+            echo "$written" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$written" | while read -r file; do
+            echo "::warning file=$file::Missing reference written by CI. Review and commit it."
+          done
+      - name: Upload written references
+        if: ${{ !cancelled() && steps.references.outputs.files != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-references-${{ runner.os }}
+          path: ${{ steps.references.outputs.files }}
+          retention-days: 14
+      - name: Upload the report and results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-components-${{ runner.os }}
+          path: |
+            tools/playwright/.output/report
+            tools/playwright/.output/results
+          retention-days: 14
+
+  # The real patched copy, launched by the patcher in a disposable run and driven over CDP.
+  # It needs a Mac where the official ChatGPT.app is installed and the copy is installed
+  # (bun run codex-mod install). Hosted runners cannot provide it: the official app has no
+  # public download for CI, and the patcher refuses a source whose identity and signature it
+  # cannot verify. The job therefore runs on a dedicated self-hosted runner, labelled
+  # codex-desktop, and only on manual dispatch, so that no pull request code from a fork ever
+  # reaches that machine. Each test file launches its own disposable copy and stops only that
+  # run. Other copies and the official app keep running.
+  desktop:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, macOS, codex-desktop]
+    timeout-minutes: 45
+    concurrency:
+      group: codex-desktop
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      # Playwright attaches to the copy over CDP: no browser to install.
+      # Builds dist/, which the disposable copy loads, then runs the desktop project.
+      - run: bun run test:desktop
+      - name: Upload the report, results and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-desktop
+          path: |
+            tools/playwright/.output/report
+            tools/playwright/.output/results
+          retention-days: 14

@@ -8,3 +8,6 @@ tools/visual/.output/
 !.env.example
 .DS_Store
 
+tools/playwright/.output/
+test-results/
+playwright-report/

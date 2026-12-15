@@ -1,0 +1,173 @@
+# Tests de composants avec Playwright
+
+Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris, et compare le rendu à une capture de référence. Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
+
+| Besoin                                                                 | Famille                                                |
+| ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| Ordre des événements, panne, reprise, contenu des requêtes             | Simulateur sans IA dans `bun test`                     |
+| Vue réelle dans un navigateur, clics, saisie, focus, capture d’une vue | Tests de composants, projet Playwright `components`    |
+| Présence d’une ancre sur un build, largeur réelle, thème réel de Codex | Tests sur la copie réelle, projet Playwright `desktop` |
+
+## Scènes
+
+Une scène est une page autonome qui monte une vue avec ses doubles. Le serveur en connaît deux sortes.
+
+- Chaque onglet de la galerie du kit, avec l’identifiant `gallery/<onglet>`.
+- Chaque fichier `*.visual.ts` d’un plugin, placé dans `test/` ou `test/visual/`, avec l’identifiant `<dossier du plugin>/<nom du fichier>`. Le fichier `plugins/demo/test/visual/panel.visual.ts` devient la scène `demo/panel`. Les plugins d’exemple suivent la même règle.
+
+La découverte est celle de la régression visuelle, avec les mêmes motifs, le même ordre et le même refus des liens symboliques. Une scène existante sert donc aux deux suites sans modification.
+
+Le module d’une scène s’exécute à son chargement. Il crée les doubles avec `testCore` ou `createCodexSimulator` de `@chatgpt-mod/sdk/testing`, monte la vue et peut déjà la conduire jusqu’à un état intéressant. L’état atteint à la fin du module est l’état initial de chaque test. La page reste vivante ensuite. Les composants réagissent aux clics et les doubles répondent comme dans `bun test`.
+
+```ts
+// plugins/demo/test/visual/panel.visual.ts
+import { writable } from "@chatgpt-mod/sdk"
+import { render } from "@testing-library/react"
+import { createElement } from "react"
+
+import { Counter } from "../../src/views/counter.tsx"
+
+const count = writable(0)
+render(createElement(Counter, { count }))
+
+/**
+ * Remplace la valeur affichée, comme une mise à jour venue des services.
+ * @public
+ */
+export const setCount = (value: number) => count.set(value)
+```
+
+Une action agit sur les doubles que la scène a créés. Une scène construite avec `testCore` peut par exemple signaler la fin d’un tour avec `core.sessions.emit`. Le commentaire `@public` indique à Knip qu’aucun module du dépôt n’importe cette fonction.
+
+## Écrire un test
+
+Un plugin place ses tests de composants dans `test/playwright/`, avec le suffixe `.component.pw.ts`. Ce dossier peut importer `@chatgpt-mod/playwright`, `@chatgpt-mod/sdk` et `@chatgpt-mod/ui`.
+
+```ts
+import { openScene } from "@chatgpt-mod/playwright"
+import { expect, test } from "@playwright/test"
+
+test("le compteur suit les clics et les mises à jour", async ({ page }) => {
+  const scene = await openScene(page, "demo/panel", { theme: "light" })
+  await page.getByRole("button", { name: "Ajouter un" }).click()
+  await expect(page.getByRole("status")).toHaveText("1")
+
+  await scene.act("setCount", 41)
+  await expect(page.getByRole("status")).toHaveText("41")
+  await expect(page).toHaveScreenshot("panel-updated.png")
+})
+```
+
+Chaque test reçoit une page neuve. Une scène rechargée repart donc toujours de son état initial, et les tests d’un fichier restent indépendants.
+
+`openScene(page, id, options)` prépare la page puis renvoie la scène ouverte.
+
+| Étape                   | Comportement                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Média émulé             | `prefers-color-scheme` suit le thème demandé et `prefers-reduced-motion` vaut `reduce`.                                      |
+| Chargement              | `/scenes/<id>?theme=<thème>` sur le serveur de scènes. Le thème vaut `dark` par défaut.                                      |
+| Attente                 | Fin du module de la scène, polices chargées et deux images affichées. Les animations et transitions sont figées par la page. |
+| Échec de construction   | Erreur `scene <id> could not be served` avec le message du bundler.                                                          |
+| Exception dans la scène | Erreur `scene <id> failed` avec la pile de l’exception, levée avant le premier geste du test.                                |
+
+La scène ouverte expose les membres suivants.
+
+| Membre                   | Comportement                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`, `theme`            | Scène et thème chargés.                                                                                                                                |
+| `act(nom, ...arguments)` | Appelle dans la page la fonction exportée `nom`, attend sa promesse et renvoie son résultat. Arguments et résultat doivent être sérialisables en JSON. |
+| `screenshot`             | Nom de capture `[<dossier>, "<scène>-<thème>.png"]`, utilisable tel quel avec `toHaveScreenshot`.                                                      |
+
+Une action inconnue échoue avec la liste des actions de la scène.
+
+## API de la page
+
+La page d’une scène définit `globalThis.__scene` avant tout module. Un test passe d’habitude par `openScene` et `act`. L’objet reste lisible avec `page.evaluate` pour un besoin ponctuel.
+
+| Champ     | Contenu                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `id`      | Identifiant de la scène.                                                                                    |
+| `theme`   | `dark` ou `light`, lu dans l’adresse.                                                                       |
+| `ready`   | `true` une fois le module terminé, les polices chargées et deux images affichées.                           |
+| `error`   | `null`, ou la première exception non rattrapée et le premier rejet non traité de la page, avec leur pile.   |
+| `actions` | Les fonctions exportées par le module de la scène, sous leur nom d’export. Les autres exports sont ignorés. |
+
+La page conserve aussi `globalThis.__visualReady`, le signal de la régression visuelle.
+
+## Captures
+
+`toHaveScreenshot` compare la page, ou un localisateur, à la référence du test. La configuration racine fixe le rendu.
+
+- Fenêtre de 960 × 800 pixels à l’échelle 1, la largeur de la régression visuelle.
+- Animations désactivées, curseur de saisie masqué, au plus 0,1 % de pixels différents.
+- Références à côté du fichier de test, dans `__screenshots__/components/<plateforme>/`, où la plateforme vaut `darwin`, `win32` ou `linux`. Les polices dépendent du système, chaque plateforme a donc ses propres images.
+
+Une scène plus haute que la fenêtre se capture avec `{ fullPage: true }`. Après un clic, une infobulle peut rester affichée sous le pointeur. Déplacer la souris avec `page.mouse.move(0, 0)`, puis attendre `expect(page.getByRole("tooltip")).toHaveCount(0)` avant la capture.
+
+Une capture absente fait échouer le test et écrit l’image obtenue dans `tools/playwright/.output/results/`. Créer ou remplacer les références avec `--update-snapshots`, examiner les images, puis les commiter avec le changement qui les justifie.
+
+## Déclarer un test par scène
+
+`listScenes()` renvoie l’index des scènes, chacune avec `id`, `title`, `plugin` (`null` pour la galerie) et `themes`. Une boucle sur cet index déclare un test par scène et par thème. L’interface de `bun run test:ui` liste alors chacune d’elles, permet de l’ouvrir, de la parcourir et d’y essayer des localisateurs.
+
+```ts
+import { listScenes, openScene } from "@chatgpt-mod/playwright"
+import { expect, test } from "@playwright/test"
+
+for (const scene of listScenes())
+  for (const theme of scene.themes)
+    test(scene.title + " (" + theme + ")", async ({ page }) => {
+      await openScene(page, scene.id, { theme })
+      await expect(page).toHaveScreenshot([scene.id, theme + ".png"], { fullPage: true })
+    })
+```
+
+Playwright déclare les tests avant de démarrer le serveur, de façon synchrone. `listScenes()` lance donc `bun run tools/visual/src/main.ts scenes`, qui imprime l’index en JSON avec la même découverte que le serveur. Le processus principal garde le résultat dans la variable `CHATGPT_MOD_SCENE_INDEX`, et ses workers déclarent ainsi exactement les mêmes tests. Une scène ajoutée apparaît au lancement suivant.
+
+## Serveur de scènes
+
+`bun run tools/visual/src/main.ts serve --port 4174` sert les scènes sur `127.0.0.1`. La configuration Playwright le démarre pour le projet `components` et réutilise un serveur déjà à l’écoute sur ce port. Il ne démarre pas quand chaque option `--project` de la ligne de commande vaut `desktop`.
+
+| Adresse                       | Réponse                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| `/scenes.json`                | Index des scènes, avec `id`, `title`, `plugin` (`null` pour la galerie) et `themes`. |
+| `/scenes/<id>?theme=<thème>`  | Page autonome de la scène, avec le thème figé de la plateforme et l’API de la page.  |
+| `/scenes/gallery/<onglet>`    | Redirection vers la même adresse complétée par `tab=<onglet>`, lu par la galerie.    |
+| Identifiant inconnu           | 404.                                                                                 |
+| Scène qui ne se construit pas | 500 avec le message du bundler.                                                      |
+
+Chaque requête relit la liste des scènes, le thème figé et le code. Une vue modifiée apparaît donc au lancement suivant d’un test, même avec un serveur réutilisé. Une scène se construit en quelques centaines de millisecondes. Les scènes des plugins utilisent la version de développement de React, comme dans la régression visuelle, et la galerie sa version de production.
+
+Le thème est celui de `tools/visual/fixtures/`, choisi selon la plateforme comme pour la régression visuelle. `bun run visual:snapshot` le met à jour depuis une copie en cours d’exécution.
+
+## Navigateur
+
+Le projet `components` cherche un Chromium local avant celui de Playwright, dans cet ordre.
+
+1. La variable `CHATGPT_MOD_BROWSER`, chemin d’un exécutable Chromium.
+2. Sous macOS, le Chromium headless de référence de la régression visuelle dans `tools/visual/.output/browser/`, puis Google Chrome, Microsoft Edge et Chromium dans `/Applications`.
+3. Sous Windows, Edge puis Chrome dans leurs dossiers d’installation habituels.
+
+Si aucun n’est trouvé, Playwright utilise son propre Chromium. L’installer une fois avec `bunx playwright install chromium`. Les références ont été produites avec le Chromium headless de référence. Un autre navigateur peut décaler l’antialiasing et faire échouer des captures sans changement réel.
+
+## Commandes
+
+| Commande                                                             | Effet                                                                                     |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `bun run test:components`                                            | Tous les tests de composants, scènes comprises, avec le serveur démarré si besoin.        |
+| `bunx --bun playwright test --project=components --update-snapshots` | Même parcours, et les captures obtenues remplacent les références.                        |
+| `bunx --bun playwright test --project=components plugins/<id>`       | Les tests d’un seul plugin.                                                               |
+| `bun run test:ui`                                                    | Interface Playwright sur tous les projets, avec la liste des scènes.                      |
+| `bun run tools/visual/src/main.ts serve --port 4174`                 | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais. |
+| `bun run tools/visual/src/main.ts scenes`                            | Index des scènes en JSON.                                                                 |
+
+Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/.output/`, ignoré par Git. Une trace s’ouvre avec `bunx --bun playwright show-trace <fichier>`.
+
+## Limites
+
+- Les vues tournent avec les doubles du SDK et le thème figé. Ni les ancres de Codex, ni ses largeurs, ni ses styles réels n’entrent en jeu. Les tests sur la copie réelle couvrent ces points.
+- Une action est une fonction exportée par la scène. Une scène qui n’exporte rien se pilote uniquement par l’interface.
+- Le module d’une scène s’exécute une fois par page. Revenir à l’état initial demande de rouvrir la scène.
+- Les scènes de plugins existent aussi dans la régression visuelle, qui garde ses propres références. Une même vue peut donc avoir deux images de référence à mettre à jour.
+- Le port 4174 est fixe. Un autre programme à l’écoute sur ce port serait réutilisé à tort et les tests échoueraient au chargement des scènes.
+- La suite a été vérifiée sous macOS. Sous Windows, la résolution du navigateur et le thème figé existent, mais aucune référence `win32` n’a encore été produite.

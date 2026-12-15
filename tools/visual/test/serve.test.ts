@@ -1,0 +1,108 @@
+import { expect, test } from "bun:test"
+
+import { BunServices } from "@effect/platform-bun"
+import { Effect, FileSystem, Path, type Scope } from "effect"
+
+import { listScenes, sceneIndex } from "../src/serve/scenes.ts"
+import { respondScene } from "../src/serve/server.ts"
+
+const visualRoot = import.meta.dir + "/.."
+
+// A temporary repository with one official and one example scene. The official one exports a
+// function that becomes an action of the page API.
+const repository = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const repo = yield* fs.realPath(
+    yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-scenes-" }),
+  )
+  const files = {
+    "plugins/alpha/test/visual/board.visual.ts":
+      'document.body.textContent = "Alpha"\nexport const ping = () => "pong"\n',
+    "plugins/examples/demo/test/panel.visual.ts": 'document.body.textContent = "Demo"\n',
+  }
+  for (const [file, content] of Object.entries(files)) {
+    yield* fs.makeDirectory(path.dirname(path.join(repo, file)), { recursive: true })
+    yield* fs.writeFileString(path.join(repo, file), content)
+  }
+  return repo
+})
+
+const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Scope.Scope>) =>
+  Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(BunServices.layer)))
+
+test("lists the gallery tabs, then one scene per plugin entry in both themes", () =>
+  run(
+    Effect.gen(function* () {
+      const index = sceneIndex(yield* listScenes(yield* repository))
+      expect(index[0]).toEqual({
+        id: "gallery/tokens",
+        title: "Galerie du kit, tokens",
+        plugin: null,
+        themes: ["dark", "light"],
+      })
+      expect(index.filter((scene) => scene.plugin !== null)).toEqual([
+        { id: "alpha/board", title: "alpha, board", plugin: "alpha", themes: ["dark", "light"] },
+        { id: "demo/panel", title: "demo, panel", plugin: "demo", themes: ["dark", "light"] },
+      ])
+    }),
+  ))
+
+test("serves a scene page with the page API and its exported actions", () =>
+  run(
+    Effect.gen(function* () {
+      const repo = yield* repository
+      const url = new URL("http://127.0.0.1/scenes/alpha/board?theme=light")
+      const response = yield* respondScene(visualRoot, repo, url)
+      const html = yield* Effect.promise(() => response.text())
+      expect(response.status).toBe(200)
+      expect(html).toContain('globalThis.__scene = {\n  id: "alpha/board"')
+      expect(html).toContain("globalThis.__scene.actions[name] = value")
+      expect(html).toContain('"pong"')
+      expect(html).toContain("globalThis.__scene.ready = true")
+      expect(html).not.toContain('<div id="root">')
+    }),
+  ))
+
+test("adds the gallery tab to the address and rejects an unknown scene", () =>
+  run(
+    Effect.gen(function* () {
+      const repo = yield* repository
+      const gallery = yield* respondScene(
+        visualRoot,
+        repo,
+        new URL("http://127.0.0.1/scenes/gallery/forms?theme=dark"),
+      )
+      expect(gallery.status).toBe(302)
+      expect(gallery.headers.get("location")).toBe(
+        "http://127.0.0.1/scenes/gallery/forms?theme=dark&tab=forms",
+      )
+      const missing = yield* respondScene(
+        visualRoot,
+        repo,
+        new URL("http://127.0.0.1/scenes/alpha/none"),
+      )
+      expect(missing.status).toBe(404)
+      const index = yield* respondScene(visualRoot, repo, new URL("http://127.0.0.1/scenes.json"))
+      expect(yield* Effect.promise(() => index.json())).toHaveLength(9)
+    }),
+  ))
+
+test("answers 500 with the bundler message when a scene does not build", () =>
+  run(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const repo = yield* repository
+      yield* fs.writeFileString(
+        repo + "/plugins/alpha/test/visual/board.visual.ts",
+        'import "./missing.ts"\n',
+      )
+      const response = yield* respondScene(
+        visualRoot,
+        repo,
+        new URL("http://127.0.0.1/scenes/alpha/board"),
+      )
+      expect(response.status).toBe(500)
+      expect(yield* Effect.promise(() => response.text())).toContain("PageBuildError")
+    }),
+  ))

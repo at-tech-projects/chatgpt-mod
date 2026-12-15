@@ -1,0 +1,161 @@
+# Tests Playwright et copie réelle
+
+Le dépôt a trois façons de vérifier un plugin. Le [simulateur sans IA](testing-plugins.md) reste la base des tests de comportement, dans `bun test`. Playwright ajoute deux familles qui affichent les vues dans un vrai navigateur. Les [tests de composants](playwright-components.md) rendent les vues d’un plugin avec les doubles du SDK dans Chromium. Les tests sur la copie réelle, décrits ici, lancent la copie patchée de Codex Desktop dans un profil jetable et pilotent les surfaces des plugins dans la vraie fenêtre. La décision et ses limites sont dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
+
+## Choisir la bonne famille
+
+Deux questions orientent le choix. Le scénario doit-il voir la vraie application ? Vérifie-t-il un comportement ou un rendu ?
+
+| Moteur                | Fonctionnel                                                                                                  | Visuel                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Simulé dans Happy DOM | `createCodexSimulator` et `testCore` dans `bun test`. Pannes, ordre des événements, reprise. Toujours en CI. | Aucun rendu visible.                                                          |
+| Doubles dans Chromium | Projet Playwright `components`. Interactions par rôle sur une vue montée avec les doubles.                   | Captures comparées par `toHaveScreenshot`, thème figé de Codex.               |
+| Copie réelle          | Projet Playwright `desktop`. Montage dans les ancres, parcours nominaux, échanges avec le modèle scripté.    | Captures limitées à une surface, comparées par build, et trace de la fenêtre. |
+
+Un comportement qui dépend d’une panne, d’une notification perdue ou d’un ordre précis reste dans le simulateur. La copie réelle ne sait pas provoquer ces cas. Elle prouve en revanche ce que les autres familles ne voient pas, comme la présence d’une ancre sur un build, la largeur réelle d’un panneau ou le thème de Codex.
+
+## Lancer les tests et l’interface
+
+Playwright Test exécute les fichiers `*.pw.ts` sous Bun (`bunx --bun playwright`). La [configuration](../../playwright.config.ts) déclare les projets `components` (`*.component.pw.ts`) et `desktop` (`*.desktop.pw.ts`).
+
+| Commande                      | Effet                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run test:ui`             | Build, puis l’interface Playwright. Elle liste tous les scénarios des deux projets, les exécute et montre chaque étape avec le DOM et l’image de la fenêtre à cet instant. Au premier affichage, seul le projet `components` est coché. Cocher `desktop` dans le filtre « Projects » pour voir les scénarios sur la copie réelle. |
+| `bun run test:components`     | Les tests de composants seuls, sans build ni copie.                                                                                                                                                                                                                                                                               |
+| `bun run test:desktop`        | Build, puis les fichiers `*.desktop.pw.ts`, avec une copie jetable par fichier et deux fichiers à la fois au plus.                                                                                                                                                                                                                |
+| `bun run playwright:update`   | Même parcours que `test:ui` sans interface, et les captures attendues remplacent les références.                                                                                                                                                                                                                                  |
+| `bun test` ou `bun run check` | Ignorent les fichiers `*.pw.ts`. Les fonctions pures du harnais restent testées par `tools/playwright/test/harness.test.ts`.                                                                                                                                                                                                      |
+
+Sur la copie réelle, les instantanés du DOM gardent le style de Codex. La visionneuse de traces ne sait pas charger les feuilles servies en `app://`. Au début de chaque test, le harnais place donc une copie de leurs règles dans une balise `<style>` juste après chaque feuille. Les règles et leur place dans la cascade ne changent pas, et une capture de la fenêtre avant et après cette copie est identique au pixel près. Les polices et images en `app://` restent absentes des instantanés. La bande d’images en haut de la trace montre, elle, les vrais pixels de la fenêtre.
+
+Le rapport HTML, les traces et les captures d’échec sont écrits sous `tools/playwright/.output/`, ignoré par Git. `bunx --bun playwright show-report tools/playwright/.output/report` ouvre le rapport. Une trace s’ouvre aussi seule avec `bunx --bun playwright show-trace <trace.zip>`.
+
+## Prérequis de la copie réelle
+
+- macOS, avec la copie installée par `bun run codex-mod install` pour le build de ChatGPT présent. Windows n’a pas encore de lancement jetable. Ailleurs, les fichiers `*.desktop.pw.ts` sont ignorés avec le motif affiché. `CHATGPT_MOD_DESKTOP_SKIP=1` les ignore aussi sur macOS.
+- `bun run build`, que `test:desktop` et `test:ui` lancent eux-mêmes. La copie lit le chargeur et les plugins de `dist/`.
+- Aucun compte. Le profil reçoit un `config.toml` qui envoie les requêtes du modèle au [modèle scripté](#modèle-scripté) et une clé locale de test qui ne quitte pas la boucle locale.
+
+Une copie de développement déjà ouverte peut rester ouverte. Le lancement jetable a son propre profil, son propre trousseau, son propre journal de démarrage et son propre port. L’arrêt ciblé ne ferme que lui ([contrat du patcher](patcher.md)).
+
+## Écrire un scénario sur la copie réelle
+
+Un plugin place ses fichiers Playwright dans `test/playwright/`. Ce dossier seul peut importer `@chatgpt-mod/playwright`.
+
+```ts
+import { reply, rules, useDesktop } from "@chatgpt-mod/playwright"
+import { expect, test } from "@playwright/test"
+
+const desktop = useDesktop({
+  respond: rules(
+    { when: (request) => request.text.includes("Bonjour"), reply: reply.text("Bien reçu.") },
+    { when: () => true, reply: reply.text("Réponse de service.") },
+  ),
+})
+
+test("le réglage du plugin est monté sur Nouveau chat", async () => {
+  const run = desktop()
+  const setup = run.surface("anchor:new-chat.setup")
+  await expect(setup.getByRole("switch")).toBeVisible()
+  await run.freeze()
+  await expect(setup.first()).toHaveScreenshot(run.snapshot("new-chat-setup.png"))
+})
+```
+
+`useDesktop(options)`, appelé une fois en tête de fichier, lance une copie avant le premier test et l’arrête après le dernier. Les tests du fichier s’exécutent dans l’ordre et partagent la fenêtre et son état. Chaque fichier commence sur un profil neuf. La fonction renvoyée donne le run courant à partir du premier test.
+
+| Option       | Effet                                                                                                                                                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `respond`    | Règles du [modèle scripté](#modèle-scripté). Par défaut, chaque requête reçoit un court texte fixe.                                                                                                                               |
+| `seed`       | Fichiers ajoutés au `CODEX_HOME` jetable, en plus de `config.toml` et `auth.json`. Uniquement des fichiers ordinaires, sans sous-dossier.                                                                                         |
+| `onboarding` | `true` affiche le questionnaire de premier lancement. Par défaut, le dossier de départ contient un `.codex-global-state.json` qui le marque comme terminé. Ses clés viennent du build 26.1209 ([fichiers de départ](patcher.md)). |
+| `theme`      | `"dark"` (défaut) ou `"light"`, appliqué par émulation du média `prefers-color-scheme`.                                                                                                                                           |
+| `viewport`   | Taille du rendu, `1280 × 800` par défaut. Fixée par émulation pour que les captures ne dépendent pas de l’écran.                                                                                                                  |
+| `examples`   | Charge aussi les plugins d’exemple.                                                                                                                                                                                               |
+
+Le run expose les éléments suivants.
+
+| Membre                      | Comportement                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `page`                      | Page Playwright de la fenêtre principale (`app://-/index.html`).                                                        |
+| `model`                     | Modèle scripté du run. `requests()` liste les requêtes reçues et `waitFor(prédicat)` attend la suivante qui correspond. |
+| `surface(cible)`            | Localisateur Playwright de la surface. Les recherches par rôle se font ensuite à l’intérieur.                           |
+| `freeze()`                  | Coupe animations, transitions et curseur clignotant avant une capture.                                                  |
+| `snapshot(nom)`             | Nom à passer à `toHaveScreenshot`. Il range la référence sous le profil d’adaptateur du build.                          |
+| `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/` et la joint au rapport du test.       |
+| `diagnostics()`             | Résultat de `__chatgptMod.diagnostics()`, dont le profil d’adaptateur choisi et l’état de chaque ancre.                 |
+| `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux avant l’arrêt.                                              |
+
+`startDesktop(options)` fournit le même run hors de `useDesktop`, avec `stop()` à appeler soi-même.
+
+### Désigner une surface
+
+Une cible a la forme `<type>:<identifiant>`. Le harnais la transmet à `__chatgptMod.locate`, que l’adaptateur résout avec le profil du build.
+
+| Cible                 | Élément désigné                                                      |
+| --------------------- | -------------------------------------------------------------------- |
+| `anchor:<ancre>`      | Chaque instance d’une ancre portant au moins un composant de plugin. |
+| `panel:<plugin>/<id>` | Un panneau ouvert du plugin, latéral ou en fenêtre.                  |
+| `tab:<plugin>/<id>`   | Le contenu d’un onglet de plugin dans la barre de Codex.             |
+| `section:<plugin>`    | La page du plugin dans les réglages Mods, quand elle est ouverte.    |
+
+Une cible inconnue ou une surface absente donne une liste vide. Le localisateur attend alors l’apparition de la surface jusqu’au délai de Playwright. Les éléments natifs de Codex ne sont pas des surfaces. Un scénario les atteint seulement par le clavier ou par un texte visible, jamais par un sélecteur CSS ([règle d’or](../adr/0006-regle-d-or.md)). Hors ligne, `testCore().locate(cible)` applique la même grammaire ([tests sans IA](testing-plugins.md)).
+
+### Modèle scripté
+
+`packages/scripted-model` sert l’API Responses sur `127.0.0.1` avec un port libre. Chaque requête de Codex est décrite par `model`, `items` (entrées aplaties avec rôle et texte), `text` (tous les textes joints) et `tools` (outils proposés). La fonction `respond` renvoie l’une des réponses suivantes.
+
+| Réponse                                      | Effet dans Codex                                                     |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| `reply.text(texte)`                          | Un message de l’assistant, puis la fin du tour.                      |
+| `reply.tool({ name, namespace, arguments })` | Un appel d’outil. Codex l’exécute puis renvoie une nouvelle requête. |
+| `reply.hold()`                               | Le tour reste en cours jusqu’à son interruption ou l’arrêt du run.   |
+| `reply.reject(statut, message)`              | Une erreur du fournisseur au format OpenAI.                          |
+| `reply.delay(ms, réponse)`                   | La réponse indiquée, après le délai.                                 |
+
+`rules({ when, reply }, …)` compose des règles, la première qui correspond répond. Une requête sans règle reçoit une erreur 400, d’où une dernière règle de repli `{ when: () => true, reply: … }` dans la plupart des scénarios. Écrire les règles d’après le texte de la requête ou les outils proposés, jamais d’après le rang de la requête. Codex peut envoyer des requêtes de service, par exemple pour nommer une conversation.
+
+### Captures et références
+
+`toHaveScreenshot` compare la capture d’un localisateur à sa référence. La configuration coupe les animations et le curseur, capture en pixels CSS et tolère 0,1 % de pixels différents. Les références sont rangées à côté du fichier de test, sous `__screenshots__/<projet>/<plateforme>/`. Pour la copie réelle, `run.snapshot(nom)` ajoute le profil que l’adaptateur choisit pour le build, par exemple `26.1209.22210`. Une version sans profil exact reçoit le profil de repli, qui a ses propres références. Un nouveau build demande donc de nouvelles images, relues comme le reste du profil.
+
+Une référence absente fait échouer le test. `bun run playwright:update` écrit les références manquantes ou modifiées. Relire les images, puis les committer avec le changement. Dans l’interface, l’onglet de la capture montre l’attendu, l’obtenu et la différence.
+
+## Isolation et sécurité
+
+- La copie est lancée uniquement par `bun run codex-mod launch --dev --automation`. Playwright s’y attache par `connectOverCDP` et ne lance aucun exécutable. Le harnais n’énumère ni n’arrête aucun processus lui-même.
+- L’arrêt passe par `stop --run <id>`. Une autre copie ouverte reste ouverte. L’application officielle n’est jamais concernée.
+- Le `CODEX_HOME` du run est neuf et privé. Le `~/.codex` réel n’est ni lu ni copié. Le dossier de départ est créé dans un dossier temporaire puis supprimé fichier par fichier.
+- Le port de débogage écoute seulement sur `127.0.0.1`, pendant la durée du run. Tout programme local peut s’y connecter pendant ce temps.
+- Après un arrêt brutal du test, `bun run codex-mod stop --run <id>` ou `bun run codex-mod prune` retrouvent le profil marqué.
+
+## Erreurs
+
+| Message                                        | Cause et correction                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `launch failed` avec la sortie du patcher      | Copie absente, build manquant ou démarrage refusé. Lire le journal indiqué, puis `install` ou `build`. |
+| `Run chatgpt-mod install for this build first` | ChatGPT a changé de build depuis l’installation de la copie. Relancer `bun run codex-mod install`.     |
+| `no app:// page on the debug port`             | La fenêtre principale n’est pas apparue sur le port. Lire le journal de lancement du run.              |
+| `host without locate`                          | Le chargeur de `dist/` est antérieur à cette fonction. Relancer `bun run build`.                       |
+| Capture différente ou absente                  | Le rendu a changé ou la référence manque. Corriger, ou relancer `playwright:update` puis relire.       |
+
+## Intégration continue
+
+Le workflow `.github/workflows/playwright.yml` a deux jobs.
+
+- **Composants.** Sur chaque pull request et sur demande, le job `components` tourne sur `ubuntu-latest` et `macos-latest`. Il installe Chromium avec Playwright, puis lance `bun run test:components --update-snapshots=missing`. Une référence existante doit correspondre. Une référence absente pour la plateforme est écrite, signalée par un avertissement et publiée dans l’artefact `playwright-references-<OS>`, à relire puis committer. Un Mac ne produit pas les références Linux. Une référence supprimée par erreur serait recréée de la même façon, d’où l’avertissement.
+- **Copie réelle.** Le job `desktop` ne part que sur demande, sur un runner auto-hébergé étiqueté `self-hosted`, `macOS` et `codex-desktop`, où l’app officielle et la copie sont installées. Les runners hébergés ne conviennent pas, car l’app officielle n’a pas de téléchargement public utilisable en CI et le patcher vérifie sa signature. Le déclenchement manuel garde cette machine à l’écart du code des forks. Le rapport et les traces sont publiés dans `playwright-desktop`.
+
+## Ce que la suite ne prouve pas
+
+- La reproductibilité d’un vrai modèle. Toutes les réponses viennent des règles du test.
+- Le comportement sur un build dont le profil n’a pas de référence.
+- Les permissions effectives du moteur, la sandbox ou une publication distante.
+
+## Étapes suivantes
+
+| Étape                                            | Contenu                                                                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Un vocabulaire de scénario pour les deux moteurs | Les parcours d’un plugin et le script de ses agents, écrits une fois pour le simulateur, reçoivent une seconde implémentation qui pilote la copie réelle. |
+| Mode jetable sous Windows                        | `--automation`, `--seed` et `stop --run` pour la copie Store, puis la même suite.                                                                         |
+| Actions natives pilotées par l’adaptateur        | Ouvrir les réglages, créer un projet ou envoyer un message sans clavier, par des actions déclarées dans le profil du build.                               |
