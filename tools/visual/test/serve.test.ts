@@ -6,7 +6,7 @@ import { Effect, Exit, FileSystem, Layer, Path, Schema, type Scope } from "effec
 import { FetchHttpClient, type HttpClient } from "effect/http"
 
 import { listScenes, sceneIndex } from "../src/serve/scenes.ts"
-import { respondScene, serveScenes } from "../src/serve/server.ts"
+import { answerRequest, respondScene, serveScenes } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
 
@@ -56,7 +56,8 @@ const listen = (repo: string) =>
         Bun.serve({
           hostname: "127.0.0.1",
           port: 0,
-          fetch: (request) => serve(respondScene(visualRoot, repo, new URL(request.url))),
+          fetch: (request, running) =>
+            serve(answerRequest(visualRoot, repo, running.port ?? 0, request)),
         }),
       ),
       (running) => Effect.promise(() => running.stop(true)),
@@ -108,6 +109,30 @@ test("says when the scenes of this checkout are already served on the port", () 
       const busy = yield* listen(path.resolve(visualRoot, "../.."))
       const exit = yield* Effect.exit(serveScenes(visualRoot, busy))
       expect(String(exit)).toContain("already serves the scenes of this checkout")
+    }),
+  ))
+
+test("answers 403 to a request whose Host is not a loopback name of the server", () =>
+  run(
+    Effect.gen(function* () {
+      const repo = yield* repository
+      const port = String(yield* listen(repo))
+      const ask = (address: string, host?: string) =>
+        Effect.promise(async () => {
+          const response = await fetch(
+            `http://127.0.0.1:${port}${address}`,
+            host === undefined ? {} : { headers: { host } },
+          )
+          return { status: response.status, body: await response.text() }
+        })
+      const own = `/checkout?${new URLSearchParams({ root: repo }).toString()}`
+      for (const address of [own, "/scenes.json", "/scenes/gallery/forms?tab=forms"]) {
+        const foreign = yield* ask(address, `attacker.example:${port}`)
+        expect(foreign).toEqual({ status: 403, body: `host not allowed: attacker.example:${port}` })
+        expect((yield* ask(address, "127.0.0.1:1")).status).toBe(403)
+      }
+      expect(yield* ask(own)).toEqual({ status: 200, body: repo })
+      expect(yield* ask(own, `LocalHost:${port}`)).toEqual({ status: 200, body: repo })
     }),
   ))
 

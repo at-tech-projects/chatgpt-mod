@@ -143,6 +143,9 @@ La configuration racine lit ces réglages dans `@chatgpt-mod/playwright`. `scene
 | Identifiant inconnu           | 404.                                                                                 |
 | Identifiant en double         | 500 avec `duplicate scene id: <id>`, pour toutes les scènes et pour l’index.         |
 | Scène qui ne se construit pas | 500 avec le message du bundler.                                                      |
+| Autre en-tête `Host`          | 403, quelle que soit l’adresse, `/checkout` compris.                                 |
+
+Le serveur écoute seulement sur `127.0.0.1` et n’accepte que les requêtes dont l’en-tête `Host` vaut `127.0.0.1:<port>` ou `localhost:<port>`, sans tenir compte de la casse. Toute autre valeur, ou son absence, reçoit 403. Une page web ouverte dans un navigateur peut faire pointer son propre nom de domaine vers `127.0.0.1` pour atteindre le serveur. Elle envoie alors ce nom dans `Host` et ne lit ni le chemin du checkout ni le code des scènes. Playwright, `openScene` et la vérification du port occupé utilisent `127.0.0.1` et ne sont pas concernés.
 
 Chaque requête relit la liste des scènes, le thème figé et le code. Une vue modifiée apparaît donc au lancement suivant d’un test, même avec un serveur réutilisé. Une scène se construit en quelques centaines de millisecondes. Les scènes des plugins utilisent la version de développement de React, comme dans la régression visuelle, et la galerie sa version de production.
 

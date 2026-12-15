@@ -6,7 +6,7 @@ import { Effect, FileSystem, Layer, Option, Path, Schedule, Schema } from "effec
 import { FetchHttpClient } from "effect/http"
 
 import { findBrowser, launchBrowser } from "../src/capture/browser.ts"
-import { respondScene } from "../src/serve/server.ts"
+import { answerRequest } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
 
@@ -42,7 +42,8 @@ const serveRepository = Effect.gen(function* () {
       Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
-        fetch: (request) => run(respondScene(visualRoot, repo, new URL(request.url))),
+        fetch: (request, running) =>
+          run(answerRequest(visualRoot, repo, running.port ?? 0, request)),
       }),
     ),
     (running) => Effect.promise(() => running.stop(true)),

@@ -69,6 +69,19 @@ export const respondScene = (root: string, repo: string, url: URL) =>
   }).pipe(Effect.catch((error) => Effect.succeed(text(String(error), 500))))
 
 /**
+ * Answers a request received by the server listening on `port`. Only the loopback names of the
+ * server are accepted as Host: a page of another site that points its own name at 127.0.0.1
+ * (DNS rebinding) gets 403 and reads neither the checkout path nor the scenes.
+ */
+export const answerRequest = (root: string, repo: string, port: number, request: Request) => {
+  const host = request.headers.get("host")?.toLowerCase()
+  const allowed = [`127.0.0.1:${String(port)}`, `localhost:${String(port)}`]
+  return host !== undefined && allowed.includes(host)
+    ? respondScene(root, repo, new URL(request.url))
+    : Effect.succeed(text(`host not allowed: ${host ?? "none"}`, 403))
+}
+
+/**
  * Explains a port that cannot be bound when a scene server already listens there: the one of
  * this checkout, or the one of another checkout, named. Any other cause keeps its error.
  */
@@ -112,7 +125,8 @@ export const serveScenes = (root: string, port: number) =>
             Bun.serve({
               hostname: "127.0.0.1",
               port,
-              fetch: (request) => run(respondScene(root, repo, new URL(request.url))),
+              fetch: (request, running) =>
+                run(answerRequest(root, repo, running.port ?? port, request)),
             }),
           catch: (cause) => new SceneServerError({ message: String(cause) }),
         }).pipe(Effect.catch((error) => explainBusyPort(port, repo, error))),
