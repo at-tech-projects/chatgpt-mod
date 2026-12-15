@@ -2,10 +2,11 @@ import { expect, test } from "bun:test"
 
 import { GALLERY_TAB_IDS } from "@chatgpt-mod/preview/gallery"
 import { BunServices } from "@effect/platform-bun"
-import { Effect, FileSystem, Path, Schema, type Scope } from "effect"
+import { Effect, Exit, FileSystem, Layer, Path, Schema, type Scope } from "effect"
+import { FetchHttpClient, type HttpClient } from "effect/http"
 
 import { listScenes, sceneIndex } from "../src/serve/scenes.ts"
-import { respondScene } from "../src/serve/server.ts"
+import { respondScene, serveScenes } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
 
@@ -29,8 +30,83 @@ const repository = Effect.gen(function* () {
   return repo
 })
 
-const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Scope.Scope>) =>
-  Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(BunServices.layer)))
+const run = <A, E>(
+  effect: Effect.Effect<
+    A,
+    E,
+    FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | Scope.Scope
+  >,
+) =>
+  Effect.runPromise(
+    effect.pipe(
+      Effect.scoped,
+      Effect.provide(Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)),
+    ),
+  )
+
+// Serves the scenes of a repository on a free loopback port, as the scene server does.
+const listen = (repo: string) =>
+  Effect.gen(function* () {
+    const serve = Effect.runPromiseWith(yield* Effect.context<FileSystem.FileSystem | Path.Path>())
+    const server = yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        Bun.serve({
+          hostname: "127.0.0.1",
+          port: 0,
+          fetch: (request) => serve(respondScene(visualRoot, repo, new URL(request.url))),
+        }),
+      ),
+      (running) => Effect.promise(() => running.stop(true)),
+    )
+    return Number(server.url.port)
+  })
+
+const checkout = (repo: string, root?: string) =>
+  respondScene(
+    visualRoot,
+    repo,
+    new URL(
+      "http://127.0.0.1/checkout" +
+        (root === undefined ? "" : "?" + new URLSearchParams({ root }).toString()),
+    ),
+  )
+
+test("answers /checkout with 200 for its own repository only, and names it", () =>
+  run(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const repo = yield* repository
+      const own = yield* checkout(repo, path.join(repo, "plugins", ".."))
+      expect(own.status).toBe(200)
+      expect(yield* Effect.promise(() => own.text())).toBe(repo)
+      const other = yield* checkout(repo, yield* repository)
+      expect(other.status).toBe(409)
+      expect(yield* Effect.promise(() => other.text())).toBe(repo)
+      expect((yield* checkout(repo, path.join(repo, "missing"))).status).toBe(409)
+      expect((yield* checkout(repo)).status).toBe(409)
+    }),
+  ))
+
+test("refuses a port where the scene server of another checkout listens, and names it", () =>
+  run(
+    Effect.gen(function* () {
+      const other = yield* repository
+      const busy = yield* listen(other)
+      const exit = yield* Effect.exit(serveScenes(visualRoot, busy))
+      expect(Exit.isFailure(exit)).toBe(true)
+      expect(String(exit)).toContain(`serves the scenes of another checkout (${other})`)
+    }),
+  ))
+
+test("says when the scenes of this checkout are already served on the port", () =>
+  run(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const busy = yield* listen(path.resolve(visualRoot, "../.."))
+      const exit = yield* Effect.exit(serveScenes(visualRoot, busy))
+      expect(String(exit)).toContain("already serves the scenes of this checkout")
+    }),
+  ))
 
 test("lists the gallery tabs, then one scene per plugin entry in both themes", () =>
   run(

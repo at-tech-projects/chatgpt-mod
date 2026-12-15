@@ -31,6 +31,8 @@ const Index = Schema.Array(
 const SCENES_PORT = 4174
 /** Origin of the scene server, used as baseURL by the components project. */
 export const scenesOrigin = `http://127.0.0.1:${String(SCENES_PORT)}`
+// The absolute path of this checkout, without the ".." segments of repositoryRoot.
+const checkoutRoot = Bun.fileURLToPath(Bun.pathToFileURL(repositoryRoot)).replace(/[\\/]$/u, "")
 const visualMain = `${repositoryRoot}/tools/visual/src/main.ts`
 // The runner lists the scenes first. Its workers inherit the list and declare the same tests.
 const CACHE = "CHATGPT_MOD_SCENE_INDEX"
@@ -56,12 +58,19 @@ export const listScenes = (): ReadonlyArray<SceneInfo> => {
   return Schema.decodeSync(Schema.fromJsonString(Index))(json)
 }
 
-/** Web server entry of the components project: started once, reused when already listening. */
+/**
+ * Web server entry of the components project: started once, reused when already listening for
+ * this checkout. Playwright reuses a server when its url answers 200 to 403. /checkout answers
+ * 409 to a server started from another checkout, so Playwright starts its own on the busy port
+ * instead, and that server stops with the path of the other checkout.
+ */
 export const scenesServer = {
   command: `bun run tools/visual/src/main.ts serve --port ${String(SCENES_PORT)}`,
   cwd: repositoryRoot,
-  url: `${scenesOrigin}/scenes.json`,
+  url: `${scenesOrigin}/checkout?${new URLSearchParams({ root: checkoutRoot }).toString()}`,
   reuseExistingServer: true,
+  // The server reports why it cannot start, the other checkout included, on stdout.
+  stdout: "pipe",
   timeout: 60_000,
 } as const
 

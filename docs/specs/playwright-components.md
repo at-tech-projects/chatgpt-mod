@@ -126,7 +126,9 @@ Playwright déclare les tests avant de démarrer le serveur, de façon synchrone
 
 ## Serveur de scènes
 
-`bun run tools/visual/src/main.ts serve --port 4174` sert les scènes sur `127.0.0.1`. La configuration Playwright le démarre pour le projet `components` et réutilise un serveur déjà à l’écoute sur ce port. Quand chaque option `--project` de la ligne de commande vaut `desktop`, la configuration ne démarre pas ce serveur et ne cherche pas le navigateur des scènes. Les processus de test de Playwright reprennent la décision du processus principal, dont ils ne voient pas la ligne de commande.
+`bun run tools/visual/src/main.ts serve --port 4174` sert les scènes sur `127.0.0.1`. La configuration Playwright le démarre pour le projet `components` et réutilise un serveur déjà à l’écoute sur ce port s’il a été démarré depuis le même checkout. Quand chaque option `--project` de la ligne de commande vaut `desktop`, la configuration ne démarre pas ce serveur et ne cherche pas le navigateur des scènes. Les processus de test de Playwright reprennent la décision du processus principal, dont ils ne voient pas la ligne de commande.
+
+Le serveur construit les scènes depuis son propre checkout, alors que l’index des tests vient du checkout qui lance Playwright. Avant de réutiliser un serveur, Playwright interroge donc `/checkout?root=<racine du dépôt>` avec la racine du checkout courant. Seul un serveur du même checkout répond 200. Le serveur d’un autre checkout ou d’un autre worktree répond 409, si bien que Playwright essaie de démarrer le sien sur le port occupé. Ce démarrage échoue avec un message qui nomme l’autre checkout. Arrêter ce serveur avant de relancer les tests. Deux checkouts ne lancent donc pas leurs tests de composants en même temps.
 
 La configuration racine lit ces réglages dans `@chatgpt-mod/playwright`. `scenesServer` décrit la commande du serveur et son attente, `scenesOrigin` donne l’adresse de base du projet, `selectsComponents()` dit si la ligne de commande peut lancer ce projet et `sceneBrowser()` renvoie le [navigateur](#navigateur). Ces exports ne servent pas aux tests.
 
@@ -135,6 +137,7 @@ La configuration racine lit ces réglages dans `@chatgpt-mod/playwright`. `scene
 | `/scenes.json`                | Index des scènes, avec `id`, `title`, `plugin` (`null` pour la galerie) et `themes`. |
 | `/scenes/<id>?theme=<thème>`  | Page autonome de la scène, avec le thème figé de la plateforme et l’API de la page.  |
 | `/scenes/gallery/<onglet>`    | Redirection vers la même adresse complétée par `tab=<onglet>`, lu par la galerie.    |
+| `/checkout?root=<chemin>`     | Racine du dépôt servi, avec 200 si `<chemin>` désigne ce dépôt et 409 sinon.         |
 | Identifiant inconnu           | 404.                                                                                 |
 | Scène qui ne se construit pas | 500 avec le message du bundler.                                                      |
 
@@ -156,15 +159,15 @@ En intégration continue, le job macOS installe cette version de référence et 
 
 ## Commandes
 
-| Commande                                                                                  | Effet                                                                                     |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `bun run test:components`                                                                 | Tous les tests de composants, scènes comprises, avec le serveur démarré si besoin.        |
-| `bunx --bun playwright test --pass-with-no-tests --project=components --update-snapshots` | Même parcours, et les captures obtenues remplacent les références.                        |
-| `bunx --bun playwright test --pass-with-no-tests --project=components plugins/<id>`       | Les tests d’un seul plugin.                                                               |
-| `bun run test:ui`                                                                         | Interface Playwright sur tous les projets, avec la liste des scènes.                      |
-| `bun run tools/visual/src/main.ts serve --port 4174`                                      | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais. |
-| `bun run tools/visual/src/main.ts scenes`                                                 | Index des scènes en JSON.                                                                 |
-| `bun run tools/visual/src/main.ts browser`                                                | Navigateur choisi pour les captures et version du Chromium de référence, en JSON.         |
+| Commande                                                                                  | Effet                                                                                                      |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `bun run test:components`                                                                 | Tous les tests de composants, scènes comprises, avec le serveur démarré si besoin.                         |
+| `bunx --bun playwright test --pass-with-no-tests --project=components --update-snapshots` | Même parcours, et les captures obtenues remplacent les références.                                         |
+| `bunx --bun playwright test --pass-with-no-tests --project=components plugins/<id>`       | Les tests d’un seul plugin.                                                                                |
+| `bun run test:ui`                                                                         | Interface Playwright sur tous les projets, avec la liste des scènes.                                       |
+| `bun run tools/visual/src/main.ts serve --port 4174`                                      | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais du même checkout. |
+| `bun run tools/visual/src/main.ts scenes`                                                 | Index des scènes en JSON.                                                                                  |
+| `bun run tools/visual/src/main.ts browser`                                                | Navigateur choisi pour les captures et version du Chromium de référence, en JSON.                          |
 
 Sans `--pass-with-no-tests`, Playwright échoue avec `No tests found` quand aucun fichier ne correspond, par exemple avant le premier `*.component.pw.ts` du dépôt ou pour un plugin qui n’en a pas. Les scripts `test:components`, `test:desktop` et `playwright:update` de `package.json` la portent déjà.
 

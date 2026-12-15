@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test"
 
-import { listScenes, sceneBrowser, selectsComponents } from "../src/components.ts"
+import {
+  listScenes,
+  sceneBrowser,
+  scenesOrigin,
+  scenesServer,
+  selectsComponents,
+} from "../src/components.ts"
 
 // A fresh environment each time: nothing inherited from a runner.
 const selects = (argv: ReadonlyArray<string>) => selectsComponents(argv, {})
@@ -23,6 +29,14 @@ test("the workers keep the answer of the runner, whose command line they do not 
 
 test("the components project uses the Chromium chosen by tools/visual", () => {
   expect(sceneBrowser({ ...Bun.env, CHATGPT_MOD_BROWSER: "/opt/chromium" })).toBe("/opt/chromium")
+})
+
+test("Playwright reuses a scene server only when it answers for this checkout", () => {
+  const url = new URL(scenesServer.url)
+  expect(url.origin).toBe(scenesOrigin)
+  expect(url.pathname).toBe("/checkout")
+  const repository = Bun.fileURLToPath(new URL("../../..", import.meta.url))
+  expect(url.searchParams.get("root")).toBe(repository.replace(/[\\/]$/u, ""))
 })
 
 test("the scene index lists the kit gallery and unique scene ids", () => {
