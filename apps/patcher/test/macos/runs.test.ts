@@ -140,6 +140,49 @@ test.skipIf(!isMacOS)(
   },
 )
 
+/** A helper process left or started by a copy, as `ps` lists it. */
+const helper = (id: number, path: string) => ({ id, exe: path, args: path })
+
+test.skipIf(!isMacOS)(
+  "helpers stay with copies started during the launch and with runs in progress",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const starting = yield* makeRun(world, "chatgpt-mod-automation-starting", { age: 5000 })
+        const service = "/home/.codex/computer-use/service"
+        world.processes.push(
+          helper(801, world.root + service),
+          helper(802, starting + service),
+          helper(803, world.temp + "/chatgpt-mod-automation-gone" + service),
+        )
+        // The persistent copy starts once the launch has listed the copies.
+        world.arrivals.push({
+          after: 2,
+          process: {
+            id: 500,
+            exe: world.exe,
+            args: copyArgs(world.exe, world.root + "/home/profile"),
+          },
+        })
+        expect(yield* prepareLaunch(true)).toEqual({ shared: false })
+        expect(world.killed).toEqual([803])
+        expect(world.processes.map((p) => p.id)).toEqual([801, 802, 500])
+
+        // A persistent launch also spares the helpers of a disposable copy started meanwhile.
+        world.processes.splice(0)
+        const late = yield* makeRun(world, "chatgpt-mod-automation-late")
+        world.processes.push(helper(804, late + service))
+        world.arrivals.push({
+          after: world.commands.filter((c) => c.startsWith("/bin/ps")).length + 1,
+          process: { id: 501, exe: world.exe, args: copyArgs(world.exe, late + "/home/profile") },
+        })
+        expect(yield* prepareLaunch(false)).toEqual({ shared: false })
+        expect(world.killed).toEqual([803])
+      }),
+    )
+  },
+)
+
 test.skipIf(!isMacOS)(
   "stop --run stops only the copies of that run and removes its profile",
   async () => {

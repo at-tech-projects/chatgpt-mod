@@ -21,6 +21,8 @@ export interface MacWorld {
   readonly exe: string
   readonly oldExe: string
   readonly processes: Array<FakeCopy>
+  /** Processes that start once `after` `ps` listings have been answered. */
+  readonly arrivals: Array<{ readonly after: number; readonly process: FakeCopy }>
   readonly killed: Array<number>
   /** Every faked command, as `command args...`. */
   readonly commands: Array<string>
@@ -43,31 +45,46 @@ const handle = (stdout: string, code: number) =>
     unref: Effect.succeed(Effect.void),
   })
 
+/** Answers `ps` once the processes due after `answered` listings have started. */
+const listProcesses = (world: MacWorld, args: readonly string[], answered: number) => {
+  for (const arrival of world.arrivals.filter(({ after }) => after <= answered)) {
+    world.arrivals.splice(world.arrivals.indexOf(arrival), 1)
+    world.processes.push(arrival.process)
+  }
+  const column = args.at(-1) === "pid=,args=" ? "args" : "exe"
+  return handle(world.processes.map((p) => "  " + p.id + " " + p[column]).join("\n"), 0)
+}
+
+/** `kill -TERM|-KILL ids...` ends each listed process and fails if one was missing. */
+const killProcesses = (world: MacWorld, ids: readonly number[]) => {
+  let missing = false
+  for (const id of ids) {
+    const at = world.processes.findIndex((p) => p.id === id)
+    if (at === -1) missing = true
+    else {
+      world.processes.splice(at, 1)
+      world.killed.push(id)
+    }
+  }
+  return handle("", missing ? 1 : 0)
+}
+
 /** `rmdir` stays real so removals act on the temporary folders. The rest is answered here. */
 const fakeSpawner = (world: MacWorld) =>
   Layer.effect(
     ChildProcessSpawner.ChildProcessSpawner,
     Effect.gen(function* () {
       const real = yield* ChildProcessSpawner.ChildProcessSpawner
+      let listings = 0
       return ChildProcessSpawner.make((command) => {
         if (command._tag !== "StandardCommand" || command.command === "/bin/rmdir")
           return real.spawn(command)
         const { args } = command
         world.commands.push([command.command, ...args].join(" "))
-        if (command.command === "/bin/ps") {
-          const column = args.at(-1) === "pid=,args=" ? "args" : "exe"
-          return Effect.succeed(
-            handle(world.processes.map((p) => "  " + p.id + " " + p[column]).join("\n"), 0),
-          )
-        }
-        if (command.command === "/bin/kill" && args[0] === "-TERM") {
-          const id = Number(args[1])
-          const at = world.processes.findIndex((p) => p.id === id)
-          if (at === -1) return Effect.succeed(handle("", 1))
-          world.processes.splice(at, 1)
-          world.killed.push(id)
-          return Effect.succeed(handle("", 0))
-        }
+        if (command.command === "/bin/ps")
+          return Effect.succeed(listProcesses(world, args, listings++))
+        if (command.command === "/bin/kill" && ["-TERM", "-KILL"].includes(args[0] ?? ""))
+          return Effect.succeed(killProcesses(world, args.slice(1).map(Number)))
         // lsof exits with 1 when no process holds a file in the folder.
         if (command.command === "/usr/sbin/lsof") return Effect.succeed(handle("", 1))
         return Effect.succeed(handle("", 127))
@@ -124,6 +141,7 @@ export const macScenario = <A, E>(body: (world: MacWorld) => Effect.Effect<A, E,
         exe: bundle("a"),
         oldExe: bundle("b"),
         processes: [],
+        arrivals: [],
         killed: [],
         commands: [],
       }

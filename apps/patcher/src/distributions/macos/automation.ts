@@ -1,4 +1,4 @@
-import { Config, Effect, FileSystem, Path } from "effect"
+import { Config, Effect, FileSystem, Option, Path } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -15,6 +15,20 @@ export const runPattern = /^chatgpt-mod-automation-[A-Za-z0-9_-]+$/u
 
 /** Run id of a disposable Chromium profile, `<temp>/<run>/home/profile`. */
 export const runOfProfile = (profileDir: string) => profileDir.split("/").at(-3)
+
+/**
+ * A launch that is still preparing has a marked folder and no process yet. Another
+ * disposable launch leaves such recent runs alone, their folder as well as their helpers.
+ */
+const recentRun = 10 * 60 * 1000
+
+/** Whether the marker of this run folder is less than `recentRun` old. No date counts as recent. */
+export const markedRecently = (dir: string, now: number) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const marked = Option.getOrUndefined((yield* fs.stat(dir + automationMarker)).mtime)
+    return marked === undefined || now - marked.getTime() < recentRun
+  })
 
 /** Canonical folder where automationRoot creates disposable profiles. */
 export const automationTemp = Effect.gen(function* () {

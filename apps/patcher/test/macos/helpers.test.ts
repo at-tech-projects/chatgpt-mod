@@ -28,14 +28,16 @@ test("next to other copies, only the helpers no running copy owns are stopped", 
     { id: 103, exe: temp + "/chatgpt-mod-automation-gone2/home/.codex/computer-use/service" },
     { id: 104, exe: root + "/automation-abc/home/.cache/runtime/node" },
   ]
-  const ids = (running: ReadonlyArray<{ run: string | undefined }>) =>
-    orphanHelpers(root, temp, helpers, running).map((p) => p.id)
+  const ids = (running: ReadonlyArray<{ run: string | undefined }>, recent = new Set<string>()) =>
+    orphanHelpers(root, temp, helpers, running, recent).map((p) => p.id)
   // A persistent copy and one run are open: only the helper of the removed run is an orphan.
   expect(ids([{ run: undefined }, { run: "chatgpt-mod-automation-live1" }])).toEqual([103])
   // Only a run is open: the persistent home has no owner left.
   expect(ids([{ run: "chatgpt-mod-automation-live1" }])).toEqual([101, 103])
   // No copy runs: every helper is an orphan.
   expect(ids([])).toEqual([101, 102, 103, 104])
+  // A recently marked run may still be starting its copy: its helpers stay.
+  expect(ids([], new Set(["chatgpt-mod-automation-gone2"]))).toEqual([101, 102, 104])
 })
 
 test("stop --run selects the helpers of its own profile only", () => {

@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Option, Schedule } from "effect"
+import { Effect, FileSystem, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -7,6 +7,7 @@ import {
   automationTemp,
   automationMarker as marker,
   automationLoaderLog,
+  markedRecently,
   runPattern,
   usesProfile,
 } from "./automation.ts"
@@ -120,12 +121,6 @@ export const pruneMacAutomation = (apply: boolean) =>
     return yield* Effect.forEach(candidates, (item) => inspect(item, root, apply))
   })
 
-/**
- * A launch that is still preparing has a marked folder and no process yet. Another
- * disposable launch leaves such recent folders alone.
- */
-const recentRun = 10 * 60 * 1000
-
 const kept = (item: Candidate, keptBecause: string) => ({
   ...item,
   keptBecause,
@@ -136,8 +131,8 @@ const kept = (item: Candidate, keptBecause: string) => ({
 /**
  * Removes the disposable profiles that no running copy uses, for a disposable launch,
  * whether or not other copies run. A profile is in use when a copy's command line names its
- * `home/profile`. A profile marked less than `recentRun` ago may belong to a launch in
- * progress and stays. An unreadable command line keeps every profile.
+ * `home/profile`. A recently marked profile may belong to a launch in progress and stays. An
+ * unreadable command line keeps every profile.
  */
 export const pruneIdleAutomation = (
   running: ReadonlyArray<{ readonly args: string | undefined }>,
@@ -145,15 +140,13 @@ export const pruneIdleAutomation = (
 ) =>
   Effect.gen(function* () {
     const { root } = yield* Layout
-    const fs = yield* FileSystem.FileSystem
     const unknown = running.some((copy) => copy.args === undefined)
     return yield* Effect.forEach(yield* automationCandidates, (item) =>
       Effect.gen(function* () {
         if (unknown) return kept(item, "a running copy has no readable command line")
         if (running.some((copy) => usesProfile(copy.args ?? "", item.path)))
           return kept(item, "used by a running copy")
-        const marked = Option.getOrUndefined((yield* fs.stat(item.path + marker)).mtime)
-        if (marked === undefined || now - marked.getTime() < recentRun)
+        if (yield* markedRecently(item.path, now))
           return kept(item, "recent, may belong to a launch in progress")
         return yield* inspect(item, root, true)
       }).pipe(Effect.catch((error) => Effect.succeed(kept(item, error.message)))),

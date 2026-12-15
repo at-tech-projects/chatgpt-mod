@@ -63,14 +63,16 @@ export const prepareLaunch = (automation: boolean) =>
   Effect.gen(function* () {
     if (!automation) {
       yield* requireStopped
-      // A helper left by an earlier copy could still hold the debug port.
-      yield* stopHelpers
+      // A helper left by an earlier copy could still hold the debug port. A disposable launch
+      // started meanwhile keeps its helpers.
+      yield* stopOrphanHelpers(runningMacRuns)
       return { shared: false }
     }
     const running = yield* runningMacRuns
     yield* pruneIdleAutomation(running, Date.now())
-    // The other copies keep their helpers (computer use, runtimes). Only orphans stop.
-    yield* stopOrphanHelpers(running)
+    // The other copies, including those started since `running`, keep their helpers (computer
+    // use, runtimes). Only orphans stop.
+    yield* stopOrphanHelpers(runningMacRuns)
     return { shared: running.length > 0 }
   })
 
