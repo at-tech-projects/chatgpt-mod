@@ -1,4 +1,4 @@
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 
 /** Stylesheet of the Mods page (docs/adr/0031), on the kit's tokens. */
 const PAGE = `
@@ -88,7 +88,7 @@ const PAGE = `
  * list comes back exactly as it was left.
  */
 export const modsPageStyle = (coreId: string) =>
-  `[data-chatgpt-mod-settings-page][data-view="detail"] [${SurfaceAttributes.section}="${coreId}"] {
+  `[data-chatgpt-mod-settings-page][data-view="detail"] [${SURFACE_ATTRIBUTES.section}="${coreId}"] {
   display: none;
 }
 ${PAGE}`

@@ -6,7 +6,7 @@ import type { SurfaceKind } from "@chatgpt-mod/shared"
  * on panels and tab contents, the plugin id on the framed sections of the Mods settings page.
  * The slots, panels and tabs write them and locateSurfaces reads them back.
  */
-export const SurfaceAttributes = {
+export const SURFACE_ATTRIBUTES = {
   anchor: "data-chatgpt-mod-anchor",
   panel: "data-chatgpt-mod-panel",
   tab: "data-chatgpt-mod-tab",

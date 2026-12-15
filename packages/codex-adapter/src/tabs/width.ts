@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect"
 
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import { pageStorage } from "./memory.ts"
 
 export const INSPECTOR_WIDTH = 336
@@ -25,7 +25,7 @@ const saveWidth = (storage: Storage | undefined, key: string, value: number) => 
   }
 }
 
-const GRIP = `[${SurfaceAttributes.panel}] > [role="separator"]`
+const GRIP = `[${SURFACE_ATTRIBUTES.panel}] > [role="separator"]`
 
 export const GRIP_STYLE = `
 ${GRIP} {

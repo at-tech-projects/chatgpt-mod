@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { addStyle } from "../page/dom.ts"
 import { GRIP_STYLE, resizeSide } from "../tabs/width.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
-import { SurfaceAttributes } from "./attributes.ts"
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 import { panelKey as keyOf, type PanelRegistry } from "./panel-registry.ts"
 
 const SIDE_STYLE = [
@@ -39,7 +39,7 @@ const build = (
 ) => {
   const element = doc.createElement("aside")
   const key = keyOf(panel.owner.id, panel.id)
-  element.setAttribute(SurfaceAttributes.panel, key)
+  element.setAttribute(SURFACE_ATTRIBUTES.panel, key)
   element.setAttribute("aria-label", panel.title)
   element.setAttribute("style", placement === "side" ? SIDE_STYLE : WINDOW_STYLE)
   const body = doc.createElement("div")

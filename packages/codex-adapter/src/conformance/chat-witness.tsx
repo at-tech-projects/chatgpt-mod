@@ -9,7 +9,7 @@ import {
 import { Effect } from "effect"
 
 import type { BuildProfile } from "../profiles.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import type { Witness } from "./behavior.ts"
 
 interface ChatTarget {
@@ -23,7 +23,7 @@ interface ChatTarget {
 
 const MESSAGE = '[data-response-update-host="local"][data-response-update-item]'
 const anchor = Anchors.Message.Actions.id
-const HOST = `[${SurfaceAttributes.anchor}="${anchor}"]`
+const HOST = `[${SURFACE_ATTRIBUTES.anchor}="${anchor}"]`
 const BUTTON = "button[data-chatgpt-mod-witness-action]"
 const SURFACE = '[data-chatgpt-mod-surface="agent"]'
 const VIEW = "[data-chatgpt-mod-witness-view]"

@@ -2,7 +2,7 @@ import type { ContextMenu } from "@chatgpt-mod/sdk"
 import { Effect, Exit, Scope } from "effect"
 
 import type { BuildProfile, MenuPath } from "../profiles.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import type { CoreBridge } from "../traffic/channel.ts"
 import { type Check, check } from "./checks.ts"
 
@@ -57,7 +57,7 @@ const captionRegion = (ctx: NativeContext): Check => {
   const fix = `${ctx.profile.source} (anchors["window.caption-bar"], hostStyles)`
   const parent = ctx.profile.anchors["window.caption-bar"]?.(ctx.doc)[0]?.parent
   if (parent === undefined) return check("window.caption-bar.region", false, "not on screen", fix)
-  const host = ctx.doc.querySelector(`[${SurfaceAttributes.anchor}="window.caption-bar"]`)
+  const host = ctx.doc.querySelector(`[${SURFACE_ATTRIBUTES.anchor}="window.caption-bar"]`)
   const hostRegion = host === null ? "no-drag (not mounted)" : region(host)
   return check(
     "window.caption-bar.region",

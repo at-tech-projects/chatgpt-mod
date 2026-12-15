@@ -11,7 +11,7 @@ import {
   type BuildProfile,
   selectProfile,
 } from "../profiles.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import { addStyle, type DomWatcher } from "./dom.ts"
 
 /**
@@ -22,7 +22,7 @@ const FRAMED = new Set(["settings.section"])
 
 // An empty React root must not create even a flex gap in the native footer.
 const ABOVE = "composer.above"
-const ABOVE_HOST = `[${SurfaceAttributes.anchor}="${ABOVE}"]`
+const ABOVE_HOST = `[${SURFACE_ATTRIBUTES.anchor}="${ABOVE}"]`
 const ABOVE_STYLE = `
 ${ABOVE_HOST} { display:contents }
 ${ABOVE_HOST} > div {
@@ -56,7 +56,7 @@ const placeHost = (host: HTMLElement, target: AnchorTarget) => {
 /** The page titles the open plugin: the section only names it for assistive technologies. */
 const frame = (doc: Document, owner: Owner) => {
   const section = doc.createElement("section")
-  section.setAttribute(SurfaceAttributes.section, owner.id)
+  section.setAttribute(SURFACE_ATTRIBUTES.section, owner.id)
   section.setAttribute("aria-label", owner.name)
   return section
 }
@@ -124,7 +124,7 @@ const sync = (
   for (const target of targets) {
     const host = state.hosts.get(target.key) ?? doc.createElement("div")
     if (!state.hosts.has(target.key)) {
-      host.setAttribute(SurfaceAttributes.anchor, anchorId)
+      host.setAttribute(SURFACE_ATTRIBUTES.anchor, anchorId)
       host.setAttribute("style", profile.hostStyles[anchorId] ?? "")
       state.hosts.set(target.key, host)
     }

@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 
 import type { CodexReact } from "../codex-react/modules.ts"
 import { isObject, prop } from "../codex-react/reflect.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import type { PanelRegistry } from "../surfaces/panel-registry.ts"
 
 type Props = Readonly<Record<string, unknown>>
@@ -87,7 +87,7 @@ export const contentIsland = (
       return key === undefined ? null : <Hosted registry={registry} panelKey={key} />
     },
     (props) => ({
-      [SurfaceAttributes.tab]: keyOf(props),
+      [SURFACE_ATTRIBUTES.tab]: keyOf(props),
       hidden: props["isVisible"] === false,
     }),
   )

@@ -1,9 +1,9 @@
 import { Effect } from "effect"
 
 import type { TabsProfile } from "../profiles.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 
-const islands = (doc: Document) => doc.querySelectorAll<HTMLElement>(`[${SurfaceAttributes.tab}]`)
+const islands = (doc: Document) => doc.querySelectorAll<HTMLElement>(`[${SURFACE_ATTRIBUTES.tab}]`)
 
 // The island can retain its full width inside a collapsed, clipping wrapper.
 const paneBoxes = (island: HTMLElement, profile: TabsProfile) => {
@@ -30,7 +30,7 @@ const collapsed = (box: Element) => {
 export const visibleIsland = (doc: Document, profile: TabsProfile, id: string) =>
   [...islands(doc)].some(
     (element) =>
-      element.getAttribute(SurfaceAttributes.tab) === id &&
+      element.getAttribute(SURFACE_ATTRIBUTES.tab) === id &&
       element.closest('[hidden],[inert],[aria-hidden="true"]') === null &&
       element.checkVisibility({ visibilityProperty: true }) &&
       (profile.paneWidth !== "native" || !paneBoxes(element, profile).some(collapsed)),

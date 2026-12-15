@@ -2,21 +2,21 @@ import { tokenDefault, tokenNames, tokenProperty } from "@chatgpt-mod/ui"
 import { Effect } from "effect"
 
 import { addStyle } from "../page/dom.ts"
-import { SurfaceAttributes } from "../surfaces/attributes.ts"
+import { SURFACE_ATTRIBUTES } from "../surfaces/attributes.ts"
 import type { ThemeProfile } from "./profile.ts"
 
 /**
  * Marks an element the core renders for itself (the fidelity samples) that must resolve the kit
  * like an anchor host, without being a plugin surface that __chatgptMod.locate returns.
  */
-export const ThemedAttribute = "data-chatgpt-mod-themed"
+export const THEMED_ATTRIBUTE = "data-chatgpt-mod-themed"
 
 /**
  * Where the mapping is declared. Codex re-declares its tokens on every [data-theme] element, and
  * anchor hosts may sit in a subtree that overrides them (the sidebar does): declaring there too
  * makes the kit resolve Codex variables in the same context as the surrounding UI.
  */
-const SCOPE = `:where(:root, [data-theme], [${SurfaceAttributes.anchor}], [${ThemedAttribute}])`
+const SCOPE = `:where(:root, [data-theme], [${SURFACE_ATTRIBUTES.anchor}], [${THEMED_ATTRIBUTE}])`
 
 /** The profile as a stylesheet; Codex variables fall back to the kit default when missing. */
 const themeCss = (theme: ThemeProfile) => {

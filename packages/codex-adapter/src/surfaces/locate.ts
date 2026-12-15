@@ -1,6 +1,6 @@
 import { parseSurfaceTarget } from "@chatgpt-mod/shared"
 
-import { SurfaceAttributes } from "./attributes.ts"
+import { SURFACE_ATTRIBUTES } from "./attributes.ts"
 
 /**
  * Elements the core mounted for plugins that match a surface target ("anchor:new-chat.setup",
@@ -11,7 +11,7 @@ import { SurfaceAttributes } from "./attributes.ts"
 export const locateSurfaces = (doc: Document, target: string): ReadonlyArray<HTMLElement> => {
   const parsed = parseSurfaceTarget(target)
   if (parsed === undefined) return []
-  const attribute = SurfaceAttributes[parsed.kind]
+  const attribute = SURFACE_ATTRIBUTES[parsed.kind]
   // Compare values instead of building a selector: ids are never escaped into CSS.
   return [...doc.querySelectorAll<HTMLElement>(`[${attribute}]`)].filter(
     (element) => element.getAttribute(attribute) === parsed.id,
