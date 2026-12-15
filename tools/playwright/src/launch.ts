@@ -1,9 +1,9 @@
+import { NEWEST_ONBOARDED_SEED } from "@chatgpt-mod/codex-adapter/onboarding"
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
 import { Effect, FileSystem, Path } from "effect"
 
 import { attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
-import { ONBOARDED_STATE } from "./onboarding.ts"
 import { type LaunchOutput, Patcher } from "./patcher.ts"
 
 const freePort = Effect.sync(() => {
@@ -105,7 +105,8 @@ export const launchRun = (
 ) =>
   Effect.gen(function* () {
     const patcher = yield* Patcher
-    const onboarded = options.onboarding === true ? {} : ONBOARDED_STATE
+    // The newest family's state, whatever the build: its version is known only once it runs.
+    const onboarded = options.onboarding === true ? {} : NEWEST_ONBOARDED_SEED.files
     const seed = yield* seedFolder({ ...onboarded, ...options.seed, ...codexHomeSeed(url) })
     const port = yield* freePort
     // The acquisition cannot be interrupted, and nothing in it fails after the launch.
