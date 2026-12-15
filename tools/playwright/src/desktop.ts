@@ -2,7 +2,7 @@ import { test } from "@playwright/test"
 
 import { STYLED_SNAPSHOTS } from "./host.ts"
 import { LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
-import { skipReason } from "./platform.ts"
+import { repositoryPath, skipReason } from "./platform.ts"
 import { type DesktopOptions, type DesktopRun, type DesktopSession, openDesktop } from "./run.ts"
 
 const START_TIMEOUT = 240_000
@@ -24,9 +24,10 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
   test.beforeAll(async ({}, info) => {
     info.setTimeout(START_TIMEOUT)
-    const name = info.file.split(/[\\/]/u).at(-1) ?? "desktop"
+    // Named after the path of the file: two plugins may have test files of the same name.
+    const name = repositoryPath(info.file).replace(/\.desktop\.pw\.ts$/u, "")
     const start = openDesktop(
-      { trace: name.replace(/\.desktop\.pw\.ts$/u, ""), ...options },
+      { name, ...options },
       {
         signal: cancel.signal,
         // Shown on every test of the file, and in the logs if this hook times out.

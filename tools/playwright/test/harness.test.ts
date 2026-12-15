@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { lastJsonObject } from "../src/patcher.ts"
-import { skipReason } from "../src/platform.ts"
+import { repositoryPath, skipReason, slug } from "../src/platform.ts"
 import { surfaceSelector } from "../src/surface.ts"
 
 describe("launch output", () => {
@@ -28,6 +28,17 @@ describe("availability", () => {
     expect(skipReason({ CHATGPT_MOD_DESKTOP_SKIP: "1" }, "macos")).toBe(
       "CHATGPT_MOD_DESKTOP_SKIP=1",
     )
+  })
+})
+
+describe("output names", () => {
+  test("follow the path of the test file, so that plugins do not overwrite each other", () => {
+    const root = Bun.fileURLToPath(new URL("../../../", import.meta.url))
+    const name = (plugin: string) =>
+      slug(repositoryPath(root + "plugins/" + plugin + "/test/playwright/smoke.desktop.pw.ts"))
+    expect(name("a")).toBe("plugins-a-test-playwright-smoke.desktop.pw.ts")
+    expect(name("a")).not.toBe(name("b"))
+    expect(repositoryPath("/elsewhere/smoke.desktop.pw.ts")).toBe("/elsewhere/smoke.desktop.pw.ts")
   })
 })
 

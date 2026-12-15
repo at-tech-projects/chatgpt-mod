@@ -12,6 +12,25 @@ export const repositoryRoot = import.meta.dir + "/../../.."
 /** Outputs of the harness (captures, traces), ignored by Git. */
 export const outputDir = import.meta.dir + "/../.output"
 
+/** A name usable as a file name in the outputs. */
+export const slug = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .replaceAll(/[^a-zA-Z0-9._-]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "")
+    .toLowerCase() || "run"
+
+/**
+ * Path of a file relative to the repository root, with forward slashes. Two plugins may hold
+ * test files of the same name: their outputs are named after this path.
+ */
+export const repositoryPath = (file: string) => {
+  const root = Bun.fileURLToPath(new URL("../../../", import.meta.url)).replaceAll("\\", "/")
+  const normalized = file.replaceAll("\\", "/")
+  return normalized.startsWith(root) ? normalized.slice(root.length) : normalized
+}
+
 /** Platforms whose patcher offers disposable launches with stop --run. */
 const DISPOSABLE = new Set(["macos"])
 

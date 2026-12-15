@@ -13,15 +13,6 @@ export const promise = <A>(message: string, run: () => Promise<A>) =>
     catch: (error) => new DesktopError({ message: message + ": " + String(error) }),
   })
 
-/** A name usable as a file name in the outputs. */
-export const slug = (value: string) =>
-  value
-    .normalize("NFKD")
-    .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[^a-zA-Z0-9._-]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "")
-    .toLowerCase() || "run"
-
 const mainPage = (browser: Browser) =>
   Effect.gen(function* () {
     for (let attempt = 0; attempt < 60; attempt += 1) {
@@ -51,9 +42,9 @@ const readyHost = (page: Page) =>
 export interface AttachOptions {
   readonly theme?: "dark" | "light" | undefined
   readonly viewport?: { readonly width: number; readonly height: number } | undefined
-  /** Folder of the trace file, and its name without extension. */
-  readonly traces: string
-  readonly trace: string
+  /** Title of the trace in the viewer, and the file it is written to. */
+  readonly title: string
+  readonly traceFile: string
 }
 
 /** Connects Playwright to the copy, settles the page and records a trace of the run. */
@@ -75,20 +66,18 @@ export const attach = (launched: LaunchOutput, options: AttachOptions) =>
       await page.emulateMedia({ colorScheme: options.theme ?? "dark", reducedMotion: "reduce" })
       await page.setViewportSize(options.viewport ?? { width: 1280, height: 800 })
     })
-    yield* fs.makeDirectory(options.traces, { recursive: true })
+    yield* fs.makeDirectory(path.dirname(options.traceFile), { recursive: true })
     const context = page.context()
     // Playwright UI mode may already trace this context: then its own trace is kept.
     const tracing = yield* promise("tracing", () =>
-      context.tracing.start({ screenshots: true, snapshots: true, title: options.trace }),
+      context.tracing.start({ screenshots: true, snapshots: true, title: options.title }),
     ).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false),
     )
     if (tracing)
       yield* Effect.addFinalizer(() =>
-        Effect.promise(() =>
-          context.tracing.stop({ path: path.join(options.traces, slug(options.trace) + ".zip") }),
-        ).pipe(Effect.ignore),
+        Effect.promise(() => context.tracing.stop({ path: options.traceFile })).pipe(Effect.ignore),
       )
     return page
   })

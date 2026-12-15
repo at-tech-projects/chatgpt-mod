@@ -30,6 +30,8 @@ Sur la copie réelle, les instantanés du DOM gardent le style de Codex. La visi
 
 Le rapport HTML, les traces et les captures d’échec sont écrits sous `tools/playwright/.output/`, ignoré par Git. `bunx --bun playwright show-report tools/playwright/.output/report` ouvre le rapport. Une trace s’ouvre aussi seule avec `bunx --bun playwright show-trace <trace.zip>`.
 
+Sur la copie réelle, chaque fichier de test a aussi sa trace complète et ses captures de revue. Leur nom reprend le chemin du fichier depuis la racine du dépôt, sans le suffixe `.desktop.pw.ts`. Deux plugins qui ont un fichier du même nom gardent ainsi des sorties distinctes. Pour `plugins/demo/test/playwright/panneau.desktop.pw.ts`, la trace est `traces/plugins-demo-test-playwright-panneau.zip` et les captures vont sous `captures/plugins-demo-test-playwright-panneau/<plateforme>-<profil>/`.
+
 ## Prérequis de la copie réelle
 
 - macOS, avec la copie installée par `bun run codex-mod install` pour le build de ChatGPT présent. Windows n’a pas encore de lancement jetable. Ailleurs, les fichiers `*.desktop.pw.ts` sont ignorés avec le motif affiché. `CHATGPT_MOD_DESKTOP_SKIP=1` les ignore aussi sur macOS.
@@ -74,6 +76,7 @@ Dès que le patcher confirme le lancement, l’identifiant du run apparaît dans
 | `theme`      | `"dark"` (défaut) ou `"light"`, appliqué par émulation du média `prefers-color-scheme`.                                                                                                                                           |
 | `viewport`   | Taille du rendu, `1280 × 800` par défaut. Fixée par émulation pour que les captures ne dépendent pas de l’écran.                                                                                                                  |
 | `examples`   | Charge aussi les plugins d’exemple.                                                                                                                                                                                               |
+| `name`       | Nom du run dans les sorties, pour sa trace et ses captures. `useDesktop` donne le chemin du fichier de test, `startDesktop` prend par défaut l’identifiant du run.                                                                |
 
 Le run expose les éléments suivants.
 
@@ -84,7 +87,7 @@ Le run expose les éléments suivants.
 | `surface(cible)`            | Localisateur Playwright de la surface. Les recherches par rôle se font ensuite à l’intérieur.                                                                                               |
 | `freeze()`                  | Coupe animations, transitions et curseur clignotant avant une capture.                                                                                                                      |
 | `snapshot(nom)`             | Nom à passer à `toHaveScreenshot`. Il range la référence sous le profil d’adaptateur du build.                                                                                              |
-| `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/` et la joint au rapport du test.                                                                           |
+| `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/captures/` et la joint au rapport du test.                                                                  |
 | `diagnostics()`             | Résultat de `__chatgptMod.diagnostics()`, dont le profil d’adaptateur choisi et l’état de chaque ancre.                                                                                     |
 | `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux avant l’arrêt.                                                                                                                  |
 

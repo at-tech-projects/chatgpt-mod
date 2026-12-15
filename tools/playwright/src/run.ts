@@ -9,11 +9,11 @@ import { BunServices } from "@effect/platform-bun"
 import { type Locator, type Page, test } from "@playwright/test"
 import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
-import { attach, promise, slug } from "./attach.ts"
+import { attach, promise } from "./attach.ts"
 import { freezePage, hostDiagnostics } from "./host.ts"
 import { launchRun } from "./launch.ts"
 import { type LaunchOutput, type Patcher, PatcherLive } from "./patcher.ts"
-import { outputDir, platformName } from "./platform.ts"
+import { outputDir, platformName, slug } from "./platform.ts"
 import { surfaceSelector, type SurfaceTarget } from "./surface.ts"
 
 export interface DesktopOptions {
@@ -27,8 +27,11 @@ export interface DesktopOptions {
   readonly examples?: boolean
   /** Show the first-run questionnaire instead of skipping it. Default: false. */
   readonly onboarding?: boolean
-  /** Name of the trace file under tools/playwright/.output/traces/. */
-  readonly trace?: string
+  /**
+   * Name of this run in tools/playwright/.output/: traces/<name>.zip and captures/<name>/.
+   * useDesktop gives the path of the test file. Default: the run id.
+   */
+  readonly name?: string
 }
 
 export interface DesktopRun {
@@ -67,18 +70,19 @@ const acquire = (options: DesktopOptions, onLaunch?: (launched: LaunchOutput) =>
       (server) => Effect.promise(() => server.close()),
     )
     const launched = yield* launchRun(options, model.url, onLaunch)
+    const name = options.name ?? launched.run
     const page = yield* attach(launched, {
       theme: options.theme,
       viewport: options.viewport,
-      traces: outputDir + "/traces",
-      trace: options.trace ?? launched.run,
+      title: name,
+      traceFile: outputDir + "/traces/" + slug(name) + ".zip",
     })
     const diagnostics = yield* promise("diagnostics", () => hostDiagnostics(page))
     const profile = Option.match(Schema.decodeUnknownOption(Diagnostics)(diagnostics), {
       onNone: () => "unknown",
       onSome: (decoded) => slug(decoded.profile),
     })
-    return { model, launched, page, profile }
+    return { model, launched, page, profile, name }
   })
 
 /** Attaches an image to the running test, when there is one. */
@@ -92,7 +96,8 @@ const attachToReport = async (name: string, path: string) => {
 
 const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): DesktopRun => {
   const { model, launched, page, profile } = acquired
-  const outputs = outputDir + "/" + platformName() + "-" + profile
+  const captures =
+    outputDir + "/captures/" + slug(acquired.name) + "/" + platformName() + "-" + profile
   let frozen = false
   const surface = (target: SurfaceTarget) => page.locator(surfaceSelector(target))
   const freeze = async () => {
@@ -117,7 +122,7 @@ const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): Deskt
       const body = new Uint8Array(
         await first.screenshot({ animations: "disabled", caret: "hide", scale: "css" }),
       )
-      const file = outputs + "/" + slug(name) + ".png"
+      const file = captures + "/" + slug(name) + ".png"
       await Bun.write(file, body)
       await attachToReport(name, file)
       return file
