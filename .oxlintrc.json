@@ -134,6 +134,10 @@
               {
                 "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "A root config may not depend on a workspace. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
+              },
+              {
+                "regex": "^\\.\\.?/(.*/)?(apps|packages|plugins|tools)(/|$)",
+                "message": "A root config may not reach into a workspace through a relative path. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               }
             ]
           }
@@ -154,6 +158,10 @@
               {
                 "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Import a workspace through its public entry, not a deep path."
+              },
+              {
+                "regex": "^\\.\\.?/(.*/)?(apps|packages|plugins|tools)(/|$)",
+                "message": "Import the harness through @chatgpt-mod/playwright, not a relative path into a workspace."
               }
             ]
           }
