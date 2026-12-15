@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 
-import { Effect, FileSystem } from "effect"
+import { Effect, Fiber, FileSystem } from "effect"
+import { TestClock } from "effect/testing"
 
 import {
   automationRun,
@@ -70,6 +71,20 @@ const exists = (path: string) =>
     return yield* (yield* FileSystem.FileSystem).exists(path)
   })
 
+/**
+ * Runs `effect` on a test clock, advanced in steps while it waits between retries and signals.
+ * The real file system answers between two steps.
+ */
+const onTestClock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(effect)
+    while (fiber.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("200 millis")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+    return yield* Fiber.join(fiber)
+  }).pipe(Effect.provide(TestClock.layer()))
+
 /** A persistent development copy, plus two disposable runs, A and B, both running. */
 const crowded = (world: MacWorld) =>
   Effect.gen(function* () {
@@ -126,7 +141,7 @@ test.skipIf(!isMacOS)(
         )
 
         expect(yield* failure(prepareLaunch(false))).toBe("Run chatgpt-mod stop first")
-        expect(yield* prepareLaunch(true)).toEqual({ shared: true })
+        expect(yield* onTestClock(prepareLaunch(true))).toEqual({ shared: true })
 
         // The helpers of the persistent copy and of run A stay. The orphans get TERM, then KILL.
         expect(world.killed).toEqual([803, 804])
@@ -141,7 +156,6 @@ test.skipIf(!isMacOS)(
       }),
     )
   },
-  15_000,
 )
 
 test.skipIf(!isMacOS)(
@@ -242,7 +256,7 @@ test.skipIf(!isMacOS)(
     await macScenario((world) =>
       Effect.gen(function* () {
         const { a, b } = yield* crowded(world)
-        const result = yield* stopMacRun(runA)
+        const result = yield* onTestClock(stopMacRun(runA))
         expect(result).toMatchObject({
           run: runA,
           stopped: [501],
@@ -257,23 +271,19 @@ test.skipIf(!isMacOS)(
   },
 )
 
-test.skipIf(!isMacOS)(
-  "stop --run keeps the folder of a run whose copy survives TERM",
-  async () => {
-    await macScenario((world) =>
-      Effect.gen(function* () {
-        const { a } = yield* crowded(world)
-        const copies = world.processes.map((p) => (p.id === 501 ? { ...p, ignoresTerm: true } : p))
-        world.processes.splice(0, copies.length, ...copies)
-        expect(yield* failure(stopMacRun(runA))).toBe("The run is still running")
-        expect(world.killed).toEqual([])
-        expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502])
-        expect(yield* exists(a)).toBe(true)
-      }),
-    )
-  },
-  20_000,
-)
+test.skipIf(!isMacOS)("stop --run keeps the folder of a run whose copy survives TERM", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const { a } = yield* crowded(world)
+      const copies = world.processes.map((p) => (p.id === 501 ? { ...p, ignoresTerm: true } : p))
+      world.processes.splice(0, copies.length, ...copies)
+      expect(yield* failure(onTestClock(stopMacRun(runA)))).toBe("The run is still running")
+      expect(world.killed).toEqual([])
+      expect(world.processes.map((p) => p.id)).toEqual([500, 501, 502])
+      expect(yield* exists(a)).toBe(true)
+    }),
+  )
+})
 
 test.skipIf(!isMacOS)(
   "a run whose start is not confirmed is stopped and keeps its folder and loader log",
@@ -287,7 +297,7 @@ test.skipIf(!isMacOS)(
         yield* (yield* FileSystem.FileSystem).writeFileString(loaderLog, "loader started\n")
         // The supervising shell of run A exited before any window. Its copy, 501, still runs.
         const spawned = Effect.succeed({ pid: 400, exitCode: 1 })
-        expect(yield* failure(superviseStart(copy, spawned))).toBe(
+        expect(yield* failure(onTestClock(superviseStart(copy, spawned)))).toBe(
           "No injection in the main window. See " +
             loaderLog +
             " and " +
@@ -374,8 +384,8 @@ test.skipIf(!isMacOS)("plain stop still stops every copy and cleans every profil
   await macScenario((world) =>
     Effect.gen(function* () {
       const { a, b } = yield* crowded(world)
-      expect(yield* stopMac).toEqual({ stopped: [500, 501, 502] })
-      const automation = yield* pruneMacAutomation(true)
+      expect(yield* onTestClock(stopMac)).toEqual({ stopped: [500, 501, 502] })
+      const automation = yield* onTestClock(pruneMacAutomation(true))
       expect(automation.map((item) => item.removed)).toEqual([true, true])
       expect(world.processes).toEqual([])
       expect(yield* exists(a)).toBe(false)
