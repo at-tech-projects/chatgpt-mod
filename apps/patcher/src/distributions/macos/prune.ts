@@ -1,5 +1,5 @@
-import { Effect, FileSystem, Option, Schedule } from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { Effect, FileSystem, Option, Schedule, Stream } from "effect"
+import { ChildProcess } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
 import { Layout } from "../../layout.ts"
@@ -47,17 +47,29 @@ const verifyCandidate = ({ path, kind }: Candidate, root: string) =>
     ])
   })
 
-const idle = (path: string) =>
-  Effect.gen(function* () {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    // lsof returns 1 for an empty selection. A helper may outlive the main process
-    // and still be writing Git files even when its executable lives outside this tree.
-    const code = yield* spawner.exitCode(
-      ChildProcess.make("/usr/sbin/lsof", ["-nP", "-Fp", "+D", path]),
-    )
-    if (Number(code) !== 1)
-      return yield* new MacCopyError({ message: "Cannot confirm that the folder is idle" })
-  })
+const text = <E>(output: Stream.Stream<Uint8Array, E>) =>
+  output.pipe(Stream.decodeText, Stream.mkString)
+
+/**
+ * Fails while a process holds a file under `path`. A helper may outlive the main process and
+ * still be writing Git files even when its executable lives outside this tree. lsof 4.91 exits
+ * with 1 for +D whether or not it lists a process, so its process records decide. Another exit
+ * code, or a message on stderr such as a path it cannot stat, leaves the folder unconfirmed.
+ */
+export const idle = (path: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const lsof = yield* ChildProcess.make("/usr/sbin/lsof", ["-nP", "-Fp", "+D", path])
+      const [records, warnings] = yield* Effect.all([text(lsof.stdout), text(lsof.stderr)], {
+        concurrency: "unbounded",
+      })
+      const code = Number(yield* lsof.exitCode)
+      if (/^p\d+$/mu.test(records))
+        return yield* new MacCopyError({ message: "A process has a file open in the folder" })
+      if ((code !== 0 && code !== 1) || warnings.trim() !== "")
+        return yield* new MacCopyError({ message: "Cannot confirm that the folder is idle" })
+    }),
+  )
 
 const inspect = (item: Candidate, root: string, apply: boolean) =>
   Effect.gen(function* () {

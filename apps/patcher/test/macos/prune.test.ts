@@ -1,18 +1,19 @@
 import { expect, test } from "bun:test"
 
 import { BunServices } from "@effect/platform-bun"
-import { Effect, FileSystem } from "effect"
+import { Effect, FileSystem, Schedule } from "effect"
 
 import { macInventory, removeInventory } from "../../src/distributions/macos/files.ts"
 import { bundleName } from "../../src/distributions/macos/layout.ts"
 import {
+  idle,
   olderBundles,
   pruneLaunchLogs,
   pruneSummary,
   retiredBundleReport,
 } from "../../src/distributions/macos/prune.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
-import { exists, macScenario } from "./fake-mac.ts"
+import { exists, failure, macScenario } from "./fake-mac.ts"
 
 test("only other full delivery hashes can be retired", () => {
   const root = "/tmp/example"
@@ -78,6 +79,34 @@ test.skipIf(!isMacOS)("read-only folders extracted by a runtime are still remove
       yield* fs.chmod(dir + "/home/runtime", 0o500)
       yield* removeInventory(yield* macInventory(dir))
       expect(yield* fs.exists(dir)).toBe(false)
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
+  )
+})
+
+test.skipIf(!isMacOS)("a folder is idle only once no process holds a file in it", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const base = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "mac-prune-test-" }),
+      )
+      const file = base + "/home/held.log"
+      yield* fs.makeDirectory(base + "/home")
+      yield* fs.writeFileString(file, "")
+      const holder = yield* Effect.acquireRelease(
+        Effect.sync(() => Bun.spawn(["/usr/bin/tail", "-f", file], { stdout: "ignore" })),
+        (child) => Effect.promise(() => (child.kill(), child.exited)),
+      )
+      // lsof exits with 1 here although it lists tail, once tail has opened the file.
+      const busy = yield* failure(idle(base)).pipe(
+        Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 40 }),
+      )
+      expect(busy).toBe("A process has a file open in the folder")
+      holder.kill()
+      yield* Effect.promise(() => holder.exited)
+      yield* idle(base)
+      // lsof only warns on stderr about a path it cannot stat.
+      expect(yield* failure(idle(base + "/missing"))).toBe("Cannot confirm that the folder is idle")
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   )
 })

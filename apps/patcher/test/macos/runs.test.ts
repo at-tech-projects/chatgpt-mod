@@ -139,6 +139,25 @@ test.skipIf(!isMacOS)(
   },
 )
 
+test.skipIf(!isMacOS)("a disposable profile with an open file stays", async () => {
+  await macScenario((world) =>
+    Effect.gen(function* () {
+      const old = yield* makeRun(world, "chatgpt-mod-automation-old")
+      // lsof lists this process and still exits with 1.
+      world.processes.push(helper(800, old + service))
+      expect(yield* onTestClock(pruneIdleAutomation([], Date.now()))).toMatchObject([
+        { path: old, removed: false, keptBecause: "A process has a file open in the folder" },
+      ])
+      expect(yield* exists(old)).toBe(true)
+      world.processes.splice(0)
+      expect(yield* pruneIdleAutomation([], Date.now())).toMatchObject([
+        { path: old, removed: true },
+      ])
+      expect(yield* exists(old)).toBe(false)
+    }),
+  )
+})
+
 test.skipIf(!isMacOS)(
   "a disposable launch alone keeps the profile of a launch in progress",
   async () => {

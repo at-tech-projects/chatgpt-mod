@@ -87,12 +87,14 @@ const killProcesses = (world: MacWorld, signal: string, ids: readonly number[]) 
   return handle("", missing ? 1 : 0)
 }
 
-/** `lsof -nP -Fp +D folder` lists the processes that hold a file in the folder. */
+/**
+ * `lsof -nP -Fp +D folder` lists the processes that hold a file in the folder. Like lsof 4.91
+ * on macOS, it exits with 1 whether or not it lists one.
+ */
 const openFiles = (world: MacWorld, args: readonly string[]) => {
   const folder = args.at(-1) + "/"
   const holders = world.processes.filter((p) => p.exe.startsWith(folder))
-  // lsof exits with 1 when no process holds a file in the folder.
-  return handle(holders.map((p) => "p" + p.id + "\nftxt\n").join(""), holders.length > 0 ? 0 : 1)
+  return handle(holders.map((p) => "p" + p.id + "\nftxt\n").join(""), 1)
 }
 
 /** `rmdir` stays real so removals act on the temporary folders. The rest is answered here. */
