@@ -129,7 +129,7 @@ Une référence absente fait échouer le test. `bun run playwright:update` écri
 - L’arrêt passe par `stop --run <id>`. Une autre copie ouverte reste ouverte. L’application officielle n’est jamais concernée.
 - Le `CODEX_HOME` du run est neuf et privé. Le `~/.codex` réel n’est ni lu ni copié. Le dossier de départ est créé dans un dossier temporaire puis supprimé fichier par fichier.
 - Le port de débogage écoute seulement sur `127.0.0.1`, pendant la durée du run. Tout programme local peut s’y connecter pendant ce temps.
-- Après un arrêt brutal du test, `bun run codex-mod stop --run <id>` ou `bun run codex-mod prune` retrouvent le profil marqué.
+- Après un arrêt brutal du test, la copie du run peut rester ouverte. Son identifiant figure dans l’annotation `desktop run`, dans la sortie du test et dans le message d’un lancement qui échoue. `bun run codex-mod status` le donne aussi, dans le champ `run` de chaque copie de `running`. `bun run codex-mod stop --run <id>` arrête alors ce run seul et supprime son profil, même quand d’autres copies restent ouvertes. `bun run codex-mod prune` exige au contraire qu’aucune copie ne tourne et ne sert qu’ensuite, pour les profils jetables restés sur le disque.
 
 ## Erreurs
 
