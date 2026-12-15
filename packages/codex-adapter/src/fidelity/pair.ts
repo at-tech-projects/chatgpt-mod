@@ -3,6 +3,7 @@ import type { ReactElement } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
+import { ThemedAttribute } from "../theme/index.ts"
 import type { ColorReader } from "./color.ts"
 import { compare, type Difference, readProperties } from "./measure.ts"
 import type { FidelityPart, Scene } from "./types.ts"
@@ -58,7 +59,7 @@ export const measurePair = (
       Effect.sync(() => {
         const doc = reference.ownerDocument
         const host = doc.createElement("div")
-        host.dataset["chatgptModAnchor"] = "fidelity"
+        host.setAttribute(ThemedAttribute, "")
         host.setAttribute("style", HOST_STYLE)
         ;(reference.parentElement ?? doc.body).append(host)
         const root = createRoot(host)

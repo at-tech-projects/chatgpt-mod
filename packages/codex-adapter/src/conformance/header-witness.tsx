@@ -3,10 +3,11 @@ import { Effect } from "effect"
 import { useState } from "react"
 
 import type { BuildProfile } from "../profiles.ts"
+import { SurfaceAttributes } from "../surfaces/attributes.ts"
 import type { Witness } from "./behavior.ts"
 
 const anchor = Anchors.Sidebar.ProjectsHeader.id
-const hostSelector = `[data-chatgpt-mod-anchor="${anchor}"]`
+const hostSelector = `[${SurfaceAttributes.anchor}="${anchor}"]`
 const marker = "button[data-chatgpt-mod-header-witness]"
 const owner = { id: "qualification-header", name: "Header witness" }
 
