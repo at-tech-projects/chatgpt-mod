@@ -266,7 +266,10 @@ export interface BuildProfile {
   readonly composer: { readonly editor: string }
   /** Builds whose new-chat screen is known: plugins can hold its send (Composer.claimNewChat). */
   readonly newChat?: NewChatProfile
-  /** Builds whose onboarding state is known: a disposable test profile starts past it. */
+  /**
+   * Onboarding state recorded for this build family. Only the newest family's state, exposed by
+   * src/onboarding.ts, is written to a disposable test profile, whatever the installed build.
+   */
   readonly onboarding?: OnboardingProfile
   /** Exclusive targets must prove their identity independently of the active chat signal. */
   readonly sessionSurfaces: Readonly<
