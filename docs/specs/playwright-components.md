@@ -179,5 +179,5 @@ Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/
 - Une action est une fonction exportée par la scène. Une scène qui n’exporte rien se pilote uniquement par l’interface.
 - Le module d’une scène s’exécute une fois par page. Revenir à l’état initial demande de rouvrir la scène.
 - Les scènes de plugins existent aussi dans la régression visuelle, qui garde ses propres références. Une même vue peut donc avoir deux images de référence à mettre à jour.
-- Le port 4174 est fixe. Un autre programme à l’écoute sur ce port serait réutilisé à tort et les tests échoueraient au chargement des scènes.
+- Le port 4174 est fixe. Un autre programme à l’écoute sur ce port fait en général échouer le démarrage du serveur avec `Failed to start server. Is port 4174 in use?`, et il faut libérer le port avant de relancer les tests. Seul un programme qui répond à `/checkout` avec un statut de 200 à 403 serait réutilisé à tort, et les tests échoueraient alors au chargement des scènes.
 - La suite a été vérifiée sous macOS. Sous Windows, la résolution du navigateur et le thème figé existent, mais aucune référence `win32` n’a encore été produite.
