@@ -19,7 +19,10 @@ import { surfaceSelector, type SurfaceTarget } from "./surface.ts"
 export interface DesktopOptions {
   /** Rules of the scripted model. Default: a short fixed text for every request. */
   readonly respond?: (request: ModelRequest) => ModelReply | Promise<ModelReply>
-  /** Extra regular files for the disposable Codex home (config.toml and auth.json are written). */
+  /**
+   * Extra regular files for the disposable Codex home. config.toml and auth.json belong to the
+   * scripted model and are refused. A .codex-global-state.json replaces the onboarding state.
+   */
   readonly seed?: Readonly<Record<string, string>>
   readonly theme?: "dark" | "light"
   readonly viewport?: { readonly width: number; readonly height: number }

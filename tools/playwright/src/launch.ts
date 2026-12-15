@@ -108,7 +108,14 @@ export const launchRun = (
     const patcher = yield* Patcher
     // The newest family's state, whatever the build: its version is known only once it runs.
     const onboarded = options.onboarding === true ? {} : NEWEST_ONBOARDED_SEED.files
-    const seed = yield* seedFolder({ ...onboarded, ...options.seed, ...codexHomeSeed(url) })
+    // A seed file may replace the onboarding state, never the files of the scripted model.
+    const model = codexHomeSeed(url)
+    const replaced = Object.keys(options.seed ?? {}).find((name) => Object.hasOwn(model, name))
+    if (replaced !== undefined)
+      return yield* new DesktopError({
+        message: "seed files may not replace " + replaced + ", written for the scripted model",
+      })
+    const seed = yield* seedFolder({ ...onboarded, ...options.seed, ...model })
     const port = yield* freePort
     // The acquisition cannot be interrupted, and nothing in it fails after the launch.
     return yield* Effect.acquireRelease(

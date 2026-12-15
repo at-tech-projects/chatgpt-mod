@@ -197,6 +197,45 @@ describe("desktop release", () => {
       expect(events).toEqual([])
       expect(seedFolders()).toBe(before)
     }))
+
+  test.each(["config.toml", "auth.json"])(
+    "refuses a seed %s, which would replace a file of the scripted model",
+    (name) =>
+      withTemp(async (dir) => {
+        const events: Array<string> = []
+        const failure = await openDesktop(
+          { seed: { [name]: "replaced" } },
+          { patcher: fakePatcher(events, { dir }), outputs: dir + "/outputs" },
+        ).then(
+          () => "",
+          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        )
+        expect(failure).toBe(
+          "seed files may not replace " + name + ", written for the scripted model",
+        )
+        expect(events).toEqual([])
+      }),
+  )
+
+  test("lets a seed replace the onboarding state", () =>
+    withTemp(async (dir) => {
+      let state = ""
+      const start = openDesktop(
+        { seed: { ".codex-global-state.json": "{}" } },
+        {
+          patcher: fakePatcher([], {
+            dir,
+            onLaunch: async (folder) => {
+              state = await Bun.file(folder + "/.codex-global-state.json").text()
+            },
+          }),
+          outputs: dir + "/outputs",
+        },
+      )
+      // Nothing listens on the port of the fake launch: attaching fails.
+      expect(await outcome(start)).toBe("failed")
+      expect(state).toBe("{}")
+    }))
 })
 
 describe("end of a test file", () => {
