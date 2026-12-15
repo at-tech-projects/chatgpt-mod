@@ -128,6 +128,8 @@ Playwright déclare les tests avant de démarrer le serveur, de façon synchrone
 
 `bun run tools/visual/src/main.ts serve --port 4174` sert les scènes sur `127.0.0.1`. La configuration Playwright le démarre pour le projet `components` et réutilise un serveur déjà à l’écoute sur ce port. Il ne démarre pas quand chaque option `--project` de la ligne de commande vaut `desktop`.
 
+La configuration racine lit ces réglages dans `@chatgpt-mod/playwright`. `scenesServer` décrit la commande du serveur et son attente, `scenesOrigin` donne l’adresse de base du projet, `selectsComponents()` dit si la ligne de commande peut lancer ce projet et `sceneBrowser()` renvoie le [navigateur](#navigateur). Ces exports ne servent pas aux tests.
+
 | Adresse                       | Réponse                                                                              |
 | ----------------------------- | ------------------------------------------------------------------------------------ |
 | `/scenes.json`                | Index des scènes, avec `id`, `title`, `plugin` (`null` pour la galerie) et `themes`. |

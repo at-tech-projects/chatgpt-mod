@@ -7,14 +7,6 @@ const host = "globalThis[" + JSON.stringify(HOST_GLOBAL) + "]"
 /** Source text evaluated in the page: true once no plugin is pending. */
 export const SETTLED = `(() => { const status = ${host}?.status() ?? []; return status.length > 0 && status.every((p) => p.state !== "pending") })()`
 
-const PluginStatus = Schema.Struct({ id: Schema.String, state: Schema.String })
-
-/** Plugin statuses reported by the host of the page. */
-export const hostStatus = async (page: Page) =>
-  Schema.decodeUnknownSync(Schema.Array(PluginStatus))(
-    await page.evaluate("JSON.parse(JSON.stringify(" + host + "?.status() ?? []))"),
-  )
-
 /** True when the host resolves surface targets (loader built with locate). */
 export const hostLocates = async (page: Page) =>
   Schema.decodeUnknownSync(Schema.Boolean)(

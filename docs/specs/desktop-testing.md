@@ -93,6 +93,15 @@ Le run expose les éléments suivants.
 
 `startDesktop(options)` fournit le même run hors de `useDesktop`, avec `stop()` à appeler soi-même.
 
+L’entrée `@chatgpt-mod/playwright` expose les éléments suivants.
+
+| Export                                                                                                      | Usage                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `useDesktop`, `startDesktop` et les types `DesktopOptions`, `DesktopRun`, `DesktopSession`, `SurfaceTarget` | Scénarios sur la copie réelle.                                                                                               |
+| `reply`, `rules`, `ScriptedModelError` et les types `ModelReply`, `ModelRequest`                            | [Modèle scripté](#modèle-scripté).                                                                                           |
+| `listScenes`, `openScene` et les types `SceneInfo`, `SceneTheme`, `OpenSceneOptions`, `OpenedScene`         | [Tests de composants](playwright-components.md).                                                                             |
+| `sceneBrowser`, `scenesOrigin`, `scenesServer`, `selectsComponents`                                         | Réservés à la configuration racine `playwright.config.ts` ([serveur de scènes](playwright-components.md#serveur-de-scènes)). |
+
 ### Désigner une surface
 
 Une cible a la forme `<type>:<identifiant>`. Le harnais la transmet à `__chatgptMod.locate`, que l’adaptateur résout avec le profil du build.
@@ -148,7 +157,7 @@ await run.page.keyboard.press("Enter")
 const request = await run.model.waitFor((request) => request.text.includes("Bonjour"), { since })
 ```
 
-L’attente échoue avec `ScriptedModelError` quand le délai expire sans requête correspondante, et quand le modèle est fermé à la fin du run.
+L’attente échoue avec `ScriptedModelError`, exportée par `@chatgpt-mod/playwright`, quand le délai expire sans requête correspondante, et quand le modèle est fermé à la fin du run. Un scénario peut donc la reconnaître avec `instanceof`.
 
 ### Captures et références
 
