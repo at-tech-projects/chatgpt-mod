@@ -1,10 +1,14 @@
-import { NEWEST_ONBOARDED_SEED } from "@chatgpt-mod/codex-adapter/onboarding"
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
 import { Effect, FileSystem, Path } from "effect"
 
 import { annotate, attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
-import { type HostBuild, onboardingWarning } from "./onboarding.ts"
+import {
+  type HostBuild,
+  type OnboardingRequest,
+  onboardingFiles,
+  onboardingWarning,
+} from "./onboarding.ts"
 import { type LaunchOutput, Patcher } from "./patcher.ts"
 
 const freePort = Effect.sync(() => {
@@ -107,7 +111,7 @@ export const launchRun = (
   Effect.gen(function* () {
     const patcher = yield* Patcher
     // The newest family's state, whatever the build: its version is known only once it runs.
-    const onboarded = options.onboarding === true ? {} : NEWEST_ONBOARDED_SEED.files
+    const onboarded = onboardingFiles(options)
     // A seed file may replace the onboarding state, never the files of the scripted model.
     const model = codexHomeSeed(url)
     const replaced = Object.keys(options.seed ?? {}).find((name) => Object.hasOwn(model, name))
@@ -134,8 +138,8 @@ export const launchRun = (
  * Once the copy runs, warns when its build is not the one whose onboarding state launchRun seeded:
  * logged, and shown on the tests of the running file when there is one.
  */
-export const warnOnboarding = (build: HostBuild | undefined) => {
-  const warning = onboardingWarning(build)
+export const warnOnboarding = (build: HostBuild | undefined, request: OnboardingRequest) => {
+  const warning = onboardingWarning(build, request)
   if (warning === undefined) return Effect.void
   return Effect.logWarning(warning).pipe(
     Effect.andThen(

@@ -91,8 +91,7 @@ const acquire = (options: DesktopOptions, control: StartControl) =>
     })
     const diagnostics = yield* promise("diagnostics", () => hostDiagnostics(page))
     const build = Schema.decodeUnknownOption(Diagnostics)(diagnostics)
-    // A questionnaire shown on purpose needs no warning.
-    if (options.onboarding !== true) yield* warnOnboarding(Option.getOrUndefined(build))
+    yield* warnOnboarding(Option.getOrUndefined(build), options)
     const profile = Option.match(build, {
       onNone: () => "unknown",
       onSome: (decoded) => slug(decoded.profile),
