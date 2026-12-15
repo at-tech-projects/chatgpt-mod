@@ -54,8 +54,10 @@ export const runningMacRuns = Effect.gen(function* () {
 
 /**
  * Checks what a launch may touch before it starts. A disposable launch may run next to
- * other copies. It then removes only the disposable profiles that no copy uses. Any other
- * launch requires every copy to be stopped. `shared` tells whether other copies ran.
+ * other copies, and another launch may be preparing at the same time. Whether or not a copy
+ * runs, it removes only the disposable profiles that no copy uses and that are not recent.
+ * Full cleanup stays with stop and prune --yes. Any other launch requires every copy to be
+ * stopped. `shared` tells whether other copies ran.
  */
 export const prepareLaunch = (automation: boolean) =>
   Effect.gen(function* () {
@@ -66,15 +68,10 @@ export const prepareLaunch = (automation: boolean) =>
       return { shared: false }
     }
     const running = yield* runningMacRuns
-    if (running.length === 0) {
-      yield* pruneMacAutomation(true)
-      yield* stopHelpers
-      return { shared: false }
-    }
     yield* pruneIdleAutomation(running, Date.now())
     // The other copies keep their helpers (computer use, runtimes). Only orphans stop.
     yield* stopOrphanHelpers(running)
-    return { shared: true }
+    return { shared: running.length > 0 }
   })
 
 /**

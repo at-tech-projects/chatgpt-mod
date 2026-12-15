@@ -124,17 +124,21 @@ test.skipIf(!isMacOS)(
   },
 )
 
-test.skipIf(!isMacOS)("a disposable launch alone still cleans every marked profile", async () => {
-  await macScenario((world) =>
-    Effect.gen(function* () {
-      const old = yield* makeRun(world, "chatgpt-mod-automation-old")
-      const recent = yield* makeRun(world, "chatgpt-mod-automation-recent", { age: 5000 })
-      expect(yield* prepareLaunch(true)).toEqual({ shared: false })
-      expect(yield* exists(old)).toBe(false)
-      expect(yield* exists(recent)).toBe(false)
-    }),
-  )
-})
+test.skipIf(!isMacOS)(
+  "a disposable launch alone keeps the profile of a launch in progress",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const old = yield* makeRun(world, "chatgpt-mod-automation-old")
+        const recent = yield* makeRun(world, "chatgpt-mod-automation-recent", { age: 5000 })
+        expect(yield* prepareLaunch(true)).toEqual({ shared: false })
+        expect(yield* exists(old)).toBe(false)
+        // Another launch may have marked this folder and not started its copy yet.
+        expect(yield* exists(recent)).toBe(true)
+      }),
+    )
+  },
+)
 
 test.skipIf(!isMacOS)(
   "stop --run stops only the copies of that run and removes its profile",

@@ -121,8 +121,8 @@ export const pruneMacAutomation = (apply: boolean) =>
   })
 
 /**
- * A launch that is still preparing has a marked folder and no process yet. A concurrent
- * launch leaves such recent folders alone.
+ * A launch that is still preparing has a marked folder and no process yet. Another
+ * disposable launch leaves such recent folders alone.
  */
 const recentRun = 10 * 60 * 1000
 
@@ -134,10 +134,10 @@ const kept = (item: Candidate, keptBecause: string) => ({
 })
 
 /**
- * Removes the disposable profiles that no running copy uses, while other copies run.
- * A profile is in use when a copy's command line names its `home/profile`. A profile
- * marked less than `recentRun` ago may belong to a launch in progress and stays. An
- * unreadable command line keeps every profile.
+ * Removes the disposable profiles that no running copy uses, for a disposable launch,
+ * whether or not other copies run. A profile is in use when a copy's command line names its
+ * `home/profile`. A profile marked less than `recentRun` ago may belong to a launch in
+ * progress and stays. An unreadable command line keeps every profile.
  */
 export const pruneIdleAutomation = (
   running: ReadonlyArray<{ readonly args: string | undefined }>,
