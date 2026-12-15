@@ -10,25 +10,28 @@ import { respondScene, serveScenes } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
 
-// A temporary repository with one official and one example scene. The official one exports a
-// function that becomes an action of the page API.
-const repository = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const repo = yield* fs.realPath(
-    yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-scenes-" }),
-  )
-  const files = {
-    "plugins/alpha/test/visual/board.visual.ts":
-      'document.body.textContent = "Alpha"\nexport const ping = () => "pong"\n',
-    "plugins/examples/demo/test/panel.visual.ts": 'document.body.textContent = "Demo"\n',
-  }
-  for (const [file, content] of Object.entries(files)) {
-    yield* fs.makeDirectory(path.dirname(path.join(repo, file)), { recursive: true })
-    yield* fs.writeFileString(path.join(repo, file), content)
-  }
-  return repo
-})
+// A temporary repository with one official and one example scene, plus the extra files given.
+// The official one exports a function that becomes an action of the page API.
+const repositoryWith = (extra: Record<string, string>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const repo = yield* fs.realPath(
+      yield* fs.makeTempDirectoryScoped({ prefix: "chatgpt-mod-scenes-" }),
+    )
+    const files = {
+      "plugins/alpha/test/visual/board.visual.ts":
+        'document.body.textContent = "Alpha"\nexport const ping = () => "pong"\n',
+      "plugins/examples/demo/test/panel.visual.ts": 'document.body.textContent = "Demo"\n',
+      ...extra,
+    }
+    for (const [file, content] of Object.entries(files)) {
+      yield* fs.makeDirectory(path.dirname(path.join(repo, file)), { recursive: true })
+      yield* fs.writeFileString(path.join(repo, file), content)
+    }
+    return repo
+  })
+const repository = repositoryWith({})
 
 const run = <A, E>(
   effect: Effect.Effect<
@@ -122,6 +125,33 @@ test("lists the gallery tabs, then one scene per plugin entry in both themes", (
         { id: "alpha/board", title: "alpha, board", plugin: "alpha", themes: ["dark", "light"] },
         { id: "demo/panel", title: "demo, panel", plugin: "demo", themes: ["dark", "light"] },
       ])
+    }),
+  ))
+
+test("refuses a plugin scene whose id is the id of a gallery tab, case ignored", () =>
+  run(
+    Effect.gen(function* () {
+      for (const [file, id] of [
+        ["plugins/gallery/test/visual/forms.visual.ts", "gallery/forms"],
+        ["plugins/examples/Gallery/test/Forms.visual.ts", "Gallery/Forms"],
+      ] as const) {
+        const repo = yield* repositoryWith({ [file]: 'document.body.textContent = "Mine"\n' })
+        expect(yield* Effect.flip(listScenes(repo))).toMatchObject({
+          _tag: "VisualRegression",
+          message: `duplicate scene id: ${id}`,
+        })
+        for (const address of ["/scenes.json", "/scenes/gallery/forms?tab=forms"]) {
+          const response = yield* respondScene(
+            visualRoot,
+            repo,
+            new URL("http://127.0.0.1" + address),
+          )
+          expect(response.status).toBe(500)
+          expect(yield* Effect.promise(() => response.text())).toContain(
+            `duplicate scene id: ${id}`,
+          )
+        }
+      }
     }),
   ))
 

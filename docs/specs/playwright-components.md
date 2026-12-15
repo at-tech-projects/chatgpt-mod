@@ -15,6 +15,8 @@ Une scène est une page autonome qui monte une vue avec ses doubles. Le serveur 
 - Chaque onglet de la galerie du kit, avec l’identifiant `gallery/<onglet>`.
 - Chaque fichier `*.visual.ts` d’un plugin, placé dans `test/` ou `test/visual/`, avec l’identifiant `<dossier du plugin>/<nom du fichier>`. Le fichier `plugins/demo/test/visual/panel.visual.ts` devient la scène `demo/panel`. Les plugins d’exemple suivent la même règle.
 
+Deux scènes ne partagent jamais un identifiant, sans tenir compte de la casse. Un plugin dont le dossier s’appelle `gallery` peut donc entrer en conflit avec un onglet de la galerie. Le fichier `plugins/gallery/test/visual/forms.visual.ts` donnerait par exemple l’identifiant `gallery/forms`, déjà pris par la galerie. Dans ce cas, le serveur refuse toute la liste avec l’erreur `duplicate scene id: gallery/forms`, et la commande `scenes` échoue avec le même message. Renommer le fichier de la scène suffit à lever le conflit.
+
 La découverte est celle de la régression visuelle, avec les mêmes motifs, le même ordre et le même refus des liens symboliques. Une scène existante sert donc aux deux suites sans modification.
 
 Le module d’une scène s’exécute à son chargement. Il crée les doubles avec `testCore` ou `createCodexSimulator` de `@chatgpt-mod/sdk/testing`, monte la vue et peut déjà la conduire jusqu’à un état intéressant. L’état atteint à la fin du module est l’état initial de chaque test. La page reste vivante ensuite. Les composants réagissent aux clics et les doubles répondent comme dans `bun test`.
@@ -139,6 +141,7 @@ La configuration racine lit ces réglages dans `@chatgpt-mod/playwright`. `scene
 | `/scenes/gallery/<onglet>`    | Redirection vers la même adresse complétée par `tab=<onglet>`, lu par la galerie.    |
 | `/checkout?root=<chemin>`     | Racine du dépôt servi, avec 200 si `<chemin>` désigne ce dépôt et 409 sinon.         |
 | Identifiant inconnu           | 404.                                                                                 |
+| Identifiant en double         | 500 avec `duplicate scene id: <id>`, pour toutes les scènes et pour l’index.         |
 | Scène qui ne se construit pas | 500 avec le message du bundler.                                                      |
 
 Chaque requête relit la liste des scènes, le thème figé et le code. Une vue modifiée apparaît donc au lancement suivant d’un test, même avec un serveur réutilisé. Une scène se construit en quelques centaines de millisecondes. Les scènes des plugins utilisent la version de développement de React, comme dans la régression visuelle, et la galerie sa version de production.
