@@ -29,15 +29,25 @@ function register(type: RegisteredType) {
 
 const Scope = React.createContext<unknown>(null)
 
-/** Renders the tabs of the strip with their type's Component, like the app's tab panel. */
+/**
+ * Renders the tabs of the strip with their type's Component, like the app's tab panel: only the
+ * selected tab of a shown panel is visible.
+ */
 const Strip = ({ scope }: { readonly scope: AppScope }) => {
   const tabs = React.useSyncExternalStore(scope.subscribe, () => tabsOf(scope))
+  const active = React.useSyncExternalStore(scope.subscribe, scope.active)
   const visible = React.useSyncExternalStore(scope.subscribe, scope.visible)
   return tabs.map((tab) => {
     const Component = tab.tabType.Component
+    const isActive = tab.tabId === active?.tabId
     return Component === undefined ? null : (
       <section key={tab.tabId} data-tab={tab.tabId}>
-        <Component {...tab.props} tabId={tab.tabId} isActive isVisible={visible} />
+        <Component
+          {...tab.props}
+          tabId={tab.tabId}
+          isActive={isActive}
+          isVisible={visible && isActive}
+        />
       </section>
     )
   })

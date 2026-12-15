@@ -74,7 +74,7 @@ test("anchors, panels and tabs mounted for a plugin are found by their target", 
   expect(locateSurfaces(document, "panel:demo/notes")).toEqual([])
 })
 
-test("every open plugin tab is found, hidden ones included, and stays after unload", async () => {
+test("every open plugin tab is found, with hidden when Codex renders it not visible, and stays after unload", async () => {
   const scope = startApp()
   const core = await startCore([demo])
   try {
@@ -85,11 +85,13 @@ test("every open plugin tab is found, hidden ones included, and stays after unlo
       expect(texts("tab:demo/notes")).toEqual(["Brouillon"])
     })
     expect(texts("panel:demo/notes")).toEqual([])
+    // The fake app keeps the inactive tab mounted and renders it with isVisible false.
+    expect(hidden("tab:demo/board")).toEqual([true])
+    expect(hidden("tab:demo/notes")).toEqual([false])
     act(() => {
       scope.setVisible(false)
     })
     await waitFor(() => {
-      expect(hidden("tab:demo/board")).toEqual([true])
       expect(hidden("tab:demo/notes")).toEqual([true])
     })
   } finally {

@@ -32,6 +32,7 @@ export const makeScope = (initial: ReadonlyArray<AppTab>) => {
     value: { clientThreadId: "client-new-thread:1", routeConversationId: "A" },
     get: read,
     tabs: () => tabs,
+    active: () => active,
     visible: () => visible,
     setVisible: (next: boolean) => {
       visible = next
