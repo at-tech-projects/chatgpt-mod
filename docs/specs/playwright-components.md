@@ -117,8 +117,8 @@ import { expect, test } from "@playwright/test"
 for (const scene of listScenes())
   for (const theme of scene.themes)
     test(scene.title + " (" + theme + ")", async ({ page }) => {
-      await openScene(page, scene.id, { theme })
-      await expect(page).toHaveScreenshot([scene.id, theme + ".png"], { fullPage: true })
+      const opened = await openScene(page, scene.id, { theme })
+      await expect(page).toHaveScreenshot(opened.screenshot, { fullPage: true })
     })
 ```
 
