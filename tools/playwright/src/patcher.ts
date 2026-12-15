@@ -10,6 +10,7 @@ const LaunchOutput = Schema.Struct({
   port: Schema.Int,
   profileDir: Schema.String,
   log: Schema.String,
+  loaderLog: Schema.String,
   injected: Schema.Int,
   seeded: Schema.optionalKey(Schema.Array(Schema.String)),
 })

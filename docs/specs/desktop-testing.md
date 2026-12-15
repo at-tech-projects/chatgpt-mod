@@ -30,7 +30,7 @@ Sur la copie réelle, les instantanés du DOM gardent le style de Codex. La visi
 
 Le rapport HTML, les traces et les captures d’échec sont écrits sous `tools/playwright/.output/`, ignoré par Git. `bunx --bun playwright show-report tools/playwright/.output/report` ouvre le rapport. Une trace s’ouvre aussi seule avec `bunx --bun playwright show-trace <trace.zip>`.
 
-Sur la copie réelle, chaque fichier de test a aussi sa trace complète et ses captures de revue. Leur nom reprend le chemin du fichier depuis la racine du dépôt, sans le suffixe `.desktop.pw.ts`. Deux plugins qui ont un fichier du même nom gardent ainsi des sorties distinctes. Pour `plugins/demo/test/playwright/panneau.desktop.pw.ts`, la trace est `traces/plugins-demo-test-playwright-panneau.zip` et les captures vont sous `captures/plugins-demo-test-playwright-panneau/<plateforme>-<profil>/`.
+Sur la copie réelle, chaque fichier de test a aussi sa trace complète, ses captures de revue et les journaux de son run. Leur nom reprend le chemin du fichier depuis la racine du dépôt, sans le suffixe `.desktop.pw.ts`. Deux plugins qui ont un fichier du même nom gardent ainsi des sorties distinctes. Pour `plugins/demo/test/playwright/panneau.desktop.pw.ts`, la trace est `traces/plugins-demo-test-playwright-panneau.zip` et les captures vont sous `captures/plugins-demo-test-playwright-panneau/<plateforme>-<profil>/`. Avant l’arrêt du run, qui supprime son dossier, le journal de lancement et le journal du chargeur sont copiés sous `logs/plugins-demo-test-playwright-panneau/` (`launch.log` et `loader.log`) et joints au rapport.
 
 ## Prérequis de la copie réelle
 
@@ -89,7 +89,7 @@ Le run expose les éléments suivants.
 | `snapshot(nom)`             | Nom à passer à `toHaveScreenshot`. Il range la référence sous le profil d’adaptateur du build.                                                                                              |
 | `capture(cible, nom)`       | Capture la première instance d’une surface pour la revue, l’écrit sous `.output/captures/` et la joint au rapport du test.                                                                  |
 | `diagnostics()`             | Résultat de `__chatgptMod.diagnostics()`, dont le profil d’adaptateur choisi et l’état de chaque ancre.                                                                                     |
-| `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux avant l’arrêt.                                                                                                                  |
+| `run`, `port`, `profileDir` | Identité du lancement jetable, utile pour lire ses journaux pendant le run. Ils sont copiés dans les sorties avant l’arrêt.                                                                 |
 
 `startDesktop(options)` fournit le même run hors de `useDesktop`, avec `stop()` à appeler soi-même.
 

@@ -1,6 +1,7 @@
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
 import { Effect, FileSystem, Path } from "effect"
 
+import { attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
 import { ONBOARDED_STATE } from "./onboarding.ts"
 import { type LaunchOutput, Patcher } from "./patcher.ts"
@@ -55,10 +56,39 @@ const announce = (launched: LaunchOutput, onLaunch?: (launched: LaunchOutput) =>
   )
 
 /**
+ * Copies the two logs of a launch into `dir` and attaches them to the report. stop --run
+ * deletes the run folder, which holds the loader log: this runs first.
+ */
+const keepLogs = (launched: LaunchOutput, dir: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* fs.makeDirectory(dir, { recursive: true })
+    const logs = [
+      ["launch.log", launched.log],
+      ["loader.log", launched.loaderLog],
+    ] as const
+    for (const [name, source] of logs) {
+      const copy = path.join(dir, name)
+      yield* fs.copyFile(source, copy).pipe(
+        Effect.andThen(Effect.promise(() => attachToReport(name, copy, "text/plain"))),
+        Effect.catch((error) => Effect.logWarning(name + " not kept: " + error.message)),
+      )
+    }
+  }).pipe(Effect.catch((error) => Effect.logWarning("logs not kept: " + error.message)))
+
+export interface LaunchControl {
+  /** Called once the patcher reports the launch. */
+  readonly onLaunch?: ((launched: LaunchOutput) => void) | undefined
+  /** Folder that receives the logs of the run before it is stopped. */
+  readonly logs: (launched: LaunchOutput) => string
+}
+
+/**
  * Launches a disposable copy whose Codex home routes the model to `url`, and stops this run
- * only when the scope closes. A launch in progress is not interrupted: once the patcher
- * reports it, the run is announced, then stopped with the scope, even if the start was
- * cancelled meanwhile.
+ * only when the scope closes, after keeping its logs. A launch in progress is not interrupted:
+ * once the patcher reports it, the run is announced, then stopped with the scope, even if the
+ * start was cancelled meanwhile.
  */
 export const launchRun = (
   options: {
@@ -67,7 +97,7 @@ export const launchRun = (
     readonly onboarding?: boolean | undefined
   },
   url: string,
-  onLaunch?: (launched: LaunchOutput) => void,
+  control: LaunchControl,
 ) =>
   Effect.gen(function* () {
     const patcher = yield* Patcher
@@ -78,8 +108,11 @@ export const launchRun = (
     return yield* Effect.acquireRelease(
       patcher
         .launch({ port, seed, examples: options.examples === true })
-        .pipe(Effect.tap((launched) => announce(launched, onLaunch))),
+        .pipe(Effect.tap((launched) => announce(launched, control.onLaunch))),
       (launched) =>
-        patcher.stop(launched.run).pipe(Effect.catch((error) => Effect.logWarning(error.message))),
+        keepLogs(launched, control.logs(launched)).pipe(
+          Effect.andThen(patcher.stop(launched.run)),
+          Effect.catch((error) => Effect.logWarning(error.message)),
+        ),
     )
   })

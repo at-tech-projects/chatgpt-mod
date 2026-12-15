@@ -1,4 +1,4 @@
-import { type Browser, chromium, type Page } from "@playwright/test"
+import { type Browser, chromium, type Page, test } from "@playwright/test"
 import { Effect, FileSystem, Path } from "effect"
 
 import { DesktopError } from "./errors.ts"
@@ -12,6 +12,15 @@ export const promise = <A>(message: string, run: () => Promise<A>) =>
     try: run,
     catch: (error) => new DesktopError({ message: message + ": " + String(error) }),
   })
+
+/** Attaches a file to the running test or hook, when there is one. */
+export const attachToReport = async (name: string, path: string, contentType: string) => {
+  try {
+    await test.info().attach(name, { path, contentType })
+  } catch {
+    // Outside a test (startDesktop used from a script): the file is enough.
+  }
+}
 
 const mainPage = (browser: Browser) =>
   Effect.gen(function* () {

@@ -6,10 +6,10 @@ import {
   startScriptedModel,
 } from "@chatgpt-mod/scripted-model"
 import { BunServices } from "@effect/platform-bun"
-import { type Locator, type Page, test } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
-import { attach, promise } from "./attach.ts"
+import { attach, attachToReport, promise } from "./attach.ts"
 import { freezePage, hostDiagnostics } from "./host.ts"
 import { launchRun } from "./launch.ts"
 import { type LaunchOutput, type Patcher, PatcherLive } from "./patcher.ts"
@@ -63,41 +63,37 @@ const defaultReply = () => reply.text("Réponse scriptée.")
 
 const Diagnostics = Schema.Struct({ profile: Schema.String })
 
-const acquire = (options: DesktopOptions, onLaunch?: (launched: LaunchOutput) => void) =>
+const acquire = (options: DesktopOptions, control: StartControl) =>
   Effect.gen(function* () {
+    const outputs = control.outputs ?? outputDir
     const model = yield* Effect.acquireRelease(
       Effect.sync(() => startScriptedModel(options.respond ?? defaultReply)),
       (server) => Effect.promise(() => server.close()),
     )
-    const launched = yield* launchRun(options, model.url, onLaunch)
-    const name = options.name ?? launched.run
+    const nameOf = (launched: LaunchOutput) => options.name ?? launched.run
+    const launched = yield* launchRun(options, model.url, {
+      onLaunch: control.onLaunch,
+      logs: (run) => outputs + "/logs/" + slug(nameOf(run)),
+    })
+    const name = nameOf(launched)
     const page = yield* attach(launched, {
       theme: options.theme,
       viewport: options.viewport,
       title: name,
-      traceFile: outputDir + "/traces/" + slug(name) + ".zip",
+      traceFile: outputs + "/traces/" + slug(name) + ".zip",
     })
     const diagnostics = yield* promise("diagnostics", () => hostDiagnostics(page))
     const profile = Option.match(Schema.decodeUnknownOption(Diagnostics)(diagnostics), {
       onNone: () => "unknown",
       onSome: (decoded) => slug(decoded.profile),
     })
-    return { model, launched, page, profile, name }
+    return { model, launched, page, profile, name, outputs }
   })
-
-/** Attaches an image to the running test, when there is one. */
-const attachToReport = async (name: string, path: string) => {
-  try {
-    await test.info().attach(name, { path, contentType: "image/png" })
-  } catch {
-    // Outside a test (startDesktop used from a script): the file is enough.
-  }
-}
 
 const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): DesktopRun => {
   const { model, launched, page, profile } = acquired
   const captures =
-    outputDir + "/captures/" + slug(acquired.name) + "/" + platformName() + "-" + profile
+    acquired.outputs + "/captures/" + slug(acquired.name) + "/" + platformName() + "-" + profile
   let frozen = false
   const surface = (target: SurfaceTarget) => page.locator(surfaceSelector(target))
   const freeze = async () => {
@@ -124,7 +120,7 @@ const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): Deskt
       )
       const file = captures + "/" + slug(name) + ".png"
       await Bun.write(file, body)
-      await attachToReport(name, file)
+      await attachToReport(name, file, "image/png")
       return file
     },
     diagnostics: () => hostDiagnostics(page),
@@ -142,6 +138,8 @@ export interface StartControl {
   readonly onLaunch?: (launched: LaunchOutput) => void
   /** The patcher. Default: the CLI of the repository. */
   readonly patcher?: Layer.Layer<Patcher>
+  /** Root of the outputs (traces, captures, logs). Default: tools/playwright/.output. */
+  readonly outputs?: string
 }
 
 export const openDesktop = async (
@@ -157,7 +155,7 @@ export const openDesktop = async (
   try {
     const acquired = await Effect.runPromise(
       // oxlint-disable-next-line effecttsgo/strict-effect-provide
-      Scope.provide(acquire(options, control.onLaunch), scope).pipe(Effect.provide(services)),
+      Scope.provide(acquire(options, control), scope).pipe(Effect.provide(services)),
       { signal: control.signal },
     )
     return { ...surfaceRun(acquired), stop: close }
