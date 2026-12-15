@@ -7,11 +7,6 @@ import { type ModelRequest, parseRequest } from "./request.ts"
 /** Fonction du test qui choisit la réponse à chaque requête. */
 export type Respond = (request: ModelRequest) => ModelReply | Promise<ModelReply>
 
-/** Le serveur n'écoute que sur la boucle locale IPv4. */
-interface ScriptedModelOptions {
-  readonly hostname?: "127.0.0.1"
-}
-
 /** Serveur démarré. `url` se termine par `/v1`, comme une base d'API OpenAI. */
 export interface ScriptedModel {
   readonly url: string
@@ -56,13 +51,10 @@ const build = async (chosen: ModelReply) => {
  * invalide reçoit 400 et n'est pas enregistré. Une règle qui lève une erreur, ou une réponse
  * impossible à envoyer, produit un 500 JSON qui nomme la cause.
  */
-export const startScriptedModel = (
-  respond: Respond,
-  options: ScriptedModelOptions = {},
-): ScriptedModel => {
+export const startScriptedModel = (respond: Respond): ScriptedModel => {
   const journal = makeJournal()
   const server = Bun.serve({
-    hostname: options.hostname ?? "127.0.0.1",
+    hostname: "127.0.0.1",
     port: 0,
     idleTimeout: 0,
     async fetch(request) {
@@ -94,8 +86,8 @@ export const startScriptedModel = (
 }
 
 /** Version Effect de `startScriptedModel`, fermée avec la portée. */
-export const scriptedModel = (respond: Respond, options?: ScriptedModelOptions) =>
+export const scriptedModel = (respond: Respond) =>
   Effect.acquireRelease(
-    Effect.sync(() => startScriptedModel(respond, options)),
+    Effect.sync(() => startScriptedModel(respond)),
     (model) => Effect.promise(model.close),
   )
