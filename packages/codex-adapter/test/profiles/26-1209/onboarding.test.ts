@@ -12,7 +12,17 @@ const VERSION = "26.1209.22210"
 const Atoms = Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown))
 const decodeAtoms = Schema.decodeUnknownSync(Schema.fromJsonString(Atoms))
 
-/** Onboarding atoms of .codex-global-state.json, recorded on build 26.1209 after the questionnaire. */
+/**
+ * The reduced seed recorded from a 26.1209 profile after the questionnaire: the onboarding atoms
+ * of its .codex-global-state.json, nothing else. Its content equals the seed, so these tests only
+ * guard against an accidental edit of either file. They prove nothing about a newer build.
+ *
+ * To record it on a new build: launch a disposable copy that shows the questionnaire (desktop
+ * option onboarding: true, or launch --dev --automation without this file), complete it, then copy
+ * the onboarding atoms of electron-persisted-atom-state and electron-owner-atoms:* from the
+ * .codex-global-state.json of the run's Codex home into test/fixtures/<build>/onboarded-state.json,
+ * before stop --run removes the run.
+ */
 const recorded = decodeAtoms(
   await Bun.file(new URL("../../fixtures/26-1209/onboarded-state.json", import.meta.url)).text(),
 )
