@@ -294,10 +294,7 @@ export interface BuildProfile {
  * disabled. A newer family that knows its onboarding state also becomes the seed of
  * src/onboarding.ts (docs/adr/0042).
  */
-const PROFILES: readonly [BuildProfile, ...ReadonlyArray<BuildProfile>] = [
-  codex26_1209,
-  codex26_1201,
-]
+const PROFILES: ReadonlyArray<BuildProfile> = [codex26_1209, codex26_1201]
 
 export const selectProfile = (appVersion: string) => {
   const exact = PROFILES.find((profile) => profile.matches(appVersion))
