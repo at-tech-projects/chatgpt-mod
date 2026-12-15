@@ -106,7 +106,7 @@ La page conserve aussi `globalThis.__visualReady`, le signal de la régression v
 
 Une scène plus haute que la fenêtre se capture avec `{ fullPage: true }`. Après un clic, une infobulle peut rester affichée sous le pointeur. Déplacer la souris avec `page.mouse.move(0, 0)`, puis attendre `expect(page.getByRole("tooltip")).toHaveCount(0)` avant la capture.
 
-Une capture absente fait échouer le test et écrit l’image obtenue dans `tools/playwright/.output/results/`. La configuration fixe `updateSnapshots: "none"`, si bien qu’aucune référence n’est écrite sans demande explicite. Créer ou remplacer les références avec `--update-snapshots` ou `bun run playwright:update`, examiner les images, puis les commiter avec le changement qui les justifie.
+La configuration fixe `updateSnapshots: "none"`, si bien qu’aucune référence n’est écrite sans demande explicite. Une référence absente fait échouer le test avec `A snapshot doesn't exist at <chemin>` avant toute capture de la vue. Seule la capture d’échec de Playwright, qui montre toute la page, est jointe au test dans `tools/playwright/.output/results/`. Pour obtenir l’image de la vue, relancer avec `--update-snapshots=missing`, par exemple `bunx --bun playwright test --pass-with-no-tests --project=components --update-snapshots=missing`. Cette option écrit seulement les références absentes, directement dans `__screenshots__/`. `--update-snapshots` ou `bun run playwright:update` remplacent aussi les références qui diffèrent. Examiner ensuite les images écrites, puis les commiter avec le changement qui les justifie.
 
 ## Déclarer un test par scène
 
