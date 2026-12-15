@@ -445,7 +445,7 @@
                 "message": "This workspace may not depend on that package. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
               },
               {
-                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**", "!@chatgpt-mod/sdk/testing"],
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
                 "message": "Import a workspace through its public entry, not a deep path."
               }
             ]
@@ -474,7 +474,6 @@
                 "group": [
                   "@chatgpt-mod/*/**",
                   "npm:@chatgpt-mod/**",
-                  "!@chatgpt-mod/sdk/testing",
                   "!@chatgpt-mod/codex-adapter/onboarding"
                 ],
                 "message": "Import a workspace through its public entry, not a deep path (the onboarding seed is the only adapter subpath for the harness, docs/adr/0042)."
