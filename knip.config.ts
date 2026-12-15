@@ -59,8 +59,9 @@ const config: KnipConfig = ({ production }) => ({
     "packages/shared": workspace([]),
     "packages/ui": workspace([], { publicApi: true }),
     "plugins/**": { ...workspace([]), entry: ["test/**/*.{test.ts,test.tsx,visual.ts,pw.ts}"] },
-    // Library of the Playwright scenarios written in plugins (docs/adr/0042): a public API too.
     "tools/playwright": {
+      // Exception to docs/adr/0001, explained in docs/adr/0042: the harness serves the *.pw.ts
+      // scenarios of the plugins, and the repository has none yet.
       ...workspace([], { publicApi: true }),
       entry: ["test/**/*.{test.ts,pw.ts}"],
     },
