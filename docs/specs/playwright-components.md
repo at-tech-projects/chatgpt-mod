@@ -162,6 +162,7 @@ En intégration continue, le job macOS installe cette version de référence et 
 | `bun run test:ui`                                                                         | Interface Playwright sur tous les projets, avec la liste des scènes.                      |
 | `bun run tools/visual/src/main.ts serve --port 4174`                                      | Serveur seul, pour ouvrir une scène dans un navigateur ou garder un serveur entre essais. |
 | `bun run tools/visual/src/main.ts scenes`                                                 | Index des scènes en JSON.                                                                 |
+| `bun run tools/visual/src/main.ts browser`                                                | Navigateur choisi pour les captures et version du Chromium de référence, en JSON.         |
 
 Sans `--pass-with-no-tests`, Playwright échoue avec `No tests found` quand aucun fichier ne correspond, par exemple avant le premier `*.component.pw.ts` du dépôt ou pour un plugin qui n’en a pas. Les scripts `test:components`, `test:desktop` et `playwright:update` de `package.json` la portent déjà.
 
