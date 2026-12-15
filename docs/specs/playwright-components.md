@@ -142,13 +142,15 @@ Le thème est celui de `tools/visual/fixtures/`, choisi selon la plateforme comm
 
 ## Navigateur
 
-Le projet `components` cherche un Chromium local avant celui de Playwright, dans cet ordre.
+Le projet `components` rend les scènes avec le même navigateur que la régression visuelle. La configuration le demande à `bun run tools/visual/src/main.ts browser`, seul endroit qui connaît les emplacements possibles. La commande imprime en JSON l’exécutable choisi (`executable`, `null` si aucun) et la version du Chromium de référence (`reference`). L’ordre de recherche est le suivant.
 
 1. La variable `CHATGPT_MOD_BROWSER`, chemin d’un exécutable Chromium.
 2. Sous macOS, le Chromium headless de référence de la régression visuelle dans `tools/visual/.output/browser/`, puis Google Chrome, Microsoft Edge et Chromium dans `/Applications`.
 3. Sous Windows, Edge puis Chrome dans leurs dossiers d’installation habituels.
 
-Si aucun n’est trouvé, Playwright utilise son propre Chromium. L’installer une fois avec `bunx playwright install chromium`. Les références ont été produites avec le Chromium headless de référence. Un autre navigateur peut décaler l’antialiasing et faire échouer des captures sans changement réel.
+Si aucun n’est trouvé, Playwright utilise son propre Chromium. L’installer une fois avec `bunx playwright install chromium`. Les références macOS sont produites avec le Chromium headless de référence. Un autre navigateur peut décaler l’antialiasing et faire échouer des captures sans changement réel. Sous macOS, installer donc la référence avec la commande de la [régression visuelle](fidelity.md#références-macos) plutôt que de laisser Chrome être choisi.
+
+En intégration continue, le job macOS installe cette version de référence et la désigne par `CHATGPT_MOD_BROWSER`. Le Chrome livré avec l’image du runner, dont la version change avec l’image, n’est donc jamais utilisé. Le job Linux utilise le Chromium de la version de Playwright verrouillée par `bun.lock`.
 
 ## Commandes
 

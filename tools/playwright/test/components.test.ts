@@ -12,8 +12,8 @@ test("a desktop-only command line does not start the scene server", () => {
   expect(selectsComponents([...cli, "--project", "desktop"])).toBe(false)
 })
 
-test("CHATGPT_MOD_BROWSER chooses the Chromium of the components project", () => {
-  expect(sceneBrowser({ CHATGPT_MOD_BROWSER: "/opt/chromium" })).toBe("/opt/chromium")
+test("the components project uses the Chromium chosen by tools/visual", () => {
+  expect(sceneBrowser({ ...Bun.env, CHATGPT_MOD_BROWSER: "/opt/chromium" })).toBe("/opt/chromium")
 })
 
 test("the scene index lists the kit gallery and unique scene ids", () => {

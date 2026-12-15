@@ -3,11 +3,13 @@ import { Console, Effect, Layer, Option, Path } from "effect"
 import { Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 
+import { chooseBrowser, referenceBrowser } from "./capture/browser.ts"
 import { runVisual } from "./capture/run.ts"
 import { files } from "./platform.ts"
 import { VisualRegression } from "./scenarios/scenarios.ts"
 import { listScenes, sceneIndex } from "./serve/scenes.ts"
 import { serveScenes } from "./serve/server.ts"
+// oxlint-disable-next-line import/max-dependencies -- the CLI entry imports the module of each command
 import { snapshotTheme } from "./snapshot.ts"
 
 const root = Path.Path.pipe(Effect.map((path) => path.resolve(import.meta.dir, "..")))
@@ -58,10 +60,20 @@ const scenes = Command.make("scenes", {}, () =>
     yield* Console.log(JSON.stringify(sceneIndex(yield* listScenes(repo))))
   }),
 ).pipe(Command.withDescription("Print the scene index as JSON, as served by /scenes.json"))
+const browser = Command.make("browser", {}, () =>
+  Effect.gen(function* () {
+    const executable = Option.getOrNull(yield* chooseBrowser)
+    yield* Console.log(JSON.stringify({ executable, reference: referenceBrowser }))
+  }),
+).pipe(
+  Command.withDescription(
+    "Print the Chromium the visual suites use (null: none found) and the reference build as JSON",
+  ),
+)
 
 const cli = Command.make("visual").pipe(
   Command.withDescription("Visual regression suite of the UI kit (docs/specs/fidelity.md)"),
-  Command.withSubcommands([check, update, snapshot, serve, scenes]),
+  Command.withSubcommands([check, update, snapshot, serve, scenes, browser]),
 )
 
 const VisualLive = Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)

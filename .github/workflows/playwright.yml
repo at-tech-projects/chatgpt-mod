@@ -28,13 +28,19 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - name: Install Chromium
+      # The macOS references are rendered with the reference headless shell of tools/visual. The
+      # runner image ships a Google Chrome whose version changes with the image: it must not be
+      # picked, so CHATGPT_MOD_BROWSER names the reference build. Linux uses the Chromium of the
+      # locked Playwright version.
+      - name: Install the reference Chromium
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             bun --bun x playwright install --with-deps chromium
           else
-            bun --bun x playwright install chromium
+            reference=$(bun run tools/visual/src/main.ts browser | jq -r .reference)
+            executable=$(bunx @puppeteer/browsers@3.3.3 install "$reference" --path tools/visual/.output/browser --format '{{path}}')
+            echo "CHATGPT_MOD_BROWSER=$executable" >> "$GITHUB_ENV"
           fi
       # References are stored per platform (__screenshots__/components/<linux|darwin>/). An
       # existing reference must match. A missing one is written instead of failing, so that a new
