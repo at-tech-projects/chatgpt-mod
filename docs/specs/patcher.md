@@ -20,7 +20,8 @@ bun run codex-mod detect
 bun run codex-mod install
 bun run codex-mod launch --dev --automation
 bun run codex-mod status
-bun run codex-mod stop
+# <id> vient du champ run du résultat de launch
+bun run codex-mod stop --run <id>
 ```
 
 Les bundles publiés résident dans `~/Library/Application Support/chatgpt-mod/app-<empreinte>/ChatGPT Mods.app`. L’empreinte dépend notamment du chemin source, des versions et des empreintes d’en-tête. Après une mise à jour officielle, arrêter la copie, refaire `install` puis `launch`. Un lancement sans copie vérifiée pour ce build échoue. Pour observer la copie en développement, ajouter `--debug-port N` (1024 à 65535, boucle locale). `--examples` inclut les démonstrations pour ce lancement.
