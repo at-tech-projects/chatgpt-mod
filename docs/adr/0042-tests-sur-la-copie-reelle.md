@@ -28,14 +28,15 @@ Trois faits limitent les solutions.
 
 **Graphe.**
 
-| Arête                                                            | Motif                                       |
-| ---------------------------------------------------------------- | ------------------------------------------- |
-| `tools/playwright` vers `protocol`, `shared`, `scripted-model`   | Nom du global, grammaire des cibles, modèle |
-| `tools/playwright` vers `codex-adapter/onboarding`               | État d’accueil du dossier de départ         |
-| `packages/codex-adapter` (tests seulement) vers `scripted-model` | Contrats `test:session-live`                |
-| `plugins/*/test/playwright/` vers `tools/playwright`             | Scénarios d’un plugin sur la copie          |
+| Arête                                                            | Motif                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `tools/playwright` vers `protocol`, `shared`, `scripted-model`   | Nom du global, grammaire des cibles, modèle            |
+| `tools/playwright` vers `codex-adapter/onboarding`               | État d’accueil du dossier de départ                    |
+| `packages/codex-adapter` (tests seulement) vers `scripted-model` | Contrats `test:session-live`                           |
+| `plugins/*/test/playwright/` vers `tools/playwright`             | Scénarios d’un plugin sur la copie                     |
+| racine (`playwright.config.ts`) vers `tools/playwright`          | Projets, serveur des scènes et navigateur de référence |
 
-`packages/scripted-model` ne dépend d’aucun workspace. Le lint refuse au harnais l’entrée principale de l’adaptateur et ses autres chemins. Les plugins n’atteignent ce sous-chemin qu’à travers le harnais. La dernière arête ne concerne que les fichiers de test d’un plugin sous `test/playwright/`. Le code livré d’un plugin reste limité au SDK et au kit.
+`packages/scripted-model` ne dépend d’aucun workspace. Le lint refuse au harnais l’entrée principale de l’adaptateur et ses autres chemins. Les plugins n’atteignent ce sous-chemin qu’à travers le harnais. L’arête des plugins ne concerne que leurs fichiers de test sous `test/playwright/`. À la racine, seul le fichier `playwright.config.ts` importe un workspace, et le lint lui refuse tout autre paquet que le harnais. Le code livré d’un plugin reste limité au SDK et au kit.
 
 ## Conséquences
 

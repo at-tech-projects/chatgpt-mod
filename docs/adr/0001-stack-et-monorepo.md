@@ -31,8 +31,9 @@ Les bibliothèques exposent leurs entrées par `exports`. Les exécutables et le
 | `tools/devtools`          | Build Bun.build et commandes CDP de dev                            | protocol, cdp                                                                |
 | `tools/visual`            | Régression visuelle du kit (ADR 0017)                              | cdp, ui, preview (`preview/gallery`)                                         |
 | `tools/playwright`        | Tests Playwright et copie réelle (ADR 0042)                        | protocol, shared, scripted-model, codex-adapter (`codex-adapter/onboarding`) |
+| racine (`*.config.ts`)    | Configurations des outils du dépôt                                 | playwright (`playwright.config.ts` seulement)                                |
 
-Une flèche pleine va du consommateur vers sa dépendance de production. La flèche pointillée désigne une dépendance de test. Le portail lit le catalogue généré sans importer les plugins.
+Une flèche pleine va du consommateur vers sa dépendance de production. La flèche pointillée désigne une dépendance de test. La configuration Playwright de la racine ne sert qu’à lancer les tests et a donc une flèche pointillée. Le portail lit le catalogue généré sans importer les plugins.
 
 ```mermaid
 graph TD
@@ -67,6 +68,7 @@ graph TD
   playwright -->|onboarding| adapter
   adapter -. tests .-> model
   plugins -. tests .-> playwright
+  config[playwright.config.ts] -. tests .-> playwright
 ```
 
 Un seul `tsconfig.json` à la racine couvre tous les workspaces (lib DOM + types Bun, `jsx: react-jsx`). Les environnements (Node/Electron, navigateur) sont séparés par le lint plutôt que par plusieurs projets TypeScript, ce qui garde `tsc -b` simple.

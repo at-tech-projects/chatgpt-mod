@@ -126,7 +126,38 @@
     {
       "files": ["*.config.ts"],
       "rules": {
-        "import/no-default-export": "off"
+        "import/no-default-export": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@chatgpt-mod/*", "@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
+                "message": "A root config may not depend on a workspace. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["playwright.config.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@chatgpt-mod/*", "!@chatgpt-mod/playwright"],
+                "message": "The Playwright config depends on the harness only. Allowed edges: docs/adr/0001-stack-et-monorepo.md."
+              },
+              {
+                "group": ["@chatgpt-mod/*/**", "npm:@chatgpt-mod/**"],
+                "message": "Import a workspace through its public entry, not a deep path."
+              }
+            ]
+          }
+        ]
       }
     },
     {
