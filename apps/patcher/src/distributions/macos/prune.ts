@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Schedule } from "effect"
+import { Effect, FileSystem, Option, Schedule } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { checkDirectory, fileType } from "../../filesystem/paths.ts"
@@ -7,6 +7,7 @@ import {
   automationTemp,
   automationMarker as marker,
   automationLoaderLog,
+  isRecent,
   legacyRunPattern,
   markedRecently,
   runPattern,
@@ -197,5 +198,50 @@ export const pruneSummary = <T extends Outcome>(
 export const pruneMacReport = (keep: string, yes: boolean) =>
   Effect.gen(function* () {
     const retired = retiredBundleReport(yield* pruneMacBundles(keep, false), yes)
-    return pruneSummary(yes, keep, [...retired, ...(yield* pruneMacAutomation(yes))])
+    const automation = yield* pruneMacAutomation(yes)
+    const logs = yield* pruneLaunchLogs(yes, Date.now())
+    return pruneSummary(yes, keep, [...retired, ...automation, ...logs])
+  })
+
+/** The two logs a launch leaves in the mod root, named after the launch id. */
+const launchLog =
+  /^(?:launch|loader)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.log$/u
+
+/**
+ * Old launch logs in the mod root: `launch-<id>.log` of every launch and `loader-<id>.log` of a
+ * persistent one. prune runs with every copy stopped. The logs of the latest launch stay for
+ * diagnosis, and a recent log may belong to a launch in progress. Links and folders stay.
+ */
+export const pruneLaunchLogs = (apply: boolean, now: number) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const { root } = yield* Layout
+    const logs: Array<{ path: string; id: string; bytes: number; modified: Date | undefined }> = []
+    for (const name of (yield* fs.readDirectory(root)).toSorted()) {
+      const id = launchLog.exec(name)?.[1]
+      const path = root + "/" + name
+      if (id === undefined || (yield* fileType(path)) !== "File") continue
+      const info = yield* fs.stat(path)
+      logs.push({ path, id, bytes: Number(info.size), modified: Option.getOrUndefined(info.mtime) })
+    }
+    const latest = logs.toSorted(
+      (a, b) => (b.modified?.getTime() ?? now) - (a.modified?.getTime() ?? now),
+    )[0]?.id
+    return yield* Effect.forEach(logs, ({ path, id, bytes, modified }) => {
+      const item = { kind: "log" as const, path, bytes }
+      if (id === latest)
+        return Effect.succeed({ ...item, removed: false, keptBecause: "latest launch" })
+      if (isRecent(modified, now))
+        return Effect.succeed({
+          ...item,
+          removed: false,
+          keptBecause: "recent, may belong to a launch in progress",
+        })
+      return (apply ? fs.remove(path) : Effect.void).pipe(
+        Effect.as({ ...item, removed: apply }),
+        Effect.catch((error) =>
+          Effect.succeed({ ...item, removed: false, keptBecause: error.message }),
+        ),
+      )
+    })
   })

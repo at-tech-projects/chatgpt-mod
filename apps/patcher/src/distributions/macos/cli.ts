@@ -142,7 +142,7 @@ export const macCli = Command.make("codex-mod").pipe(
       }),
     ).pipe(
       Command.withDescription(
-        "List retired bundles and disposable profiles. --yes removes only the disposable profiles. Retired bundles stay until launch confirms a verified start.",
+        "List retired bundles, disposable profiles and old launch logs. --yes removes the disposable profiles and old logs. Retired bundles stay until launch confirms a verified start.",
       ),
     ),
   ]),

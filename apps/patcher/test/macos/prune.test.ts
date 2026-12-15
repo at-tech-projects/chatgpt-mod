@@ -7,10 +7,12 @@ import { macInventory, removeInventory } from "../../src/distributions/macos/fil
 import { bundleName } from "../../src/distributions/macos/layout.ts"
 import {
   olderBundles,
+  pruneLaunchLogs,
   pruneSummary,
   retiredBundleReport,
 } from "../../src/distributions/macos/prune.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
+import { exists, macScenario } from "./fake-mac.ts"
 
 test("only other full delivery hashes can be retired", () => {
   const root = "/tmp/example"
@@ -96,3 +98,64 @@ test("prune --yes keeps retired bundles and reports kept and removed bytes apart
     ["applied", "bytes", "candidates", "keep", "keptBytes", "removedBytes"].toSorted(),
   )
 })
+
+/** A launch id made of one repeated hex digit, shaped like crypto.randomUUID(). */
+const id = (digit: string) => [8, 4, 4, 4, 12].map((length) => digit.repeat(length)).join("-")
+
+test.skipIf(!isMacOS)(
+  "prune lists old launch logs and removes them with --yes, except the latest and recent ones",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const now = Date.now()
+        const log = (name: string, minutes: number) =>
+          Effect.gen(function* () {
+            const path = world.root + "/" + name
+            yield* fs.writeFileString(path, "log line\n")
+            const date = new Date(now - minutes * 60 * 1000)
+            yield* fs.utimes(path, date, date)
+            return path
+          })
+        // A persistent launch two hours ago, a disposable one an hour ago.
+        const old = [
+          yield* log("launch-" + id("a") + ".log", 120),
+          yield* log("loader-" + id("a") + ".log", 120),
+          yield* log("launch-" + id("b") + ".log", 60),
+        ]
+        // A launch may still be preparing. The latest launch keeps its logs for diagnosis.
+        const recent = yield* log("launch-" + id("c") + ".log", 5)
+        const latest = [
+          yield* log("launch-" + id("d") + ".log", 1),
+          yield* log("loader-" + id("d") + ".log", 1),
+        ]
+        const outside = world.root + "/../outside.log"
+        yield* fs.writeFileString(outside, "keep")
+        yield* fs.symlink(outside, world.root + "/launch-" + id("e") + ".log")
+        yield* fs.makeDirectory(world.root + "/launch-" + id("f") + ".log")
+        yield* log("notes.log", 120)
+
+        const preview = yield* pruneLaunchLogs(false, now)
+        // Listed by name.
+        expect(preview.map((item) => item.path)).toEqual([...old, recent, ...latest].toSorted())
+        expect(preview.every((item) => !item.removed)).toBe(true)
+        expect(preview.map((item) => item.bytes)).toEqual([9, 9, 9, 9, 9, 9])
+        for (const path of old) expect(yield* exists(path)).toBe(true)
+
+        const applied = yield* pruneLaunchLogs(true, now)
+        expect(applied.filter((item) => item.removed).map((item) => item.path)).toEqual(
+          old.toSorted(),
+        )
+        expect(applied.filter((item) => !item.removed)).toMatchObject([
+          { path: recent, keptBecause: "recent, may belong to a launch in progress" },
+          { path: latest[0], keptBecause: "latest launch" },
+          { path: latest[1], keptBecause: "latest launch" },
+        ])
+        for (const path of old) expect(yield* exists(path)).toBe(false)
+        for (const path of [recent, ...latest, outside, world.root + "/notes.log"])
+          expect(yield* exists(path)).toBe(true)
+        expect(yield* exists(world.root + "/launch-" + id("f") + ".log")).toBe(true)
+      }),
+    )
+  },
+)

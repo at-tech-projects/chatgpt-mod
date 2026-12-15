@@ -25,12 +25,15 @@ export const runOfProfile = (profileDir: string) => profileDir.split("/").at(-3)
  */
 const recentRun = 10 * 60 * 1000
 
+/** Whether a date is less than `recentRun` old. No date counts as recent. */
+export const isRecent = (date: Date | undefined, now: number) =>
+  date === undefined || now - date.getTime() < recentRun
+
 /** Whether the marker of this run folder is less than `recentRun` old. No date counts as recent. */
 export const markedRecently = (dir: string, now: number) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const marked = Option.getOrUndefined((yield* fs.stat(dir + automationMarker)).mtime)
-    return marked === undefined || now - marked.getTime() < recentRun
+    return isRecent(Option.getOrUndefined((yield* fs.stat(dir + automationMarker)).mtime), now)
   })
 
 /** Canonical folder where automationRoot creates disposable profiles. */
