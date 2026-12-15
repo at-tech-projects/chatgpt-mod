@@ -47,7 +47,13 @@ const fakePatcher = (events: Array<string>, options: FakeOptions) =>
           injected: 1,
         }
         yield* Effect.promise(async () => {
-          await Bun.write(launched.log, "copy started\n")
+          // The endpoint is announced, but nothing listens on it.
+          await Bun.write(
+            launched.log,
+            "DevTools listening on ws://127.0.0.1:" +
+              String(launch.port) +
+              "/devtools/browser/fake\n",
+          )
           await Bun.write(launched.loaderLog, "injected in app://-/index.html\n")
         })
         return launched

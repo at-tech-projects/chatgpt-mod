@@ -35,6 +35,36 @@ const mainPage = (browser: Browser) =>
     return yield* new DesktopError({ message: "no app:// page on the debug port" })
   })
 
+const DEVTOOLS_LINE =
+  /DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\/[\w-]+)/gu
+
+/**
+ * The browser endpoint the copy announced on `port` in its launch log, or undefined. Chromium
+ * prints it once it listens. Its id is unique to this copy: another process that took the port
+ * meanwhile can neither print this line in this log nor answer on this endpoint.
+ */
+export const devtoolsEndpoint = (log: string, port: number) =>
+  [...log.matchAll(DEVTOOLS_LINE)].find((match) => Number(match[2]) === port)?.[1]
+
+/** Waits for the copy to announce its debug endpoint in the launch log of this run. */
+const announcedEndpoint = (launched: LaunchOutput) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const log = yield* fs.readFileString(launched.log).pipe(Effect.orElseSucceed(() => ""))
+      const endpoint = devtoolsEndpoint(log, launched.port)
+      if (endpoint !== undefined) return endpoint
+      yield* Effect.sleep("250 millis")
+    }
+    return yield* new DesktopError({
+      message:
+        "the copy did not open its debug port " +
+        String(launched.port) +
+        ", which another process may hold. See " +
+        launched.log,
+    })
+  })
+
 /** Waits for the plugins to settle, then checks that the host resolves surfaces. */
 const readyHost = (page: Page) =>
   Effect.gen(function* () {
@@ -62,10 +92,9 @@ export const attach = (launched: LaunchOutput, options: AttachOptions) =>
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     yield* promise("selector engine", registerSurfaceEngine)
+    const endpoint = yield* announcedEndpoint(launched)
     const browser = yield* Effect.acquireRelease(
-      promise("connectOverCDP", () =>
-        chromium.connectOverCDP("http://127.0.0.1:" + String(launched.port)),
-      ),
+      promise("connectOverCDP", () => chromium.connectOverCDP(endpoint)),
       // Disconnects only: the patcher stops the copy.
       (connected) => Effect.promise(() => connected.close()).pipe(Effect.ignore),
     )

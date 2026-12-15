@@ -161,7 +161,7 @@ Une référence absente fait échouer le test. `bun run playwright:update` écri
 - La copie est lancée uniquement par `bun run codex-mod launch --dev --automation`. Playwright s’y attache par `connectOverCDP` et ne lance aucun exécutable. Le harnais n’énumère ni n’arrête aucun processus lui-même.
 - L’arrêt passe par `stop --run <id>`. Une autre copie ouverte reste ouverte. L’application officielle n’est jamais concernée.
 - Le `CODEX_HOME` du run est neuf et privé. Le `~/.codex` réel n’est ni lu ni copié. Le dossier de départ est créé dans un dossier temporaire puis supprimé fichier par fichier.
-- Le port de débogage écoute seulement sur `127.0.0.1`, pendant la durée du run. Tout programme local peut s’y connecter pendant ce temps.
+- Le port de débogage écoute seulement sur `127.0.0.1`, pendant la durée du run. Tout programme local peut s’y connecter pendant ce temps. Le harnais choisit un port libre, puis se connecte à l’adresse que la copie annonce dans son propre journal de lancement. Cette adresse contient un identifiant propre au navigateur de la copie. Si un autre programme prend le port entre le choix et le lancement, la copie ne peut pas l’ouvrir et le démarrage échoue au lieu de piloter ce programme.
 - Après un arrêt brutal du test, la copie du run peut rester ouverte. Son identifiant figure dans l’annotation `desktop run`, dans la sortie du test et dans le message d’un lancement qui échoue. `bun run codex-mod status` le donne aussi, dans le champ `run` de chaque copie de `running`. `bun run codex-mod stop --run <id>` arrête alors ce run seul et supprime son profil, même quand d’autres copies restent ouvertes. `bun run codex-mod prune` exige au contraire qu’aucune copie ne tourne et ne sert qu’ensuite, pour les profils jetables restés sur le disque.
 
 ## Erreurs
@@ -172,6 +172,7 @@ Une référence absente fait échouer le test. `bun run playwright:update` écri
 | `launch did not finish within 150 s`           | Le patcher n’a pas répondu et a été interrompu. Vérifier `status`, puis arrêter le run resté ouvert.   |
 | `Run chatgpt-mod install for this build first` | ChatGPT a changé de build depuis l’installation de la copie. Relancer `bun run codex-mod install`.     |
 | `no app:// page on the debug port`             | La fenêtre principale n’est pas apparue sur le port. Lire le journal de lancement du run.              |
+| `the copy did not open its debug port`         | Un autre programme a pris le port choisi pour le run. Relancer le test, qui choisit un autre port.     |
 | `host without locate`                          | Le chargeur de `dist/` est antérieur à cette fonction. Relancer `bun run build`.                       |
 | Capture différente ou absente                  | Le rendu a changé ou la référence manque. Corriger, ou relancer `playwright:update` puis relire.       |
 

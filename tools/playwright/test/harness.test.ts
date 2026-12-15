@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import { devtoolsEndpoint } from "../src/attach.ts"
 import { lastJsonObject } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
 import { surfaceSelector } from "../src/surface.ts"
@@ -28,6 +29,22 @@ describe("availability", () => {
     expect(skipReason({ CHATGPT_MOD_DESKTOP_SKIP: "1" }, "macos")).toBe(
       "CHATGPT_MOD_DESKTOP_SKIP=1",
     )
+  })
+})
+
+const line = (port: number, id: string) =>
+  "DevTools listening on ws://127.0.0.1:" + String(port) + "/devtools/browser/" + id + "\n"
+
+describe("debug endpoint", () => {
+  test("is the one the copy announced on its own port", () => {
+    const log = "starting\n" + line(9401, "0d4c-11") + "[main] ready\n"
+    expect(devtoolsEndpoint(log, 9401)).toBe("ws://127.0.0.1:9401/devtools/browser/0d4c-11")
+  })
+
+  test("is missing when the copy could not listen on the port it was given", () => {
+    // Another process took the port: Chromium prints an error instead of the line.
+    expect(devtoolsEndpoint("Cannot start http server for devtools.\n", 9401)).toBeUndefined()
+    expect(devtoolsEndpoint(line(9555, "aa"), 9401)).toBeUndefined()
   })
 })
 
