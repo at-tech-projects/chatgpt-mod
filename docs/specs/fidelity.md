@@ -46,10 +46,11 @@ Tous les chemins de ce tableau sont relatifs à `tools/visual/`. La [sélection 
 | Windows    | `fixtures/codex-theme.json`, `26.1201.41126`       | `references/`       | `.output/`       |
 | macOS      | `fixtures/codex-theme-macos.json`, `26.1209.22210` | `references/macos/` | `.output/macos/` |
 
-`CHATGPT_MOD_BROWSER` a priorité sur les chemins détectés. Sur Apple Silicon, le [lanceur](../../tools/visual/src/capture/browser.ts) cherche ensuite le Chromium de référence, puis Chrome, Edge ou Chromium dans `/Applications`. Pour installer le navigateur de référence depuis la racine du dépôt :
+`CHATGPT_MOD_BROWSER` a priorité sur les chemins détectés. Sur macOS, le [lanceur](../../tools/visual/src/capture/browser.ts) cherche ensuite le Chromium de référence, puis Chrome, Edge ou Chromium dans `/Applications`. Il ne cherche que la version ARM de la référence. Sur un Mac Intel, il passe donc aux navigateurs de `/Applications`. Pour y utiliser la référence, l’installer avec la commande ci-dessous puis désigner l’exécutable obtenu par `CHATGPT_MOD_BROWSER`. `bun run tools/visual/src/main.ts browser` affiche en JSON le navigateur retenu (`executable`, `null` si aucun) et la version de référence (`reference`). Pour installer cette version depuis la racine du dépôt, comme le fait l’intégration continue :
 
 ```sh
-npx @puppeteer/browsers install chrome-headless-shell@159.0.8154.59 --path tools/visual/.output/browser
+reference=$(bun run tools/visual/src/main.ts browser | jq -r .reference)
+bunx @puppeteer/browsers@3.3.3 install "$reference" --path tools/visual/.output/browser
 ```
 
 Les deux thèmes proviennent de versions différentes. Une différence entre captures Windows et Mac peut aussi venir du navigateur et des polices. Les contrôles natifs, la densité réelle d’un écran et les interactions après connexion nécessitent des observations distinctes.
