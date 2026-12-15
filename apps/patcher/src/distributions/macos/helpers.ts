@@ -38,6 +38,8 @@ export const copyHelpers = (root: string, temp: string, listing: string) => {
   })
 }
 
+type Helper = { readonly id: number; readonly exe: string }
+
 /**
  * Helpers that no running copy owns, for a launch next to other copies (docs/adr/0042). The
  * persistent home is kept while a persistent copy runs, a run folder while its run runs or while
@@ -46,7 +48,7 @@ export const copyHelpers = (root: string, temp: string, listing: string) => {
 export const orphanHelpers = (
   root: string,
   temp: string,
-  helpers: ReadonlyArray<{ readonly id: number; readonly exe: string }>,
+  helpers: ReadonlyArray<Helper>,
   running: ReadonlyArray<{ readonly run: string | undefined }>,
   recent: ReadonlySet<string>,
 ) => {
@@ -65,13 +67,8 @@ const helperRun = (temp: string, exe: string) =>
   exe.startsWith(temp + "/") ? exe.slice(temp.length + 1).split("/")[0] : undefined
 
 /** Helpers of one disposable run only. */
-export const runHelpers = (
-  temp: string,
-  run: string,
-  helpers: ReadonlyArray<{ readonly id: number; readonly exe: string }>,
-) => helpers.filter(({ exe }) => exe.startsWith(temp + "/" + run + "/home/"))
-
-type Helper = { readonly id: number; readonly exe: string }
+export const runHelpers = (temp: string, run: string, helpers: ReadonlyArray<Helper>) =>
+  helpers.filter(({ exe }) => exe.startsWith(temp + "/" + run + "/home/"))
 
 type Select<E, R> = (
   root: string,
