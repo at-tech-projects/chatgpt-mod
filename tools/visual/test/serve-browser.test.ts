@@ -101,6 +101,21 @@ test.skipIf(Option.isNone(browser))(
         const broken = yield* openScene(session, `${base}scenes/beta/broken`)
         expect(broken).toMatchObject({ id: "beta/broken", theme: "dark", ready: false })
         expect(broken.error).toContain("scene failed to load")
+
+        const gallery = yield* openScene(
+          session,
+          `${base}scenes/gallery/forms?theme=light&tab=forms`,
+        )
+        expect(gallery).toEqual({
+          id: "gallery/forms",
+          theme: "light",
+          ready: true,
+          error: null,
+          actions: [],
+        })
+        expect(
+          yield* evaluateOn(session, 'document.querySelector("#root").childElementCount > 0'),
+        ).toBe(true)
       }).pipe(
         Effect.scoped,
         Effect.provide(Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)),

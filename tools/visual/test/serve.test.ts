@@ -83,6 +83,20 @@ test("serves a scene page with the page API and its exported actions", () =>
     }),
   ))
 
+test("serves a gallery tab in the kit container with the page API", () =>
+  run(
+    Effect.gen(function* () {
+      const repo = yield* repository
+      const url = new URL("http://127.0.0.1/scenes/gallery/forms?theme=dark&tab=forms")
+      const response = yield* respondScene(visualRoot, repo, url)
+      const html = yield* Effect.promise(() => response.text())
+      expect(response.status).toBe(200)
+      expect(html).toContain('<div id="root"></div>')
+      expect(html).toContain('globalThis.__scene = {\n  id: "gallery/forms"')
+      expect(html).toContain("globalThis.__scene.ready = true")
+    }),
+  ))
+
 test("adds the gallery tab to the address and rejects an unknown scene", () =>
   run(
     Effect.gen(function* () {
