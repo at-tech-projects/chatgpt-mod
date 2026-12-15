@@ -45,7 +45,7 @@ Chaque lancement `--automation` reçoit une identité, le nom de son dossier tem
 bun run codex-mod launch --dev --automation --debug-port 9401
 # { "pid": 4242, "mode": "automation", "run": "chatgpt-mod-automation-Ab12Cd", ... }
 bun run codex-mod stop --run chatgpt-mod-automation-Ab12Cd
-# { "run": "chatgpt-mod-automation-Ab12Cd", "stopped": [4242], "automation": [ ... ] }
+# { "run": "chatgpt-mod-automation-Ab12Cd", "stopped": [4242], "helpers": [], "automation": [ ... ] }
 ```
 
 **Concurrence.** Un lancement jetable démarre même si d’autres copies tournent, par exemple une copie de développement persistante ou un autre essai jetable. Les autres opérations gardent l’exigence d’une copie arrêtée et échouent avec `Run chatgpt-mod stop first`. Sont concernés `launch` sans `--automation`, `install`, `dev-keychain` et `prune`. Un autre lancement jetable peut aussi être en préparation, avec un dossier marqué et encore aucun processus. Le lancement jetable applique donc les mêmes règles qu’une copie tourne ou non, et n’exige jamais une copie arrêtée. Le nettoyage complet reste confié à `stop` et à `prune --yes`.
