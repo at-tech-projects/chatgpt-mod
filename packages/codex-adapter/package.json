@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./onboarding": "./src/profiles/onboarding.ts"
+    "./onboarding": "./src/onboarding.ts"
   },
   "dependencies": {
     "@chatgpt-mod/sdk": "workspace:*",

@@ -1,4 +1,4 @@
-import { onboarding26_1209 } from "./26-1209/onboarding.ts"
+import { onboarding26_1209 } from "./profiles/26-1209/onboarding.ts"
 
 /**
  * Public subpath `@chatgpt-mod/codex-adapter/onboarding`, for the Playwright harness only

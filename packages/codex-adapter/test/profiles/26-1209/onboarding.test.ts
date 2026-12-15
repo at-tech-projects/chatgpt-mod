@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 
 import { Schema } from "effect"
 
+import { NEWEST_ONBOARDED_SEED } from "../../../src/onboarding.ts"
 import { selectProfile } from "../../../src/profiles.ts"
-import { NEWEST_ONBOARDED_SEED } from "../../../src/profiles/onboarding.ts"
 
 const STATE_FILE = ".codex-global-state.json"
 const VERSION = "26.1209.22210"

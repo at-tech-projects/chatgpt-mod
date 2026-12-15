@@ -292,7 +292,7 @@ export interface BuildProfile {
 /**
  * Newest family first. Keep the historical fallback for unknown builds, with exclusive surfaces
  * disabled. A newer family that knows its onboarding state also becomes the seed of
- * profiles/onboarding.ts (docs/adr/0042).
+ * src/onboarding.ts (docs/adr/0042).
  */
 const PROFILES: readonly [BuildProfile, ...ReadonlyArray<BuildProfile>] = [
   codex26_1209,
