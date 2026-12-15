@@ -1,11 +1,10 @@
-import { defineConfig } from "@playwright/test"
-
 import {
   sceneBrowser,
   scenesOrigin,
   scenesServer,
   selectsComponents,
-} from "./tools/playwright/src/components.ts"
+} from "@chatgpt-mod/playwright"
+import { defineConfig } from "@playwright/test"
 
 // Without a local Chromium, Playwright uses its own: `bunx playwright install chromium`.
 const browser = sceneBrowser()

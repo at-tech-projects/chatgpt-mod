@@ -50,6 +50,7 @@
     "hooks:install": "lefthook install"
   },
   "devDependencies": {
+    "@chatgpt-mod/playwright": "workspace:*",
     "@effect/language-service": "0.87.5",
     "@effect/tsgo": "0.56.0",
     "@playwright/test": "1.66.0",
