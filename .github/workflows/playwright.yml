@@ -121,7 +121,7 @@ jobs:
       # Playwright attaches to the copy over CDP: no browser to install.
       # Builds dist/, which the disposable copy loads, then runs the desktop project.
       - run: bun run test:desktop
-      - name: Upload the report, results and traces
+      - name: Upload the report, results, traces, captures and logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -129,4 +129,7 @@ jobs:
           path: |
             tools/playwright/.output/report
             tools/playwright/.output/results
+            tools/playwright/.output/traces
+            tools/playwright/.output/captures
+            tools/playwright/.output/logs
           retention-days: 14
