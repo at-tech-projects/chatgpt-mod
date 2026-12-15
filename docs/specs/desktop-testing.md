@@ -172,7 +172,7 @@ La configuration fixe `updateSnapshots: "none"`, si bien qu’un lancement ordin
 
 ## Isolation et sécurité
 
-- La copie est lancée uniquement par `bun run codex-mod launch --dev --automation`. Playwright s’y attache par `connectOverCDP` et ne lance aucun exécutable. Le harnais n’énumère ni n’arrête aucun processus lui-même.
+- La copie est lancée uniquement par `bun run codex-mod launch --dev --automation`. Playwright s’y attache par `connectOverCDP` et ne lance aucun exécutable. Le harnais n’énumère ni n’arrête aucun processus de la copie ou de l’application officielle. Il n’envoie de signal qu’à la commande du patcher qu’il a lui-même démarrée, quand elle dépasse son délai.
 - L’arrêt passe par `stop --run <id>`. Une autre copie ouverte reste ouverte. L’application officielle n’est jamais concernée.
 - Le `CODEX_HOME` du run est neuf et privé. Le `~/.codex` réel n’est ni lu ni copié. Le dossier de départ est créé dans un dossier temporaire puis supprimé fichier par fichier.
 - Le port de débogage écoute seulement sur `127.0.0.1`, pendant la durée du run. Tout programme local peut s’y connecter pendant ce temps. Le harnais choisit un port libre, puis se connecte à l’adresse que la copie annonce dans son propre journal de lancement. Cette adresse contient un identifiant propre au navigateur de la copie. Si un autre programme prend le port entre le choix et le lancement, la copie ne peut pas l’ouvrir et le démarrage échoue au lieu de piloter ce programme.
