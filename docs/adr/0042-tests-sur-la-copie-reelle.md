@@ -43,6 +43,7 @@ Trois faits limitent les solutions.
 - Trois familles se complètent. Le simulateur dans `bun test` couvre les pannes, l’ordre des événements et la CI. Les composants dans Chromium couvrent le rendu des vues et leurs interactions, en CI aussi. La copie réelle couvre le montage, le thème et les parcours nominaux.
 - Un nouveau build qui casse une surface fait échouer d’abord la fixture de contrat de l’adaptateur. Les scénarios n’ont rien à corriger.
 - Les références d’images de la copie dépendent du build. Elles se renouvellent avec `bun run playwright:update` puis une relecture.
+- Seule la revue empêche un sélecteur CSS dans un scénario. `DesktopRun.page` est la page Playwright brute, et Oxlint 1.89 n’a pas de règle `no-restricted-syntax` pour refuser `page.locator`, `$` ou `$$` avec une chaîne qui ne commence pas par `surface=`. Une règle ajoutée au greffon de lint du dépôt (`isolation.config.ts`) pourrait l’imposer.
 - Knip traite l’entrée de `tools/playwright` comme une API publique, au même titre que le SDK et le kit ([ADR 0001](0001-stack-et-monorepo.md)). Ses exports sont écrits pour les scénarios `*.pw.ts` des plugins, et le dépôt n’en contient encore aucun. Sans cette exception, Knip signalerait toute l’entrée du harnais comme inutilisée. Elle sera réexaminée quand les premiers scénarios arriveront.
 - Le rapport, les traces et les captures restent dans `tools/playwright/.output/`, ignoré par Git. Ils servent à la revue visuelle.
 
