@@ -2,7 +2,7 @@ import { type Browser, chromium, type Page, test } from "@playwright/test"
 import { Effect, FileSystem, Path } from "effect"
 
 import { DesktopError } from "./errors.ts"
-import { hostLocates, SETTLED } from "./host.ts"
+import { type HostState, hostState, SETTLED } from "./host.ts"
 import type { LaunchOutput } from "./patcher.ts"
 import { registerSurfaceEngine } from "./surface.ts"
 
@@ -65,17 +65,27 @@ const announcedEndpoint = (launched: LaunchOutput) =>
     })
   })
 
+/** Why the window cannot resolve surfaces, or undefined when its host can. */
+export const hostFailure = (state: HostState) =>
+  state === "ready"
+    ? undefined
+    : new DesktopError({
+        message:
+          state === "none"
+            ? "no host in the window: the loader did not start in the page or was refused. Read loader.log in the logs kept for this run, also attached to the report"
+            : "host without locate: the loader in dist/ is older, run bun run build",
+      })
+
 /** Waits for the plugins to settle, then checks that the host resolves surfaces. */
 const readyHost = (page: Page) =>
   Effect.gen(function* () {
-    // A plugin waiting for a service that never comes stays pending: go on after the delay.
+    // A plugin waiting for a service that never comes stays pending, and a window without host
+    // never settles: go on after the delay.
     yield* promise("host", () =>
       page.waitForFunction(SETTLED, undefined, { timeout: 20_000 }),
     ).pipe(Effect.ignore)
-    if (!(yield* promise("host", () => hostLocates(page))))
-      return yield* new DesktopError({
-        message: "host without locate: the loader in dist/ is older, run bun run build",
-      })
+    const failure = hostFailure(yield* promise("host", () => hostState(page)))
+    if (failure !== undefined) return yield* failure
   })
 
 export interface AttachOptions {

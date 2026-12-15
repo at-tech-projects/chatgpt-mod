@@ -7,11 +7,26 @@ const host = "globalThis[" + JSON.stringify(HOST_GLOBAL) + "]"
 /** Source text evaluated in the page: true once no plugin is pending. */
 export const SETTLED = `(() => { const status = ${host}?.status() ?? []; return status.length > 0 && status.every((p) => p.state !== "pending") })()`
 
-/** True when the host resolves surface targets (loader built with locate). */
-export const hostLocates = async (page: Page) =>
-  Schema.decodeUnknownSync(Schema.Boolean)(
-    await page.evaluate("typeof " + host + '?.locate === "function"'),
-  )
+const HostState = Schema.Literals(["none", "without locate", "ready"])
+/**
+ * What the page offers the harness: no host (the loader did not start), a host without locate
+ * (a loader built before it) or a host that resolves surface targets.
+ */
+export type HostState = typeof HostState.Type
+
+/**
+ * The HostState of the window, run in the page from the source text of this function: its body
+ * uses nothing from this module. Same reading of the host as the surface engine.
+ */
+export const hostStateIn = (hostName: string): HostState => {
+  const found: unknown = Reflect.get(globalThis, hostName)
+  if (typeof found !== "object" || found === null) return "none"
+  return typeof Reflect.get(found, "locate") === "function" ? "ready" : "without locate"
+}
+
+/** The HostState of the page, checked on its way back. */
+export const hostState = async (page: Page) =>
+  Schema.decodeSync(HostState)(await page.evaluate(hostStateIn, HOST_GLOBAL))
 
 /** Result of __chatgptMod.diagnostics(), as plain data. */
 export const hostDiagnostics = (page: Page): Promise<unknown> =>

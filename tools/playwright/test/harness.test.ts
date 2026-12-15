@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { devtoolsEndpoint } from "../src/attach.ts"
+import { devtoolsEndpoint, hostFailure } from "../src/attach.ts"
+import { hostStateIn } from "../src/host.ts"
 import { lastJsonObject, launchTimeoutError } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
 import { surfaceEngine, surfaceSelector } from "../src/surface.ts"
@@ -124,5 +125,24 @@ describe("surface engine", () => {
       expect(texts(engine.queryAll(subtree, "anchor:new-chat.setup"))).toEqual(["inside"])
       expect(engine.query(subtree, "anchor:new-chat.setup")?.textContent).toBe("inside")
     })
+  })
+})
+
+describe("host check at start", () => {
+  test("tells a window without host from a host built before locate", () => {
+    expect(hostStateIn("__surfaceTestHost")).toBe("none")
+    withHost({ status: () => [] }, () => {
+      expect(hostStateIn("__surfaceTestHost")).toBe("without locate")
+    })
+    withHost({ locate: () => [] }, () => {
+      expect(hostStateIn("__surfaceTestHost")).toBe("ready")
+    })
+  })
+
+  test("points a missing host to the loader log and an old host to the build", () => {
+    expect(hostFailure("ready")).toBeUndefined()
+    expect(hostFailure("none")?.message).toStartWith("no host in the window")
+    expect(hostFailure("none")?.message).toContain("loader.log")
+    expect(hostFailure("without locate")?.message).toContain("run bun run build")
   })
 })
