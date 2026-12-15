@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect, Logger, type Scope } from "effect"
 
-import { devtoolsEndpoint, hostFailure, recordTrace } from "../src/attach.ts"
+import { devtoolsEndpoint, hostFailure, mainWindow, recordTrace } from "../src/attach.ts"
 import { hostStateIn } from "../src/host.ts"
 import { lastJsonObject, launchTimeoutError } from "../src/patcher.ts"
 import { repositoryPath, skipReason, slug } from "../src/platform.ts"
@@ -210,5 +210,36 @@ describe("trace of a test file", () => {
     expect(String(logged[0])).toContain("no trace of the whole file")
     expect(String(logged[0])).toContain("Tracing has been already started)")
     expect(String(logged[0])).not.toContain("Call log")
+  })
+})
+
+/** URL of the page the harness takes as the main window among pages at these URLs. */
+const chosen = (...urls: ReadonlyArray<string>) =>
+  mainWindow(urls.map((url) => ({ url: () => url })))?.url()
+
+describe("main window", () => {
+  test("is the plain index.html page, whatever the order of the pages", () => {
+    const dot = "app://-/index.html?initialRoute=%2Fdots%2Fabc"
+    expect(chosen(dot, "app://-/index.html")).toBe("app://-/index.html")
+    expect(chosen("app://-/index.html", dot)).toBe("app://-/index.html")
+  })
+
+  test("may carry another query, such as restoreLastRoute", () => {
+    const restored = "app://-/index.html?restoreLastRoute=1"
+    expect(chosen("app://-/index.html?initialRoute=%2Fdots%2Fabc", restored)).toBe(restored)
+    expect(chosen(restored, "app://-/index.html")).toBe("app://-/index.html")
+  })
+
+  test("is never a Dot window, a detached window or another page", () => {
+    expect(
+      chosen(
+        "app://-/index.html?initialRoute=%2Fdots%2Fabc",
+        "app://-/detached-window.html?initialRoute=%2Fdetached-window",
+        "app://-/graphics-prewarmer.html",
+        "app://-/index.html.map",
+        "devtools://devtools/bundled/inspector.html",
+        "about:blank",
+      ),
+    ).toBeUndefined()
   })
 })

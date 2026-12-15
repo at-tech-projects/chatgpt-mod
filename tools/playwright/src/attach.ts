@@ -31,17 +31,46 @@ export const annotate = (type: string, description: string) => {
   }
 }
 
+/**
+ * Rank of a page as the main window of the copy, 0 when it is not one. Same order as mainRank in
+ * packages/cdp/src/page.ts: plain index.html first, then index.html with another query, such as
+ * restoreLastRoute. A Dot window also loads index.html with an initialRoute query: unlike
+ * packages/cdp, the harness never takes it, nor a detached window.
+ */
+const mainRank = (url: string) => {
+  if (!URL.canParse(url)) return 0
+  const parsed = new URL(url)
+  if (parsed.protocol !== "app:" || parsed.host !== "-" || parsed.pathname !== "/index.html")
+    return 0
+  if (parsed.searchParams.has("initialRoute")) return 0
+  return parsed.search === "" ? 2 : 1
+}
+
+/** The main window among the pages of the copy, or undefined while it has not appeared. */
+export const mainWindow = <P extends { readonly url: () => string }>(pages: ReadonlyArray<P>) => {
+  let best: { readonly page: P; readonly rank: number } | undefined
+  for (const page of pages) {
+    const rank = mainRank(page.url())
+    if (rank > (best?.rank ?? 0)) best = { page, rank }
+  }
+  return best?.page
+}
+
+const openPages = (browser: Browser) => browser.contexts().flatMap((context) => context.pages())
+
 const mainPage = (browser: Browser) =>
   Effect.gen(function* () {
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      const page = browser
-        .contexts()
-        .flatMap((context) => context.pages())
-        .find((candidate) => candidate.url().startsWith("app://-/index.html"))
+      const page = mainWindow(openPages(browser))
       if (page !== undefined) return page
       yield* Effect.sleep("500 millis")
     }
-    return yield* new DesktopError({ message: "no app:// page on the debug port" })
+    const open = openPages(browser).map((page) => page.url())
+    return yield* new DesktopError({
+      message:
+        "no main window (app://-/index.html) on the debug port. Open pages: " +
+        (open.length === 0 ? "none" : open.join(", ")),
+    })
   })
 
 const DEVTOOLS_LINE =
