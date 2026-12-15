@@ -9,6 +9,11 @@ import { freezePage, keepStyledSnapshots, STYLED_SNAPSHOTS } from "../src/host.t
 // skipped.
 const executable = sceneBrowser()
 
+// A cold browser on a hosted runner (Google Chrome on macos-latest) needs more than the 5 s a Bun
+// hook gets by default. The launch has the bound of the tests, and its hook a margin over it so
+// that a launch that gives up reports its own error.
+const BROWSER_START_TIMEOUT = 30_000
+
 // A small site on loopback: one page per test and the stylesheets it links.
 const files: Record<string, { readonly type: string; readonly body: string }> = {
   "/styled.html": {
@@ -71,8 +76,8 @@ beforeAll(async () => {
         : new Response(file.body, { headers: { "content-type": file.type } })
     },
   })
-  browser = await chromium.launch({ executablePath: executable })
-})
+  browser = await chromium.launch({ executablePath: executable, timeout: BROWSER_START_TIMEOUT })
+}, BROWSER_START_TIMEOUT + 10_000)
 
 afterAll(async () => {
   await browser?.close()
