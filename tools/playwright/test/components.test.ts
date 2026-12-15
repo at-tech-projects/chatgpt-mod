@@ -21,6 +21,15 @@ test("a desktop-only command line does not start the scene server", () => {
   expect(selects([...cli, "--project", "desktop"])).toBe(false)
 })
 
+test("every name after --project counts, up to the next flag", () => {
+  const cli = ["bun", "playwright", "test"]
+  expect(selects([...cli, "--project", "desktop", "components"])).toBe(true)
+  expect(selects([...cli, "--project", "components", "desktop"])).toBe(true)
+  expect(selects([...cli, "--project", "desktop", "desktop", "--ui"])).toBe(false)
+  expect(selects([...cli, "--project", "desktop", "--ui", "components"])).toBe(false)
+  expect(selects([...cli, "--project=desktop", "--project", "desktop", "components"])).toBe(true)
+})
+
 test("the workers keep the answer of the runner, whose command line they do not see", () => {
   const env: Record<string, string | undefined> = {}
   expect(selectsComponents(["bun", "playwright", "test", "--project=desktop"], env)).toBe(false)

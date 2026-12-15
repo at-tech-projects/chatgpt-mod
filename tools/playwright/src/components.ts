@@ -79,6 +79,25 @@ export const scenesServer = {
 const SELECTED = "CHATGPT_MOD_COMPONENTS_SELECTED"
 
 /**
+ * The project names of the command line, read as Playwright reads them: every value after
+ * --project up to the next flag, and the one value of each --project=<name>.
+ */
+const projectFilters = (argv: ReadonlyArray<string>) => {
+  const names: Array<string> = []
+  let afterProject = false
+  for (const arg of argv) {
+    if (arg === "--") break
+    const flag = arg.length > 1 && arg.startsWith("-")
+    if (afterProject && !flag) names.push(arg)
+    else {
+      afterProject = arg === "--project"
+      if (arg.startsWith("--project=")) names.push(arg.slice("--project=".length))
+    }
+  }
+  return names
+}
+
+/**
  * False only when every --project filter of the command line names the desktop project, so a
  * desktop run neither starts the scene server nor looks for its Chromium. A pattern or another
  * name keeps them.
@@ -89,13 +108,7 @@ export const selectsComponents = (
 ) => {
   const inherited = env[SELECTED]
   if (inherited !== undefined) return inherited === "1"
-  const projects = argv.flatMap((arg, at) =>
-    arg === "--project"
-      ? [argv[at + 1] ?? ""]
-      : arg.startsWith("--project=")
-        ? [arg.slice("--project=".length)]
-        : [],
-  )
+  const projects = projectFilters(argv)
   const selected = projects.length === 0 || projects.some((name) => name !== "desktop")
   env[SELECTED] = selected ? "1" : "0"
   return selected
