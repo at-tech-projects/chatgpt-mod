@@ -119,26 +119,28 @@ Une cible mal formée ou d’un type inconnu, comme `button:Envoyer`, lève `inv
 
 `packages/scripted-model` sert l’API Responses sur `127.0.0.1` avec un port libre. La fonction `respond` reçoit chaque requête de Codex sous la forme suivante.
 
-| Champ   | Contenu                                                                                      |
-| ------- | -------------------------------------------------------------------------------------------- |
-| `model` | Modèle demandé par Codex.                                                                    |
-| `body`  | Corps JSON tel que reçu.                                                                     |
-| `input` | Champ `input` du corps, sans transformation.                                                 |
-| `items` | Entrée aplatie dans l’ordre reçu, chaque élément avec son `type`, son `role` et son `text`.  |
-| `text`  | Textes de tous les éléments, séparés par un saut de ligne.                                   |
-| `tools` | Outils proposés, avec `name` et `namespace` pour un outil d’espace de noms, espaces dépliés. |
+| Champ   | Contenu                                                                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model` | Modèle demandé par Codex.                                                                                                                                   |
+| `body`  | Corps JSON tel que reçu.                                                                                                                                    |
+| `input` | Champ `input` du corps, sans transformation.                                                                                                                |
+| `items` | Entrée aplatie dans l’ordre reçu, chaque élément avec son `type`, son `role` et son `text`.                                                                 |
+| `text`  | Textes de tous les éléments, séparés par un saut de ligne.                                                                                                  |
+| `tools` | Outils proposés, espaces dépliés. Chacun a son `name`, le `namespace` de son espace pour un outil d’espace de noms et ses `parameters` quand il en déclare. |
 
 `respond` renvoie, directement ou par une promesse, l’une des réponses suivantes.
 
-| Réponse                                      | Effet dans Codex                                                     |
-| -------------------------------------------- | -------------------------------------------------------------------- |
-| `reply.text(texte)`                          | Un message de l’assistant, puis la fin du tour.                      |
-| `reply.tool({ name, namespace, arguments })` | Un appel d’outil. Codex l’exécute puis renvoie une nouvelle requête. |
-| `reply.hold()`                               | Le tour reste en cours jusqu’à son interruption ou l’arrêt du run.   |
-| `reply.reject(statut, message)`              | Une erreur du fournisseur au format OpenAI.                          |
-| `reply.delay(ms, réponse)`                   | La réponse indiquée, après le délai.                                 |
+| Réponse                                          | Effet dans Codex                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reply.text(texte)`                              | Un message de l’assistant, puis la fin du tour.                                                                                                                                                                                     |
+| `reply.tool({ name, namespace, arguments, id })` | Un appel d’outil. Codex l’exécute puis renvoie une nouvelle requête. `arguments` est sérialisé en JSON s’il n’est pas une chaîne. `id` fixe la base des identifiants `resp_`, `fc_` et `call_` de la réponse, aléatoire par défaut. |
+| `reply.hold()`                                   | Le tour reste en cours jusqu’à son interruption ou l’arrêt du run. L’arrêt réinitialise la connexion du flux, et Codex voit une erreur réseau.                                                                                      |
+| `reply.reject(statut, message, type)`            | Une erreur du fournisseur au format OpenAI. `type` vaut `server_error` par défaut pour un statut de 500 ou plus, `invalid_request_error` sinon.                                                                                     |
+| `reply.delay(ms, réponse)`                       | La réponse indiquée, après le délai.                                                                                                                                                                                                |
 
 `rules({ when, reply }, …)` compose des règles, la première qui correspond répond. `reply` est une réponse fixe ou une fonction qui reçoit la requête et renvoie une réponse, directement ou par une promesse. Une requête sans règle reçoit une erreur 400, d’où une dernière règle de repli `{ when: () => true, reply: … }` dans la plupart des scénarios. Écrire les règles d’après le texte de la requête ou les outils proposés, jamais d’après le rang de la requête. Codex peut envoyer des requêtes de service, par exemple pour nommer une conversation.
+
+Une règle qui lève une erreur reçoit une erreur JSON 500 de type `server_error` dont le message nomme la cause. Une réponse que le serveur ne peut pas envoyer, comme un `reply.reject` au statut invalide, reçoit la même erreur. Codex réessaie les erreurs 5xx. Une règle cassée se voit donc comme plusieurs requêtes identiques dans `requests()`, puis comme un échec du tour qui n’arrive qu’après ces essais.
 
 #### Attendre une requête
 
@@ -157,7 +159,7 @@ await run.page.keyboard.press("Enter")
 const request = await run.model.waitFor((request) => request.text.includes("Bonjour"), { since })
 ```
 
-L’attente échoue avec `ScriptedModelError`, exportée par `@chatgpt-mod/playwright`, quand le délai expire sans requête correspondante, et quand le modèle est fermé à la fin du run. Un scénario peut donc la reconnaître avec `instanceof`.
+L’attente échoue avec `ScriptedModelError`, exportée par `@chatgpt-mod/playwright`, quand le délai expire sans requête correspondante, et quand le modèle est fermé à la fin du run. Une attente commencée après la fermeture échoue aussitôt, sauf si une requête déjà reçue correspond. L’attente échoue aussi quand le prédicat lève une erreur. Le champ `cause` de `ScriptedModelError` porte alors cette erreur. Seule cette attente échoue, et la réponse envoyée à Codex comme les autres attentes restent intactes. Un scénario peut reconnaître ces échecs avec `instanceof`.
 
 ### Captures et références
 
