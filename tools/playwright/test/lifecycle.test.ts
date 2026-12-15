@@ -26,6 +26,11 @@ interface FakeOptions {
   /** Folder of the logs the fake launch writes. */
   readonly dir: string
   readonly launchDelay?: number
+  /**
+   * Writes the DevTools line of the copy in the launch log. Without it, the harness polls the log
+   * for 5 s before it gives up attaching. Default: true.
+   */
+  readonly announce?: boolean
   /** Called with the seed folder the harness gave to the launch. */
   readonly onLaunch?: (seed: string) => Promise<void>
   /** Called when the harness stops the run. */
@@ -50,13 +55,12 @@ const fakePatcher = (events: Array<string>, options: FakeOptions) =>
           injected: 1,
         }
         yield* Effect.promise(async () => {
-          // The endpoint is announced, but nothing listens on it.
-          await Bun.write(
-            launched.log,
+          // When announced, nothing listens on the endpoint all the same.
+          const devtools =
             "DevTools listening on ws://127.0.0.1:" +
-              String(launch.port) +
-              "/devtools/browser/fake\n",
-          )
+            String(launch.port) +
+            "/devtools/browser/fake\n"
+          await Bun.write(launched.log, options.announce === false ? "starting\n" : devtools)
           await Bun.write(launched.loaderLog, "injected in app://-/index.html\n")
         })
         return launched
@@ -93,12 +97,14 @@ describe("desktop start", () => {
   test("a start cancelled during the launch stops the run once the patcher reports it", () =>
     withTemp(async (dir) => {
       const events: Array<string> = []
+      const started = Date.now()
       const start = openDesktop(
         {},
         {
           // Aborted while the fake launch is still running.
           signal: AbortSignal.timeout(50),
-          patcher: fakePatcher(events, { dir, launchDelay: 300 }),
+          // The copy never announces its endpoint: an ignored signal would poll the log for 5 s.
+          patcher: fakePatcher(events, { dir, launchDelay: 300, announce: false }),
           outputs: dir + "/outputs",
           onLaunch: (launched) => {
             events.push("reported " + launched.run)
@@ -107,6 +113,7 @@ describe("desktop start", () => {
       )
       expect(await outcome(start)).toBe("failed")
       expect(events).toEqual(["launch", "reported " + RUN, "stop " + RUN])
+      expect(Date.now() - started).toBeLessThan(2500)
     }))
 
   test("keeps the logs of the run in the outputs before stopping it", () =>
