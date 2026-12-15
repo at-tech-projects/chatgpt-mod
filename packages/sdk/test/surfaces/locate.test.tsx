@@ -84,6 +84,30 @@ test("locate finds what plugins mounted with the same targets as the window", as
   expect(core.locate("anchor:message.actions")).toEqual([])
 })
 
+test("an open tab stays after its plugin unloads and shows its content again on restart", async () => {
+  const core = testCore()
+  const first = await core.start(demo)
+  try {
+    await act(() => Effect.runPromise(service(tabs).open("demo", "board")))
+    await act(() => Effect.runPromise(service(panels).open("demo", "notes", "tab")))
+  } finally {
+    await first.close()
+  }
+  const texts = (target: string) => core.locate(target).map((node) => node.textContent)
+  // Codex keeps plugin tabs open (docs/adr/0023): their content says the plugin is gone.
+  expect(core.tabs.view().tabs.map((tab) => tab.id)).toEqual(["demo/board", "demo/notes"])
+  expect(texts("tab:demo/board")).toEqual(["Contenu indisponible : demo/board n'est pas actif."])
+  expect(texts("tab:demo/notes")).toEqual(["Contenu indisponible : demo/notes n'est pas actif."])
+  const second = await core.start(demo)
+  try {
+    expect(texts("tab:demo/board")).toEqual(["Tableau"])
+    expect(texts("tab:demo/notes")).toEqual(["Brouillon"])
+  } finally {
+    await second.close()
+    core.dispose()
+  }
+})
+
 test("plugins mounted on the same anchor share one element per instance, as in the window", async () => {
   const quote = definePlugin({
     id: "quote",

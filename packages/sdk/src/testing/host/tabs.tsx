@@ -19,6 +19,15 @@ const SUPPORTED: Support = { _tag: "Supported" }
 const UNSUPPORTED: Support = { _tag: "Unsupported", reason: "unsupported in this test" }
 const unsupported = (reason: string): Support => ({ _tag: "Unsupported", reason })
 
+/**
+ * Content of a plugin tab, as in the window: the registered component while its plugin runs, a
+ * notice otherwise. The tab itself stays open after unload (docs/adr/0023).
+ */
+const content = (key: string, panel: RegisteredPanel | undefined) =>
+  panel === undefined
+    ? createElement("p", null, `Contenu indisponible : ${key} n'est pas actif.`)
+    : createElement(panel.component, {})
+
 export interface FakeTabsOptions {
   /** The app's own tabs already open in the chat on screen. */
   readonly appTabs?: ReadonlyArray<TabInfo>
@@ -26,7 +35,11 @@ export interface FakeTabsOptions {
 }
 
 /** The strip of the chat on screen; plugin tabs render into elements of `root`. */
-const makeStrip = (root: HTMLElement, options: FakeTabsOptions) => {
+const makeStrip = (
+  root: HTMLElement,
+  panels: ReadonlyMap<string, RegisteredPanel>,
+  options: FakeTabsOptions,
+) => {
   let view: TabsView = { tabs: options.appTabs ?? [], active: null, fullView: false }
   const current = writable<Loadable<TabsView>>(
     options.supported
@@ -43,8 +56,12 @@ const makeStrip = (root: HTMLElement, options: FakeTabsOptions) => {
     element.setAttribute(SURFACE_ATTRIBUTES.tab, key)
     root.append(element)
     const reactRoot = createRoot(element)
-    reactRoot.render(createElement(panel.component, {}))
+    reactRoot.render(content(key, panel))
     rendered.set(key, { element, root: reactRoot })
+  }
+  /** Shows the registered content of an open tab again, or the notice once its plugin unloaded. */
+  const refresh = (key: string) => {
+    rendered.get(key)?.root.render(content(key, panels.get(key)))
   }
   const remove = (id: string) => {
     const shown = rendered.get(id)
@@ -54,7 +71,7 @@ const makeStrip = (root: HTMLElement, options: FakeTabsOptions) => {
     const tabs = view.tabs.filter((tab) => tab.id !== id)
     update({ ...view, tabs, active: view.active === id ? (tabs.at(-1)?.id ?? null) : view.active })
   }
-  return { current, view: () => view, update, render, remove, rendered }
+  return { current, view: () => view, update, render, refresh, remove, rendered }
 }
 
 type Strip = ReturnType<typeof makeStrip>
@@ -100,7 +117,7 @@ export const fakeTabs = (
   panels: ReadonlyMap<string, RegisteredPanel>,
   options: FakeTabsOptions,
 ) => {
-  const strip = makeStrip(root, options)
+  const strip = makeStrip(root, panels, options)
   const destinations: Array<RegisteredDestination> = []
   const open: Tabs["Service"]["open"] = (plugin, tab, opening) =>
     options.supported ? openIn(strip, panels, plugin, tab, opening) : Effect.succeed(UNSUPPORTED)
@@ -138,5 +155,5 @@ export const fakeTabs = (
       )
     },
   }
-  return { service, handle, forget: strip.remove }
+  return { service, handle, refresh: strip.refresh }
 }
