@@ -32,8 +32,8 @@ interface FakeOptions {
    * for 5 s before it gives up attaching. Default: true.
    */
   readonly announce?: boolean
-  /** Called with the seed folder the harness gave to the launch. */
-  readonly onLaunch?: (seed: string) => Promise<void>
+  /** Called once the launch has begun, with the seed folder the harness gave to it. */
+  readonly onLaunch?: (seed: string) => Promise<void> | void
   /** Called when the harness stops the run. */
   readonly onStop?: () => Promise<void> | void
 }
@@ -44,7 +44,9 @@ const fakePatcher = (events: Array<string>, options: FakeOptions) =>
     launch: (launch) =>
       Effect.gen(function* () {
         events.push("launch")
-        yield* Effect.promise(() => options.onLaunch?.(launch.seed) ?? Promise.resolve())
+        yield* Effect.promise(async () => {
+          await options.onLaunch?.(launch.seed)
+        })
         yield* Effect.sleep(options.launchDelay ?? 0)
         const launched: LaunchOutput = {
           pid: 1,
@@ -98,14 +100,22 @@ describe("desktop start", () => {
   test("a start cancelled during the launch stops the run once the patcher reports it", () =>
     withTemp(async (dir) => {
       const events: Array<string> = []
+      const cancel = new AbortController()
       const started = Date.now()
       const start = openDesktop(
         {},
         {
-          // Aborted while the fake launch is still running.
-          signal: AbortSignal.timeout(50),
-          // The copy never announces its endpoint: an ignored signal would poll the log for 5 s.
-          patcher: fakePatcher(events, { dir, launchDelay: 300, announce: false }),
+          signal: cancel.signal,
+          // Aborted once the fake launch has begun, which then runs 300 ms more. The copy never
+          // announces its endpoint: an ignored signal would poll the log for 5 s.
+          patcher: fakePatcher(events, {
+            dir,
+            launchDelay: 300,
+            announce: false,
+            onLaunch: () => {
+              cancel.abort()
+            },
+          }),
           outputs: dir + "/outputs",
           onLaunch: (launched) => {
             events.push("reported " + launched.run)
@@ -243,6 +253,7 @@ describe("end of a test file", () => {
     withTemp(async (dir) => {
       const events: Array<string> = []
       const lifecycle = desktopLifecycle<DesktopSession>()
+      const launching = Promise.withResolvers<void>()
       const started = Date.now()
       const start = outcome(
         lifecycle.start((signal) =>
@@ -250,14 +261,22 @@ describe("end of a test file", () => {
             {},
             {
               signal,
-              // Never attaches: a start left running would poll the launch log for 5 s.
-              patcher: fakePatcher(events, { dir, launchDelay: 300, announce: false }),
+              // The file ends once the fake launch has begun, which then runs 300 ms more. Never
+              // attaches: a start left running would poll the launch log for 5 s.
+              patcher: fakePatcher(events, {
+                dir,
+                launchDelay: 300,
+                announce: false,
+                onLaunch: () => {
+                  launching.resolve()
+                },
+              }),
               outputs: dir + "/outputs",
             },
           ),
         ),
       )
-      await Bun.sleep(50)
+      await launching.promise
       await lifecycle.finish()
       expect(events).toEqual(["launch", "stop " + RUN])
       expect(await start).toBe("failed")
