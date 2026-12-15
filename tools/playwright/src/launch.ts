@@ -1,9 +1,11 @@
 import { NEWEST_ONBOARDED_SEED } from "@chatgpt-mod/codex-adapter/onboarding"
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
+import { test } from "@playwright/test"
 import { Effect, FileSystem, Path } from "effect"
 
 import { attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
+import { type HostBuild, onboardingWarning } from "./onboarding.ts"
 import { type LaunchOutput, Patcher } from "./patcher.ts"
 
 const freePort = Effect.sync(() => {
@@ -121,3 +123,23 @@ export const launchRun = (
         ),
     )
   })
+
+/**
+ * Once the copy runs, warns when its build is not the one whose onboarding state launchRun seeded:
+ * logged, and shown on the tests of the running file when there is one.
+ */
+export const warnOnboarding = (build: HostBuild | undefined) => {
+  const warning = onboardingWarning(build)
+  if (warning === undefined) return Effect.void
+  return Effect.logWarning(warning).pipe(
+    Effect.andThen(
+      Effect.sync(() => {
+        try {
+          test.info().annotations.push({ type: "onboarding", description: warning })
+        } catch {
+          // Outside a test (startDesktop used from a script): the log is enough.
+        }
+      }),
+    ),
+  )
+}

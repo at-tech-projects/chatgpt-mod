@@ -11,7 +11,7 @@ import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
 import { attach, attachToReport, promise } from "./attach.ts"
 import { freezePage, hostDiagnostics } from "./host.ts"
-import { launchRun } from "./launch.ts"
+import { launchRun, warnOnboarding } from "./launch.ts"
 import { type LaunchOutput, type Patcher, PatcherLive } from "./patcher.ts"
 import { outputDir, platformName, slug } from "./platform.ts"
 import { surfaceSelector, type SurfaceTarget } from "./surface.ts"
@@ -61,7 +61,11 @@ export interface DesktopSession extends DesktopRun {
 
 const defaultReply = () => reply.text("Réponse scriptée.")
 
-const Diagnostics = Schema.Struct({ profile: Schema.String })
+const Diagnostics = Schema.Struct({
+  appVersion: Schema.String,
+  profile: Schema.String,
+  exact: Schema.Boolean,
+})
 
 const acquire = (options: DesktopOptions, control: StartControl) =>
   Effect.gen(function* () {
@@ -83,7 +87,10 @@ const acquire = (options: DesktopOptions, control: StartControl) =>
       traceFile: outputs + "/traces/" + slug(name) + ".zip",
     })
     const diagnostics = yield* promise("diagnostics", () => hostDiagnostics(page))
-    const profile = Option.match(Schema.decodeUnknownOption(Diagnostics)(diagnostics), {
+    const build = Schema.decodeUnknownOption(Diagnostics)(diagnostics)
+    // A questionnaire shown on purpose needs no warning.
+    if (options.onboarding !== true) yield* warnOnboarding(Option.getOrUndefined(build))
+    const profile = Option.match(build, {
       onNone: () => "unknown",
       onSome: (decoded) => slug(decoded.profile),
     })
