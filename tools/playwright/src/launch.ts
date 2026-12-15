@@ -4,7 +4,7 @@
 import { rmdir } from "node:fs/promises"
 
 import { codexHomeSeed } from "@chatgpt-mod/scripted-model"
-import { Effect, FileSystem, Path } from "effect"
+import { Cause, Effect, FileSystem, Path } from "effect"
 
 import { annotate, attachToReport } from "./attach.ts"
 import { DesktopError } from "./errors.ts"
@@ -117,11 +117,17 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 /**
  * The failure of a start whose run then did not stop. The run left open comes first, as it needs
- * action, then the failure of the start.
+ * action, then how the start ended: its failure, or its interruption by the signal that useDesktop
+ * aborts at the end of the test file.
  */
-export const startNotStoppedError = (notStopped: unknown, failure: unknown) =>
+export const startNotStoppedError = (notStopped: unknown, start: Cause.Cause<unknown>) =>
   new DesktopError({
-    message: messageOf(notStopped) + "\nThe start had failed first: " + messageOf(failure),
+    message:
+      messageOf(notStopped) +
+      "\n" +
+      (Cause.hasInterruptsOnly(start)
+        ? "The start had been interrupted first, at the end of the test file."
+        : "The start had failed first: " + messageOf(Cause.squash(start))),
   })
 
 /**

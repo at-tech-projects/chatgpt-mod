@@ -7,7 +7,7 @@ import {
 } from "@chatgpt-mod/scripted-model"
 import { BunServices } from "@effect/platform-bun"
 import type { Locator, Page } from "@playwright/test"
-import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
+import { Cause, Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 
 import { attach, attachToReport, promise } from "./attach.ts"
 import { freezePage, hostDiagnostics } from "./host.ts"
@@ -139,7 +139,7 @@ const surfaceRun = (acquired: Effect.Success<ReturnType<typeof acquire>>): Deskt
 export interface StartControl {
   /**
    * Aborting interrupts the start and releases what it acquired. A launch in progress first
-   * finishes, then its run is stopped.
+   * finishes, then its run is stopped. useDesktop aborts it at the end of the test file.
    */
   readonly signal?: AbortSignal
   /** Called as soon as the patcher reports the launch, before Playwright attaches. */
@@ -160,19 +160,17 @@ export const openDesktop = async (
     // Boundary between the Promise API of the scenarios and the scoped resources.
     // oxlint-disable-next-line effecttsgo/strict-effect-provide
     Effect.runPromise(Scope.close(scope, Exit.void).pipe(Effect.provide(services)))
-  try {
-    const acquired = await Effect.runPromise(
-      // oxlint-disable-next-line effecttsgo/strict-effect-provide
-      Scope.provide(acquire(options, control), scope).pipe(Effect.provide(services)),
-      { signal: control.signal },
-    )
-    return { ...surfaceRun(acquired), stop: close }
-  } catch (error) {
-    await close().catch((notStopped: unknown) => {
-      throw startNotStoppedError(notStopped, error)
-    })
-    throw error
-  }
+  const started = await Effect.runPromiseExit(
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide
+    Scope.provide(acquire(options, control), scope).pipe(Effect.provide(services)),
+    { signal: control.signal },
+  )
+  if (Exit.isSuccess(started)) return { ...surfaceRun(started.value), stop: close }
+  // The cause tells an interrupted start from a failed one, which the squashed error does not.
+  await close().catch((notStopped: unknown) => {
+    throw startNotStoppedError(notStopped, started.cause)
+  })
+  throw Cause.squash(started.cause)
 }
 
 /**

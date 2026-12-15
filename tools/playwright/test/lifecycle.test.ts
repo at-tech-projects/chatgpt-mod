@@ -43,18 +43,20 @@ const rejection = (promise: Promise<unknown>) =>
 
 const STILL_RUNNING = "stop --run " + RUN + " failed (1)\nThe run is still running"
 
+/** The message of a run left open: the run, how to stop it, then the output of the patcher. */
+const NOT_STOPPED =
+  "desktop run " +
+  RUN +
+  " not stopped, its copy may still be open with its debug port. If bun run codex-mod status" +
+  " still lists it, stop it with bun run codex-mod stop --run " +
+  RUN +
+  ".\n" +
+  STILL_RUNNING
+
 /** Checks that `error` names the run left open, how to stop it and the output of the patcher. */
 const expectNotStopped = (error: unknown) => {
   expect(error).toBeInstanceOf(DesktopError)
-  expect(error instanceof Error ? error.message : "").toStartWith(
-    "desktop run " +
-      RUN +
-      " not stopped, its copy may still be open with its debug port. If bun run codex-mod status" +
-      " still lists it, stop it with bun run codex-mod stop --run " +
-      RUN +
-      ".\n" +
-      STILL_RUNNING,
-  )
+  expect(error instanceof Error ? error.message : "").toStartWith(NOT_STOPPED)
 }
 
 const present = (path: string) =>
@@ -366,7 +368,11 @@ describe("end of a test file", () => {
       await launching.promise
       const error = await rejection(lifecycle.finish())
       expect(events).toEqual(["launch", "stop " + RUN])
-      expectNotStopped(error)
+      // The start did not fail: finish interrupted it.
+      expect(error).toBeInstanceOf(DesktopError)
+      expect(error instanceof Error ? error.message : "").toBe(
+        NOT_STOPPED + "\nThe start had been interrupted first, at the end of the test file.",
+      )
       expect(await start).toBe(error)
     }))
 
