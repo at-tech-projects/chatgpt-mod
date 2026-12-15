@@ -67,6 +67,11 @@ describe("output names", () => {
     expect(name("a")).not.toBe(name("b"))
     expect(repositoryPath("/elsewhere/smoke.desktop.pw.ts")).toBe("/elsewhere/smoke.desktop.pw.ts")
   })
+
+  test("never name the outputs folder or its parent", () => {
+    for (const value of ["", "/", ".", "..", "/../", "..."]) expect(slug(value)).toBe("run")
+    expect(slug("../a")).toBe("..-a")
+  })
 })
 
 describe("surface selector", () => {

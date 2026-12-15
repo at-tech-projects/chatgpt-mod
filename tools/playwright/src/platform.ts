@@ -12,14 +12,16 @@ export const repositoryRoot = import.meta.dir + "/../../.."
 /** Outputs of the harness (captures, traces), ignored by Git. */
 export const outputDir = import.meta.dir + "/../.output"
 
-/** A name usable as a file name in the outputs. */
-export const slug = (value: string) =>
-  value
+/** A name usable as a file name in the outputs. Never empty, "." or "..": those name folders. */
+export const slug = (value: string) => {
+  const name = value
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")
     .replaceAll(/[^a-zA-Z0-9._-]+/gu, "-")
     .replaceAll(/^-+|-+$/gu, "")
-    .toLowerCase() || "run"
+    .toLowerCase()
+  return /^\.*$/u.test(name) ? "run" : name
+}
 
 /**
  * Path of a file relative to the repository root, with forward slashes. Two plugins may hold
