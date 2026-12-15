@@ -1,6 +1,7 @@
 import { Console, Effect, type FileSystem, Option, Path, Schema } from "effect"
 
-import { readFixture, scenePage } from "./page.ts"
+import { readFixture } from "../scenarios/build.ts"
+import { scenePage } from "./page.ts"
 import { listScenes, sceneIndex } from "./scenes.ts"
 
 class SceneServerError extends Schema.TaggedError<

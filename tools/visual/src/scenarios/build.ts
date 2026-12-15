@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from "effect"
 
-import type { ThemeFixture } from "../snapshot.ts"
+import { files as platformFiles } from "../platform.ts"
+import { ThemeFixture } from "../snapshot.ts"
 
 class PageBuildError extends Schema.TaggedError<
   PageBuildError,
@@ -28,6 +29,15 @@ const themeCss = (fixture: ThemeFixture) =>
       return `:root[data-visual-theme="${theme}"]{color-scheme:${colorScheme};${declarations.join("")}}`
     })
     .join("\n")
+
+/** The frozen theme of this platform, under `fixtures/` of the visual root. */
+export const readFixture = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const text = yield* fs.readFileString(path.join(root, "fixtures", platformFiles.theme))
+    return yield* Schema.decodeEffect(Schema.fromJsonString(ThemeFixture))(text)
+  })
 
 /** Bundles one entry. `files` adds in-memory modules, such as a generated entry next to a scene. */
 export const bundlePage = (

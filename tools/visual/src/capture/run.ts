@@ -2,9 +2,9 @@ import { captureScreenshot, type CdpSession, evaluateOn } from "@chatgpt-mod/cdp
 import { Effect, FileSystem, Path, Schedule, Schema } from "effect"
 
 import { files } from "../platform.ts"
-import { buildPage } from "../scenarios/build.ts"
+import { buildPage, readFixture } from "../scenarios/build.ts"
 import { type Scenario, selectScenarios, VisualRegression } from "../scenarios/scenarios.ts"
-import { ThemeFixture } from "../snapshot.ts"
+import type { ThemeFixture } from "../snapshot.ts"
 import { findBrowser, launchBrowser } from "./browser.ts"
 import { comparePngs } from "./compare.ts"
 
@@ -133,8 +133,7 @@ export const runVisual = (root: string, options: VisualOptions) =>
       references: path.join(root, files.references),
       output: path.join(root, files.output),
     }
-    const fixtureText = yield* fs.readFileString(path.join(root, "fixtures", files.theme))
-    const fixture = yield* Schema.decodeEffect(Schema.fromJsonString(ThemeFixture))(fixtureText)
+    const fixture = yield* readFixture(root)
     const pages = yield* buildPages(fixture, dirs.output, scenarios)
     yield* fs.makeDirectory(dirs.references, { recursive: true })
     const session = yield* launchBrowser(yield* findBrowser, path.join(dirs.output, "profile"))

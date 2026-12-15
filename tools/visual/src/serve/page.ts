@@ -1,8 +1,7 @@
-import { Effect, FileSystem, Path, Schema } from "effect"
+import { Effect, Path } from "effect"
 
-import { files } from "../platform.ts"
 import { bundlePage, pageHtml } from "../scenarios/build.ts"
-import { ThemeFixture } from "../snapshot.ts"
+import type { ThemeFixture } from "../snapshot.ts"
 import type { Scene } from "./scenes.ts"
 
 /**
@@ -27,14 +26,6 @@ for (const [name, value] of Object.entries(scene)) {
   if (typeof value === "function") globalThis.__scene.actions[name] = value
 }
 `
-
-export const readFixture = (root: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const text = yield* fs.readFileString(path.join(root, "fixtures", files.theme))
-    return yield* Schema.decodeEffect(Schema.fromJsonString(ThemeFixture))(text)
-  })
 
 /**
  * Bundles the scene behind a generated entry kept in memory next to it, so its imports resolve
