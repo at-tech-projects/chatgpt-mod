@@ -13,7 +13,13 @@ import {
   pruneMacBundles,
   removeAutomationFolder,
 } from "./prune.ts"
-import { type MacLaunch, startMac } from "./start.ts"
+import {
+  confirmCopy,
+  type MacLaunch,
+  prepareCopy,
+  type PreparedCopy,
+  type SpawnedChild,
+} from "./start.ts"
 
 /** Command lines by process id, from `ps -ww -axo pid=,args=`. */
 const commandLines = (listing: string) =>
@@ -150,7 +156,7 @@ export const stopMacRun = (run: string) =>
  * Stops a disposable run whose start was not confirmed, like stop --run, and keeps its folder
  * so that its loader log stays readable. Fails with a message naming the run and that log.
  */
-export const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
+const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
   endRun(run).pipe(
     Effect.as(
       "Stopped run " + run + ". Its folder stays so that " + loaderLog + " can be read. Remove it",
@@ -165,9 +171,22 @@ export const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunEr
     ),
   )
 
-/** Starts a copy. A disposable run whose start is not confirmed is stopped before failing. */
+/**
+ * Spawns the copy of a prepared launch and confirms its start. A disposable run whose start is
+ * not confirmed is stopped before failing.
+ */
+export const superviseStart = <R>(
+  copy: PreparedCopy,
+  spawn: Effect.Effect<SpawnedChild, MacCopyError, R>,
+) =>
+  spawn.pipe(
+    Effect.flatMap((child) => confirmCopy(copy, child)),
+    Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun),
+  )
+
+/** Starts a copy and confirms its start. */
 export const launchMac = (launch: MacLaunch) =>
-  startMac(launch).pipe(Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun))
+  prepareCopy(launch).pipe(Effect.flatMap(({ copy, spawn }) => superviseStart(copy, spawn)))
 
 /** Plain stop: every copy, the helpers they left and every unused disposable profile. */
 export const stopEveryCopy = Effect.gen(function* () {

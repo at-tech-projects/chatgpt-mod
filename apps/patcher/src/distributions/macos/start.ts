@@ -80,9 +80,29 @@ export interface MacLaunch {
   readonly seed?: string
 }
 
+/** The spawned process of a copy, as confirmCopy reads it. */
+export interface SpawnedChild {
+  readonly pid: number
+  readonly exitCode: number | null
+}
+
+/** A prepared launch, before its copy starts. `run` names a disposable run. */
+export interface PreparedCopy {
+  readonly exe: string
+  readonly automation: boolean
+  readonly run: string | undefined
+  readonly mode: string
+  readonly profileDir: string
+  readonly codexHome: string
+  readonly seeded: Effect.Success<ReturnType<typeof seedFor>>
+  readonly log: string
+  readonly loaderLog: string
+  readonly port: number | undefined
+}
+
 /** Waits for the injection in this launch's loader log, then checks the expected process. */
 const confirmStart = (
-  child: { readonly pid: number; readonly exitCode: number | null },
+  child: SpawnedChild,
   exe: string,
   automation: boolean,
   loaderLog: string,
@@ -104,10 +124,18 @@ const confirmStart = (
   })
 
 /**
- * Starts a copy and confirms its start. A disposable run whose start is not confirmed fails
- * with UnconfirmedRunError, so that the caller can stop it.
+ * Prepares the profile and the logs of a launch. `spawn` then starts its copy, without waiting
+ * for its window.
  */
-export const startMac = ({ bundle, official, dev, port, automation, examples, seed }: MacLaunch) =>
+export const prepareCopy = ({
+  bundle,
+  official,
+  dev,
+  port,
+  automation,
+  examples,
+  seed,
+}: MacLaunch) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -120,13 +148,29 @@ export const startMac = ({ bundle, official, dev, port, automation, examples, se
     const args = [exe, "--user-data-dir=" + profileDir]
     if (port !== undefined)
       args.push("--remote-debugging-address=127.0.0.1", "--remote-debugging-port=" + String(port))
-    const child = yield* spawnMac(
-      args,
-      { ...env, [EXAMPLES_ENV]: examples ? "1" : "0" },
-      log,
+    const copy: PreparedCopy = {
+      exe,
       automation,
-    )
-    const run = automation ? runOfProfile(profileDir) : undefined
+      run: automation ? runOfProfile(profileDir) : undefined,
+      mode: automation ? "automation" : env.CHATGPT_MOD_MODE,
+      profileDir,
+      codexHome: env.CODEX_HOME,
+      seeded,
+      log,
+      loaderLog,
+      port,
+    }
+    const spawn = spawnMac(args, { ...env, [EXAMPLES_ENV]: examples ? "1" : "0" }, log, automation)
+    return { copy, spawn }
+  })
+
+/**
+ * Confirms the start of a spawned copy. A disposable run whose start is not confirmed fails
+ * with UnconfirmedRunError, so that the caller can stop it.
+ */
+export const confirmCopy = (copy: PreparedCopy, child: SpawnedChild) =>
+  Effect.gen(function* () {
+    const { exe, automation, run, loaderLog, log } = copy
     const confirmed = confirmStart(child, exe, automation, loaderLog, log)
     const { injected, pid } = yield* run === undefined
       ? confirmed
@@ -136,13 +180,13 @@ export const startMac = ({ bundle, official, dev, port, automation, examples, se
     return {
       pid,
       exe,
-      mode: automation ? "automation" : env.CHATGPT_MOD_MODE,
-      profileDir,
-      codexHome: env.CODEX_HOME,
-      seeded,
+      mode: copy.mode,
+      profileDir: copy.profileDir,
+      codexHome: copy.codexHome,
+      seeded: copy.seeded,
       injected,
       log,
       loaderLog,
-      port,
+      port: copy.port,
     }
   })

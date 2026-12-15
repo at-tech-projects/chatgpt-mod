@@ -7,7 +7,6 @@ import {
   runOfProfile,
   usesProfile,
 } from "../../src/distributions/macos/automation.ts"
-import { UnconfirmedRunError } from "../../src/distributions/macos/layout.ts"
 import { stopMac } from "../../src/distributions/macos/processes.ts"
 import { pruneIdleAutomation, pruneMacAutomation } from "../../src/distributions/macos/prune.ts"
 import {
@@ -16,9 +15,10 @@ import {
   retireAfterLaunch,
   runningMacRuns,
   stopMacRun,
-  stopUnconfirmedRun,
+  superviseStart,
 } from "../../src/distributions/macos/runs.ts"
 import { isMacOS } from "../../src/distributions/macos/source.ts"
+import type { PreparedCopy } from "../../src/distributions/macos/start.ts"
 import { copyArgs, macScenario, makeRun, type MacWorld } from "./fake-mac.ts"
 
 const temp = "/private/var/folders/xy/T"
@@ -92,6 +92,23 @@ const helper = (id: number, path: string, ignoresTerm = false) => ({
 })
 
 const service = "/home/.codex/computer-use/service"
+
+/** A launch prepared in `dir`, a disposable run folder, or for the persistent profile. */
+const prepared = (world: MacWorld, dir?: string): PreparedCopy => {
+  const home = (dir ?? world.root) + "/home"
+  return {
+    exe: world.exe,
+    automation: dir !== undefined,
+    run: dir?.slice(world.temp.length + 1),
+    mode: dir === undefined ? "development" : "automation",
+    profileDir: home + "/profile",
+    codexHome: home + "/.codex",
+    seeded: undefined,
+    log: world.root + "/launch-1.log",
+    loaderLog: dir === undefined ? world.root + "/loader-1.log" : dir + "/loader.log",
+    port: 9401,
+  }
+}
 
 test.skipIf(!isMacOS)(
   "only a disposable launch may start next to other copies, and it spares their profiles",
@@ -265,15 +282,17 @@ test.skipIf(!isMacOS)(
       Effect.gen(function* () {
         const { a, b } = yield* crowded(world)
         world.processes.push(helper(803, a + "/home/.codex/computer-use/service"))
-        const loaderLog = a + "/loader.log"
+        const copy = prepared(world, a)
+        const { loaderLog, log } = copy
         yield* (yield* FileSystem.FileSystem).writeFileString(loaderLog, "loader started\n")
-        const error = new UnconfirmedRunError({
-          message: "No injection in the main window",
-          run: runA,
-          loaderLog,
-        })
-        expect(yield* failure(stopUnconfirmedRun(error))).toBe(
-          "No injection in the main window. Stopped run " +
+        // The supervising shell of run A exited before any window. Its copy, 501, still runs.
+        const spawned = Effect.succeed({ pid: 400, exitCode: 1 })
+        expect(yield* failure(superviseStart(copy, spawned))).toBe(
+          "No injection in the main window. See " +
+            loaderLog +
+            " and " +
+            log +
+            ". Stopped run " +
             runA +
             ". Its folder stays so that " +
             loaderLog +
@@ -285,6 +304,23 @@ test.skipIf(!isMacOS)(
         expect(world.processes.map((p) => p.id)).toEqual([500, 502])
         expect(yield* exists(loaderLog)).toBe(true)
         expect(yield* exists(b)).toBe(true)
+      }),
+    )
+  },
+)
+
+test.skipIf(!isMacOS)(
+  "a persistent launch whose start is not confirmed stops nothing",
+  async () => {
+    await macScenario((world) =>
+      Effect.gen(function* () {
+        yield* crowded(world)
+        const copy = prepared(world)
+        const spawned = Effect.succeed({ pid: 500, exitCode: 1 })
+        expect(yield* failure(superviseStart(copy, spawned))).toBe(
+          "No injection in the main window. See " + copy.loaderLog + " and " + copy.log,
+        )
+        expect(world.killed).toEqual([])
       }),
     )
   },
