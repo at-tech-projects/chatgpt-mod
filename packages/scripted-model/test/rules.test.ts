@@ -78,6 +78,18 @@ test("waitFor fails after its timeout, and when the server closes", async () => 
   })
 })
 
+test("waitFor after close fails at once unless a past request matches", async () => {
+  const model = startScriptedModel(() => reply.text("ok"))
+  await post(model, turn("before"))
+  await model.close()
+  expect((await model.waitFor(asks("before"))).text).toBe("before")
+  const started = performance.now()
+  const after = await model.waitFor(asks("never")).catch((error: unknown) => error)
+  expect(performance.now() - started).toBeLessThan(1_000)
+  expect(after).toBeInstanceOf(ScriptedModelError)
+  expect(after).toMatchObject({ message: "The scripted model was closed" })
+})
+
 test("a throwing waitFor predicate fails only its own wait", async () => {
   const model = startScriptedModel(() => reply.text("still answered"))
   open.push(model)
