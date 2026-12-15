@@ -366,7 +366,7 @@ describe("end of a test file", () => {
 })
 
 // Each test starts a Bun process, which a loaded runner can take seconds to start. The tests allow
-// it 10 s, more than the 5 s a Bun test gets by default.
+// it 15 s, more than the 5 s a Bun test gets by default.
 const COMMAND_TEST_TIMEOUT = 15_000
 
 describe("patcher command", () => {
