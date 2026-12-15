@@ -56,34 +56,75 @@ export const freezePage = async (page: Page) => {
  * copy's stylesheets, served from app://, so its DOM snapshots would be unstyled. Each linked
  * sheet gets a copy of its rules in a <style> placed right after it, which snapshots keep. The
  * rules are identical and at the same place in the cascade, so the window renders the same.
- * Relative url() values are made absolute first. Sheets added later get a copy when they load.
+ * Relative url() values are made absolute first.
+ *
+ * Each copy follows its link: it is removed with the link, refreshed when the link loads another
+ * sheet or changes media, and removed while the link is disabled or no longer a stylesheet.
+ * Rules inserted by script into a loaded sheet are copied again at the start of the next test.
  */
 export const STYLED_SNAPSHOTS = `(() => {
-  const copy = (link) => {
+  const copies = (globalThis.__chatgptModTraceCopies ??= new Map())
+  const watched = (globalThis.__chatgptModTraceLinks ??= new WeakSet())
+  const rulesOf = (link) => {
     const sheet = link.sheet
-    if (!sheet || link.nextElementSibling?.dataset?.chatgptModTraceCopy === link.href) return
+    if (!sheet || sheet.disabled) return undefined
     let text = ""
     try {
       for (const rule of sheet.cssRules) text += rule.cssText + "\\n"
     } catch {
+      return undefined
+    }
+    return text.replace(/url\\(\\s*(["']?)([^"')]+)\\1\\s*\\)/g, (match, quote, value) =>
+      value.startsWith("data:") ? match : 'url("' + new URL(value, sheet.href).href + '")')
+  }
+  const sync = (link) => {
+    const active = link.isConnected && link.rel === "stylesheet" && !link.disabled
+    const text = active ? rulesOf(link) : undefined
+    const copy = copies.get(link)
+    if (text === undefined) {
+      copy?.remove()
+      copies.delete(link)
       return
     }
-    text = text.replace(/url\\(\\s*(["']?)([^"')]+)\\1\\s*\\)/g, (match, quote, value) =>
-      value.startsWith("data:") ? match : 'url("' + new URL(value, sheet.href).href + '")')
-    const style = document.createElement("style")
+    const style = copy ?? document.createElement("style")
     style.dataset.chatgptModTraceCopy = link.href
-    style.textContent = text
-    link.after(style)
+    style.media = link.media
+    if (style.textContent !== text) style.textContent = text
+    if (link.nextElementSibling !== style) link.after(style)
+    copies.set(link, style)
   }
-  for (const link of document.querySelectorAll('link[rel="stylesheet"]')) copy(link)
+  const watch = (link) => {
+    if (!watched.has(link)) {
+      watched.add(link)
+      // A new or re-pointed link has its rules once its sheet is loaded.
+      link.addEventListener("load", () => sync(link))
+    }
+    sync(link)
+  }
+  const sweep = () => {
+    for (const link of copies.keys()) if (!link.isConnected) sync(link)
+  }
+  const linksIn = (node) =>
+    node instanceof HTMLLinkElement
+      ? [node]
+      : node instanceof Element
+        ? [...node.querySelectorAll("link")]
+        : []
+  for (const link of document.querySelectorAll("link")) watch(link)
+  sweep()
   if (globalThis.__chatgptModStyledSnapshots) return
   globalThis.__chatgptModStyledSnapshots = true
   new MutationObserver((records) => {
-    for (const record of records)
-      for (const node of record.addedNodes)
-        if (node instanceof HTMLLinkElement && node.rel === "stylesheet") {
-          if (node.sheet) copy(node)
-          else node.addEventListener("load", () => copy(node), { once: true })
-        }
-  }).observe(document.documentElement, { childList: true, subtree: true })
+    for (const record of records) {
+      if (record.type === "attributes" && record.target instanceof HTMLLinkElement)
+        sync(record.target)
+      for (const node of record.addedNodes) for (const link of linksIn(node)) watch(link)
+    }
+    sweep()
+  }).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["href", "rel", "media", "disabled"],
+  })
 })()`
