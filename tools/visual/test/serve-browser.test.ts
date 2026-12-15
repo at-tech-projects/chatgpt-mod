@@ -9,14 +9,27 @@ import { findBrowser, launchBrowser } from "../src/capture/browser.ts"
 import { answerRequest } from "../src/serve/server.ts"
 
 const visualRoot = import.meta.dir + "/.."
-// The browser profile, kept between runs like the one of the visual suite. On Windows, the
-// processes of the browser can still hold its files after it stops, so the test never removes it.
-const profile = visualRoot + "/.output/serve-browser-profile"
 
 // The Chromium of the visual suite. Without one, this page test is skipped.
 const browser = await Effect.runPromise(
   findBrowser.pipe(Effect.option, Effect.provide(BunServices.layer)),
 )
+
+// A browser profile of its own for each run. Two Chrome processes on one profile never both
+// report a port, so overlapping runs in one checkout must not share it. Acquired before the
+// browser, it is removed once the browser's scope has awaited its exit. On Windows, processes of
+// the browser can hold its files a little longer, so the removal is retried for a few seconds and
+// then given up, leaving the folder in the temporary directory.
+const runProfile = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.acquireRelease(
+    fs.makeTempDirectory({ prefix: "chatgpt-mod-browser-" }),
+    (directory) =>
+      fs
+        .remove(directory, { recursive: true })
+        .pipe(Effect.retry({ schedule: Schedule.spaced("250 millis"), times: 12 }), Effect.ignore),
+  )
+})
 
 const scenes = {
   "plugins/alpha/test/visual/board.visual.ts": [
@@ -87,6 +100,7 @@ test.skipIf(Option.isNone(browser))(
     Effect.runPromise(
       Effect.gen(function* () {
         const base = yield* serveRepository
+        const profile = yield* runProfile
         const session = yield* launchBrowser(Option.getOrThrow(browser), profile)
 
         const board = yield* openScene(session, `${base}scenes/alpha/board?theme=light`)
