@@ -77,26 +77,33 @@ const launch = Command.make(
       const plan = yield* prepareMac
       yield* requireDisabledUpdater(plan)
       yield* verifyInstalledMac(plan)
-      const started = yield* launchMac({
-        bundle: plan.bundle,
-        official: plan.source.location,
-        examples,
-        dev,
-        port,
-        automation,
-        ...(seedDir !== undefined && { seed: seedDir }),
-      })
-      const retired =
-        started.injected > 0
-          ? yield* retireAfterLaunch(plan.bundle, started.pid, shared).pipe(
-              Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as([]))),
-            )
-          : []
-      yield* print({
-        ...started,
-        ...(automation && { run: runOfProfile(started.profileDir) }),
-        retired,
-      })
+      // Retirement and the result stay supervised, so an interrupted disposable launch that
+      // printed no result stops its run.
+      yield* launchMac(
+        {
+          bundle: plan.bundle,
+          official: plan.source.location,
+          examples,
+          dev,
+          port,
+          automation,
+          ...(seedDir !== undefined && { seed: seedDir }),
+        },
+        (started) =>
+          Effect.gen(function* () {
+            const retired =
+              started.injected > 0
+                ? yield* retireAfterLaunch(plan.bundle, started.pid, shared).pipe(
+                    Effect.catch((error) => Effect.logWarning(error.message).pipe(Effect.as([]))),
+                  )
+                : []
+            yield* print({
+              ...started,
+              ...(automation && { run: runOfProfile(started.profileDir) }),
+              retired,
+            })
+          }),
+      )
     }),
 )
 

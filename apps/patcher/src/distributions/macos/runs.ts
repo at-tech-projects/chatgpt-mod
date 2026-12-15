@@ -19,6 +19,7 @@ import {
   prepareCopy,
   type PreparedCopy,
   type SpawnedChild,
+  type StartedCopy,
 } from "./start.ts"
 
 /** Command lines by process id, from `ps -ww -axo pid=,args=`. */
@@ -153,8 +154,9 @@ export const stopMacRun = (run: string) =>
   })
 
 /**
- * Stops a disposable run whose start was not confirmed, like stop --run, and keeps its folder
- * so that its loader log stays readable. Returns the outcome, naming the run and that log.
+ * Stops a disposable run whose start was not confirmed or not reported, like stop --run, and
+ * keeps its folder so that its loader log stays readable. Returns the outcome, naming the run
+ * and that log.
  */
 const endUnconfirmedRun = (run: string, loaderLog: string) =>
   endRun(run).pipe(
@@ -175,13 +177,16 @@ const stopUnconfirmedRun = ({ message, run, loaderLog }: UnconfirmedRunError) =>
   )
 
 /**
- * Spawns the copy of a prepared launch and confirms its start. Once its copy is spawned, a
+ * Spawns the copy of a prepared launch, confirms its start, then runs `report` with the started
+ * copy, for instance to retire older bundles and print the result. Once its copy is spawned, a
  * disposable run is named on stderr. If its start is not confirmed, or if the launch is
- * interrupted (SIGINT, SIGTERM), the run is stopped and keeps its folder.
+ * interrupted (SIGINT, SIGTERM) before `report` ends, the run is stopped and keeps its folder.
+ * A caller that got no report is thus never left with a running disposable copy.
  */
-export const superviseStart = <R>(
+export const superviseStart = <A, E, R, R2>(
   copy: PreparedCopy,
   spawn: Effect.Effect<SpawnedChild, MacCopyError, R>,
+  report: (started: StartedCopy) => Effect.Effect<A, E, R2>,
 ) => {
   const { run, loaderLog } = copy
   return Effect.acquireUseRelease(
@@ -192,7 +197,7 @@ export const superviseStart = <R>(
         : Console.error("Run " + run + " started, waiting for its window").pipe(
             Effect.andThen(confirmCopy(copy, child)),
           )
-      ).pipe(Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun)),
+      ).pipe(Effect.catchTag("UnconfirmedRunError", stopUnconfirmedRun), Effect.flatMap(report)),
     (_child, exit) =>
       run !== undefined && Exit.hasInterrupts(exit)
         ? endUnconfirmedRun(run, loaderLog).pipe(
@@ -202,9 +207,12 @@ export const superviseStart = <R>(
   )
 }
 
-/** Starts a copy and confirms its start. */
-export const launchMac = (launch: MacLaunch) =>
-  prepareCopy(launch).pipe(Effect.flatMap(({ copy, spawn }) => superviseStart(copy, spawn)))
+/** Starts a copy, confirms its start and reports it while the launch still supervises it. */
+export const launchMac = <A, E, R>(
+  launch: MacLaunch,
+  report: (started: StartedCopy) => Effect.Effect<A, E, R>,
+) =>
+  prepareCopy(launch).pipe(Effect.flatMap(({ copy, spawn }) => superviseStart(copy, spawn, report)))
 
 /** Plain stop: every copy, the helpers they left and every unused disposable profile. */
 export const stopEveryCopy = Effect.gen(function* () {

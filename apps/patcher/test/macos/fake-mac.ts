@@ -15,6 +15,8 @@ interface FakeCopy {
   readonly args?: string
   /** Survives TERM. Only KILL ends it. */
   readonly ignoresTerm?: boolean
+  /** Parent process id, 1 when absent. */
+  readonly ppid?: number
 }
 
 /** A fake macOS session: real temporary folders, faked `ps`, `kill`, `lsof` and codesign. */
@@ -57,9 +59,10 @@ const listProcesses = (world: MacWorld, args: readonly string[], answered: numbe
     world.arrivals.splice(world.arrivals.indexOf(arrival), 1)
     world.processes.push(arrival.process)
   }
-  const column = args.at(-1) === "pid=,args=" ? "args" : "exe"
+  const columns = args.at(-1)
   const lines = world.processes.flatMap((p) => {
-    const value = p[column]
+    if (columns === "ppid=,pid=,comm=") return ["  " + (p.ppid ?? 1) + " " + p.id + " " + p.exe]
+    const value = columns === "pid=,args=" ? p.args : p.exe
     return value === undefined ? [] : ["  " + p.id + " " + value]
   })
   return handle(lines.join("\n"), 0)

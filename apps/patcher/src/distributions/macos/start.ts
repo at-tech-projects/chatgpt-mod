@@ -198,3 +198,6 @@ export const confirmCopy = (copy: PreparedCopy, child: SpawnedChild) =>
       port: copy.port,
     }
   })
+
+/** A copy whose start is confirmed, as launch reports it. */
+export type StartedCopy = Effect.Success<ReturnType<typeof confirmCopy>>
