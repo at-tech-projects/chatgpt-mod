@@ -84,13 +84,13 @@ Une action inconnue échoue avec la liste des actions de la scène.
 
 La page d’une scène définit `globalThis.__scene` avant tout module. Un test passe d’habitude par `openScene` et `act`. L’objet reste lisible avec `page.evaluate` pour un besoin ponctuel.
 
-| Champ     | Contenu                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| `id`      | Identifiant de la scène.                                                                                    |
-| `theme`   | `dark` ou `light`, lu dans l’adresse.                                                                       |
-| `ready`   | `true` une fois le module terminé, les polices chargées et deux images affichées.                           |
-| `error`   | `null`, ou la première exception non rattrapée et le premier rejet non traité de la page, avec leur pile.   |
-| `actions` | Les fonctions exportées par le module de la scène, sous leur nom d’export. Les autres exports sont ignorés. |
+| Champ     | Contenu                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | Identifiant de la scène.                                                                                                          |
+| `theme`   | `dark` ou `light`, lu dans l’adresse.                                                                                             |
+| `ready`   | `true` une fois le module terminé, les polices chargées et deux images affichées.                                                 |
+| `error`   | `null`, ou la première erreur de la page, exception non rattrapée ou rejet non traité, avec sa pile. Les suivantes sont ignorées. |
+| `actions` | Les fonctions exportées par le module de la scène, sous leur nom d’export. Les autres exports sont ignorés.                       |
 
 La page conserve aussi `globalThis.__visualReady`, le signal de la régression visuelle.
 
