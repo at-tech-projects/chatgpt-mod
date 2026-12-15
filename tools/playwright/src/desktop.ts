@@ -2,7 +2,7 @@ import { test } from "@playwright/test"
 
 import { STYLED_SNAPSHOTS } from "./host.ts"
 import { commandBound, LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
-import { repositoryPath, skipReason } from "./platform.ts"
+import { desktopRunName, skipReason } from "./platform.ts"
 import { type DesktopOptions, type DesktopRun, type DesktopSession, openDesktop } from "./run.ts"
 
 const START_TIMEOUT = 240_000
@@ -47,7 +47,7 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
   test.beforeAll(async ({}, info) => {
     info.setTimeout(START_TIMEOUT)
     // Named after the path of the file: two plugins may have test files of the same name.
-    const name = repositoryPath(info.file).replace(/\.desktop\.pw\.ts$/u, "")
+    const name = desktopRunName(info.file)
     session = await lifecycle.start((signal) =>
       openDesktop(
         { name, ...options },

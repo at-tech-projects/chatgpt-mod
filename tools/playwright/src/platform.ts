@@ -33,6 +33,13 @@ export const repositoryPath = (file: string) => {
   return normalized.startsWith(root) ? normalized.slice(root.length) : normalized
 }
 
+/**
+ * Name of the run of a desktop test file: its path from the repository root, without the
+ * .desktop.pw.ts suffix. The outputs of the file are named after its slug.
+ */
+export const desktopRunName = (file: string) =>
+  repositoryPath(file).replace(/\.desktop\.pw\.ts$/u, "")
+
 /** Platforms whose patcher offers disposable launches with stop --run. */
 const DISPOSABLE = new Set(["macos"])
 

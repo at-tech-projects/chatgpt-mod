@@ -5,7 +5,7 @@ import { Effect, Logger, type Scope } from "effect"
 import { devtoolsEndpoint, hostFailure, mainWindow, recordTrace } from "../src/attach.ts"
 import { hostStateIn } from "../src/host.ts"
 import { lastJsonObject, launchTimeoutError } from "../src/patcher.ts"
-import { repositoryPath, skipReason, slug } from "../src/platform.ts"
+import { desktopRunName, repositoryPath, skipReason, slug } from "../src/platform.ts"
 import { surfaceEngine, surfaceSelector } from "../src/surface.ts"
 
 describe("launch output", () => {
@@ -76,9 +76,13 @@ describe("output names", () => {
   test("follow the path of the test file, so that plugins do not overwrite each other", () => {
     const root = Bun.fileURLToPath(new URL("../../../", import.meta.url))
     const name = (plugin: string) =>
-      slug(repositoryPath(root + "plugins/" + plugin + "/test/playwright/smoke.desktop.pw.ts"))
-    expect(name("a")).toBe("plugins-a-test-playwright-smoke.desktop.pw.ts")
+      slug(desktopRunName(root + "plugins/" + plugin + "/test/playwright/panneau.desktop.pw.ts"))
+    // The example of docs/specs/desktop-testing.md: traces/<name>.zip, captures/<name>/, logs/<name>/.
+    expect(name("demo")).toBe("plugins-demo-test-playwright-panneau")
     expect(name("a")).not.toBe(name("b"))
+    expect(desktopRunName(root + "plugins/demo/test/playwright/panneau.desktop.pw.ts")).toBe(
+      "plugins/demo/test/playwright/panneau",
+    )
     expect(repositoryPath("/elsewhere/smoke.desktop.pw.ts")).toBe("/elsewhere/smoke.desktop.pw.ts")
   })
 
