@@ -141,6 +141,8 @@ test("a plugin's settings section is found only while its Mods page is open", as
     await waitFor(() => {
       expect(locateSurfaces(document, "section:with-settings")).toHaveLength(1)
     })
+    // The core's section stays mounted, hidden by the page's stylesheet.
+    expect(locateSurfaces(document, "section:codex-adapter")).toHaveLength(1)
     const [section] = locateSurfaces(document, "section:with-settings")
     expect(section?.getAttribute("aria-label")).toBe("With settings")
     expect(section?.querySelector("#chatgpt-mod-setting-greeting")).not.toBeNull()
