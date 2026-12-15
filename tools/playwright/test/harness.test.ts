@@ -19,12 +19,23 @@ describe("launch output", () => {
   })
 
   test("an interrupted launch names the run the patcher printed on stderr", () => {
+    // The two lines of an interrupted disposable launch (docs/specs/patcher.md).
+    const run = "chatgpt-mod-automation-a1"
     const error = launchTimeoutError({
-      stderr: "desktop run chatgpt-mod-automation-a1 spawned\n",
+      stderr:
+        "Run " +
+        run +
+        " started, waiting for its window\n" +
+        "Launch interrupted. Stopped run " +
+        run +
+        ". Its folder stays so that /tmp/run/loader.log can be read. Remove it with stop --run " +
+        run +
+        "\n",
       stdout: 'level=INFO message="waiting for the window"\n',
     })
     expect(error.message).toContain("stop --run <id>")
-    expect(error.message).toContain("chatgpt-mod-automation-a1")
+    expect(error.message).toContain("Run " + run + " started")
+    expect(error.message).toContain("Launch interrupted. Stopped run " + run)
     expect(error.message).toContain("waiting for the window")
   })
 })
