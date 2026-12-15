@@ -68,7 +68,9 @@ export const freezePage = async (page: Page) => {
  *
  * Each copy follows its link: it is removed with the link, refreshed when the link loads another
  * sheet or changes media, and removed while the link is disabled or no longer a stylesheet.
- * Rules inserted by script into a loaded sheet are copied again at the start of the next test.
+ * Rules inserted by script into a loaded sheet are copied again at the next load of the window or
+ * at the start of the next test. The copies and their observer live in one document: a navigation
+ * or a reload drops them, and keepStyledSnapshots applies the script again to the new document.
  */
 export const STYLED_SNAPSHOTS = `(() => {
   const copies = (globalThis.__chatgptModTraceCopies ??= new Map())
@@ -138,3 +140,19 @@ export const STYLED_SNAPSHOTS = `(() => {
     attributeFilter: ["href", "rel", "media", "disabled"],
   })
 })()`
+
+const styledPages = new WeakSet<Page>()
+
+/**
+ * Applies STYLED_SNAPSHOTS to the document shown in the page, then to each document it loads
+ * after a navigation or a reload. The page is followed once, however many times this is called.
+ */
+export const keepStyledSnapshots = async (page: Page) => {
+  if (!styledPages.has(page)) {
+    styledPages.add(page)
+    // A page closed or navigated again before the script ran has nothing left to style: the next
+    // load applies it to the document that replaced it.
+    page.on("load", () => void Promise.allSettled([page.evaluate(STYLED_SNAPSHOTS)]))
+  }
+  await page.evaluate(STYLED_SNAPSHOTS)
+}

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { type Browser, chromium, type Page } from "@playwright/test"
 
 import { sceneBrowser } from "../src/components.ts"
-import { freezePage, STYLED_SNAPSHOTS } from "../src/host.ts"
+import { freezePage, keepStyledSnapshots, STYLED_SNAPSHOTS } from "../src/host.ts"
 
 // The Chromium of the visual suite, chosen by tools/visual. Without one, these page tests are
 // skipped.
@@ -226,6 +226,29 @@ test.skipIf(skip)(
     await page.evaluate(() => document.querySelector("#theme")?.remove())
     await copiesBecome(page, [extra])
     expect(await color()).toBe("rgb(0, 0, 0)")
+    await page.close()
+  },
+  30_000,
+)
+
+test.skipIf(skip)(
+  "the trace copies come back after a reload or a navigation, once per document",
+  async () => {
+    const page = await open("/linked.html")
+    const first = copyOf("/css/first.css", ".box { color: rgb(1, 2, 3); }")
+    await keepStyledSnapshots(page)
+    await keepStyledSnapshots(page)
+    expect(await copiesIn(page)).toEqual([first])
+
+    await page.reload()
+    await copiesBecome(page, [first])
+    await page.goto(new URL("/linked.html?next", server?.url).href)
+    await copiesBecome(page, [first])
+    // The new document follows its links as the first one did.
+    await page.evaluate(() =>
+      document.querySelector("#theme")?.setAttribute("href", "/css/second.css"),
+    )
+    await copiesBecome(page, [copyOf("/css/second.css", ".box { color: rgb(4, 5, 6); }")])
     await page.close()
   },
   30_000,

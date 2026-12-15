@@ -1,6 +1,6 @@
 import { test } from "@playwright/test"
 
-import { STYLED_SNAPSHOTS } from "./host.ts"
+import { keepStyledSnapshots } from "./host.ts"
 import { commandBound, LAUNCH_TIMEOUT_MS, STOP_TIMEOUT_MS } from "./patcher.ts"
 import { desktopRunName, skipReason } from "./platform.ts"
 import { type DesktopOptions, type DesktopRun, type DesktopSession, openDesktop } from "./run.ts"
@@ -62,9 +62,9 @@ export const useDesktop = (options: DesktopOptions = {}): (() => DesktopRun) => 
     )
   })
   // The trace of the file started in beforeAll, and the per-test trace of UI mode before this hook:
-  // from here the snapshots of the test keep the copy's styles.
+  // from here the snapshots of the test keep the copy's styles, after a reload of the window too.
   test.beforeEach(async () => {
-    await session?.page.evaluate(STYLED_SNAPSHOTS)
+    if (session !== undefined) await keepStyledSnapshots(session.page)
   })
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
   test.afterAll(async ({}, info) => {
