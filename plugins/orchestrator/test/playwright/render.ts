@@ -1,4 +1,4 @@
-import { openScene } from "@chatgpt-mod/playwright"
+import { openScene, reviewComponent } from "@chatgpt-mod/playwright"
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test"
 
 import type { preview } from "../visual/preview.tsx"
@@ -28,4 +28,5 @@ export const capture = async (target: Locator, info: TestInfo) => {
     body: await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }),
     contentType: "image/png",
   })
+  await reviewComponent(page, info)
 }

@@ -187,3 +187,20 @@ Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/
 - Les scènes de plugins existent aussi dans la régression visuelle, qui garde ses propres références. Une même vue peut donc avoir deux images de référence à mettre à jour.
 - Le port 4174 est fixe. Un autre programme à l’écoute sur ce port fait en général échouer le démarrage du serveur avec `Failed to start server. Is port 4174 in use?`, et il faut libérer le port avant de relancer les tests. Seul un programme qui répond à `/checkout` avec un statut de 200 à 403 serait réutilisé à tort, et les tests échoueraient alors au chargement des scènes.
 - La suite a été vérifiée sous macOS. Sous Windows, la résolution du navigateur et le thème figé existent, mais aucune référence `win32` n’a encore été produite.
+
+## Revue graphique native
+
+Le skill local [playwright-review](../../.agents/skills/playwright-review/SKILL.md) aide à choisir une sélection et à traiter ses retours en lot. Le [Dashboard de Playwright CLI](https://playwright.dev/agent-cli/sessions#annotation-mode) permet de dessiner plusieurs rectangles et de saisir des notes sur la page en cours. L’interface de `test:ui` reste disponible pour consulter les traces.
+
+Le Dashboard a besoin du navigateur complet. Si nécessaire, installer Chromium avec `bunx --bun playwright install chromium --no-shell`. Le CLI est fourni par la version de Playwright du dépôt.
+
+```sh
+bun run review:components plugins/orchestrator/test/playwright/tracking/root-details/DetailsSheet.component.pw.ts --grep 'dark$' --list
+bun run review:components plugins/orchestrator/test/playwright/tracking/root-details/DetailsSheet.component.pw.ts --grep 'dark$'
+```
+
+La première commande liste les tests. La seconde prépare la fiche, ouvre le Dashboard et attend l’envoi des annotations. Plusieurs chemins peuvent être passés ensemble. Sans filtre, chaque rendu compatible ouvre une étape de revue. Les deux thèmes se succèdent si le fichier les déclare et qu’aucun filtre ne les départage.
+
+Le test appelle `await reviewComponent(page, info)` depuis `@chatgpt-mod/playwright` après sa dernière vérification, avec la page et le second argument du test. Cette fonction reste inactive dans les suites ordinaires. La commande de revue active `CHATGPT_MOD_REVIEW=1` avec le projet `components` et un seul worker. Le navigateur du test est lié à une session locale unique pendant la saisie. Le harnais appelle `playwright cli show --annotate`, détache cette session et rend la main au test. Chaque vue dispose d’une heure pour la saisie. La première erreur arrête la série.
+
+Les retours sont ajoutés au fil des envois dans `tools/playwright/.output/reviews/<horodatage>/review.md`. Le chemin est affiché dans le terminal. Chaque entrée reprend le titre, le chemin du test et la réponse du CLI. Les fichiers produits par Playwright, dont les captures annotées et les instantanés d’accessibilité disponibles, restent dans le sous-dossier de la vue. Ces dossiers sont ignorés par Git. Une interruption peut perdre les notes de la vue en cours. Les envois précédents restent disponibles. La revue ne met pas à jour les références graphiques.

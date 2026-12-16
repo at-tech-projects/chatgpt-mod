@@ -1,5 +1,7 @@
 # Revue graphique d’Orchestrator
 
+Pour annoter une sélection en lot, utiliser le [skill de revue graphique](../../../.agents/skills/playwright-review/SKILL.md).
+
 Depuis la racine, ouvrir les [tests de rendu](../../../plugins/orchestrator/test/playwright/) dans Playwright.
 
 ```sh
