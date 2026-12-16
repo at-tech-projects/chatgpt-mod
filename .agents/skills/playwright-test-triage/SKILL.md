@@ -20,6 +20,7 @@ Relancer le seul fichier en cause, avec le projet et le chemin du fichier.
 - Rapport HTML avec `bunx --bun playwright show-report tools/playwright/.output/report`, trace avec `bunx --bun playwright show-trace <trace.zip>`. La trace montre le DOM et l’image de la fenêtre à chaque étape.
 - Sur la copie réelle, chaque fichier a sa trace complète sous `traces/` et les journaux de son run sous `logs/<nom>/` (`launch.log`, `loader.log`). Le `<nom>` reprend le chemin du fichier depuis la racine, sans `.desktop.pw.ts`. Les annotations `desktop run`, `onboarding` et `trace` du test donnent l’identifiant du run, un build sans profil exact et une trace non écrite.
 - Une capture qui diffère se juge sur l’image attendue, l’image obtenue et la différence, dans l’onglet de la capture ou sous `tools/playwright/.output/results/`. Ouvrir les trois images avant de conclure.
+- Quand le diff de la branche touche le code du produit, vérifier si une capture montre la vue modifiée et lancer aussi les tests `bun test` du plugin. Un test Playwright qui passe ne couvre que ce que ses scènes affichent.
 
 ## 3. Classer la cause
 
@@ -28,7 +29,8 @@ Chaque échec relève de l’une de ces causes. La nommer avec sa preuve.
 - **Régression du produit.** Le comportement ou le rendu a changé sans intention. Corriger le code.
 - **Changement voulu.** Le rendu a changé exprès. Mettre à jour la référence (section 4).
 - **Fragilité du test.** Attente fixe, règle du modèle écrite d’après le rang d’une requête, `waitFor` sans `since` qui répond avec une requête plus ancienne, infobulle restée sous le pointeur, état partagé entre les tests d’un fichier desktop. Corriger le test.
-- **Environnement.** Navigateur autre que la référence sous macOS (`bun run tools/visual/src/main.ts browser`), `dist/` périmé (`host without locate`, relancer `bun run build`), copie non installée pour le build (`bun run codex-mod install`), port 4174 tenu par un autre programme ou par le serveur de scènes d’un autre checkout, build sans profil exact ou sans référence pour son profil.
+- **Environnement.** `dist/` périmé (`host without locate`, relancer `bun run build`), copie non installée pour le build (`bun run codex-mod install`), port 4174 tenu par un autre programme ou par le serveur de scènes d’un autre checkout, build sans profil exact ou sans référence pour son profil. Le navigateur fait l’objet du point suivant.
+- **Navigateur des scènes.** `Executable doesn't exist` ou des écarts d’antialiasing sur toute une capture signalent que `bun run tools/visual/src/main.ts browser` ne renvoie pas le Chromium de référence. Un worktree neuf ne l’a jamais, car `tools/visual/.output/` est ignoré par Git. Pointer `CHATGPT_MOD_BROWSER` vers l’exécutable d’un autre checkout, ou installer la référence avec la commande de [fidelity.md](../../../docs/specs/fidelity.md#références-macos). Sous macOS, le Chromium installé par `playwright install` rend avec un autre lissage et produit de faux écarts.
 
 ## 4. Mettre à jour des références
 
@@ -45,4 +47,9 @@ Seulement pour un changement voulu, et après avoir vu l’image obtenue.
 
 ## Fin
 
-Le diagnostic est fini quand la cause est nommée avec sa preuve, que la correction ou la référence relue est commitée et que le fichier passe avec `--repeat-each=3`.
+Le diagnostic est fini quand toutes ces conditions sont vraies.
+
+- La cause est nommée avec sa preuve.
+- La correction ou la référence relue est commitée, ou la cause tient à l’environnement et la correction de cet environnement est indiquée.
+- Le fichier passe avec `--repeat-each=3`.
+- Un changement visible dont l’intention reste inconnue est signalé à l’utilisateur avec ses effets, sans correction ni mise à jour de référence.
