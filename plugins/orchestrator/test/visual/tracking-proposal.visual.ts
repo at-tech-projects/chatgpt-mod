@@ -4,6 +4,7 @@ import { act, fireEvent, within } from "@testing-library/react"
 
 import { plugin } from "../../src/index.tsx"
 import { rentalPlan } from "../refinement/rental-plan.ts"
+import { isolate } from "./isolate.ts"
 
 // The Suivi panel right after the root proposed a split, and the end of the sheet after creation.
 const sim = createCodexSimulator({ allowGuardedSession: true, allowWorktrees: true })
@@ -25,8 +26,11 @@ await act(async () => {
 const panel = host.core.tabs.tab("orchestrator/ticket")
 if (panel === null) throw new Error("Missing Suivi")
 await within(panel).findByRole("region", { name: "Découpage proposé" })
-// Show only the side panel, at the width of the real one.
-for (let node: HTMLElement = panel; node.parentElement !== null; node = node.parentElement)
-  for (const sibling of Array.from(node.parentElement.children))
-    if (sibling !== node && sibling instanceof HTMLElement) sibling.style.display = "none"
-panel.style.width = "420px"
+isolate(panel, 420, false)
+
+/** @public */
+export const steering = () => {
+  const root = host.core.anchor(Anchors.Composer.Above.id)
+  if (!root) throw new Error("Missing steering bar")
+  isolate(root, 760)
+}

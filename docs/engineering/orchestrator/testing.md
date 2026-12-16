@@ -4,6 +4,8 @@ Pour une régression, identifier d’abord le niveau qui peut la prouver. Le sim
 
 ## Couverture hors ligne
 
+Pour examiner les vues du plugin, consulter la [cartographie des composants et des rendus Playwright](components.md).
+
 | Risque                                              | Preuve locale et résultat attendu                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Perdre un brouillon ou démarrer sur le mauvais chat | [Nouveau chat](../../../plugins/orchestrator/test/e2e/new-chat.e2e.test.ts) vérifie la discussion dans la racine, le brouillon après un envoi incertain, la préparation et la modification des tickets, le lancement explicite et la reprise d’une étape validée pendant une réponse. Le [cycle général](../../../plugins/orchestrator/test/e2e/orchestrator.e2e.test.ts) couvre le chat ordinaire et la reprise depuis l’origine. |
