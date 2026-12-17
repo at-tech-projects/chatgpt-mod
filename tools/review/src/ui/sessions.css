@@ -200,6 +200,7 @@ header .session {
     max-width: 16vw;
   }
   header > small {
+    gap: 0;
     font-size: 0;
   }
 }

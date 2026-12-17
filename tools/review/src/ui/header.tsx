@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Focus,
   HardDrive,
+  Hourglass,
   ListChecks,
   Redo2,
   Undo2,
@@ -71,8 +72,8 @@ const SaveStatus = ({ j }: { j: Journal }) => {
   const { pending, error } = useJournal(j)
   if (!error)
     return (
-      <small>
-        <CheckCheck />
+      <small role="status" title={pending ? "Sauvegarde…" : "Sauvegardé"}>
+        {pending ? <Hourglass aria-hidden="true" /> : <CheckCheck aria-hidden="true" />}
         {pending ? "Sauvegarde…" : "Sauvegardé"}
       </small>
     )
