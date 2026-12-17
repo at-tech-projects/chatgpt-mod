@@ -38,6 +38,7 @@ export function Viewer(props: Selection) {
         />
       </main>
       <Notes
+        revision={j.snapshot().session.revision}
         reset={<Reset j={j} shot={s} />}
         archived={j.snapshot().locked}
         shot={s}

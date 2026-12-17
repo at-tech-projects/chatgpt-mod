@@ -23,6 +23,7 @@ import { HistoryList } from "./history.tsx"
 import { Metadata } from "./metadata.tsx"
 
 interface Props {
+  revision: number
   reset: React.ReactNode
   archived: boolean
   shot: Shot
@@ -179,6 +180,7 @@ export const Notes = (props: Props) => {
       <NotesTitle history={history} review={review} close={close} />
       {history ? (
         <HistoryList
+          key={shot.id + ":" + props.revision}
           archived={props.archived}
           shot={shot}
           restore={(value) => {
