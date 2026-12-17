@@ -109,6 +109,8 @@ test("protect archives and the last active session, preserve independent revisio
     expect(db.manage({ session: id, revision: 0, kind: "rename", name: " QA " })?.name).toBe("QA")
     expect(db.manage({ session: id, revision: 0, kind: "delete" })).toBeNull()
     db.manage({ session: id, revision: 1, kind: "archive" })
+    expect(db.manage({ session: id, revision: 2, kind: "rename", name: "Blocked" })).toBeNull()
+    expect(db.read(id)?.session).toMatchObject({ name: "QA", revision: 2, archived: true })
     expect(run({ kind: "edit", save: value("blocked") })).toBeNull()
     expect(db.manage({ session: other.id, revision: 0, kind: "delete" })).toBeNull()
     expect(db.manage({ session: id, revision: 2, kind: "restore" })?.archived).toBe(false)

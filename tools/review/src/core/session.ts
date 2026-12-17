@@ -40,6 +40,7 @@ export const apply = (doc: Timeline, op: Action, n: number, time: string) => {
       return batch(doc, op.ids, op.kind, n, time)
   }
 }
+const rename = (row: Stored, name: string) => (row.archived ? null : { ...row, name })
 const valid = (s: string) => s.length > 0 && s.length <= 80
 export const manage = (
   row: Stored,
@@ -72,7 +73,7 @@ export const manage = (
         ),
       )
     case "rename":
-      return { ...changed, name }
+      return rename(changed, name)
     case "restore":
       return { ...changed, archived: false }
     case "delete":

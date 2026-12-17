@@ -56,7 +56,9 @@ const SessionRow = ({
         <button
           key={kind}
           className={kind === "delete" ? "danger" : ""}
-          disabled={last && (kind === "archive" || kind === "delete")}
+          disabled={
+            (s.archived && kind === "rename") || (last && (kind === "archive" || kind === "delete"))
+          }
           onClick={edit.bind(null, s, kind)}
         >
           {names[kind]}
