@@ -4,6 +4,17 @@ import type { Shot } from "../model.ts"
 import type { Journal } from "./journal.ts"
 import { last, positionKey } from "./local.ts"
 import { filters, subset, type Filters } from "./navigation.tsx"
+function available(shots: Shot[], next: Filters) {
+  const group = shots.filter((s) => s.plugin === next.plugin)
+  const theme = group.some((s) => s.theme === next.theme)
+    ? next.theme
+    : (group[0]?.theme ?? "default")
+  const variants = group.filter((s) => s.theme === theme)
+  const isolated = variants.some((s) => s.isolated === next.isolated)
+    ? next.isolated
+    : !next.isolated
+  return { ...next, theme, isolated }
+}
 export function useSelection(j: Journal) {
   const [f, update] = useState(() => filters(j.shots))
   const [id, select] = useState(last())
@@ -15,11 +26,7 @@ export function useSelection(j: Journal) {
     select(s.id)
   }
   const set = (next: Filters) => {
-    const group = j.shots.filter((s) => s.plugin === next.plugin)
-    const theme = group.some((s) => s.theme === next.theme)
-      ? next.theme
-      : (group[0]?.theme ?? "default")
-    const fresh = { ...next, theme, isolated: next.isolated && group.some((s) => s.isolated) }
+    const fresh = available(j.shots, next)
     const options = subset(j.shots, fresh, j)
     const match = options.find((s) => s.group === active.group) ?? options[0]
     if (match) go(match)

@@ -213,3 +213,20 @@ scenario("component reset spans titles in the same file without isolation metada
     await page.close()
   }
 })
+
+scenario("switching from dark isolated to light falls back to context", async () => {
+  const page = await browser.newPage()
+  try {
+    await open(page, [
+      { ...shot, isolated: true },
+      { ...shot, id: "light", theme: "light" },
+    ])
+    await page.getByTitle("Clair", { exact: true }).click()
+    expect(await page.getByTitle("Clair", { exact: true }).getAttribute("aria-pressed")).toBe(
+      "true",
+    )
+    expect(page.url()).toEndWith("#light")
+  } finally {
+    await page.close()
+  }
+})
