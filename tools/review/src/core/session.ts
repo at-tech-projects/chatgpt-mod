@@ -42,6 +42,8 @@ export const apply = (doc: Timeline, op: Action, n: number, time: string) => {
 }
 const rename = (row: Stored, name: string) => (row.archived ? null : { ...row, name })
 const valid = (s: string) => s.length > 0 && s.length <= 80
+export const validName = (op: Manage) =>
+  !["create", "rename", "duplicate"].includes(op.kind) || valid(op.name?.trim() ?? "")
 export const manage = (
   row: Stored,
   op: Manage,
@@ -50,7 +52,7 @@ export const manage = (
   updated: string,
 ): Stored | null => {
   const name = op.name?.trim() ?? ""
-  if (["create", "rename", "duplicate"].includes(op.kind) && !valid(name)) return null
+  if (!validName(op)) return null
   const changed = {
     ...row,
     updated,

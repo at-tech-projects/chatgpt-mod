@@ -260,3 +260,29 @@ test("autosave validates one session without listing unrelated histories", async
     db.close()
   }
 })
+
+test("management distinguishes invalid requests from conflicts and forbidden operations", async () => {
+  const db = storage(":memory:")
+  const origin = "http://127.0.0.1:4176"
+  try {
+    const handle = api(db, db.catalog(rows), "unused", origin)
+    const send = (body: string) =>
+      handle(
+        new Request(origin + "/sessions", {
+          method: "POST",
+          headers: { Host: new URL(origin).host, Origin: origin, "X-Review": "1" },
+          body,
+        }),
+      )
+    const command = { session: db.list()[0]?.id, revision: 0, kind: "rename" }
+    expect((await send("{")).status).toBe(400)
+    expect((await send("{}")).status).toBe(400)
+    expect((await send(JSON.stringify(command))).status).toBe(400)
+    expect((await send(JSON.stringify({ ...command, name: "   " }))).status).toBe(400)
+    expect((await send(JSON.stringify({ ...command, name: "QA", revision: 1 }))).status).toBe(409)
+    expect((await send(JSON.stringify({ ...command, kind: "archive" }))).status).toBe(409)
+    expect((await send(JSON.stringify({ ...command, name: "QA" }))).status).toBe(200)
+  } finally {
+    db.close()
+  }
+})

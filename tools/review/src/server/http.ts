@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 
 import { Manage, RequestData } from "../core/contracts.ts"
+import { validName } from "../core/session.ts"
 import type { Shot } from "../model.ts"
 import { filesApi } from "./files.ts"
 import type { storage } from "./storage.ts"
@@ -104,17 +105,20 @@ export const api = (store: Store, shots: Shot[], output: string, origin: string)
     return mutate(request, url)
   }
 }
+const manageSession = async (store: Store, request: Request) => {
+  const command = await request
+    .json()
+    .then((data) => Schema.decodeUnknownSync(Manage)(data))
+    .catch(() => null)
+  if (!command || !validName(command)) return new Response(null, { status: 400 })
+  const result = store.manage(command)
+  return result ? json(result) : new Response(null, { status: 409 })
+}
+
 const mutations = (store: Store, shots: Shot[]) => {
   const known = new Map(shots.map((s) => [s.id, s]))
   return async (request: Request, url: URL) => {
-    if (url.pathname === "/sessions") {
-      const command = await request
-        .json()
-        .then((data) => Schema.decodeUnknownSync(Manage)(data))
-        .catch(() => null)
-      const result = command && store.manage(command)
-      return result ? json(result) : new Response(null, { status: 409 })
-    }
+    if (url.pathname === "/sessions") return manageSession(store, request)
     if (url.pathname !== "/save") return missing()
     const input = await request
       .json()
