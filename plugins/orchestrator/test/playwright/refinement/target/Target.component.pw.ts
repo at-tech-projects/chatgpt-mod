@@ -8,7 +8,15 @@ for (const theme of themes) {
     await page.getByRole("button", { name: "Affiner un besoin", exact: true }).click()
     await page.getByRole("button", { name: "Partir d’un ticket", exact: true }).click()
     await page.getByRole("button", { name: "#1 Synchroniser un document", exact: true }).click()
-    await page.getByText("Relire le ticket initial", { exact: true }).click()
-    await capture(page.getByRole("button", { name: "Changer de ticket", exact: true }), info)
+    const reopen = page.getByText("Relire le ticket initial", { exact: true })
+    await reopen.click()
+    await capture(
+      page
+        .getByRole("group")
+        .filter({ has: reopen })
+        .getByText("Synchroniser les modifications hors ligne.", { exact: true }),
+      info,
+      { reopen },
+    )
   })
 }

@@ -101,6 +101,14 @@ const ticketPreview = async (
     fireEvent.change(form.getByLabelText("Titre"), {
       target: { value: "Synchroniser un document" },
     })
+    if (name === "target") {
+      const transfer = new DataTransfer()
+      transfer.setData("text/plain", "Synchroniser les modifications hors ligne.")
+      fireEvent(
+        form.getByLabelText("Description"),
+        new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }),
+      )
+    }
     await click(form.getByRole("button", { name: "Créer" }))
     if (name === "target") {
       isolate(panel, 420)
