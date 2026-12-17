@@ -158,12 +158,14 @@ const Hint = ({ pan, width, height }: { pan: boolean; width: number; height: num
 
 const Sheets = (props: SheetProps & { compare: boolean }) => {
   const { shot, compare, zoom } = props
+  const [previousWidth, measure] = useState(shot.width)
+  const column = (width: number) => (zoom ? width * zoom + "px" : "minmax(0," + width + "fr)")
   return (
     <div
       className={"sheets " + (compare ? "compare" : "")}
       style={
-        compare && zoom
-          ? { gridTemplateColumns: "repeat(2," + String(shot.width * zoom) + "px)" }
+        compare
+          ? { gridTemplateColumns: column(previousWidth) + " " + column(shot.width) }
           : undefined
       }
     >
@@ -171,7 +173,10 @@ const Sheets = (props: SheetProps & { compare: boolean }) => {
         <div>
           <b>Avant</b>
           <img
-            style={{ width: zoom ? shot.width * zoom : "100%" }}
+            style={{ maxWidth: zoom ? "none" : previousWidth, margin: "auto" }}
+            onLoad={(event) => {
+              measure(event.currentTarget.naturalWidth)
+            }}
             src={"/image/" + shot.previous}
             alt="Avant"
           />
