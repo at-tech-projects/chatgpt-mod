@@ -64,7 +64,11 @@ export const respondScene = (root: string, repo: string, url: URL) =>
       target.searchParams.set("tab", scene.tab)
       return Response.redirect(target.href, 302)
     }
-    const html = yield* scenePage(yield* readFixture(root), scene)
+    const html = yield* scenePage(
+      yield* readFixture(root),
+      scene,
+      url.searchParams.get("component"),
+    )
     return new Response(html, { headers: headers("text/html; charset=utf-8") })
   }).pipe(Effect.catch((error) => Effect.succeed(text(String(error), 500))))
 

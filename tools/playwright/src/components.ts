@@ -126,6 +126,7 @@ export const sceneBrowser = (env: Readonly<Record<string, string | undefined>> =
 
 export interface OpenSceneOptions {
   readonly theme?: SceneTheme
+  readonly component?: string
 }
 
 export interface OpenedScene {
@@ -157,7 +158,9 @@ const ACT = `async ([name, args]) => {
 export const openScene = async (page: Page, id: string, options: OpenSceneOptions = {}) => {
   const theme = options.theme ?? "dark"
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" })
-  const response = await page.goto(`${scenesOrigin}/scenes/${id}?theme=${theme}`)
+  const response = await page.goto(
+    `${scenesOrigin}/scenes/${id}?theme=${theme}${options.component === undefined ? "" : "&component=" + encodeURIComponent(options.component)}`,
+  )
   if (response === null || !response.ok()) {
     const detail = response === null ? "no response" : await response.text()
     throw new Error(`scene ${id} could not be served: ${detail}`)

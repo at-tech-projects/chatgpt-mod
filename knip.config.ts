@@ -74,8 +74,9 @@ const config: KnipConfig = ({ production }) => ({
       entry: ["test/**/*.{test.ts,component.pw.ts,desktop.pw.ts}"],
     },
     "tools/devtools": workspace(["src/main.ts"]),
+    "tools/review": workspace(["src/main.ts", "src/ui/main.tsx"]),
     // page.tsx is bundled by build.ts for the headless browser.
-    "tools/visual": workspace(["src/main.ts", "src/page.tsx"]),
+    "tools/visual": workspace(["src/main.ts", "src/page.tsx", "src/serve/probe.tsx"]),
   },
 })
 

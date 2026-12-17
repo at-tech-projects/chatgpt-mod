@@ -11,3 +11,4 @@ tools/visual/.output/
 tools/playwright/.output/
 test-results/
 playwright-report/
+tools/review/.output/

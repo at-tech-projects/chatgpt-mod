@@ -61,7 +61,7 @@ const examples = [
 ]
 
 const noop = (): void => undefined
-const board: Board = {
+export const board: Board = {
   view: writable<TrackingView>({
     projectId: "project-demo",
     project: "Atlas",

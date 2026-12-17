@@ -1,6 +1,8 @@
 # Tests de composants avec Playwright
 
-Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris, et compare le rendu à une capture de référence. Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
+Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris. Pour une revue dans [Atelier](review.md), le test vérifie la visibilité du repère dans la fenêtre et joint les captures PNG en mémoire, sans référence Playwright. Pour détecter automatiquement un changement de rendu, le test utilise `toHaveScreenshot` avec une référence par plateforme.
+
+Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
 
 | Besoin                                                                 | Famille                                                |
 | ---------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -98,6 +100,8 @@ La page conserve aussi `globalThis.__visualReady`, le signal de la régression v
 
 ## Captures
 
+Les règles de mise à jour des références ci-dessous concernent les comparaisons automatiques. Les [pièces jointes de revue](review.md) restent indépendantes des références de la régression visuelle des scènes.
+
 `toHaveScreenshot` compare la page, ou un localisateur, à la référence du test. La configuration racine fixe le rendu.
 
 - Fenêtre de 960 × 800 pixels à l’échelle 1, la largeur de la régression visuelle.
@@ -187,3 +191,21 @@ Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/
 - Les scènes de plugins existent aussi dans la régression visuelle, qui garde ses propres références. Une même vue peut donc avoir deux images de référence à mettre à jour.
 - Le port 4174 est fixe. Un autre programme à l’écoute sur ce port fait en général échouer le démarrage du serveur avec `Failed to start server. Is port 4174 in use?`, et il faut libérer le port avant de relancer les tests. Seul un programme qui répond à `/checkout` avec un statut de 200 à 403 serait réutilisé à tort, et les tests échoueraient alors au chargement des scènes.
 - La suite a été vérifiée sous macOS. Sous Windows, la résolution du navigateur et le thème figé existent, mais aucune référence `win32` n’a encore été produite.
+
+## Revue graphique
+
+`reviewBounds(target, others = [])` renvoie une promesse du rectangle englobant les localisateurs Playwright dans la page complète, en pixels CSS à échelle 1. Choisir le groupe accessible du composant ou réunir ses différentes régions. Une cible absente ou sans surface fait échouer la mesure.
+
+Utiliser [Atelier](review.md) avec `bun run review` et le skill local `.agents/skills/playwright-review/SKILL.md`. Un test participe à la revue en joignant une capture PNG en mémoire. Le test ordinaire se termine sans attendre de commentaire.
+
+### Monter le composant seul
+
+Une scène peut préparer deux rendus dans le même test. Passer `component: componentKey(test.info())` à `openScene`. La clé associe le sous-dossier du test et le nom du fichier avant `.component.pw.ts`. Un test `project/kanban/Card.component.pw.ts` cible la déclaration de `Card` dans `src/project/kanban.tsx` ou `src/views/project/kanban.tsx`. Le serveur instrumente uniquement le module correspondant du plugin pendant la construction en mémoire. Les scènes ouvertes sans cette clé restent inchangées.
+
+Après les contrôles et la capture en contexte, appeler `await isolatedCapture(target, info)` en dernière étape. La scène choisit l’instance qui contient le repère, puis une instance visible qu’il contient. À défaut, elle prend la première instance visible, puis la première montée, notamment pour les portails. Choisir un repère non ambigu si le composant est répété.
+
+Un nouveau montage React utilise les propriétés de cette instance dans un portail sur un nouveau corps de document. L’ancien arbre reste en mémoire pour fournir les contextes React et les services simulés. Les parents visuels ne participent plus à la mise en page. Les enfants propres au composant restent présents. La largeur initiale peut venir du rendu d’origine. La capture PNG porte sur la page entière après ajustement de la fenêtre. La scène d’origine n’est plus utilisable après ce montage.
+
+L’état local est réinitialisé. Un troisième argument de type `Locator` permet de recliquer sur le déclencheur du composant isolé, par exemple pour rouvrir des détails. Le test vérifie alors que la cible redevient visible. Le mécanisme couvre les fonctions déclarées en tête de ligne dans un module TSX avec `function Name(` ou `const Name = `, y compris les fonctions privées. Pour une classe, un export renommé ou des contextes non reproductibles, prévoir une scène dédiée. Une absence de composant ou de surface visible fait échouer le test.
+
+Les pièces `review-component` et `review-isolated` associent les métadonnées et le second PNG au test. Le rapport contient les repères Playwright, des styles calculés et un extrait de l’arbre ARIA par rendu. Ces informations aident à examiner les rôles et les noms accessibles sans certifier la conformité aux critères d’accessibilité.
