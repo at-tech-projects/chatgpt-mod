@@ -27,6 +27,30 @@ export function lifecycle() {
   )
 }
 function historyScenario() {
+  scenario("history distinguishes exclusion and shows note priority and scope", async () => {
+    const page = await browser.newPage()
+    try {
+      const notes = [
+        { id: "1", body: "Aligner", priority: "Haute", both: true, zone: null },
+        { id: "2", body: "Éclaircir", priority: "Faible", both: false, zone: null },
+      ]
+      const review = { decision: "change", notes }
+      const first = { hash: shot.hash, revision: 1, time: "", review }
+      const second = { ...first, revision: 2, review: { ...review, excluded: true } }
+      await open(page)
+      await page.route("**/history/**", (route) => route.fulfill({ json: [second, first] }))
+      await page.getByRole("button", { name: "Historique" }).click()
+      const revisions = page.getByRole("article")
+      const included = await revisions.filter({ hasText: "Modifier · v1" }).innerText()
+      const excluded = await revisions.filter({ hasText: "Modifier · v2" }).innerText()
+      expect(included).not.toContain("Exclu de l’export")
+      expect(excluded).toContain("Exclu de l’export")
+      expect(excluded).toContain("Haute · deux thèmes")
+      expect(excluded).toContain("Faible · ce thème")
+    } finally {
+      await page.close()
+    }
+  })
   scenario("open history refreshes after a confirmed edit", async () => {
     const page = await browser.newPage()
     try {

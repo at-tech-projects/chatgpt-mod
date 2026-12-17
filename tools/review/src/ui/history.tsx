@@ -29,14 +29,13 @@ export const HistoryList = ({ shot, restore, archived }: Props) => {
             {labels[row.review.decision]} · v{row.revision}
           </strong>
           <small>{new Date(row.time).toLocaleString("fr-FR")}</small>
+          {row.review.excluded === true && <small>Exclu de l’export</small>}
           {row.hash !== shot.hash && (
             <a href={"/image/" + row.hash} target="_blank" rel="noreferrer">
               Ouvrir l’ancienne capture
             </a>
           )}
-          {row.review.notes.map((n) => (
-            <p key={n.id}>{n.body}</p>
-          ))}
+          <HistoryNotes review={row.review} />
           <button
             disabled={archived}
             onClick={() => {
@@ -51,3 +50,13 @@ export const HistoryList = ({ shot, restore, archived }: Props) => {
     </div>
   )
 }
+
+const HistoryNotes = ({ review }: { review: Review }) =>
+  review.notes.map((note) => (
+    <p key={note.id}>
+      <small>
+        {note.priority} · {note.both ? "deux thèmes" : "ce thème"}
+      </small>
+      {note.body || "Sans texte"}
+    </p>
+  ))
