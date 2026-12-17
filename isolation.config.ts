@@ -21,7 +21,9 @@ const asFileUrlPath = (path: string) => (drivePath.test(path) ? "/" + path : pat
 const windowsRoot = drivePath.test(root.pathname.slice(1)) || root.host !== ""
 const key = (url: URL) => (windowsRoot ? url.href.toLowerCase() : url.href)
 const owner = (path: string) =>
-  /^(?:plugins\/examples|plugins|packages|apps)\/[^/]+\//u.exec(path)?.[0]
+  path.startsWith("tools/review/")
+    ? "tools/review/"
+    : /^(?:plugins\/examples|plugins|packages|apps)\/[^/]+\//u.exec(path)?.[0]
 
 const pluginImports = new Set(["@chatgpt-mod/sdk", "@chatgpt-mod/ui", "effect", "react"])
 const workspacePackage = /^(?:npm:)?@chatgpt-mod\//u

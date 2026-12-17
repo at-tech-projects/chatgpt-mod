@@ -14,6 +14,8 @@ import {
 import { pluginWorkspaces } from "../src/plugins/discovery.ts"
 
 const violations = {
+  "tools/review/src/cross.ts": 'export * from "../../playwright/src/index.ts"',
+  "tools/review/test/cross.ts": 'void import(".././../playwright/src/index.ts")',
   "packages/runtime/src/main.ts": 'export * from "@chatgpt-mod/plugin-other"',
   "packages/runtime/src/shared.ts": 'void import("@chatgpt-mod/shared")',
   "packages/sdk/src/testing/ref.ts": 'void import("@chatgpt-mod/plugin-other")',
@@ -51,6 +53,8 @@ const violations = {
   "plugins/other/src/load.ts": "void import(name)",
 }
 const allowed = {
+  "tools/review/test/local.ts": 'void import("../src/model.ts")',
+  "tools/review/src/deep/view/item.ts": 'export * from "../../../src/model.ts"',
   "plugins/first/test/local.ts": 'export * from "../src/index.ts"',
   "plugins/first/test/require-local.ts": 'void require("../src/index.ts")',
   "plugins/first/test/resolve-local.ts": 'void import.meta.resolve("../src/index.ts")',

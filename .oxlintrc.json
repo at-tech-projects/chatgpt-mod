@@ -421,6 +421,7 @@
     {
       "files": ["tools/review/**"],
       "rules": {
+        "workspace/isolation": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -428,8 +429,7 @@
               {
                 "group": ["@chatgpt-mod/*", "npm:@chatgpt-mod/**"],
                 "message": "Review consumes Playwright reports only."
-              },
-              { "regex": "^(\\.\\./){3,}", "message": "Stay inside the review workspace." }
+              }
             ]
           }
         ]
