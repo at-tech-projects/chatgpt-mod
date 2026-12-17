@@ -363,5 +363,6 @@ test("the header count skips render indexing and export reads each review once",
 import { lifecycle } from "./ui-lifecycle.ts"
 lifecycle()
 
-import { comparison } from "./ui-stage.ts"
+import { comparison, gestures } from "./ui-stage.ts"
 comparison()
+gestures()

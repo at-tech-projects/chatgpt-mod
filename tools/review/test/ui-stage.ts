@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 
 import { browser, open, scenario } from "./ui-browser.ts"
-import { shot } from "./ui-fixtures.ts"
+import { shot, state } from "./ui-fixtures.ts"
 
 export function comparison() {
   scenario("comparison keeps both captures at the same scale from fit to actual size", async () => {
@@ -37,6 +37,42 @@ export function comparison() {
       })
       expect(await before.boundingBox()).toMatchObject({ width: 80, height: 50 })
       expect(await current.boundingBox()).toMatchObject({ width: 100, height: 50 })
+    } finally {
+      await page.close()
+    }
+  })
+}
+
+const note = {
+  id: "marker",
+  body: "Adjust spacing",
+  priority: "Normale",
+  both: false,
+  zone: { x: 0.05, y: 0.05, w: 0.9, h: 0.9 },
+}
+const annotated = {
+  ...state,
+  entries: {
+    one: { hash: shot.hash, revision: 1, time: "", review: { decision: "change", notes: [note] } },
+  },
+}
+
+export function gestures() {
+  scenario("hand mode pans across an existing rectangle without adding a note", async () => {
+    const page = await browser.newPage()
+    try {
+      await open(page, [{ ...shot, width: 1600, height: 1000 }], annotated)
+      await page.getByTitle("Taille réelle").click()
+      await page.getByTitle("Déplacer", { exact: true }).click()
+      const canvas = page.locator(".canvas")
+      const bounds = await canvas.boundingBox()
+      if (!bounds) throw new Error("Missing canvas")
+      await page.mouse.move(bounds.x + 340, bounds.y + 250)
+      await page.mouse.down()
+      await page.mouse.move(bounds.x + 150, bounds.y + 120, { steps: 10 })
+      await page.mouse.up()
+      expect(await canvas.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([190, 130])
+      expect(await page.locator("textarea").count()).toBe(1)
     } finally {
       await page.close()
     }

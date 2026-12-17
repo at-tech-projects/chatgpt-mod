@@ -91,6 +91,9 @@ h2 {
 .sheet.pan {
   cursor: grab;
 }
+.sheet.pan .mark {
+  pointer-events: none;
+}
 .sheet.pan:active {
   cursor: grabbing;
 }
