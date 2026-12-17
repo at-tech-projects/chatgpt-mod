@@ -16,11 +16,16 @@ const build = async () => {
     throw new AggregateError(result.logs, "Review build failed")
   return { script, css }
 }
-export const start = async (port: number, dir: string, rows: Capture[]) => {
+export const start = async (
+  port: number,
+  dir: string,
+  source: Capture[] | (() => Promise<Capture[]>),
+) => {
   const origin = "http://127.0.0.1:" + String(port)
-  const { script, css } = await build()
   const db = storage(dir + "/reviews.sqlite")
   try {
+    const rows = typeof source === "function" ? await source() : source
+    const { script, css } = await build()
     const shots = db.catalog(rows)
     const route = api(db, shots, dir, origin)
     const server = Bun.serve({

@@ -1,5 +1,5 @@
-import { BunRuntime } from "@effect/platform-bun"
-import { Config, Console, Effect } from "effect"
+import { BunRuntime, BunServices } from "@effect/platform-bun"
+import { Config, Console, Effect, FileSystem } from "effect"
 
 import { captures, sources } from "./server/report.ts"
 import { start } from "./server/start.ts"
@@ -42,11 +42,15 @@ const load = async () => {
 }
 const program = Effect.gen(function* () {
   const port = yield* Config.Port("REVIEW_PORT").pipe(Config.withDefault(4176))
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory(dir, { recursive: true })
   const app = yield* Effect.acquireRelease(
-    Effect.tryPromise(async () => start(port, dir, await load())),
+    Effect.tryPromise(() => start(port, dir, load)),
     (s) => Effect.promise(s.stop),
   )
   yield* Console.log("Revue · " + String(app.count) + " captures · " + app.origin)
   return yield* Effect.never
 })
-BunRuntime.runMain(Effect.scoped(program))
+// Application entry point for the Atelier filesystem layer.
+// oxlint-disable-next-line effecttsgo/strict-effect-provide
+BunRuntime.runMain(Effect.scoped(program).pipe(Effect.provide(BunServices.layer)))
