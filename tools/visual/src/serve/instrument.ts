@@ -21,24 +21,20 @@ export const instrument = (entry: string, target: string): BunPlugin => ({
       if (!declaration.test(text)) return
       const source = root.slice(root.lastIndexOf("/plugins/") + 1) + relative
       const header =
-        "import {probe as __probe} from " + JSON.stringify(import.meta.dir + "/probe.tsx") + "\n"
+        "import {useProbe as __useProbe} from " +
+        JSON.stringify(import.meta.dir + "/probe.tsx") +
+        "\n"
+      const original = "__original" + name
+      const call = `__useProbe(${JSON.stringify(name)}, ${JSON.stringify(source)}, ${original}, props)`
       const contents =
         header +
-        text.replace(
-          declaration,
-          (_match, exp: string | undefined, signature: string) =>
-            (exp ?? "") +
-            "const " +
-            name +
-            " = __probe(" +
-            JSON.stringify(name) +
-            "," +
-            JSON.stringify(source) +
-            ",()=>__original" +
-            name +
-            ")\n" +
-            signature.replace(name, "__original" + name),
-        )
+        text.replace(declaration, (_match, exp: string | undefined, signature: string) => {
+          // Keep declarations hoisted for modules registering the component before its definition.
+          const wrapper = signature.startsWith("function")
+            ? `function ${name}(props) { return ${call} }`
+            : `const ${name} = (props) => ${call}`
+          return (exp ?? "") + wrapper + "\n" + signature.replace(name, original)
+        })
       return { contents, loader: "tsx" }
     })
   },

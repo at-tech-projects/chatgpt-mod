@@ -38,6 +38,11 @@ const scenes = {
     "export const later = async (value: number) => value * 2",
     'export const label = "not an action"',
   ].join("\n"),
+  "plugins/alpha/test/forward.visual.ts": 'export { registered } from "../src/panel.tsx"',
+  "plugins/alpha/src/panel.tsx": [
+    "export const registered = Panel",
+    "export function Panel() { return null }",
+  ].join("\n"),
   "plugins/beta/test/visual/broken.visual.ts": 'throw new Error("scene failed to load")\n',
 }
 
@@ -113,6 +118,13 @@ test.skipIf(Option.isNone(browser))(
         })
         expect(yield* evaluateOn(session, "globalThis.__scene.actions.ping()")).toBe("pong")
         expect(yield* evaluateOn(session, "globalThis.__scene.actions.later(21)")).toBe(42)
+
+        const forward = yield* openScene(
+          session,
+          base + "scenes/alpha/forward?component=panel:Panel",
+        )
+        expect(forward).toMatchObject({ ready: true, error: null, actions: ["registered"] })
+        expect(yield* evaluateOn(session, "typeof globalThis.__isolateComponent")).toBe("function")
 
         const broken = yield* openScene(session, `${base}scenes/beta/broken`)
         expect(broken).toMatchObject({ id: "beta/broken", theme: "dark", ready: false })

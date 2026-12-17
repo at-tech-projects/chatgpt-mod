@@ -11,28 +11,30 @@ const instances = new Set<Instance>()
 
 // The fresh portal keeps React providers (including the simulator's services) but no host layout.
 /** @public */
-export const probe = (name: string, source: string, component: () => ComponentType<object>) => {
-  function Probe(props: object) {
-    const ref = useRef<HTMLDivElement>(null)
-    const [outlet, mount] = useState<HTMLElement>()
-    useLayoutEffect(() => {
-      const host = ref.current
-      if (!host) return
-      const instance = { name, source, host, mount }
-      instances.add(instance)
-      return () => {
-        instances.delete(instance)
-      }
-    }, [])
-    const child = createElement(component(), props)
-    if (outlet) return createPortal(child, outlet)
-    return (
-      <div ref={ref} style={{ display: "contents" }}>
-        {child}
-      </div>
-    )
-  }
-  return Probe
+export function useProbe(
+  name: string,
+  source: string,
+  component: ComponentType<object>,
+  props: object,
+) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [outlet, mount] = useState<HTMLElement>()
+  useLayoutEffect(() => {
+    const host = ref.current
+    if (!host) return
+    const instance = { name, source, host, mount }
+    instances.add(instance)
+    return () => {
+      instances.delete(instance)
+    }
+  }, [])
+  const child = createElement(component, props)
+  if (outlet) return createPortal(child, outlet)
+  return (
+    <div ref={ref} style={{ display: "contents" }}>
+      {child}
+    </div>
+  )
 }
 
 const choose = (target: Element) => {
