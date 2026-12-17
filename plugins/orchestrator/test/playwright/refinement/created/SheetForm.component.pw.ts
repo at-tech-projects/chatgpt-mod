@@ -6,6 +6,6 @@ for (const theme of themes) {
   test("SheetForm · Tickets créés · " + theme, async ({ page }, info) => {
     await mount(page, "refinement-created", theme)
 
-    await capture(page.getByText("4 tickets créés", { exact: true }), info)
+    await capture(page.getByRole("region", { name: "Tickets créés", exact: true }), info)
   })
 }

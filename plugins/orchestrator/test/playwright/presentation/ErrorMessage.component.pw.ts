@@ -7,9 +7,9 @@ for (const theme of themes) {
     await mount(page, "error", theme)
 
     await capture(
-      page.getByText("Source des tickets indisponible. Réessayez dans quelques instants.", {
-        exact: true,
-      }),
+      page
+        .getByRole("alert")
+        .filter({ hasText: "Source des tickets indisponible. Réessayez dans quelques instants." }),
       info,
     )
   })

@@ -8,6 +8,9 @@ for (const theme of themes) {
     await page.getByRole("tab", { name: "Activité", exact: true }).click()
     const open = page.getByRole("button", { name: "Aperçu du brouillon", exact: true })
     await open.click()
-    await capture(page.getByText("6 tickets suivis", { exact: true }), info, { reopen: open })
+    await capture(page.getByText("6 tickets suivis", { exact: true }), info, {
+      also: [page.getByRole("tabpanel", { name: "Activité", exact: true })],
+      reopen: open,
+    })
   })
 }
