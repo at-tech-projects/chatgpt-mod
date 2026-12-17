@@ -62,10 +62,11 @@ const journal = async ({ state: initial, sessions, shots: catalog }: typeof Data
   const flush = writer(queue, emit)
   const act = (action: Action) => {
     if (view.locked) return
+    const previous = queue.at(-1)
     queue.push({
       session: base.session.id,
       token: crypto.randomUUID(),
-      revision: base.session.revision + queue.length,
+      revision: previous ? previous.revision + 1 : base.session.revision,
       action,
     })
     emit()

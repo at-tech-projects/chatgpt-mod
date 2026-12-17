@@ -151,6 +151,33 @@ const approved = {
 }
 const initialReview = { ...state, undo: "Décision", entries: { one: approved } }
 
+scenario("editing during replay follows the already committed revision", async () => {
+  const page = await browser.newPage()
+  const gate = Promise.withResolvers<void>()
+  try {
+    await page.route("**/save", (route) => route.fulfill({ status: 503 }))
+    await open(page)
+    await page.getByRole("button", { name: "Validé" }).click()
+    await page.getByText(/Réessayer/u).waitFor()
+    const committed = { ...initialReview, session: { ...session, revision: 1 } }
+    await page.route("**/save", async (route) => {
+      await gate.promise
+      await route.fulfill({ json: committed })
+    })
+    const replay = page.waitForRequest("**/save")
+    await open(page, [shot], committed)
+    expect((await replay).postDataJSON()).toMatchObject({ revision: 0 })
+    await page.getByRole("button", { name: "Modifier" }).click()
+    const next = page.waitForRequest("**/save")
+    gate.resolve()
+    expect((await next).postDataJSON()).toMatchObject({ revision: 1 })
+    await page.getByText("Sauvegardé").waitFor()
+  } finally {
+    gate.resolve()
+    await page.close()
+  }
+})
+
 scenario("a pending undo prevents edits based on the old decision", async () => {
   const page = await browser.newPage()
   const gate = Promise.withResolvers<void>()
