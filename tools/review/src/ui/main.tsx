@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
 
-import { reviewed } from "../export/selection.ts"
+import { reviewed, reviewCount } from "../export/selection.ts"
 import { Delivery } from "./delivery.tsx"
 import { Header } from "./header.tsx"
 import { load, useJournal, type Journal } from "./journal.ts"
@@ -14,7 +14,6 @@ function App({ j }: { j: Journal }) {
   const selection = useSelection(j)
   const { f, list, active } = selection
   const [exporting, show] = useState<ReturnType<typeof reviewed> | null>(null)
-  const items = reviewed(j, f.plugin)
 
   return (
     <>
@@ -24,9 +23,9 @@ function App({ j }: { j: Journal }) {
           selection.update({ ...f, theme: s.theme, isolated: s.isolated, status: "all", term: "" })
           selection.go(s)
         }}
-        count={items.length}
+        count={reviewCount(j, f.plugin)}
         open={() => {
-          show(items)
+          show(reviewed(j, f.plugin))
         }}
       />
       <Navigation {...selection} />

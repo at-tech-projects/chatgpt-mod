@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { chromium, type Browser, type Page } from "@playwright/test"
 import { unzipSync, strFromU8 } from "fflate"
 
+import { reviewCount, reviewed } from "../src/export/selection.ts"
 import type { Shot } from "../src/model.ts"
 
 const shot: Shot = {
@@ -312,4 +313,31 @@ scenario("a narrow header distinguishes saving from saved", async () => {
     gate.resolve()
     await page.close()
   }
+})
+
+test("the header count skips render indexing and export reads each review once", () => {
+  let reads = 0
+  let groups = 0
+  const shots = Array.from({ length: 100 }, (_, i) => ({
+    ...shot,
+    id: String(i),
+    get group() {
+      groups++
+      return String(i)
+    },
+  }))
+  const source = {
+    shots,
+    read: () => {
+      reads++
+      return { decision: "approved" as const, notes: [] }
+    },
+    snapshot: () => state,
+  }
+  expect(reviewCount(source, "demo")).toBe(100)
+  expect(groups).toBe(0)
+  reads = 0
+  expect(reviewed(source, "demo")).toHaveLength(100)
+  expect(reads).toBe(100)
+  expect(groups).toBeLessThanOrEqual(300)
 })
