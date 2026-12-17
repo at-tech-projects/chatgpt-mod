@@ -7,9 +7,7 @@ const reviewedShots = (j: Journal) =>
     return e !== undefined && content(e.review)
   })
 export const componentShots = (j: Journal, s: Shot) =>
-  reviewedShots(j).filter((row) =>
-    s.component ? row.file === s.file && row.component === s.component : row.group === s.group,
-  )
+  reviewedShots(j).filter((row) => row.file === s.file)
 export const reset = (j: Journal, rows: Shot[], label: string, whole = false) => {
   const ids = new Set(rows.map((s) => s.id))
   const relevant = Object.entries(j.snapshot().entries).filter(

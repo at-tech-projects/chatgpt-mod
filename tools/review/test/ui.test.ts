@@ -190,3 +190,26 @@ scenario("export waits for exclusions through conflict and retry", async () => {
     await page.close()
   }
 })
+
+scenario("component reset spans titles in the same file without isolation metadata", async () => {
+  const page = await browser.newPage()
+  try {
+    const other = { ...shot, id: "two", group: "second", title: "Second" }
+    const separate = { ...other, id: "three", file: "other.ts", group: "third", title: "Third" }
+    await page.route("**/save", (route) => route.fulfill({ json: state }))
+    await open(page, [shot, other, separate], {
+      ...state,
+      entries: { one: approved, two: approved, three: approved },
+    })
+    page.once("dialog", (dialog) => {
+      void dialog.accept()
+    })
+    const save = page.waitForRequest("**/save")
+    await page.getByText("Réinitialiser le composant").click()
+    expect((await save).postDataJSON()).toMatchObject({
+      action: { kind: "reset", ids: ["one", "two"] },
+    })
+  } finally {
+    await page.close()
+  }
+})
