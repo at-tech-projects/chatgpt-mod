@@ -266,13 +266,16 @@ test("a missing project hides its sessions until it returns", async () => {
   }
 })
 
-test("autosave validates one session without listing unrelated histories", async () => {
+test("autosave and history access only the requested session", async () => {
   const db = storage(":memory:")
   const origin = "http://127.0.0.1:4176"
   try {
     const handle = api(
       {
         ...db,
+        read: () => {
+          throw new Error("Unexpected session state read")
+        },
         list: () => {
           throw new Error("Unexpected session scan")
         },
@@ -295,7 +298,18 @@ test("autosave validates one session without listing unrelated histories", async
         }),
       )
     expect((await send("missing")).status).toBe(404)
-    expect((await send(db.list()[0]?.id ?? "")).status).toBe(200)
+    const session = db.list()[0]?.id ?? ""
+    expect((await send(session)).status).toBe(200)
+    const history = (id: string) =>
+      handle(
+        new Request(origin + "/history/" + shot.id + "?session=" + id, {
+          headers: { Host: new URL(origin).host },
+        }),
+      )
+    expect((await history("missing")).status).toBe(404)
+    const response = await history(session)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(db.history(session, shot.id))
   } finally {
     db.close()
   }

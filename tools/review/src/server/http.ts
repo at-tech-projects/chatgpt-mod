@@ -17,29 +17,26 @@ export const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 const getData = (url: URL, store: Store, shots: Shot[]) => {
   if (url.pathname.startsWith("/image/")) return getImage(url, store)
   const scopes = new Set(shots.map((shot) => shot.plugin))
-  const list = store.list().filter((s) => scopes.has(s.scope))
   const scope = url.searchParams.get("plugin")
   const session = url.searchParams.get("session")
+  const history = url.pathname.startsWith("/history/")
+  if (history && session !== null) return getHistory(url, store, session, scopes)
+  const list = store.list().filter((s) => scopes.has(s.scope))
   const selected =
     session === null
       ? list.find((s) => !s.archived && (scope === null || s.scope === scope))
       : list.find((s) => s.id === session)
-  const state = selected && store.read(selected.id)
-  if (
-    url.pathname === "/data" ||
-    url.pathname === "/feedback" ||
-    url.pathname.startsWith("/history/")
-  ) {
+  if (!selected) return missing()
+  if (history) return getHistory(url, store, selected.id, scopes)
+  if (url.pathname === "/data" || url.pathname === "/feedback") {
+    const state = store.read(selected.id)
     if (!state) return missing()
     if (url.pathname === "/data")
       return json({ shots, entries: state.entries, state, sessions: list })
-    if (url.pathname.startsWith("/history/"))
-      return json(store.history(state.session.id, url.pathname.slice(9)))
 
-    const plugin = url.searchParams.get("plugin")
     const data = {
       ...state,
-      shots: shots.filter((s) => s.plugin === plugin && s.plugin === state.session.scope),
+      shots: shots.filter((s) => s.plugin === scope && s.plugin === state.session.scope),
     }
     return json(
       data.shots.flatMap((shot) => {
@@ -63,6 +60,11 @@ const getData = (url: URL, store: Store, shots: Shot[]) => {
     )
   }
   return missing()
+}
+const getHistory = (url: URL, store: Store, id: string, scopes: Set<string>) => {
+  const scope = store.scope(id)
+  if (scope === undefined || !scopes.has(scope)) return missing()
+  return json(store.history(id, url.pathname.slice(9)))
 }
 const getImage = (url: URL, store: Store) => {
   if (url.pathname.startsWith("/image/")) {
