@@ -41,7 +41,12 @@ const config: KnipConfig = ({ production }) => ({
   treatConfigHintsAsErrors: true,
   treatTagHintsAsErrors: true,
   workspaces: {
-    ".": { entry: ["playwright.config.ts"], project: ["*.config.ts"] },
+    ".": {
+      entry: ["playwright.config.ts"],
+      project: ["*.config.ts"],
+      // Viseur is an optional local executable registered with bun link (ADR 0043).
+      ...(production === true ? {} : { ignoreBinaries: ["viseur"] }),
+    },
     "apps/docs": workspace(["src/main.ts", "src/client.ts"]),
     "apps/patcher": workspace([]),
     "apps/preview": workspace([]),
@@ -74,7 +79,6 @@ const config: KnipConfig = ({ production }) => ({
       entry: ["test/**/*.{test.ts,component.pw.ts,desktop.pw.ts}"],
     },
     "tools/devtools": workspace(["src/main.ts"]),
-    "tools/review": workspace(["src/main.ts", "src/ui/main.tsx"]),
     // page.tsx is bundled by build.ts for the headless browser.
     "tools/visual": workspace(["src/main.ts", "src/page.tsx", "src/serve/probe.tsx"]),
   },

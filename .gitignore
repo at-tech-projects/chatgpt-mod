@@ -1,14 +1,13 @@
 node_modules/
 dist/
 coverage/
-tools/visual/.output/
+tools/*/.output/
 *.tsbuildinfo
 .env
 .env.*
 !.env.example
 .DS_Store
 
-tools/playwright/.output/
 test-results/
 playwright-report/
-tools/review/.output/
+.viseur/
