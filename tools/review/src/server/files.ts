@@ -12,12 +12,18 @@ const exportsIn = (dir: string) =>
     }),
   )
     .filter((path) => /^exports[/\\]revue-[a-f0-9-]{36}\.zip$/u.test(path))
+    .toSorted()
     .map((path) => Bun.file(dir + "/" + path))
 const sum = (files: ReturnType<typeof exportsIn>) => files.reduce((n, f) => n + f.size, 0)
-const key = (files: ReturnType<typeof exportsIn>) =>
-  Bun.hash(
-    JSON.stringify(files.map((f) => f.name).toSorted((a, b) => String(a).localeCompare(String(b)))),
-  ).toString()
+const key = async (files: ReturnType<typeof exportsIn>) => {
+  const identities = await Promise.all(
+    files.map(async (file) => {
+      const { dev, ino, size, mtimeMs, ctimeMs } = await file.stat()
+      return [file.name, dev, ino, size, mtimeMs, ctimeMs]
+    }),
+  )
+  return Bun.hash(JSON.stringify(identities)).toString()
+}
 const input = Schema.decodeUnknownSync(
   Schema.Struct({
     kind: Schema.Literals(["purge", "exports", "images"]),
@@ -36,8 +42,8 @@ export const filesApi =
           "Cache-Control": "no-store",
         },
       })
-    const files = exportsIn(dir)
     if (path === "/usage") {
+      const files = exportsIn(dir)
       const database = ["", "-wal", "-shm"].map((s) => Bun.file(dir + "/reviews.sqlite" + s))
       return Response.json({
         ...store.status(shots),
@@ -45,7 +51,7 @@ export const filesApi =
         report: Bun.file(dir + "/tests.json").size,
         exports: sum(files),
         count: files.length,
-        files: key(files),
+        files: await key(files),
       })
     }
     const op = await request
@@ -54,7 +60,9 @@ export const filesApi =
       .catch(() => null)
     if (!op) return new Response(null, { status: 400 })
     if (op.kind === "exports") {
-      if (key(files) !== op.files) return new Response(null, { status: 409 })
+      const files = exportsIn(dir)
+      if ((await key(files)) !== op.files || store.status(shots).stamp !== op.stamp)
+        return new Response(null, { status: 409 })
       await Promise.all(files.map((f) => f.unlink()))
     } else if (!store.clean(shots, op.stamp, op.kind === "purge"))
       return new Response(null, { status: 409 })
