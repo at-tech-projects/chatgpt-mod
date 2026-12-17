@@ -14,6 +14,7 @@ export function Viewer(props: Selection) {
     j.update(s, value)
   }
   const add = (zone: Zone | null) => {
+    if (j.snapshot().locked) return
     const id = crypto.randomUUID()
     save({
       ...review,
@@ -38,7 +39,7 @@ export function Viewer(props: Selection) {
       </main>
       <Notes
         reset={<Reset j={j} shot={s} />}
-        archived={j.snapshot().session.archived}
+        archived={j.snapshot().locked}
         shot={s}
         review={review}
         selected={selected}

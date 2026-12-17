@@ -20,7 +20,8 @@ const preview = (base: State, pending: RequestData[], error = "") => {
     const s = req.action.save
     entries[s.id] = { ...s, time: new Date().toISOString() }
   }
-  return { ...base, entries, error, pending: pending.length }
+  const locked = base.session.archived || pending.some((r) => r.action.kind !== "edit")
+  return { ...base, entries, error, pending: pending.length, locked }
 }
 
 function writer(queue: RequestData[], emit: (error?: string, state?: State) => void) {
@@ -60,7 +61,7 @@ const journal = async ({ state: initial, sessions, shots: catalog }: typeof Data
   }
   const flush = writer(queue, emit)
   const act = (action: Action) => {
-    if (base.session.archived) return
+    if (view.locked) return
     queue.push({
       session: base.session.id,
       token: crypto.randomUUID(),

@@ -125,3 +125,35 @@ scenario("an unavailable view stays in the recovered queue", async () => {
     await page.close()
   }
 })
+
+const approved = {
+  hash: shot.hash,
+  revision: 1,
+  time: "",
+  review: { decision: "approved", notes: [] },
+}
+const initialReview = { ...state, undo: "Décision", entries: { one: approved } }
+
+scenario("a pending undo prevents edits based on the old decision", async () => {
+  const page = await browser.newPage()
+  const gate = Promise.withResolvers<void>()
+  try {
+    await page.route("**/save", async (route) => {
+      await gate.promise
+      await route.fulfill({ json: state })
+    })
+    await open(page, [shot], initialReview)
+    const edit = page.getByRole("button", { name: "Modifier" })
+    await page.getByRole("button", { name: "Annuler" }).click()
+    expect(await edit.isDisabled()).toBe(true)
+    gate.resolve()
+    await page.getByText("Sauvegardé").waitFor()
+    expect(await edit.isEnabled()).toBe(true)
+    expect(await page.getByRole("button", { name: "Validé" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    )
+  } finally {
+    gate.resolve()
+    await page.close()
+  }
+})

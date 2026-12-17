@@ -60,7 +60,7 @@ const SummaryRow = ({
       <span className={r.decision}>{labels[r.decision]}</span>
       <button
         title="Réinitialiser la vue"
-        disabled={j.snapshot().session.archived || !content(r)}
+        disabled={j.snapshot().locked || !content(r)}
         onClick={reset.bind(null, j, [s], s.title, false)}
       >
         Effacer
