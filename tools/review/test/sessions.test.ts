@@ -190,3 +190,40 @@ test("empty reviews lose exclusions on edit and when reading old entries", () =>
     db.close()
   }
 })
+
+test("refresh invalidates cleanup even when session metadata stays unchanged", () => {
+  const { db, shots } = open()
+  try {
+    const preview = db.status(shots)
+    const fresh = db.catalog([{ ...a, shot: { ...dark, hash: "fresh" } }])
+    expect(db.clean(shots, preview.stamp, false)).toBe(false)
+    expect(db.clean(shots, db.status(shots).stamp, true)).toBe(false)
+    expect(db.clean(fresh, db.status(fresh).stamp, false)).toBe(true)
+    expect(db.image("fresh")).toBeDefined()
+    expect(db.image(dark.hash)).toBeDefined()
+  } finally {
+    db.close()
+  }
+})
+
+test("only one server owns a database until close", async () => {
+  const path = import.meta.dir + "/" + crypto.randomUUID() + ".sqlite"
+  const db = storage(path)
+  try {
+    try {
+      db.catalog(rows)
+      expect(() => storage(path)).toThrow("Cannot lock")
+    } finally {
+      db.close()
+    }
+    const reopened = storage(path)
+    try {
+      expect(reopened.image(dark.hash)).toBeDefined()
+    } finally {
+      reopened.close()
+    }
+  } finally {
+    await Bun.file(path).unlink()
+    await Bun.file(path + ".lock").unlink()
+  }
+})

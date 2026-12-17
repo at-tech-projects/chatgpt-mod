@@ -1,10 +1,27 @@
 import { Database } from "bun:sqlite"
 
+import type { Shot } from "../model.ts"
 import { maintenance } from "./maintenance.ts"
 import type { Capture } from "./report.ts"
 import { sessions } from "./sessions.ts"
 
 export const storage = (file: string) => {
+  // Hold a separate SQLite write lock so the review database can still commit normally.
+  const lock = new Database(file === ":memory:" ? file : file + ".lock", { create: true })
+  try {
+    lock.run("BEGIN IMMEDIATE")
+  } catch (cause) {
+    lock.close()
+    throw new Error("Cannot lock review catalogue. Stop any other Atelier server first.", { cause })
+  }
+  try {
+    return openStore(file, lock)
+  } catch (error) {
+    lock.close()
+    throw error
+  }
+}
+const openStore = (file: string, lock: Database) => {
   const db = new Database(file, { create: true, strict: true })
   db.run(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS images(hash TEXT PRIMARY KEY, png BLOB NOT NULL);
@@ -12,18 +29,23 @@ export const storage = (file: string) => {
  CREATE TABLE IF NOT EXISTS history(id TEXT,revision INTEGER, time TEXT, hash TEXT, body TEXT, PRIMARY KEY(id,revision));`)
   const collection = sessions(db)
   const register = catalogFor(db)
+  let current: Shot[] = []
+  let generation = crypto.randomUUID()
   return {
     ...collection,
-    ...maintenance(db, collection),
+    ...maintenance(db, collection, () => ({ current, generation })),
     catalog: (rows: Capture[]) => {
       const shots = register(rows)
       collection.init(shots)
+      current = shots
+      generation = crypto.randomUUID()
       return shots
     },
     image: (hash: string) =>
       db.query<{ png: Uint8Array }, [string]>("SELECT png FROM images WHERE hash=?").get(hash)?.png,
     close: () => {
       db.close()
+      lock.close()
     },
   }
 }

@@ -70,6 +70,8 @@ Deux changements consécutifs du texte seul dans la même note forment une étap
 
 Le récapitulatif compte les rendus, donc deux thèmes et deux modes peuvent représenter quatre lignes pour le même état. Il regroupe les retours actifs et permet de rechercher les vues sans retour. Seules les décisions explicites sur les images courantes avancent la progression. Le compteur de navigation concerne le thème et le mode affichés. Un filtre réduit la portée de la sélection multiple. Le reset complet inclut aussi les retours masqués ou absents du catalogue.
 
+Un seul serveur Atelier peut ouvrir le catalogue d’une base, même sur des ports différents. Arrêter le serveur avant de le relancer. SQLite libère le verrou à la fermeture du processus. Laisser le fichier auxiliaire `reviews.sqlite.lock` en place. Après un changement de catalogue ou un redémarrage, renouveler l’aperçu du nettoyage.
+
 SQLite garde les revues et l’historique local sans expiration automatique. Le nettoyage des images réorganise la base et conserve les versions référencées. Les tailles ne s’additionnent pas toutes, les images sont comprises dans la base. Les fichiers de diagnostic, les sauvegardes téléchargées, les anciennes copies et les autres navigateurs restent hors périmètre. Avant une purge, fermer les autres onglets et télécharger une sauvegarde. Pour une récupération manuelle, arrêter le serveur, mettre à l’abri la base et les éventuels fichiers WAL et SHM ensemble, puis installer une copie de la sauvegarde dans un dossier de données sans ancien journal et redémarrer avec le rapport correspondant. Ne jamais associer la sauvegarde au WAL d’une autre base.
 
 ## Validation

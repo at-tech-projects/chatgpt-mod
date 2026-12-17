@@ -17,7 +17,11 @@ const unused = (db: Database, collection: Collection, shots: Shot[]) => {
     .all()
     .filter((r) => !used.has(r.hash))
 }
-export const maintenance = (db: Database, collection: Collection) => {
+export const maintenance = (
+  db: Database,
+  collection: Collection,
+  catalogue: () => { current: Shot[]; generation: string },
+) => {
   const status = (shots: Shot[]) => {
     const list = collection.list()
     const png =
@@ -27,11 +31,11 @@ export const maintenance = (db: Database, collection: Collection) => {
       sessions: list.length,
       png,
       unused: unused(db, collection, shots).length,
-      stamp: Bun.hash(JSON.stringify(list)).toString(),
+      stamp: Bun.hash(JSON.stringify([catalogue().generation, list])).toString(),
     }
   }
   const clear = db.transaction((shots: Shot[], stamp: string, purge: boolean) => {
-    if (status(shots).stamp !== stamp) return false
+    if (shots !== catalogue().current || status(shots).stamp !== stamp) return false
     if (purge) {
       db.run("DELETE FROM sessions")
       db.run("DELETE FROM history")
