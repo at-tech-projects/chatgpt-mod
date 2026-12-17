@@ -72,6 +72,24 @@ test("saving the untouched default preserves redo while clearing feedback remain
   expect(entries(move(cleared, -1))).toEqual(entries(saved))
 })
 
+test("restoring the same approval after re-inclusion preserves redo", () => {
+  const { db, id, run } = open()
+  try {
+    const save: Save = { ...value(""), review: { decision: "approved", notes: [] } }
+    run({ kind: "edit", save })
+    run({ kind: "exclude", ids: [dark.id] })
+    run({ kind: "include", ids: [dark.id] })
+    run({ kind: "edit", save: { ...save, review: { decision: "remove", notes: [] } } })
+    expect(run({ kind: "undo" })?.entries[dark.id]?.review.decision).toBe("approved")
+    const original = db.history(id, dark.id).at(-1)
+    if (!original) throw new Error("Missing approval")
+    run({ kind: "edit", save: { ...save, review: original.review, restore: true } })
+    expect(run({ kind: "redo" })?.entries[dark.id]?.review.decision).toBe("remove")
+  } finally {
+    db.close()
+  }
+})
+
 const checkReset = (run: ReturnType<typeof open>["run"]) => {
   run({ kind: "resetAll" })
   expect(run({ kind: "undo" })?.entries[dark.id]?.review.notes[0]?.body).toBe("first")

@@ -17,8 +17,10 @@ export const Timeline = Schema.Struct({
 })
 export type Timeline = typeof Timeline.Type
 export const blank = (base: Entries = {}): Timeline => ({ version: 1, base, steps: [], cursor: 0 })
-const normalize = (review: Review): Review =>
-  review.excluded !== undefined && !content(review) ? { decision: "pending", notes: [] } : review
+const normalize = (review: Review): Review => {
+  if (review.excluded === undefined || (review.excluded && content(review))) return review
+  return { decision: review.decision, notes: review.notes }
+}
 const normalizedEntry = (entry: Entry) => {
   const review = normalize(entry.review)
   return review === entry.review ? entry : { ...entry, review }
