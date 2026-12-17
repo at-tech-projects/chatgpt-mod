@@ -6,7 +6,7 @@ import { pack } from "../export/pack.ts"
 import { prompt, type Item } from "../export/prompt.ts"
 import { post } from "./local.ts"
 
-type Bundle = { url: string; path: string }
+type Bundle = { zip: Blob; path: string }
 const create = async (items: Item[]) => {
   const zip = await pack(items)
   const response = await post("/export", zip, "application/zip")
@@ -14,7 +14,7 @@ const create = async (items: Item[]) => {
   const { path } = Schema.decodeUnknownSync(Schema.Struct({ path: Schema.String }))(
     await response.json(),
   )
-  return { path, url: URL.createObjectURL(zip) }
+  return { path, zip }
 }
 export const Delivery = ({ items, close }: { items: Item[]; close: () => void }) => {
   const [bundle, ready] = useState<Bundle>()
@@ -24,12 +24,6 @@ export const Delivery = ({ items, close }: { items: Item[]; close: () => void })
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
-  useEffect(
-    () => () => {
-      if (bundle) URL.revokeObjectURL(bundle.url)
-    },
-    [bundle],
-  )
   const { busy, generate } = useExport(items, ready, fail)
   return (
     <dialog ref={dialog} onCancel={close}>
@@ -60,7 +54,20 @@ export const Delivery = ({ items, close }: { items: Item[]; close: () => void })
   )
 }
 
+function useDownload(zip: Blob) {
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    const download = URL.createObjectURL(zip)
+    setUrl(download)
+    return () => {
+      URL.revokeObjectURL(download)
+    }
+  }, [zip])
+  return url
+}
+
 function Result({ bundle, fail }: { bundle: Bundle; fail: (msg: string) => void }) {
+  const url = useDownload(bundle.zip)
   const [copied, mark] = useState(false)
   const message =
     "Ouvre l’archive locale " +
@@ -93,7 +100,7 @@ function Result({ bundle, fail }: { bundle: Bundle; fail: (msg: string) => void 
       </label>
       <p>Pour un agent distant, joins le ZIP et demande-lui de lire PROMPT.md.</p>
       <div className="row">
-        <a href={bundle.url} download="revue.zip">
+        <a href={url} download="revue.zip">
           <Download />
           Télécharger le ZIP
         </a>
