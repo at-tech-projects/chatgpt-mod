@@ -15,7 +15,7 @@ Un projet regroupe les captures d’une même collection (le plugin dans cet ada
 
 ## Contrôle des retours
 
-Le récapitulatif couvre toute la session indépendamment des filtres de navigation. Présenter les compteurs par décision, le nombre de commentaires, la progression et les variantes. Rechercher un texte, filtrer, ouvrir une vue, réinitialiser une ou plusieurs vues et inclure ou exclure des retours de l’export. L’exclusion conserve les notes. Une annotation sans décision reste à revoir. Les décisions et leurs commentaires sont conservés ensemble.
+Le récapitulatif couvre toute la session indépendamment des filtres de navigation. Présenter les compteurs par décision, le nombre de commentaires, la progression et les variantes. Rechercher un texte, filtrer, ouvrir une vue, réinitialiser une ou plusieurs vues et inclure ou exclure des retours de l’export. L’exclusion conserve les notes. Retirer le dernier retour d’une vue efface son exclusion. Cette règle vaut aussi à la lecture des anciennes révisions. Une annotation sans décision reste à revoir. Les décisions et leurs commentaires sont conservés ensemble.
 
 Chaque opération éditoriale réussie crée une étape. Les saisies successives dans le même commentaire sont regroupées. Annuler et rétablir déplacent le curseur du journal de la session, y compris après un redémarrage. Modifier après une annulation coupe la branche de rétablissement. Une opération sans changement ne crée pas d’étape. Les raccourcis Cmd ou Ctrl + Z et Cmd ou Ctrl + Maj + Z laissent les champs de saisie gérer leur propre historique. Le changement de session, le renommage, l’archivage, les exports et les opérations de stockage sont hors pile.
 

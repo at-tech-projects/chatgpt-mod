@@ -173,3 +173,20 @@ test("cleaning keeps historical images, verifies the preview and recreates clean
     db.close()
   }
 })
+
+test("empty reviews lose exclusions on edit and when reading old entries", () => {
+  const { db, run } = open()
+  const review = { decision: "pending", notes: [], excluded: true } as const
+  try {
+    run({ kind: "edit", save: value("last") })
+    run({ kind: "exclude", ids: [dark.id] })
+    const cleared = run({ kind: "edit", save: { ...value(""), review } })
+    expect(cleared?.entries[dark.id]?.review.excluded).toBeUndefined()
+    expect(run({ kind: "resetAll" })?.entries[dark.id]?.review.excluded).toBeUndefined()
+    expect(run({ kind: "undo" })?.entries[dark.id]?.review.excluded).toBe(true)
+    const legacy = blank({ [dark.id]: { ...value(""), time: "old", review } })
+    expect(entries(legacy)[dark.id]?.review.excluded).toBeUndefined()
+  } finally {
+    db.close()
+  }
+})

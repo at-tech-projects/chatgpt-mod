@@ -17,13 +17,23 @@ export const Timeline = Schema.Struct({
 })
 export type Timeline = typeof Timeline.Type
 export const blank = (base: Entries = {}): Timeline => ({ version: 1, base, steps: [], cursor: 0 })
+const normalize = (review: Review): Review =>
+  review.excluded !== undefined && !content(review) ? { decision: "pending", notes: [] } : review
+const normalizedEntry = (entry: Entry) => {
+  const review = normalize(entry.review)
+  return review === entry.review ? entry : { ...entry, review }
+}
 export const entries = (doc: Timeline) => {
   const result = { ...doc.base }
   for (const step of doc.steps.slice(0, doc.cursor)) Object.assign(result, step.changes)
+  for (const [id, entry] of Object.entries(result)) result[id] = normalizedEntry(entry)
   return result
 }
 export const history = (doc: Timeline, id: string) =>
-  [doc.base, ...doc.steps.map((s) => s.changes)].flatMap((rows) => rows[id] ?? []).toReversed()
+  [doc.base, ...doc.steps.map((s) => s.changes)]
+    .flatMap((rows) => rows[id] ?? [])
+    .map(normalizedEntry)
+    .toReversed()
 export const content = (review: Review) => review.decision !== "pending" || review.notes.length > 0
 
 const push = (
@@ -49,10 +59,10 @@ const typingKey = (a: Entry | undefined, b: Entry) => {
   return JSON.stringify({ ...b.review, notes }) === JSON.stringify(a.review) ? after.id : undefined
 }
 export const edit = (doc: Timeline, s: Save, revision: number, time: string) => {
+  const review = normalize(s.review)
   const prior = entries(doc)[s.id]
-  if (prior?.hash === s.hash && JSON.stringify(prior.review) === JSON.stringify(s.review))
-    return doc
-  const row = { hash: s.hash, revision, time, review: s.review }
+  if (prior?.hash === s.hash && JSON.stringify(prior.review) === JSON.stringify(review)) return doc
+  const row = { hash: s.hash, revision, time, review }
   const last = doc.steps.at(-1)
   const previous = last?.changes[s.id]
   const typing = typingKey(prior, row)
