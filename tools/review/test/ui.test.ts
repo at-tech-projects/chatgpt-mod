@@ -1,0 +1,127 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+
+import { chromium, type Browser, type Page } from "@playwright/test"
+
+import type { Shot } from "../src/model.ts"
+
+const shot: Shot = {
+  id: "one",
+  group: "first",
+  plugin: "demo",
+  folder: "Views",
+  title: "First",
+  theme: "dark",
+  file: "view.ts",
+  source: "",
+  target: "",
+  isolated: false,
+  component: "",
+  scene: "",
+  appearance: "",
+  paired: false,
+  bounds: null,
+  aria: "",
+  hash: "png",
+  width: 1,
+  height: 1,
+  created: "",
+  previous: null,
+}
+const session = {
+  id: "demo",
+  scope: "demo",
+  name: "Test",
+  archived: false,
+  revision: 0,
+  updated: "",
+}
+const state = { session, entries: {}, undo: "", redo: "" }
+let browser: Browser
+let script: string
+const available = await Bun.file(chromium.executablePath()).exists()
+beforeAll(async () => {
+  if (!available) return
+  const build = await Bun.build({
+    entrypoints: [import.meta.dir + "/../src/ui/main.tsx"],
+    target: "browser",
+  })
+  const [bundle] = build.outputs
+  if (!bundle) throw new Error("Missing UI bundle")
+  script = await bundle.text()
+  browser = await chromium.launch({ channel: "chromium" })
+})
+afterAll(async () => {
+  if (available) await browser.close()
+})
+
+async function open(page: Page, shots = [shot], initial = state) {
+  page.setDefaultTimeout(3000)
+  await page.route("**/*", (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === "/save" || path === "/export") return route.fallback()
+    if (path === "/data")
+      return route.fulfill({
+        json: { shots, entries: initial.entries, state: initial, sessions: [session] },
+      })
+    if (path === "/ui.js") return route.fulfill({ body: script, contentType: "text/javascript" })
+    if (path === "/")
+      return route.fulfill({
+        body: '<div id="root"></div><script type="module" src="/ui.js"></script>',
+        contentType: "text/html",
+      })
+    return route.abort()
+  })
+  await page.goto("https://atelier.test/")
+  await page.getByText("Atelier", { exact: true }).waitFor()
+}
+const drafts = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("atelier:outbox:"))
+      .map((k) => JSON.parse(localStorage.getItem(k) ?? "null") as unknown),
+  )
+const scenario = test.skipIf(!available)
+scenario("an acknowledgement cannot clear another tab's draft, even across reload", async () => {
+  const context = await browser.newContext()
+  try {
+    const a = await context.newPage()
+    const b = await context.newPage()
+    const gate = Promise.withResolvers<void>()
+    await a.route("**/save", async (route) => {
+      await gate.promise
+      await route.fulfill({ json: state })
+    })
+    await b.route("**/save", (route) => route.fulfill({ status: 409 }))
+    await open(a)
+    await a.getByRole("button", { name: "Validé" }).click()
+    await open(b)
+    await b.getByRole("button", { name: "Modifier" }).click()
+    await b.getByText(/Réessayer/u).waitFor()
+    expect(await drafts(b)).toHaveLength(2)
+    gate.resolve()
+    await a.getByText("Sauvegardé").waitFor()
+    const remaining = await drafts(b)
+    expect(remaining).toHaveLength(1)
+    expect(JSON.stringify(remaining[0])).toContain("change")
+    await b.reload()
+    await b.getByText(/Réessayer/u).waitFor()
+    expect(await drafts(b)).toEqual(remaining)
+  } finally {
+    await context.close()
+  }
+})
+scenario("an unavailable view stays in the recovered queue", async () => {
+  const page = await browser.newPage()
+  try {
+    await page.route("**/save", (route) => route.fulfill({ status: 400 }))
+    await open(page)
+    await page.getByRole("button", { name: "Validé" }).click()
+    await page.getByText(/Réessayer/u).waitFor()
+    const original = await drafts(page)
+    await open(page, [{ ...shot, id: "other" }])
+    await page.getByText(/Réessayer/u).waitFor()
+    expect(await drafts(page)).toEqual(original)
+  } finally {
+    await page.close()
+  }
+})

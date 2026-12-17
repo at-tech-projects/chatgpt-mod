@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 
 import { Session, State, type Action, type RequestData } from "../core/contracts.ts"
 import { current, PageData, type Shot, type Review } from "../model.ts"
-import { draftKey, post, recover, remember, selected } from "./local.ts"
+import { post, recover, remember, selected } from "./local.ts"
 
 const Data = Schema.Struct({ ...PageData.fields, state: State, sessions: Schema.Array(Session) })
 const send = async (req: RequestData) => {
@@ -46,12 +46,11 @@ function writer(queue: RequestData[], emit: (error?: string, state?: State) => v
   }
 }
 
-const journal = ({ state: initial, sessions, shots: catalog }: typeof Data.Type) => {
+const journal = async ({ state: initial, sessions, shots: catalog }: typeof Data.Type) => {
   const scope = initial.session.scope
   const shots = catalog.filter((s) => s.plugin === scope)
-  const key = draftKey(initial.session.id)
+  const { key, queue } = await recover(initial.session)
   let base = initial
-  const queue = recover(base.session, shots)
   let view = preview(base, queue)
   const listeners = new Set<() => void>()
   const emit = (error = "", state?: State) => {
@@ -95,7 +94,7 @@ const journal = ({ state: initial, sessions, shots: catalog }: typeof Data.Type)
     subscribe: subscribe(listeners),
   }
 }
-export type Journal = ReturnType<typeof journal>
+export type Journal = Awaited<ReturnType<typeof journal>>
 export const useJournal = (j: Journal) => useSyncExternalStore(j.subscribe, j.snapshot)
 
 export const load = async () => {
