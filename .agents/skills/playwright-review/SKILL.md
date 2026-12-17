@@ -27,7 +27,9 @@ Indiquer quelle partie de la vue examiner. Le cadre bleu **Cible** localise le r
 
 Utiliser **Récapitulatif** pour consulter les décisions et les exclusions. Les flèches annulent et rétablissent les modifications après sauvegarde. Les resets d’une variante, d’un composant et de la revue sont annulables. Consulter [la spécification](../../../docs/specs/review-sessions.md) pour la sauvegarde, l’archivage et la purge.
 
-Pour un autre agent, choisir **Exporter** puis **Créer le ZIP**. La personne peut copier l’instruction si l’agent voit le même disque, ou transmettre le ZIP avec la consigne de lire `PROMPT.md`. Le lot inclut toutes les vues annotées ou décidées de la session sauf exclusions, y compris les thèmes et vues masqués par le filtre. Ne rien envoyer à un tiers sans demande explicite.
+Avant l’export, vérifier les captures qui ont changé avec **Comparer**. Leurs anciens retours restent dans **Historique** et sont absents du ZIP. Pour les inclure, restaurer la révision souhaitée depuis **Historique**, vérifier les repères sur la nouvelle image et attendre « Sauvegardé ».
+
+Pour un autre agent, choisir **Exporter** puis **Créer le ZIP**. La personne peut copier l’instruction si l’agent voit le même disque, ou transmettre le ZIP avec la consigne de lire `PROMPT.md`. Le lot inclut les vues du plugin qui portent une note ou une décision sur la capture actuelle dans cette session. Les exclusions explicites s’appliquent même si le filtre masque la vue. Le filtre seul ne retire rien du lot. Ne rien envoyer à un tiers sans demande explicite.
 
 ## 4. Collecter et vérifier
 
