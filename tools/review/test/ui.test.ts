@@ -256,6 +256,16 @@ scenario("switching from dark isolated to light falls back to context", async ()
     await open(page, [
       { ...shot, isolated: true },
       { ...shot, id: "light", theme: "light" },
+      { ...shot, id: "second", group: "second", title: "Second", theme: "light", paired: true },
+      {
+        ...shot,
+        id: "second-solo",
+        group: "second",
+        title: "Second",
+        theme: "light",
+        paired: true,
+        isolated: true,
+      },
     ])
     await page.getByTitle("Clair", { exact: true }).click()
     expect(await page.getByTitle("Clair", { exact: true }).getAttribute("aria-pressed")).toBe(
