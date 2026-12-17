@@ -10,6 +10,8 @@ let browser: Browser
 let script: string
 let styles: string
 const available = await Bun.file(chromium.executablePath()).exists()
+if (!available && Bun.env["ATELIER_REQUIRE_CHROMIUM"] === "1")
+  throw new Error("Atelier UI tests require Playwright Chromium")
 beforeAll(async () => {
   if (!available) return
   const build = await Bun.build({
@@ -178,8 +180,9 @@ scenario("deleting a session removes its legacy and per-tab drafts only", async 
     page.once("dialog", (dialog) => {
       void dialog.accept()
     })
+    const loaded = page.waitForEvent("load")
     await page.getByRole("button", { name: "Supprimer" }).last().click()
-    await page.waitForURL(/session=demo/u)
+    await loaded
     expect(await drafts(page)).toEqual(["older:a"])
   } finally {
     await page.close()

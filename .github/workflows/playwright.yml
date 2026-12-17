@@ -42,6 +42,11 @@ jobs:
             executable=$(bunx @puppeteer/browsers@3.3.3 install "$reference" --path tools/visual/.output/browser --format '{{path}}')
             echo "CHATGPT_MOD_BROWSER=$executable" >> "$GITHUB_ENV"
           fi
+      - name: Test Atelier in Chromium
+        if: runner.os == 'Linux'
+        env:
+          ATELIER_REQUIRE_CHROMIUM: "1"
+        run: bun test tools/review/test/ui.test.ts
       # References are stored per platform (__screenshots__/components/<linux|darwin>/). An
       # existing reference must match. A missing one is written instead of failing, so that a new
       # platform or a new scene does not block the pull request. The next step reports every
