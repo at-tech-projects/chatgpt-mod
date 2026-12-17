@@ -192,7 +192,7 @@ Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/
 
 `reviewBounds(target, others = [])` renvoie une promesse du rectangle englobant les localisateurs Playwright dans la page complète, en pixels CSS à échelle 1. Choisir le groupe accessible du composant ou réunir ses différentes régions. Une cible absente ou sans surface fait échouer la mesure.
 
-Utiliser [Atelier](review.md) avec `bun run review` et le [skill local](../../.agents/skills/playwright-review/SKILL.md). Un test participe à la revue en joignant une capture PNG en mémoire. Le test ordinaire se termine sans attendre de commentaire.
+Utiliser [Atelier](review.md) avec `bun run review` et le skill local `.agents/skills/playwright-review/SKILL.md`. Un test participe à la revue en joignant une capture PNG en mémoire. Le test ordinaire se termine sans attendre de commentaire.
 
 ### Monter le composant seul
 

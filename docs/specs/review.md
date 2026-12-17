@@ -30,7 +30,7 @@ Consulter la [spécification des sessions et du stockage](review-sessions.md) po
 - `manifest.json` associe les dossiers numérotés aux tests, thèmes, dimensions, empreintes et décisions. Les coordonnées sont des fractions de l’image originale depuis le coin supérieur gauche.
 - Le ZIP joint aussi le rendu associé (`isole.png` ou `contexte.png`) et ses métadonnées quand il existe. Chaque dossier contient `cible.png` si les limites du repère sont connues, puis `original.png`, `annote.png`, un détail par repère et, si disponibles et pertinents, `avant.png` et `autre-theme.png`. Les notes globales ne produisent pas de recadrage.
 
-Le serveur écoute sur la boucle locale. Il n’envoie rien à un agent. Un agent local peut lire les retours courants via `GET /feedback?plugin=orchestrator&session=<id>`. Remplacer le nom par la valeur de `plugin` dans `GET /data`. Les archives sont limitées à 128 Mio par requête. Le rapport, les exports et la base `reviews.sqlite` se trouvent dans `tools/review/.output/`, ignoré par Git. Conserver ce dossier pour reprendre la revue.
+Le serveur écoute sur la boucle locale. Il n’envoie rien à un agent. Un agent local peut lire les retours courants via `GET /feedback?plugin=<id-plugin>&session=<id>`. Remplacer `<id-plugin>` par la valeur de `plugin` dans `GET /data`. Les archives sont limitées à 128 Mio par requête. Le rapport, les exports et la base `reviews.sqlite` se trouvent dans `tools/review/.output/`, ignoré par Git. Conserver ce dossier pour reprendre la revue.
 
 ## Comparer après correction
 
@@ -56,4 +56,4 @@ await info.attach(info.title, {
 })
 ```
 
-La commande ne modifie ni les références visuelles, ni la configuration de Codex. Voir [le skill de revue](../../.agents/skills/playwright-review/SKILL.md).
+La commande ne modifie ni les références visuelles, ni la configuration de Codex. Voir le skill de revue `.agents/skills/playwright-review/SKILL.md`.
