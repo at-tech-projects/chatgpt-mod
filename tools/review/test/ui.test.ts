@@ -4,46 +4,8 @@ import { chromium, type Browser, type Page } from "@playwright/test"
 import { unzipSync, strFromU8 } from "fflate"
 
 import { reviewCount, reviewed } from "../src/export/selection.ts"
-import type { Shot } from "../src/model.ts"
+import { shot, session, png, state } from "./ui-fixtures.ts"
 
-const shot: Shot = {
-  id: "one",
-  group: "first",
-  plugin: "demo",
-  folder: "Views",
-  title: "First",
-  theme: "dark",
-  file: "view.ts",
-  source: "",
-  target: "",
-  isolated: false,
-  component: "",
-  scene: "",
-  appearance: "",
-  paired: false,
-  bounds: null,
-  aria: "",
-  hash: "png",
-  width: 1,
-  height: 1,
-  created: "",
-  previous: null,
-}
-const session = {
-  id: "demo",
-  scope: "demo",
-  name: "Test",
-  archived: false,
-  revision: 0,
-  updated: "",
-}
-// Playwright route.fulfill requires a Node Buffer for a binary response.
-// oxlint-disable-next-line no-restricted-globals
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
-  "base64",
-)
-const state = { session, entries: {}, undo: "", redo: "" }
 let browser: Browser
 let script: string
 let styles: string
@@ -64,7 +26,7 @@ afterAll(async () => {
   if (available) await browser.close()
 }, 30000)
 
-async function open(page: Page, shots = [shot], initial = state) {
+async function open(page: Page, shots = [shot], initial = state, sessions = [session]) {
   page.setDefaultTimeout(10000)
   await page.route("**/*", (route) => {
     const path = new URL(route.request().url()).pathname
@@ -72,7 +34,7 @@ async function open(page: Page, shots = [shot], initial = state) {
     if (path.startsWith("/image/")) return route.fulfill({ body: png, contentType: "image/png" })
     if (path === "/data")
       return route.fulfill({
-        json: { shots, entries: initial.entries, state: initial, sessions: [session] },
+        json: { shots, entries: initial.entries, state: initial, sessions },
       })
     if (path === "/ui.js") return route.fulfill({ body: script, contentType: "text/javascript" })
     if (path === "/")
@@ -199,6 +161,27 @@ scenario("clearing the last decision drops its exclusion before acknowledgement"
     expect(edit).not.toHaveProperty("action.save.review.excluded", true)
   } finally {
     gate.resolve()
+    await page.close()
+  }
+})
+
+scenario("deleting a session removes its legacy and per-tab drafts only", async () => {
+  const page = await browser.newPage()
+  try {
+    await open(page, [shot], state, [session, { ...session, id: "old", name: "Old" }])
+    await page.route("**/sessions", (route) => route.fulfill({ json: session }))
+    await page.evaluate(() => {
+      for (const suffix of ["old", "old:a", "old:b", "older:a"])
+        localStorage.setItem("atelier:outbox:" + suffix, JSON.stringify(suffix))
+    })
+    await page.getByTitle("Mes revues").click()
+    page.once("dialog", (dialog) => {
+      void dialog.accept()
+    })
+    await page.getByRole("button", { name: "Supprimer" }).last().click()
+    await page.waitForURL(/session=demo/u)
+    expect(await drafts(page)).toEqual(["older:a"])
+  } finally {
     await page.close()
   }
 })

@@ -12,7 +12,7 @@ export const post = (path: string, body: BodyInit, type = "application/json") =>
 
 const activeKey = "atelier:session"
 export const positionKey = (session: string) => "atelier:view:" + session
-export const draftKey = (session: string) => "atelier:outbox:" + session
+const draftKey = (session: string) => "atelier:outbox:" + session
 export const listKeys = () => Object.keys(localStorage).filter((key) => key.startsWith("atelier:"))
 export const remember = (session: string) => {
   localStorage.setItem(activeKey, session)
@@ -40,10 +40,20 @@ function claim(key: string) {
   return result.promise
 }
 
+const draftKeys = (prefix: string) =>
+  listKeys().filter((k) => k === prefix || k.startsWith(prefix + ":"))
+
+export function forget(session: string) {
+  const prefix = draftKey(session)
+  for (const key of draftKeys(prefix)) localStorage.removeItem(key)
+  sessionStorage.removeItem(prefix)
+  localStorage.removeItem(positionKey(session))
+}
+
 export const recover = async (session: Session) => {
   const prefix = draftKey(session.id)
   const previous = sessionStorage.getItem(prefix)
-  const keys = listKeys().filter((k) => k === prefix || k.startsWith(prefix + ":"))
+  const keys = draftKeys(prefix)
   if (previous !== null && keys.includes(previous)) keys.unshift(previous)
   for (const key of new Set([...keys, prefix + ":" + crypto.randomUUID()])) {
     // Only claim one queue. Other live tabs retain their own drafts.

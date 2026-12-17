@@ -3,7 +3,7 @@ import { useState } from "react"
 
 import { Session, type Manage } from "../core/contracts.ts"
 import type { Journal } from "./journal.ts"
-import { post, switchSession, draftKey, positionKey } from "./local.ts"
+import { post, switchSession, forget } from "./local.ts"
 
 type Kind = Manage["kind"]
 const names = {
@@ -24,10 +24,7 @@ const command = async (s: Session, kind: Kind, name: string) => {
       "Impossible de modifier la session. Recharge la page et vérifie qu’il reste une revue active.",
     )
   const result = Schema.decodeUnknownSync(Session)(await response.json())
-  if (kind === "delete") {
-    localStorage.removeItem(draftKey(s.id))
-    localStorage.removeItem(positionKey(s.id))
-  }
+  if (kind === "delete") forget(s.id)
   switchSession(result.id)
 }
 type Edit = (s: Session, kind: Kind) => void
