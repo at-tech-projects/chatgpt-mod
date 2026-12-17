@@ -215,6 +215,33 @@ test("serves a scene page with the page API and its exported actions", () =>
     }),
   ))
 
+test("instruments official and example scenes only on request", () =>
+  run(
+    Effect.gen(function* () {
+      const panel = "export const Panel = () => null"
+      const repo = yield* repositoryWith({
+        "plugins/alpha/test/visual/board.visual.ts":
+          'export { Panel } from "../../src/views/panel.tsx"',
+        "plugins/alpha/src/views/panel.tsx": panel,
+        "plugins/examples/demo/test/panel.visual.ts": 'export { Panel } from "../src/panel.tsx"',
+        "plugins/examples/demo/src/panel.tsx": panel,
+      })
+      for (const [id, source] of [
+        ["alpha/board", "plugins/alpha/src/views/panel.tsx"],
+        ["demo/panel", "plugins/examples/demo/src/panel.tsx"],
+      ] as const) {
+        const url = new URL("http://127.0.0.1/scenes/" + id)
+        const plain = yield* respondScene(visualRoot, repo, url)
+        expect(yield* Effect.promise(() => plain.text())).not.toContain("__isolateComponent")
+        url.searchParams.set("component", "panel:Panel")
+        const response = yield* respondScene(visualRoot, repo, url)
+        const html = yield* Effect.promise(() => response.text())
+        expect(html).toContain("__isolateComponent")
+        expect(html).toContain(JSON.stringify(source))
+      }
+    }),
+  ))
+
 test("serves a gallery tab in the kit container with the page API", () =>
   run(
     Effect.gen(function* () {

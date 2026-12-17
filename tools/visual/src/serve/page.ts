@@ -42,7 +42,7 @@ export const scenePage = (fixture: ThemeFixture, scene: Scene, target?: string |
       {
         [wrapper]: entryModule(scene.entry),
       },
-      typeof target === "string" && scene.plugin !== null ? [instrument(scene.plugin, target)] : [],
+      typeof target === "string" && scene.plugin !== null ? [instrument(scene.entry, target)] : [],
     )
     return pageHtml(fixture, script, {
       root: scene.plugin === null,

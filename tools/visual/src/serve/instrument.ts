@@ -1,12 +1,15 @@
 import type { BunPlugin } from "bun"
 
 // Instrument one declaration exclusively in the in-memory component test bundle.
-export const instrument = (plugin: string, target: string): BunPlugin => ({
+export const instrument = (entry: string, target: string): BunPlugin => ({
   name: "component-review",
   setup(build) {
+    const normalized = entry.replaceAll("\\", "/")
+    const root = normalized.slice(0, normalized.lastIndexOf("/test/")) + "/src/"
     build.onLoad({ filter: /\.tsx$/u }, async ({ path }) => {
-      const relative = path.replaceAll("\\", "/").split("/plugins/" + plugin + "/src/")[1]
-      if (relative === undefined) return
+      const file = path.replaceAll("\\", "/")
+      if (!file.startsWith(root)) return
+      const relative = file.slice(root.length)
       const module = relative.replace(/^views\//u, "").replace(/\.tsx$/u, "")
       const [folder, name] = target.split(":")
       if (module !== folder || name === undefined || !/^[A-Z]\w*$/u.test(name)) return
@@ -16,7 +19,7 @@ export const instrument = (plugin: string, target: string): BunPlugin => ({
         "mu",
       )
       if (!declaration.test(text)) return
-      const source = "plugins/" + plugin + "/src/" + relative
+      const source = root.slice(root.lastIndexOf("/plugins/") + 1) + relative
       const header =
         "import {probe as __probe} from " + JSON.stringify(import.meta.dir + "/probe.tsx") + "\n"
       const contents =
