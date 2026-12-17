@@ -80,6 +80,9 @@ export const edit = (doc: Timeline, s: Save, revision: number, time: string) => 
     last?.typing === typing &&
     previous !== undefined &&
     Date.parse(time) - Date.parse(previous.time) <= 1200
+  if (merge && unchanged(entries(move(doc, -1))[s.id], s.hash, review)) {
+    return { ...doc, steps: doc.steps.slice(0, -1), cursor: doc.cursor - 1 }
+  }
   return push(doc, typing === undefined ? "Modification" : "Saisie", { [s.id]: row }, merge, typing)
 }
 export const batch = (

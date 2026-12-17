@@ -59,6 +59,14 @@ test("group typing but keep creation and changes after undo independent", () => 
   expect(entries(branch)[dark.id]?.review.notes[0]?.body).toBe("C")
 })
 
+test("typing back to the original text leaves no extra undo step", () => {
+  const created = edit(blank(), value("A"), 1, "2026-01-01T10:00:00Z")
+  const typed = edit(created, value("AB"), 2, "2026-01-01T10:00:01Z")
+  const reverted = edit(typed, value("A"), 3, "2026-01-01T10:00:01.100Z")
+  expect(reverted).toEqual(created)
+  expect(entries(move(reverted, -1))).toEqual({})
+})
+
 test("saving the untouched default preserves redo while clearing feedback remains undoable", () => {
   const saved = edit(blank(), value("first"), 1, "first")
   const undone = move(saved, -1)
