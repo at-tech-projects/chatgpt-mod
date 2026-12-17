@@ -15,9 +15,24 @@ function available(shots: Shot[], next: Filters) {
     : !next.isolated
   return { ...next, theme, isolated }
 }
+function useFragment(j: Journal, update: (value: Filters) => void, select: (id: string) => void) {
+  useEffect(() => {
+    const follow = () => {
+      const target = location.hash.slice(1)
+      if (!j.shots.some((s) => s.id === target)) return
+      update(filters(j.shots))
+      select(target)
+    }
+    window.addEventListener("hashchange", follow)
+    return () => {
+      window.removeEventListener("hashchange", follow)
+    }
+  }, [j, update, select])
+}
 export function useSelection(j: Journal) {
   const [f, update] = useState(() => filters(j.shots))
   const [id, select] = useState(last())
+  useFragment(j, update, select)
   const list = subset(j.shots, f, j)
   const fallback = j.shots.find((s) => s.id === id) ?? j.shots[0]
   if (!fallback) throw new Error("Aucune vue")
