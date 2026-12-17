@@ -169,7 +169,7 @@ export function Header({ j, visit, count, open }: Props) {
         <ListChecks />
         Récapitulatif
       </button>
-      <button className="primary" disabled={!count} onClick={open}>
+      <button className="primary" disabled={!count || pending > 0} onClick={open}>
         Exporter{count ? " · " + String(count) : ""}
         <ArrowRight />
       </button>

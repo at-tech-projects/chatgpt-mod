@@ -157,3 +157,36 @@ scenario("a pending undo prevents edits based on the old decision", async () => 
     await page.close()
   }
 })
+
+scenario("export waits for exclusions through conflict and retry", async () => {
+  const page = await browser.newPage()
+  const gate = Promise.withResolvers<void>()
+  try {
+    const excluded = { ...approved, review: { ...approved.review, excluded: true } }
+    let retry = false
+    await page.route("**/save", async (route) => {
+      await gate.promise
+      if (retry) return route.fulfill({ json: { ...state, entries: { one: excluded } } })
+      retry = true
+      return route.fulfill({ status: 409 })
+    })
+    await open(page, [shot], initialReview)
+    const button = page.getByRole("button", { name: /Exporter/u })
+    expect(await button.isEnabled()).toBe(true)
+    await page.getByText("Récapitulatif").click()
+    await page.getByLabel("Sélectionner First").check()
+    await page.getByText("Exclure de l’export").click()
+    await page.getByTitle("Fermer").click()
+    expect(await button.isDisabled()).toBe(true)
+    gate.resolve()
+    await page.getByText(/Réessayer/u).waitFor()
+    expect(await button.isDisabled()).toBe(true)
+    await page.getByText(/Réessayer/u).click()
+    await page.getByText("Sauvegardé").waitFor()
+    expect(await button.isDisabled()).toBe(true)
+    expect(await button.textContent()).toBe("Exporter")
+  } finally {
+    gate.resolve()
+    await page.close()
+  }
+})
