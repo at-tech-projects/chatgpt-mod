@@ -11,12 +11,19 @@ for (const theme of themes) {
     const reopen = page.getByText("Relire le ticket initial", { exact: true })
     await reopen.click()
     await capture(
-      page
-        .getByRole("group")
-        .filter({ has: reopen })
-        .getByText("Synchroniser les modifications hors ligne.", { exact: true }),
+      page.getByRole("group").filter({
+        has: page
+          .getByText("Synchroniser les modifications hors ligne.", { exact: true })
+          .filter({ visible: true }),
+      }),
       info,
-      { reopen },
+      {
+        reopen,
+        also: [
+          page.getByText("Ticket de départ · Synchroniser un document"),
+          page.getByRole("button", { name: "Détacher", exact: true }),
+        ],
+      },
     )
   })
 }

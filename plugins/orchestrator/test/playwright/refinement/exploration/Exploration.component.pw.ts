@@ -6,12 +6,14 @@ for (const theme of themes) {
   test("Exploration · Exploration · " + theme, async ({ page }, info) => {
     await mount(page, "tracking-proposal", theme)
     await page.getByRole("button", { name: "Affiner un besoin", exact: true }).click()
-    const open = page.getByText("Explorer le projet avec un agent", { exact: true })
-    await open.click()
+    const reopen = page.getByText("Explorer le projet avec un agent", { exact: true })
+    await reopen.click()
     await capture(
-      page.getByRole("textbox", { name: "Question sur le projet", exact: true }),
+      page.getByRole("group").filter({
+        has: page.getByRole("textbox", { name: "Question sur le projet", exact: true }),
+      }),
       info,
-      { reopen: open },
+      { reopen },
     )
   })
 }
