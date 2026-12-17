@@ -1,6 +1,6 @@
 # Revue graphique d’Orchestrator
 
-Pour ouvrir toutes les vues et annoter les captures, lancer `bun run review`. Voir [Atelier](../../specs/review.md) et le [skill de revue graphique](../../../.agents/skills/playwright-review/SKILL.md).
+Pour ouvrir toutes les vues et annoter les captures, lancer `bun run review`. Voir [Atelier](../../specs/review.md) et le skill local `.agents/skills/playwright-review/SKILL.md`.
 
 Depuis la racine, ouvrir les [tests de rendu](../../../plugins/orchestrator/test/playwright/) dans Playwright.
 
