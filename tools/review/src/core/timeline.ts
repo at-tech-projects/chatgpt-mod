@@ -58,10 +58,15 @@ const typingKey = (a: Entry | undefined, b: Entry) => {
   const notes = b.review.notes.with(changed, { ...after, body: before.body })
   return JSON.stringify({ ...b.review, notes }) === JSON.stringify(a.review) ? after.id : undefined
 }
+const unchanged = (prior: Entry | undefined, hash: string, review: Review) =>
+  prior === undefined
+    ? !content(review)
+    : prior.hash === hash && JSON.stringify(prior.review) === JSON.stringify(review)
+
 export const edit = (doc: Timeline, s: Save, revision: number, time: string) => {
   const review = normalize(s.review)
   const prior = entries(doc)[s.id]
-  if (prior?.hash === s.hash && JSON.stringify(prior.review) === JSON.stringify(review)) return doc
+  if (unchanged(prior, s.hash, review)) return doc
   const row = { hash: s.hash, revision, time, review }
   const last = doc.steps.at(-1)
   const previous = last?.changes[s.id]
