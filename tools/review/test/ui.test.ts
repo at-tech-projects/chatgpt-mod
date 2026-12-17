@@ -189,6 +189,30 @@ scenario("deleting a session removes its legacy and per-tab drafts only", async 
   }
 })
 
+scenario("a solo deep link selects the isolated capture across projects", async () => {
+  const page = await browser.newPage()
+  try {
+    const other = { ...session, id: "other", scope: "other" }
+    const context = { ...shot, plugin: other.scope, id: "context", paired: true }
+    const shots = [shot, context, { ...context, id: "solo", isolated: true }]
+    await open(page, shots, state, [session, other])
+    await page.route("**/data?*session=other*", (route) =>
+      route.fulfill({
+        json: {
+          shots,
+          entries: {},
+          state: { ...state, session: other },
+          sessions: [session, other],
+        },
+      }),
+    )
+    await page.goto("https://atelier.test/?mode=solo#context")
+    await page.waitForURL(/session=other#solo$/u)
+  } finally {
+    await page.close()
+  }
+})
+
 scenario("a pending undo prevents edits based on the old decision", async () => {
   const page = await browser.newPage()
   const gate = Promise.withResolvers<void>()

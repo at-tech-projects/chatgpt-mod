@@ -117,7 +117,9 @@ export const load = async () => {
   if (requested !== null && data.state.session.scope !== requested) {
     const match = data.sessions.find((s) => s.scope === requested && !s.archived)
     if (match) {
-      location.replace("/?session=" + match.id + location.hash)
+      const target = new URLSearchParams({ session: match.id })
+      if (query.get("mode") === "solo") target.set("mode", "solo")
+      location.replace("/?" + target.toString() + location.hash)
       return
     }
   }
