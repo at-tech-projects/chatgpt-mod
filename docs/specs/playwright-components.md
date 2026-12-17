@@ -1,6 +1,8 @@
 # Tests de composants avec Playwright
 
-Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris, et compare le rendu à une capture de référence. Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
+Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris. Pour une revue dans [Atelier](review.md), le test vérifie la visibilité du repère dans la fenêtre et joint les captures PNG en mémoire, sans référence Playwright. Pour détecter automatiquement un changement de rendu, le test utilise `toHaveScreenshot` avec une référence par plateforme.
+
+Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
 
 | Besoin                                                                 | Famille                                                |
 | ---------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -97,6 +99,8 @@ La page d’une scène définit `globalThis.__scene` avant tout module. Un test 
 La page conserve aussi `globalThis.__visualReady`, le signal de la régression visuelle.
 
 ## Captures
+
+Les règles de mise à jour des références ci-dessous concernent les comparaisons automatiques. Les [pièces jointes de revue](review.md) restent indépendantes des références de la régression visuelle des scènes.
 
 `toHaveScreenshot` compare la page, ou un localisateur, à la référence du test. La configuration racine fixe le rendu.
 

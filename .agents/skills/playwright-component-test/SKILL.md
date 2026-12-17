@@ -1,11 +1,11 @@
 ---
 name: playwright-component-test
-description: Écrire ou modifier un test Playwright de composant, qui rend une vue de plugin avec les doubles du SDK dans Chromium (scène `*.visual.ts`, test `*.component.pw.ts`, captures de référence). Pour la vraie fenêtre de Codex, utiliser playwright-desktop-test.
+description: Écrire ou modifier un test Playwright de composant, qui rend une vue de plugin avec les doubles du SDK dans Chromium (scène `*.visual.ts`, test `*.component.pw.ts`, captures de revue ou de référence). Pour la vraie fenêtre de Codex, utiliser playwright-desktop-test.
 ---
 
 # Test de composant Playwright
 
-Un test de composant ouvre une **scène** dans Chromium, la pilote par les rôles et les noms accessibles, puis compare son rendu à une référence. Une scène est une page autonome qui monte une vue avec les doubles du SDK. L’API (`openScene`, `act`, `listScenes`, serveur, navigateur) est décrite dans [docs/specs/playwright-components.md](../../../docs/specs/playwright-components.md). Ce skill donne l’ordre de travail et les pièges du dépôt.
+Un test de composant ouvre une **scène** dans Chromium, puis la pilote par les rôles et les noms accessibles. Pour une revue dans Atelier, vérifier la visibilité du repère dans la fenêtre et joindre les PNG en mémoire. Seule une comparaison automatique avec `toHaveScreenshot` exige une référence Playwright. Une scène est une page autonome qui monte une vue avec les doubles du SDK. L’API (`openScene`, `act`, `listScenes`, serveur, navigateur) est décrite dans [docs/specs/playwright-components.md](../../../docs/specs/playwright-components.md). Ce skill donne l’ordre de travail et les pièges du dépôt.
 
 ## 1. Confirmer la famille
 
@@ -21,7 +21,7 @@ Consulter le tableau « Choisir la bonne famille » de [desktop-testing.md](../.
 - Une nouvelle scène va dans `plugins/<id>/test/visual/<nom>.visual.ts` et reçoit l’identifiant `<dossier du plugin>/<nom>`. Son module monte la vue avec `testCore` ou `createCodexSimulator` et la conduit jusqu’à l’état initial des tests. Suivre les scènes voisines du plugin, par exemple la `fixture()` de `plugins/orchestrator/test/fixture.ts`.
 - Chaque fonction exportée devient une action de `scene.act`. Arguments et résultat passent en JSON. Le commentaire `/** @public */` évite que Knip la signale.
 - Une nouvelle scène entre aussi dans la régression visuelle (`bun run test:visual`), qui exige sa propre référence. L’écrire avec `bun run visual:update --only plugin-<dossier>-<nom>` puis la relire ([régression visuelle](../../../docs/specs/fidelity.md#régression-visuelle)).
-- La régression visuelle capture déjà l’état initial de chaque scène. Un test de composant apporte surtout les états atteints par des gestes ou des actions, et une capture de l’état initial ne ferait que doubler cette référence.
+- La régression visuelle capture déjà l’état initial de chaque scène. Un test de composant apporte surtout les états atteints par des gestes ou des actions, et une seconde référence de l’état initial ferait double emploi. Atelier peut toutefois avoir besoin de cet état en pièce jointe.
 
 ## 3. Écrire le test
 
@@ -32,10 +32,12 @@ Pour produire le [rendu isolé](../../../docs/specs/playwright-components.md#mon
 - Fichier `plugins/<id>/test/playwright/<nom>.component.pw.ts`. C’est le seul emplacement que les projets Playwright, Knip et le lint acceptent. Il peut importer `@chatgpt-mod/playwright`, `@chatgpt-mod/sdk`, `@chatgpt-mod/ui` et `@playwright/test`, que la racine déclare déjà. Le `package.json` du plugin reste inchangé.
 - Désigner chaque élément par son rôle et son nom accessible (`getByRole`, `getByLabel`), comme une personne au clavier. La règle d’or ([ADR 0006](../../../docs/adr/0006-regle-d-or.md)) tient aussi dans les tests.
 - Chaque test reçoit une page neuve et repart de l’état initial de la scène. Une mise à jour venue des services passe par `scene.act`.
-- Nommer la capture d’une scène avec `scene.screenshot`, que renvoie `openScene`. Un état atteint par un geste prend un nom explicite, par exemple `toHaveScreenshot("approval-corrected.png")`.
+- Pour une comparaison automatique, nommer la capture d’une scène avec `scene.screenshot`, que renvoie `openScene`. Un état atteint par un geste prend un nom explicite, par exemple `toHaveScreenshot("approval-corrected.png")`.
 - Avant une capture qui suit un clic, déplacer la souris avec `page.mouse.move(0, 0)` et attendre `expect(page.getByRole("tooltip")).toHaveCount(0)`. Une scène plus haute que la fenêtre se capture avec `{ fullPage: true }`.
 
-## 4. Produire et relire les références
+## 4. Produire et relire les références Playwright
+
+Pour une revue sans comparaison automatique, passer à l’étape 5.
 
 - Sous macOS, les références viennent du Chromium headless de référence, dont `bun run tools/visual/src/main.ts browser` donne la version dans `reference`. Son `executable` doit être ce Chromium. Une valeur `null` fait rendre les scènes par le Chromium de Playwright, sans avertissement, avec un antialiasing qui décale les captures.
 - Ce Chromium vit sous `tools/visual/.output/browser/`, ignoré par Git, donc absent d’un worktree neuf. Pointer `CHATGPT_MOD_BROWSER` vers l’exécutable d’un autre checkout qui l’a déjà, ou l’installer avec la commande de [fidelity.md](../../../docs/specs/fidelity.md#références-macos).
