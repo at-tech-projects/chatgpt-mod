@@ -250,6 +250,12 @@ scenario("export waits for exclusions through conflict and retry", async () => {
     gate.resolve()
     await page.getByText(/Réessayer/u).waitFor()
     expect(await button.isDisabled()).toBe(true)
+    const download = page.waitForEvent("download")
+    await page.getByText("Télécharger le brouillon").click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe("brouillon.json")
+    expect(await Bun.file(await file.path()).json()).toEqual((await drafts(page))[0])
+    expect(await button.isDisabled()).toBe(true)
     await page.getByText(/Réessayer/u).click()
     await page.getByText("Sauvegardé").waitFor()
     expect(await button.isDisabled()).toBe(true)

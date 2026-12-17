@@ -89,6 +89,7 @@ const journal = async ({ state: initial, sessions, shots: catalog }: typeof Data
         save: { id: s.id, hash: s.hash, revision: view.entries[s.id]?.revision ?? 0, review },
       })
     },
+    draft: () => JSON.stringify(queue, null, 2),
     retry: () => {
       void flush()
     },

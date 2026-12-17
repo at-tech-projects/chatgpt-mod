@@ -82,6 +82,12 @@ const SaveStatus = ({ j }: { j: Journal }) => {
       <button className="alert" title={error} onClick={j.retry}>
         Échec · Réessayer
       </button>
+      <a
+        download="brouillon.json"
+        href={"data:application/json;charset=utf-8," + encodeURIComponent(j.draft())}
+      >
+        Télécharger le brouillon
+      </a>
       <button
         onClick={() => {
           if (confirm(error + " Abandonner les changements non envoyés ?")) j.discard()
