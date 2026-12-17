@@ -5,7 +5,7 @@ description: Écrire ou modifier un test Playwright de composant, qui rend une v
 
 # Test de composant Playwright
 
-Un test de composant ouvre une **scène** dans Chromium, puis la pilote par les rôles et les noms accessibles. Pour une revue dans Atelier, vérifier la visibilité du repère dans la fenêtre et joindre les PNG en mémoire. Seule une comparaison automatique avec `toHaveScreenshot` exige une référence Playwright. Une scène est une page autonome qui monte une vue avec les doubles du SDK. L’API (`openScene`, `act`, `listScenes`, serveur, navigateur) est décrite dans [docs/specs/playwright-components.md](../../../docs/specs/playwright-components.md). Ce skill donne l’ordre de travail et les pièges du dépôt.
+Un test de composant ouvre une **scène** dans Chromium, puis la pilote par les rôles et les noms accessibles. Pour une revue dans Viseur, vérifier la visibilité du repère dans la fenêtre et joindre les PNG en mémoire. Seule une comparaison automatique avec `toHaveScreenshot` exige une référence Playwright. Une scène est une page autonome qui monte une vue avec les doubles du SDK. L’API (`openScene`, `act`, `listScenes`, serveur, navigateur) est décrite dans [docs/specs/playwright-components.md](../../../docs/specs/playwright-components.md). Ce skill donne l’ordre de travail et les pièges du dépôt.
 
 ## 1. Confirmer la famille
 
@@ -21,11 +21,11 @@ Consulter le tableau « Choisir la bonne famille » de [desktop-testing.md](../.
 - Une nouvelle scène va dans `plugins/<id>/test/visual/<nom>.visual.ts` et reçoit l’identifiant `<dossier du plugin>/<nom>`. Son module monte la vue avec `testCore` ou `createCodexSimulator` et la conduit jusqu’à l’état initial des tests. Suivre les scènes voisines du plugin, par exemple la `fixture()` de `plugins/orchestrator/test/fixture.ts`.
 - Chaque fonction exportée devient une action de `scene.act`. Arguments et résultat passent en JSON. Le commentaire `/** @public */` évite que Knip la signale.
 - Une nouvelle scène entre aussi dans la régression visuelle (`bun run test:visual`), qui exige sa propre référence. L’écrire avec `bun run visual:update --only plugin-<dossier>-<nom>` puis la relire ([régression visuelle](../../../docs/specs/fidelity.md#régression-visuelle)).
-- La régression visuelle capture déjà l’état initial de chaque scène. Un test de composant apporte surtout les états atteints par des gestes ou des actions, et une seconde référence de l’état initial ferait double emploi. Atelier peut toutefois avoir besoin de cet état en pièce jointe.
+- La régression visuelle capture déjà l’état initial de chaque scène. Un test de composant apporte surtout les états atteints par des gestes ou des actions, et une seconde référence de l’état initial ferait double emploi. Viseur peut toutefois avoir besoin de cet état en pièce jointe.
 
 ## 3. Écrire le test
 
-Pour Atelier, cibler la surface accessible du composant entier quand elle existe. Joindre [les coordonnées du repère](../../../docs/specs/review.md) via `reviewBounds` dans le helper de capture. Pour une vue composée de plusieurs régions, passer les autres localisateurs en second argument.
+Pour Viseur, cibler la surface accessible du composant entier quand elle existe. Joindre [les coordonnées du repère](../../../docs/specs/review.md) via `reviewBounds` dans le helper de capture. Pour une vue composée de plusieurs régions, passer les autres localisateurs en second argument.
 
 Pour produire le [rendu isolé](../../../docs/specs/playwright-components.md#monter-le-composant-seul), passer la clé du composant à la scène et terminer par `isolatedCapture`. Vérifier les deux PNG. Rejouer le déclencheur si le composant perd son état ouvert au remontage.
 

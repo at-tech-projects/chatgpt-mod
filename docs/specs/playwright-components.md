@@ -1,6 +1,6 @@
 # Tests de composants avec Playwright
 
-Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris. Pour une revue dans [Atelier](review.md), le test vérifie la visibilité du repère dans la fenêtre et joint les captures PNG en mémoire, sans référence Playwright. Pour détecter automatiquement un changement de rendu, le test utilise `toHaveScreenshot` avec une référence par plateforme.
+Un test de composants ouvre une vue de plugin dans un Chromium headless, avec les doubles du SDK à la place de Codex. Il la pilote ensuite par les rôles et les noms accessibles, comme une personne au clavier ou à la souris. Pour une revue dans [Viseur](review.md), le test vérifie la visibilité du repère dans la fenêtre et joint les captures PNG en mémoire, sans référence Playwright. Pour détecter automatiquement un changement de rendu, le test utilise `toHaveScreenshot` avec une référence par plateforme.
 
 Cette famille complète le [simulateur sans IA](testing-plugins.md), qui reste la base des tests de comportement, et les [tests sur la copie réelle](desktop-testing.md), qui montrent les vues dans la vraie fenêtre. Elle réutilise les scènes et le thème figé de la [régression visuelle](fidelity.md#régression-visuelle) ([ADR 0017](../adr/0017-regression-visuelle-du-kit.md)). Le cadre commun des familles Playwright est décrit dans l’[ADR 0042](../adr/0042-tests-sur-la-copie-reelle.md).
 
@@ -196,7 +196,7 @@ Les rapports, traces et captures d’échec sont écrits dans `tools/playwright/
 
 `reviewBounds(target, others = [])` renvoie une promesse du rectangle englobant les localisateurs Playwright dans la page complète, en pixels CSS à échelle 1. Choisir le groupe accessible du composant ou réunir ses différentes régions. Une cible absente ou sans surface fait échouer la mesure.
 
-Utiliser [Atelier](review.md) avec `bun run review` et le skill local `.agents/skills/playwright-review/SKILL.md`. Un test participe à la revue en joignant une capture PNG en mémoire. Le test ordinaire se termine sans attendre de commentaire.
+Utiliser [Viseur](review.md) avec `bun run review` et le skill local `.agents/skills/playwright-review/SKILL.md`. Un test participe à la revue en joignant une capture PNG en mémoire. Le test ordinaire se termine sans attendre de commentaire.
 
 ### Monter le composant seul
 
