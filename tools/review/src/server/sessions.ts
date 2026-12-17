@@ -70,6 +70,12 @@ export const sessions = (db: Database) => {
   return {
     all,
     init,
+    scope: (id: string) =>
+      db
+        .query<{ scope: string }, [string]>(
+          "SELECT json_extract(payload, '$.scope') AS scope FROM sessions WHERE id=?",
+        )
+        .get(id)?.scope,
     list: () => all().map(publicInfo),
     read: (id: string) => {
       const s = get(id)

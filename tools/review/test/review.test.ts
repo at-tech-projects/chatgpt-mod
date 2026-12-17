@@ -225,3 +225,38 @@ test("a missing project hides its sessions until it returns", async () => {
     db.close()
   }
 })
+
+test("autosave validates one session without listing unrelated histories", async () => {
+  const db = storage(":memory:")
+  const origin = "http://127.0.0.1:4176"
+  try {
+    const handle = api(
+      {
+        ...db,
+        list: () => {
+          throw new Error("Unexpected session scan")
+        },
+      },
+      db.catalog(rows),
+      "unused",
+      origin,
+    )
+    const send = (session: string) =>
+      handle(
+        new Request(origin + "/save", {
+          method: "POST",
+          headers: { Host: new URL(origin).host, Origin: origin, "X-Review": "1" },
+          body: JSON.stringify({
+            session,
+            revision: 0,
+            token: "one",
+            action: { kind: "edit", save },
+          }),
+        }),
+      )
+    expect((await send("missing")).status).toBe(404)
+    expect((await send(db.list()[0]?.id ?? "")).status).toBe(200)
+  } finally {
+    db.close()
+  }
+})

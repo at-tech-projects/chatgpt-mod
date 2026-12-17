@@ -121,12 +121,12 @@ const mutations = (store: Store, shots: Shot[]) => {
       .then((data) => decode(data))
       .catch(() => null)
     if (!input) return new Response(null, { status: 400 })
-    const session = store.list().find((s) => s.id === input.session)
-    if (!session) return missing()
+    const scope = store.scope(input.session)
+    if (scope === undefined) return missing()
     if (input.action.kind === "edit") {
       const { save } = input.action
       const shot = known.get(save.id)
-      if (!shot || shot.hash !== save.hash || shot.plugin !== session.scope)
+      if (!shot || shot.hash !== save.hash || shot.plugin !== scope)
         return new Response(null, { status: 400 })
     }
     const record = store.act(input)
