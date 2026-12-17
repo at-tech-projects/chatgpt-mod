@@ -178,6 +178,31 @@ scenario("editing during replay follows the already committed revision", async (
   }
 })
 
+scenario("clearing the last decision drops its exclusion before acknowledgement", async () => {
+  const page = await browser.newPage()
+  const gate = Promise.withResolvers<void>()
+  try {
+    const excluded = { ...approved, review: { ...approved.review, excluded: true } }
+    await page.route("**/save", async (route) => {
+      await gate.promise
+      await route.fulfill({ json: state })
+    })
+    await open(page, [shot], { ...state, entries: { one: excluded } })
+    const first = page.waitForRequest("**/save")
+    await page.getByRole("button", { name: "Validé" }).click()
+    await first
+    await page.getByRole("button", { name: "Modifier" }).click()
+    const next = page.waitForRequest("**/save")
+    gate.resolve()
+    const edit: unknown = (await next).postDataJSON()
+    expect(edit).toMatchObject({ action: { save: { review: { decision: "change" } } } })
+    expect(edit).not.toHaveProperty("action.save.review.excluded", true)
+  } finally {
+    gate.resolve()
+    await page.close()
+  }
+})
+
 scenario("a pending undo prevents edits based on the old decision", async () => {
   const page = await browser.newPage()
   const gate = Promise.withResolvers<void>()

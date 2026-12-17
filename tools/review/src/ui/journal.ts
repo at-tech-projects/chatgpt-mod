@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { useSyncExternalStore } from "react"
 
 import { Session, State, type Action, type RequestData } from "../core/contracts.ts"
+import { content } from "../core/timeline.ts"
 import { current, PageData, type Shot, type Review } from "../model.ts"
 import { post, recover, remember, selected } from "./local.ts"
 
@@ -18,7 +19,11 @@ const preview = (base: State, pending: RequestData[], error = "") => {
   for (const req of pending) {
     if (req.action.kind !== "edit") continue
     const s = req.action.save
-    entries[s.id] = { ...s, time: new Date().toISOString() }
+    entries[s.id] = {
+      ...s,
+      review: content(s.review) ? s.review : { decision: "pending", notes: [] },
+      time: new Date().toISOString(),
+    }
   }
   const locked = base.session.archived || pending.some((r) => r.action.kind !== "edit")
   return { ...base, entries, error, pending: pending.length, locked }
