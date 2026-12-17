@@ -60,19 +60,18 @@ type SheetProps = Props & {
   move: (x: number, y: number) => void
 }
 const Sheet = (props: SheetProps) => {
-  const { shot, zoom, pan, move } = props
+  const { shot, zoom, pan } = props
   const { width, height } = shot
   const start = useRef<Point | null>(null)
   const [draft, draw] = useState<Zone | null>(null)
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return
+    if (pan || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     start.current = point(e)
   }
   const drag = (e: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return
-    if (pan) move(-e.movementX, -e.movementY)
-    else draw(box(start.current, point(e)))
+    draw(box(start.current, point(e)))
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return
@@ -84,7 +83,7 @@ const Sheet = (props: SheetProps) => {
   }
   return (
     <div
-      className={"sheet " + (pan ? "pan" : "")}
+      className="sheet"
       style={{
         width: zoom ? width * zoom : "100%",
         maxWidth: zoom ? "none" : width,
@@ -165,7 +164,14 @@ const Sheets = (props: SheetProps & { compare: boolean }) => {
   const column = (width: number) => (zoom ? width * zoom + "px" : "minmax(0," + width + "fr)")
   return (
     <div
-      className={"sheets " + (compare ? "compare" : "")}
+      className={"sheets " + (compare ? "compare " : "") + (props.pan ? "pan" : "")}
+      onPointerDown={(e) => {
+        if (props.pan && e.button === 0) e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (props.pan && e.currentTarget.hasPointerCapture(e.pointerId))
+          props.move(-e.movementX, -e.movementY)
+      }}
       style={
         compare
           ? { gridTemplateColumns: column(previousWidth) + " " + column(shot.width) }
@@ -182,6 +188,7 @@ const Sheets = (props: SheetProps & { compare: boolean }) => {
             }}
             src={"/image/" + shot.previous}
             alt="Avant"
+            draggable={false}
           />
         </div>
       )}

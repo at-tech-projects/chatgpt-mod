@@ -88,13 +88,19 @@ h2 {
   user-select: none;
   margin: auto;
 }
-.sheet.pan {
+.sheets.pan {
+  touch-action: none;
+  user-select: none;
+}
+.sheets.pan,
+.sheets.pan .sheet {
   cursor: grab;
 }
-.sheet.pan .mark {
+.sheets.pan .mark {
   pointer-events: none;
 }
-.sheet.pan:active {
+.sheets.pan:active,
+.sheets.pan:active .sheet {
   cursor: grabbing;
 }
 .sheets img {

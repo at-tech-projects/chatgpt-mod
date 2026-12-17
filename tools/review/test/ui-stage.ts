@@ -63,27 +63,47 @@ const annotated = {
 }
 
 export function gestures() {
-  scenario("hand mode pans across an existing rectangle without adding a note", async () => {
-    const page = await browser.newPage()
-    try {
-      await open(page, [{ ...shot, width: 1600, height: 1000 }], annotated)
-      await page.getByTitle("Taille réelle").click()
-      await page.getByTitle("Déplacer", { exact: true }).click()
-      const canvas = page.locator(".canvas")
-      const bounds = await canvas.boundingBox()
-      if (!bounds) throw new Error("Missing canvas")
-      await page.mouse.move(bounds.x + 340, bounds.y + 250)
-      await page.mouse.down()
-      await page.mouse.move(bounds.x + 150, bounds.y + 120, { steps: 10 })
-      await page.mouse.up()
-      expect(await canvas.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([190, 130])
-      expect(await page.locator("textarea").count()).toBe(1)
-    } finally {
-      await page.close()
-    }
-  })
-}
+  for (const previous of [null, "before"]) {
+    const surface = previous === null ? "an existing rectangle" : "the previous capture"
+    scenario(`hand mode pans across ${surface} without adding a note`, async () => {
+      const page = await browser.newPage()
+      try {
+        await open(page, [{ ...shot, width: 1600, height: 1000, previous }], annotated)
+        if (previous !== null) {
+          await page.route("**/image/before", (route) =>
+            route.fulfill({
+              contentType: "image/svg+xml",
+              body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"/>',
+            }),
+          )
+          await page.getByTitle("Comparer les versions").click()
+          await page.getByAltText("Avant").evaluate((image: HTMLImageElement) => image.decode())
+        }
+        await page.getByTitle("Taille réelle").click()
 
+        const canvas = page.locator(".canvas")
+        const bounds = await canvas.boundingBox()
+        if (!bounds) throw new Error("Missing canvas")
+        const drag = async () => {
+          await page.mouse.move(bounds.x + 340, bounds.y + 250)
+          await page.mouse.down()
+          await page.mouse.move(bounds.x + 150, bounds.y + 120, { steps: 10 })
+          await page.mouse.up()
+        }
+        if (previous !== null) {
+          await drag()
+          expect(await page.locator("textarea").count()).toBe(1)
+        }
+        await page.getByTitle("Déplacer", { exact: true }).click()
+        await drag()
+        expect(await canvas.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([190, 130])
+        expect(await page.locator("textarea").count()).toBe(1)
+      } finally {
+        await page.close()
+      }
+    })
+  }
+}
 export function markerSelection() {
   scenario("selecting the same marker reopens its comment from history every time", async () => {
     const page = await browser.newPage()
