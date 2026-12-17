@@ -137,13 +137,13 @@ const mutations = (store: Store, shots: Shot[]) => {
     if (!input) return new Response(null, { status: 400 })
     const scope = availableScope(input.session)
     if (scope === undefined) return missing()
-    if (input.action.kind === "edit") {
+    const record = store.act(input, () => {
+      if (input.action.kind !== "edit") return true
       const { save } = input.action
       const shot = known.get(save.id)
-      if (!shot || shot.hash !== save.hash || shot.plugin !== scope)
-        return new Response(null, { status: 400 })
-    }
-    const record = store.act(input)
+      return shot !== undefined && shot.hash === save.hash && shot.plugin === scope
+    })
+    if (record === undefined) return new Response(null, { status: 400 })
     return record ? json(record) : new Response(null, { status: 409 })
   }
 }

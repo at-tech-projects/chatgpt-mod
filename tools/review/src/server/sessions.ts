@@ -82,10 +82,11 @@ export const sessions = (db: Database) => {
       return s ? state(s) : null
     },
     history: (id: string, key: string) => history(get(id)?.doc ?? blank(), key),
-    act: db.transaction((req: RequestData) => {
+    act: db.transaction((req: RequestData, validate?: () => boolean) => {
       const row = get(req.session)
       if (!row || row.archived) return null
       if (req.token === row.token) return state(row)
+      if (validate && !validate()) return
       if (row.revision !== req.revision) return null
       const revision = row.revision + 1
       const updated = new Date().toISOString()

@@ -93,6 +93,34 @@ test("retries are idempotent and edits from a stale tab cannot overwrite the his
   }
 })
 
+test("a committed save can be replayed after its capture changes", async () => {
+  const db = storage(":memory:")
+  const origin = "http://127.0.0.1:4176"
+  try {
+    const initial = api(db, db.catalog(rows), "unused", origin)
+    const session = db.list()[0]?.id
+    const send = (handle: typeof initial, token: string, revision: number) =>
+      handle(
+        new Request(origin + "/save", {
+          method: "POST",
+          headers: { Host: new URL(origin).host, Origin: origin, "X-Review": "1" },
+          body: JSON.stringify({ session, revision, token, action: { kind: "edit", save } }),
+        }),
+      )
+    const committed = await send(initial, "one", 0)
+    expect(committed.status).toBe(200)
+    const changed = db.catalog([{ ...first, shot: { ...shot, hash: "new" } }])
+    const refreshed = api(db, changed, "unused", origin)
+    const replay = await send(refreshed, "one", 0)
+    expect(replay.status).toBe(200)
+    expect(await replay.json()).toEqual(await committed.json())
+    expect((await send(refreshed, "two", 1)).status).toBe(400)
+    expect(db.list()[0]?.revision).toBe(1)
+  } finally {
+    db.close()
+  }
+})
+
 test("reject foreign writes, unknown captures and invalid coordinates before persisting a review", async () => {
   const db = storage(":memory:")
   const origin = "http://127.0.0.1:4176"
