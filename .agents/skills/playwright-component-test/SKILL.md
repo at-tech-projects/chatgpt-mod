@@ -25,6 +25,10 @@ Consulter le tableau « Choisir la bonne famille » de [desktop-testing.md](../.
 
 ## 3. Écrire le test
 
+Pour Atelier, cibler la surface accessible du composant entier quand elle existe. Joindre [les coordonnées du repère](../../../docs/specs/review.md) via `reviewBounds` dans le helper de capture. Pour une vue composée de plusieurs régions, passer les autres localisateurs en second argument.
+
+Pour produire le [rendu isolé](../../../docs/specs/playwright-components.md#monter-le-composant-seul), passer la clé du composant à la scène et terminer par `isolatedCapture`. Vérifier les deux PNG. Rejouer le déclencheur si le composant perd son état ouvert au remontage.
+
 - Fichier `plugins/<id>/test/playwright/<nom>.component.pw.ts`. C’est le seul emplacement que les projets Playwright, Knip et le lint acceptent. Il peut importer `@chatgpt-mod/playwright`, `@chatgpt-mod/sdk`, `@chatgpt-mod/ui` et `@playwright/test`, que la racine déclare déjà. Le `package.json` du plugin reste inchangé.
 - Désigner chaque élément par son rôle et son nom accessible (`getByRole`, `getByLabel`), comme une personne au clavier. La règle d’or ([ADR 0006](../../../docs/adr/0006-regle-d-or.md)) tient aussi dans les tests.
 - Chaque test reçoit une page neuve et repart de l’état initial de la scène. Une mise à jour venue des services passe par `scene.act`.

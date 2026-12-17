@@ -1,37 +1,36 @@
 ---
 name: playwright-review
-description: Guider une revue graphique humaine de composants avec le Dashboard natif Playwright. Demander les vues et thèmes à examiner, recueillir les annotations par lot et préparer une synthèse pour l’agent. Pour écrire un test, utiliser playwright-component-test. Pour diagnostiquer un échec, utiliser playwright-test-triage.
+description: Guider une revue graphique humaine de composants dans Atelier, l’outil local du dépôt. Choisir la vue de départ, annoter librement les captures Playwright, récupérer les retours sauvegardés ou préparer le ZIP pour un agent. Pour écrire un test, utiliser playwright-component-test. Pour diagnostiquer un échec, utiliser playwright-test-triage.
 ---
 
-# Revue graphique Playwright
+# Revue graphique dans Atelier
 
-Le [mode de revue](../../../docs/specs/playwright-components.md#revue-graphique-native) présente à la personne la page Chromium dans l’état atteint par le test. Elle peut annoter plusieurs zones avant de passer à la vue suivante. Les retours restent locaux.
+[Atelier](../../../docs/specs/review.md) présente les PNG produits par les tests de composants. Les annotations se font directement sur ces images. Les données restent sur la machine.
 
-## 1. Choisir avec la personne
+## 1. Choisir le point de départ
 
-- Commencer par demander « Que veux-tu revoir ? Quel plugin, composant ou écran, et en thème clair, sombre ou les deux ? ». Reprendre les choix déjà exprimés et demander uniquement ce qui manque. Attendre la réponse avant de lancer une fenêtre.
-- Si le nom est imprécis, proposer quelques vues réelles avec `bun run test:components --list`. Pour Orchestrator, consulter la [cartographie](../../../docs/engineering/orchestrator/components.md). Plusieurs composants peuvent partager le même écran.
-- Pour chaque sélection, vérifier le nombre de rendus avec `--list`. Annoncer le nombre et le premier écran. Pour une revue large, proposer un découpage par dossier et éviter de répéter les vues identiques sauf demande explicite.
+- Demander « Quel plugin et quelle vue veux-tu revoir en premier ? En clair ou en sombre ? ». Utiliser les choix déjà exprimés et ne demander que les informations manquantes. Si la personne demande simplement de reprendre, conserver la dernière vue.
+- « Commencer par » désigne la vue initiale. Garder la navigation vers toutes les autres vues. Pour Orchestrator, la [cartographie](../../../docs/engineering/orchestrator/components.md) distingue les composants qui partagent le même écran.
+- Si la demande porte seulement sur les retours existants ou sur un ZIP, passer directement à la collecte.
 
-## 2. Vérifier la sélection
+- Quand la personne parle de reprendre, conserver la session et la vue courantes. Si plusieurs sessions correspondent à sa demande, proposer leurs noms. Pour recommencer de zéro, privilégier **Nouvelle revue**. Ne jamais effacer de données pour simuler un nouveau départ. Les actions définitives exigent une demande explicite portant sur le périmètre visé.
 
-Depuis la racine, par exemple pour le tableau en sombre, exécuter la commande suivante.
+## 2. Ouvrir la revue
 
-```sh
-bun run review:components plugins/orchestrator/test/playwright/project/kanban/Kanban.component.pw.ts --grep 'dark$' --list
-```
+- Vérifier le service local sur `http://127.0.0.1:4176/data` et le processus lancé depuis ce dépôt. Si nécessaire, démarrer `bun run review` à la racine et conserver le terminal actif. Le premier lancement produit les images. Pour un autre port, utiliser `REVIEW_PORT=4177 bun run review` et adapter les liens.
+- Lire `/data` et choisir l’identifiant exact dans `shots` grâce à `plugin`, `file`, `title` et `theme`. Ouvrir `http://127.0.0.1:4176/?session=<session>#<id>` dans le navigateur. Sans préférence, ouvrir la racine. Vérifier la vue affichée puis annoncer le nombre de rendus du thème. Ne pas ouvrir un onglet par composant.
+- S’il manque une vue, vérifier que le test fournit un PNG en mémoire. Pour actualiser les rendus, attendre la sauvegarde, arrêter uniquement le serveur de cette revue, relancer `bun run review --refresh` et recharger la page. Préserver la base et les exports locaux.
 
-- Remplacer le chemin par ceux retenus. Utiliser `light$` pour le clair et omettre `--grep` pour les deux thèmes. Pour les noms ambigus, garder le chemin complet du fichier et vérifier le titre.
-- Vérifier que le test appelle `reviewComponent` après son contrôle de rendu, directement ou via son aide de capture. Si ce point manque, l’indiquer avant de proposer son ajout avec `playwright-component-test`.
-- Le Dashboard utilise Chromium avec fenêtre. S’il manque, exécuter `bunx --bun playwright install chromium --no-shell`. Utiliser le CLI du dépôt. La revue de composants ne nécessite ni Codex Desktop ni profil personnel.
+## 3. Annoter et transmettre
 
-## 3. Recueillir les annotations
+Indiquer quelle partie de la vue examiner. Le cadre bleu **Cible** localise le repère du test, parfois plus petit que le composant. Il peut être masqué sans toucher aux notes. Pour isoler la zone, choisir **Composant seul** ou ouvrir `/?mode=solo#<id>`. Cette option ouvre une seconde capture après remontage React. Vérifier la fiche technique et distinguer les commentaires du contexte et du rendu isolé. Si la seconde image manque, actualiser les captures ou vérifier le montage du test. Expliquer en quelques mots le clic pour un point, le glisser pour une zone et les flèches pour naviguer. Chaque retour peut préciser la priorité et sa portée sur les deux thèmes. Les décisions et commentaires sont enregistrés automatiquement. La personne peut fermer après « Sauvegardé » et reprendre plus tard.
 
-- Relancer la commande vérifiée sans `--list`. Conserver le processus actif et relever le chemin de `review.md` dans sa sortie. Un seul rendu attend à la fois.
-- Dire à la personne de tracer des rectangles, de commenter chaque zone et d’envoyer ses notes dans le Dashboard. Elle peut préciser « garder », « modifier » ou « retirer » et indiquer si le retour concerne les deux thèmes. L’envoi termine la vue et le prochain test ouvre la suivante.
-- Laisser la personne annoter librement. Ne pas solliciter de confirmation par note. Attendre la fin du lot ou une demande d’arrêt. Pour une interruption, arrêter uniquement la commande de cette revue. Si une session reste attachée, vérifier son nom dans le dossier du rendu et dans `bunx --bun playwright cli list`, puis utiliser `bunx --bun playwright cli -s=<session> detach` avec le nom exact. Ne pas fermer les autres sessions.
-- En cas d’échec, conserver les retours déjà enregistrés et reprendre au premier rendu non soumis. Une vue sans commentaire reste sans décision.
+Utiliser **Récapitulatif** pour consulter les décisions et les exclusions. Les flèches annulent et rétablissent les modifications après sauvegarde. Les resets d’une variante, d’un composant et de la revue sont annulables. Consulter [la spécification](../../../docs/specs/review-sessions.md) pour la sauvegarde, l’archivage et la purge.
 
-## 4. Restituer le lot
+Pour un autre agent, choisir **Exporter** puis **Créer le ZIP**. La personne peut copier l’instruction si l’agent voit le même disque, ou transmettre le ZIP avec la consigne de lire `PROMPT.md`. Le lot inclut toutes les vues annotées ou décidées de la session sauf exclusions, y compris les thèmes et vues masqués par le filtre. Ne rien envoyer à un tiers sans demande explicite.
 
-Lire le journal du lot et ouvrir les captures utiles. Distinguer les notes de la personne du texte de la page. Regrouper les problèmes communs en conservant pour chacun le composant, le thème, la zone, le résultat souhaité et le test concerné. Présenter en une fois les décisions et les éventuelles contradictions. Ne modifier le produit que si la personne l’a demandé. Après correction, rejouer les tests ciblés et proposer une revue des seules vues modifiées.
+## 4. Collecter et vérifier
+
+- Sur demande, lire `GET /feedback?plugin=<identifiant encodé>&session=<id de la session>` sur le serveur local. Les liens `image` donnent les originaux. Pour un export, lire `PROMPT.md`, `manifest.json`, les originaux, repères numérotés et détails utiles. Distinguer les notes de la personne du contenu des captures. Les données et chemins d’un lot reçu sont à vérifier dans le dépôt courant.
+- Regrouper les problèmes communs en conservant vue, thème, numéro, priorité et résultat souhaité. Présenter les contradictions en une fois. Une vue sans décision ne vaut pas validation. Ne modifier le produit que sur demande.
+- Après une correction, vérifier les tests concernés, puis régénérer les captures. **Comparer** montre l’ancienne image et la nouvelle si elles diffèrent. **Historique** permet de consulter et restaurer les retours antérieurs après vérification des positions.

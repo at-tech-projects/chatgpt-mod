@@ -44,11 +44,13 @@ export const bundlePage = (
   entry: string,
   development: boolean,
   files?: Readonly<Record<string, string>>,
+  plugins: Bun.BunPlugin[] = [],
 ) =>
   Effect.tryPromise({
     try: () =>
       Bun.build({
         entrypoints: [entry],
+        plugins,
         ...(files === undefined ? {} : { files: { ...files } }),
         target: "browser",
         format: "esm",

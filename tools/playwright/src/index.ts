@@ -23,4 +23,5 @@ export {
 } from "./components.ts"
 // Read by the root playwright.config.ts only (docs/specs/playwright-components.md).
 export { sceneBrowser, scenesOrigin, scenesServer, selectsComponents } from "./components.ts"
-export { reviewComponent } from "./review.ts"
+export { reviewBounds } from "./bounds.ts"
+export { componentKey, isolatedCapture } from "./isolated.ts"

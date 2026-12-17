@@ -419,6 +419,23 @@
       }
     },
     {
+      "files": ["tools/review/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@chatgpt-mod/*", "npm:@chatgpt-mod/**"],
+                "message": "Review consumes Playwright reports only."
+              },
+              { "regex": "^(\\.\\./){3,}", "message": "Stay inside the review workspace." }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["tools/visual/**"],
       "rules": {
         "no-restricted-imports": [

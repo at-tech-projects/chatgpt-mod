@@ -7,8 +7,11 @@ for (const theme of themes) {
     await mount(page, "tracking-guard", theme)
 
     await capture(
-      page.getByRole("button", { name: "Créer la session encadrée", exact: true }),
+      page.getByRole("group").filter({
+        has: page.getByRole("button", { name: "Créer la session encadrée", exact: true }),
+      }),
       info,
+      { reopen: page.getByText("Session distincte avec contrôle local", { exact: true }) },
     )
   })
 }

@@ -6,7 +6,8 @@ for (const theme of themes) {
   test("Activity · Brouillon de synthèse · " + theme, async ({ page }, info) => {
     await mount(page, "tracking-inspector", theme)
     await page.getByRole("tab", { name: "Activité", exact: true }).click()
-    await page.getByRole("button", { name: "Aperçu du brouillon", exact: true }).click()
-    await capture(page.getByText("6 tickets suivis", { exact: true }), info)
+    const open = page.getByRole("button", { name: "Aperçu du brouillon", exact: true })
+    await open.click()
+    await capture(page.getByText("6 tickets suivis", { exact: true }), info, { reopen: open })
   })
 }

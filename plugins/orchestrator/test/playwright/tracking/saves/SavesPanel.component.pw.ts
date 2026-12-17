@@ -10,7 +10,12 @@ for (const theme of themes) {
   })
   test("SavesPanel · Modifications conservées · " + theme, async ({ page }, info) => {
     await mount(page, "tracking-failed", theme)
-    await page.getByRole("button", { name: "Voir les modifications", exact: true }).click()
-    await capture(page.getByRole("dialog", { name: "Modifications conservées", exact: true }), info)
+    const open = page.getByRole("button", { name: "Voir les modifications", exact: true })
+    await open.click()
+    await capture(
+      page.getByRole("dialog", { name: "Modifications conservées", exact: true }),
+      info,
+      { reopen: open },
+    )
   })
 }

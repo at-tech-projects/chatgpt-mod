@@ -1,6 +1,6 @@
 # Revue graphique d’Orchestrator
 
-Pour annoter une sélection en lot, utiliser le [skill de revue graphique](../../../.agents/skills/playwright-review/SKILL.md).
+Pour ouvrir toutes les vues et annoter les captures, lancer `bun run review`. Voir [Atelier](../../specs/review.md) et le [skill de revue graphique](../../../.agents/skills/playwright-review/SKILL.md).
 
 Depuis la racine, ouvrir les [tests de rendu](../../../plugins/orchestrator/test/playwright/) dans Playwright.
 
@@ -15,7 +15,7 @@ bunx --bun playwright test --project=components plugins/orchestrator
 bunx --bun playwright show-report tools/playwright/.output/report
 ```
 
-Chaque test ouvre une page Chromium indépendante. Les gestes servent à exposer la vue. Le contrôle porte sur la visibilité du repère choisi et sa présence dans la fenêtre. La capture montre le composant en contexte, avec ses sous-composants. Les zones de défilement internes restent à leur taille normale. Les images sont des pièces jointes de revue, sans comparaison automatique avec une référence. Les références existantes de la suite visuelle restent indépendantes.
+Chaque test ouvre une page Chromium indépendante. Les gestes servent à exposer la vue. Le contrôle porte sur la visibilité du repère choisi et sa présence dans la fenêtre. La première capture montre le contexte. La seconde montre le composant remonté seul avec ses enfants et les services simulés. Les zones de défilement internes restent à leur taille normale. Les images sont des pièces jointes de revue, sans comparaison automatique avec une référence. Les références existantes de la suite visuelle restent indépendantes.
 
 Les [scènes](../../../plugins/orchestrator/test/visual/) utilisent des exemples en mémoire ou les doubles du SDK. La fenêtre mesure 960 × 800 pixels. Les largeurs de panneau sont illustratives. Aucun modèle, dépôt Git ou profil Codex réel ne participe aux tests. Les scènes historiques `approval` et `review` du pilote mono-ticket sont hors périmètre.
 

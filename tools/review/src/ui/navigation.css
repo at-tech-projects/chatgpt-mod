@@ -1,0 +1,133 @@
+.nav {
+  border-right: 1px solid var(--line);
+  background: #fafbfc;
+}
+.filter,
+.progress,
+.decision {
+  padding: var(--pad);
+}
+.filter {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 14px;
+}
+.filter label {
+  color: var(--muted);
+}
+.filter label:first-child {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid #d5dadf;
+  box-shadow: 0 1px 2px #20273008;
+}
+.filter input {
+  width: 100%;
+  outline: none;
+}
+.filter label:focus-within {
+  border-color: var(--green);
+}
+.filter span,
+.heading small {
+  margin-left: auto;
+  background: #e9edf0;
+  color: #51606c;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+nav,
+.comments {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 6px 10px;
+}
+nav p {
+  padding: 12px;
+}
+.group,
+.item {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.group {
+  margin: 8px 0 3px;
+  padding: 6px 5px;
+  text-transform: capitalize;
+  font-weight: 650;
+}
+.group small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.item {
+  gap: 10px;
+  margin-bottom: 2px;
+  padding: 8px 10px 8px 14px;
+}
+.item span,
+.item small,
+.name h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item span {
+  font-weight: 550;
+  min-width: 0;
+}
+.item small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.item svg {
+  width: 11px;
+  height: 11px;
+  color: #aab5bf;
+}
+.item svg:last-child {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+}
+.item[aria-current="true"],
+.tools .on {
+  background: var(--mint);
+  color: var(--green);
+}
+.item[aria-current="true"] small {
+  color: #377766;
+}
+.item[aria-current="true"] svg {
+  color: var(--green);
+}
+.progress {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.progress div,
+.row,
+footer {
+  justify-content: space-between;
+}
+progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  margin-top: 9px;
+  border: none;
+}
+progress::-webkit-progress-bar {
+  background: #e2e8ec;
+  border-radius: 8px;
+}
+progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 8px;
+}
