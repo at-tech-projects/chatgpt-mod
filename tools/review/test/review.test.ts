@@ -199,3 +199,29 @@ test("an isolated attachment has independent coordinates and history while prese
     db.close()
   }
 })
+
+test("a missing project hides its sessions until it returns", async () => {
+  const db = storage(":memory:")
+  const origin = "http://127.0.0.1:4176"
+  try {
+    const other = { ...first, shot: { ...shot, id: "other", plugin: "other" } }
+    db.catalog([...rows, other])
+    const [old, active] = db.list()
+    if (!old || !active) throw new Error("Missing sessions")
+    db.act({ session: old.id, revision: 0, token: "one", action: { kind: "edit", save } })
+    const handle = api(db, db.catalog([other]), "unused", origin)
+    const get = (query: string) =>
+      handle(new Request(origin + "/data" + query, { headers: { Host: new URL(origin).host } }))
+    expect((await get("?session=" + old.id)).status).toBe(404)
+    expect((await get("?session=unknown")).status).toBe(404)
+    expect((await get("?plugin=notes")).status).toBe(404)
+    expect(await (await get("")).json()).toMatchObject({
+      sessions: [active],
+      state: { session: active },
+    })
+    db.catalog(rows)
+    expect(db.read(old.id)?.entries[shot.id]?.review).toEqual(review)
+  } finally {
+    db.close()
+  }
+})

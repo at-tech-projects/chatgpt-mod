@@ -15,7 +15,8 @@ export const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 
 const getData = (url: URL, store: Store, shots: Shot[]) => {
   if (url.pathname.startsWith("/image/")) return getImage(url, store)
-  const list = store.list()
+  const scopes = new Set(shots.map((shot) => shot.plugin))
+  const list = store.list().filter((s) => scopes.has(s.scope))
   const scope = url.searchParams.get("plugin")
   const session = url.searchParams.get("session")
   const selected =
