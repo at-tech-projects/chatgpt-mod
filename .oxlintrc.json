@@ -427,7 +427,7 @@
           {
             "patterns": [
               {
-                "group": ["@chatgpt-mod/*", "npm:@chatgpt-mod/**"],
+                "group": ["@chatgpt-mod/**", "npm:@chatgpt-mod/**"],
                 "message": "Review consumes Playwright reports only."
               }
             ]

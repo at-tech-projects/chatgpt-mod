@@ -14,6 +14,13 @@ import {
 import { pluginWorkspaces } from "../src/plugins/discovery.ts"
 
 const violations = {
+  "tools/review/src/sdk.ts": 'import { fakeStorage } from "@chatgpt-mod/sdk/testing"',
+  "tools/review/src/dynamic.ts": 'void import("@chatgpt-mod/sdk/testing")',
+  "tools/review/src/require.ts": 'void require("@chatgpt-mod/sdk")',
+  "tools/review/src/resolve.ts": 'void import.meta.resolve("@chatgpt-mod/sdk")',
+  "tools/review/test/type.ts": 'import type { Ref } from "@chatgpt-mod/sdk/testing"',
+  "tools/review/test/inline.ts": 'export type Ref = typeof import("@chatgpt-mod/sdk/testing")',
+  "tools/review/test/alias.ts": 'import sdk = require("npm:@chatgpt-mod/sdk"); void sdk',
   "tools/review/src/cross.ts": 'export * from "../../playwright/src/index.ts"',
   "tools/review/test/cross.ts": 'void import(".././../playwright/src/index.ts")',
   "packages/runtime/src/main.ts": 'export * from "@chatgpt-mod/plugin-other"',
@@ -53,6 +60,7 @@ const violations = {
   "plugins/other/src/load.ts": "void import(name)",
 }
 const allowed = {
+  "tools/review/src/report.ts": 'import type { TestResult } from "@playwright/test/reporter"',
   "tools/review/test/local.ts": 'void import("../src/model.ts")',
   "tools/review/src/deep/view/item.ts": 'export * from "../../../src/model.ts"',
   "plugins/first/test/local.ts": 'export * from "../src/index.ts"',

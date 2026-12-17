@@ -57,6 +57,7 @@ const importPolicy = (input: string) => {
     fileKey.startsWith(directoryKey + "src/")
   return (source: string) => {
     const path = filesystemPath(source)
+    if (workspace === "tools/review/" && workspacePackage.test(path)) return true
     if (/(?:^|\/|npm:)@chatgpt-mod\/plugin-/iu.test(path)) return true
     if (path.startsWith("plugins/")) return true
     if (!/^(?:\.{1,2}\/|\/|file:|[a-z]:\/)/iu.test(path))
