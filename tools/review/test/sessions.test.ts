@@ -248,3 +248,12 @@ test("only one server owns a database until close", async () => {
     )
   }
 })
+test("restoring a comment separates typing on both sides of the restoration", () => {
+  const created = edit(blank(), value("first"), 1, "2026-01-01T10:00:00Z")
+  const typed = edit(created, value("second"), 2, "2026-01-01T10:00:00.100Z")
+  const restored = edit(typed, { ...value("first"), restore: true }, 3, "2026-01-01T10:00:00.200Z")
+  const next = edit(restored, value("third"), 4, "2026-01-01T10:00:00.300Z")
+  const undo = move(next, -1)
+  expect(entries(undo)[dark.id]?.revision).toBe(3)
+  expect(entries(move(undo, -1))[dark.id]?.review.notes[0]?.body).toBe("second")
+})

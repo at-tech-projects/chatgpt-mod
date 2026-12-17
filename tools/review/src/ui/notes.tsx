@@ -29,7 +29,7 @@ interface Props {
   review: Review
   selected: string
   focus: (id: string) => void
-  save: (review: Review) => void
+  save: (review: Review, mode?: "restore") => void
   add: () => void
   previous: Entry | undefined
 }
@@ -182,7 +182,7 @@ export const Notes = (props: Props) => {
           archived={props.archived}
           shot={shot}
           restore={(value) => {
-            save(value)
+            save(value, "restore")
             close()
           }}
         />

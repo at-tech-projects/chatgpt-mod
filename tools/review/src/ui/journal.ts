@@ -83,11 +83,9 @@ const journal = async ({ state: initial, sessions, shots: catalog }: typeof Data
     sessions,
     scope,
     act,
-    update: (s: Shot, review: Review) => {
-      act({
-        kind: "edit",
-        save: { id: s.id, hash: s.hash, revision: view.entries[s.id]?.revision ?? 0, review },
-      })
+    update: (s: Shot, review: Review, mode?: "restore") => {
+      const save = { id: s.id, hash: s.hash, revision: view.entries[s.id]?.revision ?? 0, review }
+      act({ kind: "edit", save: mode === "restore" ? { ...save, restore: true } : save })
     },
     draft: () => JSON.stringify(queue, null, 2),
     retry: () => {

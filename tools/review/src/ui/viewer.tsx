@@ -10,8 +10,8 @@ export function Viewer(props: Selection) {
   const { j, active: s } = props
   const review = j.read(s)
   const [selected, focus] = useState("")
-  const save = (value: typeof review) => {
-    j.update(s, value)
+  const save = (value: typeof review, mode?: "restore") => {
+    j.update(s, value, mode)
   }
   const add = (zone: Zone | null) => {
     if (j.snapshot().locked) return

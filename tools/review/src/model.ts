@@ -64,6 +64,7 @@ export const PageData = Schema.Struct({
 })
 export type PageData = typeof PageData.Type
 export const Save = Schema.Struct({
+  restore: Schema.optional(Schema.Literal(true)),
   id: Schema.NonEmptyString,
   hash: Schema.NonEmptyString,
   revision: Schema.Natural,

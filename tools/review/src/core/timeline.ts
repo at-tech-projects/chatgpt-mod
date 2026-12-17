@@ -68,6 +68,7 @@ export const edit = (doc: Timeline, s: Save, revision: number, time: string) => 
   const prior = entries(doc)[s.id]
   if (unchanged(prior, s.hash, review)) return doc
   const row = { hash: s.hash, revision, time, review }
+  if (s.restore) return push(doc, "Restauration", { [s.id]: row })
   const last = doc.steps.at(-1)
   const previous = last?.changes[s.id]
   const typing = typingKey(prior, row)
