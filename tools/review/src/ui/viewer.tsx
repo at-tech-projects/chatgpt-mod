@@ -6,10 +6,20 @@ import { Reset } from "./header.tsx"
 import { Notes } from "./notes.tsx"
 import type { Selection } from "./selection.ts"
 import { Stage } from "./stage.tsx"
+function useNoteSelection() {
+  const [selected, select] = useState("")
+  const [history, show] = useState(false)
+  const focus = (id: string) => {
+    show(false)
+    select(id)
+  }
+  return { selected, focus, history, show }
+}
+
 export function Viewer(props: Selection) {
   const { j, active: s } = props
   const review = j.read(s)
-  const [selected, focus] = useState("")
+  const { selected, focus, history, show } = useNoteSelection()
   const save = (value: typeof review, mode?: "restore") => {
     j.update(s, value, mode)
   }
@@ -38,6 +48,8 @@ export function Viewer(props: Selection) {
         />
       </main>
       <Notes
+        history={history}
+        show={show}
         revision={j.snapshot().session.revision}
         reset={<Reset j={j} shot={s} />}
         archived={j.snapshot().locked}

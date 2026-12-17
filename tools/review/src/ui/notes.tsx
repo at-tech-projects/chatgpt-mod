@@ -8,7 +8,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import {
   decisions,
@@ -23,6 +23,8 @@ import { HistoryList } from "./history.tsx"
 import { Metadata } from "./metadata.tsx"
 
 interface Props {
+  history: boolean
+  show: (visible: boolean) => void
   revision: number
   reset: React.ReactNode
   archived: boolean
@@ -150,12 +152,8 @@ const Comments = ({ review, selected, focus, save, add }: Props) => {
 }
 
 export const Notes = (props: Props) => {
-  const [history, show] = useState(false)
-  const { review, shot, previous, save } = props
+  const { history, show, review, shot, previous, save } = props
   const close = show.bind(null, false)
-  useEffect(() => {
-    if (props.selected) show(false)
-  }, [props.selected])
   return (
     <aside className="right">
       <div className="decision">

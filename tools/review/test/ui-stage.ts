@@ -78,3 +78,23 @@ export function gestures() {
     }
   })
 }
+
+export function markerSelection() {
+  scenario("selecting the same marker reopens its comment from history every time", async () => {
+    const page = await browser.newPage()
+    try {
+      await open(page, [{ ...shot, width: 200, height: 100 }], annotated)
+      await page.route("**/history/**", (route) => route.fulfill({ json: [] }))
+      const reopen = async () => {
+        await page.getByTitle("Historique", { exact: true }).click()
+        await page.getByText("Aucune révision.").waitFor()
+        await page.getByRole("button", { name: "Repère 1" }).click()
+        expect(await page.locator("textarea:focus").inputValue()).toBe(note.body)
+      }
+      await reopen()
+      await reopen()
+    } finally {
+      await page.close()
+    }
+  })
+}
