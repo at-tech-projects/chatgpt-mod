@@ -15,14 +15,19 @@ export const storage = (file: string) => {
     throw new Error("Cannot lock review catalogue. Stop any other Atelier server first.", { cause })
   }
   try {
-    return openStore(file, lock)
+    const db = new Database(file, { create: true, strict: true })
+    try {
+      return openStore(db, lock)
+    } catch (error) {
+      db.close(true)
+      throw error
+    }
   } catch (error) {
     lock.close()
     throw error
   }
 }
-const openStore = (file: string, lock: Database) => {
-  const db = new Database(file, { create: true, strict: true })
+const openStore = (db: Database, lock: Database) => {
   db.run(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS images(hash TEXT PRIMARY KEY, png BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS versions(id TEXT, hash TEXT, PRIMARY KEY(id,hash));
@@ -44,8 +49,12 @@ const openStore = (file: string, lock: Database) => {
     image: (hash: string) =>
       db.query<{ png: Uint8Array }, [string]>("SELECT png FROM images WHERE hash=?").get(hash)?.png,
     close: () => {
-      db.close()
-      lock.close()
+      // Finalize prepared statements before Windows tries to remove the database file.
+      try {
+        db.close(true)
+      } finally {
+        lock.close(true)
+      }
     },
   }
 }
