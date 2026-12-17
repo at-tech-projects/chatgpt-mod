@@ -43,6 +43,14 @@ const scenes = {
     "export const registered = Panel",
     "export function Panel() { return null }",
   ].join("\n"),
+  "plugins/alpha/test/repeated.visual.ts": 'import "../src/repeated.tsx"',
+  "plugins/alpha/src/repeated.tsx": [
+    `import { createElement as h } from ${JSON.stringify(Bun.resolveSync("react", import.meta.dir))}`,
+    `import { createRoot } from ${JSON.stringify(Bun.resolveSync("react-dom/client", import.meta.dir))}`,
+    'function Item({ label }) { return label === "hidden" ? h("span", { style: { visibility: "hidden" } }, label) : label }',
+    'const host = document.body.appendChild(document.createElement("main"))',
+    'createRoot(host).render(["hidden", "visible"].map(label => h(Item, { key: label, label })))',
+  ].join("\n"),
   "plugins/beta/test/visual/broken.visual.ts": 'throw new Error("scene failed to load")\n',
 }
 
@@ -125,6 +133,18 @@ test.skipIf(Option.isNone(browser))(
         )
         expect(forward).toMatchObject({ ready: true, error: null, actions: ["registered"] })
         expect(yield* evaluateOn(session, "typeof globalThis.__isolateComponent")).toBe("function")
+
+        const repeated = yield* openScene(
+          session,
+          base + "scenes/alpha/repeated?component=repeated:Item",
+        )
+        expect(repeated).toMatchObject({ ready: true, error: null })
+        expect(
+          yield* evaluateOn(
+            session,
+            'globalThis.__isolateComponent(document.querySelector("main")); document.body.textContent',
+          ),
+        ).toBe("visible")
 
         const broken = yield* openScene(session, `${base}scenes/beta/broken`)
         expect(broken).toMatchObject({ id: "beta/broken", theme: "dark", ready: false })

@@ -37,11 +37,30 @@ export function useProbe(
   )
 }
 
+// The probe itself uses display: contents. Text children need their own layout range.
+const visibleChild = (node: ChildNode): boolean => {
+  if (node instanceof Element) {
+    if (getComputedStyle(node).display === "contents")
+      return [...node.childNodes].some(visibleChild)
+    if (!node.checkVisibility({ visibilityProperty: true })) return false
+    const box = node.getBoundingClientRect()
+    return box.width > 0 && box.height > 0
+  }
+  if (
+    !(node instanceof Text) ||
+    !node.parentElement ||
+    getComputedStyle(node.parentElement).visibility !== "visible"
+  )
+    return false
+  const range = document.createRange()
+  range.selectNodeContents(node)
+  const box = range.getBoundingClientRect()
+  return box.width > 0 && box.height > 0
+}
+
 const choose = (target: Element) => {
   const candidates = [...instances]
-  const visible = candidates.filter((i) =>
-    [...i.host.children].some((el) => el.getClientRects().length > 0),
-  )
+  const visible = candidates.filter((i) => [...i.host.childNodes].some(visibleChild))
   return (
     candidates.find((i) => i.host.contains(target)) ??
     visible.find((i) => target.contains(i.host)) ??
