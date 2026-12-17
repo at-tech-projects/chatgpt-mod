@@ -29,4 +29,4 @@ Sélectionner le plugin, la session, la vue et le thème. Le cadre **Cible** ind
 
 Pour publier les nouveaux rendus du catalogue après validation, attendre la sauvegarde, arrêter le serveur de ce dépôt, puis lancer `bun run review --refresh`. Recharger la page. Les tests ne mettent pas à jour les références visuelles. En cas d’échec, le dernier rapport valide reste disponible. Consulter **Comparer** et **Historique** avant de restaurer un ancien retour.
 
-Voir le [skill de revue](../../.agents/skills/playwright-review/SKILL.md) et le [contrat des pièces jointes](playwright-components.md#revue-graphique).
+Voir le skill local `.agents/skills/playwright-review/SKILL.md` et le [contrat des pièces jointes](playwright-components.md#revue-graphique).

@@ -11,9 +11,18 @@ export const enabled =
   Bun.env["CHATGPT_MOD_SESSION_LIVE"] === "1" &&
   Bun.env["npm_lifecycle_event"] === "test:session-live"
 
+// Limit cold module discovery to the system cmdlets in the disposable Desktop 5.1 job.
+// The production hook, its deadline and the empty module analysis cache stay unchanged.
+const systemRoot = Bun.env["SystemRoot"]
+const desktopModules =
+  Bun.env["CHATGPT_MOD_SESSION_POWERSHELL"] === "Desktop" && systemRoot !== undefined
+    ? { PSModulePath: systemRoot + String.raw`\System32\WindowsPowerShell\v1.0\Modules` }
+    : {}
+
 const environment = (home: string, codexHome: string) => ({
   PATH: Bun.env["PATH"],
-  SystemRoot: Bun.env["SystemRoot"],
+  SystemRoot: systemRoot,
+  ...desktopModules,
   CODEX_HOME: codexHome,
   HOME: home,
   USERPROFILE: home,
