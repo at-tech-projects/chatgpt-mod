@@ -209,10 +209,22 @@ test("a missing project hides its sessions until it returns", async () => {
     const [old, active] = db.list()
     if (!old || !active) throw new Error("Missing sessions")
     db.act({ session: old.id, revision: 0, token: "one", action: { kind: "edit", save } })
+    const stale = { session: old.id, revision: 1 }
+    expect(db.manage({ ...stale, kind: "create", name: "QA" })).toBeTruthy()
     const handle = api(db, db.catalog([other]), "unused", origin)
     const get = (query: string) =>
       handle(new Request(origin + "/data" + query, { headers: { Host: new URL(origin).host } }))
     expect((await get("?session=" + old.id)).status).toBe(404)
+    const post = (path: string, command: object) =>
+      handle(
+        new Request(origin + path, {
+          method: "POST",
+          headers: { Host: new URL(origin).host, Origin: origin, "X-Review": "1" },
+          body: JSON.stringify({ ...stale, ...command }),
+        }),
+      )
+    expect((await post("/save", { token: "two", action: { kind: "undo" } })).status).toBe(404)
+    expect((await post("/sessions", { kind: "delete" })).status).toBe(404)
     expect((await get("?session=unknown")).status).toBe(404)
     expect((await get("?plugin=notes")).status).toBe(404)
     expect(await (await get("")).json()).toMatchObject({

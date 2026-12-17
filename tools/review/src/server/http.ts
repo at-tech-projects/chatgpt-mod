@@ -105,27 +105,37 @@ export const api = (store: Store, shots: Shot[], output: string, origin: string)
     return mutate(request, url)
   }
 }
-const manageSession = async (store: Store, request: Request) => {
+const manageSession = async (
+  store: Store,
+  request: Request,
+  availableScope: (id: string) => string | undefined,
+) => {
   const command = await request
     .json()
     .then((data) => Schema.decodeUnknownSync(Manage)(data))
     .catch(() => null)
   if (!command || !validName(command)) return new Response(null, { status: 400 })
+  if (availableScope(command.session) === undefined) return missing()
   const result = store.manage(command)
   return result ? json(result) : new Response(null, { status: 409 })
 }
 
 const mutations = (store: Store, shots: Shot[]) => {
+  const scopes = new Set(shots.map((shot) => shot.plugin))
+  const availableScope = (id: string) => {
+    const scope = store.scope(id)
+    return scope !== undefined && scopes.has(scope) ? scope : undefined
+  }
   const known = new Map(shots.map((s) => [s.id, s]))
   return async (request: Request, url: URL) => {
-    if (url.pathname === "/sessions") return manageSession(store, request)
+    if (url.pathname === "/sessions") return manageSession(store, request, availableScope)
     if (url.pathname !== "/save") return missing()
     const input = await request
       .json()
       .then((data) => decode(data))
       .catch(() => null)
     if (!input) return new Response(null, { status: 400 })
-    const scope = store.scope(input.session)
+    const scope = availableScope(input.session)
     if (scope === undefined) return missing()
     if (input.action.kind === "edit") {
       const { save } = input.action
