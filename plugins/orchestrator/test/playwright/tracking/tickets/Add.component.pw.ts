@@ -7,7 +7,7 @@ for (const theme of themes) {
     await mount(page, "ready", theme)
     const open = page.getByRole("button", { name: "Ajouter", exact: true })
     await open.click()
-    await capture(page.getByRole("menuitem", { name: "Nouveau ticket", exact: true }), info, {
+    await capture(page.getByRole("menu", { name: "Ajouter", exact: true }), info, {
       reopen: open,
     })
   })
