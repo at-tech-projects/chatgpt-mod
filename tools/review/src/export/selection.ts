@@ -43,8 +43,7 @@ export const reviewed = (j: Source, plugin: string) => {
   })
 }
 
-// At most two entries: each key represents a distinct theme.
 function otherTheme(themes: Themes, current: string) {
-  const [first, second] = themes.values()
-  return first?.theme === current ? second : first
+  if (current === "dark") return themes.get("light")
+  return current === "light" ? themes.get("dark") : undefined
 }
