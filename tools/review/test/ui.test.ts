@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 
 import { chromium, type Browser, type Page } from "@playwright/test"
+import { unzipSync, strFromU8 } from "fflate"
 
 import type { Shot } from "../src/model.ts"
 
@@ -35,6 +36,12 @@ const session = {
   revision: 0,
   updated: "",
 }
+// Playwright route.fulfill requires a Node Buffer for a binary response.
+// oxlint-disable-next-line no-restricted-globals
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+)
 const state = { session, entries: {}, undo: "", redo: "" }
 let browser: Browser
 let script: string
@@ -59,6 +66,7 @@ async function open(page: Page, shots = [shot], initial = state) {
   await page.route("**/*", (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === "/save" || path === "/export") return route.fallback()
+    if (path.startsWith("/image/")) return route.fulfill({ body: png, contentType: "image/png" })
     if (path === "/data")
       return route.fulfill({
         json: { shots, entries: initial.entries, state: initial, sessions: [session] },
@@ -230,3 +238,46 @@ scenario("switching from dark isolated to light falls back to context", async ()
     await page.close()
   }
 })
+
+scenario(
+  "the exported archive includes annotation crops and paired renders but no excluded review",
+  async () => {
+    const page = await browser.newPage()
+    try {
+      const note = {
+        id: "note",
+        body: "Fix spacing",
+        priority: "Normale",
+        both: true,
+        zone: { x: 0, y: 0, w: 1, h: 1 },
+      }
+      const one = { ...approved, review: { ...approved.review, notes: [note] } }
+      const two = { ...approved, review: { ...approved.review, excluded: true } }
+      await page.route("**/export", (route) => route.fulfill({ json: { path: "sample.zip" } }))
+      await open(
+        page,
+        [shot, { ...shot, id: "two", theme: "light" }, { ...shot, id: "solo", isolated: true }],
+        { ...state, entries: { one, two } },
+      )
+      await page.getByRole("button", { name: /Exporter/u }).click()
+      const exportRequest = page.waitForRequest("**/export")
+      await page.getByText("Créer le ZIP").click()
+      const bytes = (await exportRequest).postDataBuffer()
+      if (!bytes) throw new Error("Missing ZIP")
+      const files = unzipSync(bytes)
+      expect(files["001/original.png"]).toEqual(new Uint8Array(png))
+      for (const name of ["annote", "zone-1", "isole", "autre-theme"]) {
+        expect(files["001/" + name + ".png"]?.slice(0, 8)).toEqual(
+          new Uint8Array(png.subarray(0, 8)),
+        )
+      }
+      expect(strFromU8(files["PROMPT.md"] ?? new Uint8Array())).toContain(note.body)
+      const items: unknown = JSON.parse(strFromU8(files["manifest.json"] ?? new Uint8Array()))
+      expect(items).toHaveLength(1)
+      expect(items).toMatchObject([{ session, shot, review: one.review }])
+    } finally {
+      await page.close()
+    }
+  },
+  15000,
+)
