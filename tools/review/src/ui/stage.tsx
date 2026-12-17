@@ -117,8 +117,11 @@ export const Stage = (props: Props) => {
   const container = useRef<HTMLDivElement>(null)
   const move = (x: number, y: number) => container.current?.scrollBy(x, y)
   const step = (delta: number) => {
-    const fit = (container.current?.querySelector(".sheet")?.clientWidth ?? width) / width
-    set(Math.min(3, Math.max(0.25, (zoom || fit) + delta)))
+    const fit =
+      (container.current?.querySelector(".sheet")?.getBoundingClientRect().width ?? width) / width
+    const scale = zoom || fit
+    if (delta < 0 && scale <= 0.25) return
+    set(Math.min(3, Math.max(0.25, scale + delta)))
   }
   return (
     <div className="workspace">

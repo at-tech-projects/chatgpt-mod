@@ -37,6 +37,11 @@ export function comparison() {
       })
       expect(await before.boundingBox()).toMatchObject({ width: 80, height: 50 })
       expect(await current.boundingBox()).toMatchObject({ width: 100, height: 50 })
+      await page.locator(".sheets").evaluate((grid) => {
+        grid.style.width = "90px"
+      })
+      expect(await current.boundingBox()).toMatchObject({ width: 40, height: 20 })
+      await checkSize("Réduire", 0.2)
     } finally {
       await page.close()
     }
