@@ -225,5 +225,11 @@ test("only one server owns a database until close", async () => {
   } finally {
     await Bun.file(path).unlink()
     await Bun.file(path + ".lock").unlink()
+    await Promise.all(
+      ["-shm", "-wal"].map(async (suffix) => {
+        const file = Bun.file(path + suffix)
+        if (await file.exists()) await file.unlink()
+      }),
+    )
   }
 })
